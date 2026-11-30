@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <title>Dzień po dniu</title>
+  <script>
+    // Każdy zły adres (np. stary link z maila) przekierowuje do aplikacji, zachowując #…
+    var base = '/' + location.pathname.split('/')[1] + '/';
+    location.replace(base + location.search + location.hash);
+  </script>
+</head>
+<body>Przekierowuję…</body>
+</html>

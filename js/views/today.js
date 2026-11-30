@@ -24,7 +24,7 @@ const inputValue = (h, v) => {
 function habitControl(h, v, d) {
   if (h.type === 'check') return `<button class="tick${v ? ' on' : ''}" data-action="toggle" data-id="${h.id}" aria-label="${esc(h.name)}">${icon('check', 18)}</button>`;
   if (h.type === 'auto') {
-    const route = { run: 'bieganie', magic: 'magia', meal: 'kuchnia' }[h.source];
+    const route = { run: 'bieganie', ride: 'rower', magic: 'magia', meal: 'kuchnia' }[h.source];
     return `<span class="auto-val">${v ? esc(M.displayValue(h, v)) : '—'}</span><a class="icon-btn sm" href="#/${route}?add=1&d=${d}" title="Dodaj">${icon('plus', 16)}</a>`;
   }
   return `<input class="hinput" data-habit="${h.id}" inputmode="${h.unit === 'min' && h.type === 'limit' ? 'text' : 'decimal'}" value="${esc(inputValue(h, v))}" placeholder="${h.type === 'limit' && h.unit === 'min' ? 'np. 2h15' : '0'}" aria-label="${esc(h.name)}"><span class="unit">${esc(h.unit || '')}</span>`;
@@ -51,11 +51,11 @@ function topCards(d) {
       <div class="row-between"><h3>Tydzień</h3><strong class="big-num">${Math.round(wk.pct * 100)}%</strong></div>
       <div class="wbars">${bars}</div>
     </div>
-    <a class="card history-card" href="#/sekunda?d=${mmdd}">
+    ${!M.moduleOn('sekunda') ? '' : `<a class="card history-card" href="#/sekunda?d=${mmdd}">
       <div class="row-between"><h3>Tego dnia kiedyś</h3>${icon('film', 18)}</div>
       ${frames.length ? `<div class="mini-frames">${frames.map((f) => `<figure><img data-blob="${esc(f.data.path)}" alt=""><figcaption>${f.date.slice(0, 4)}</figcaption></figure>`).join('')}</div>`
         : `<p class="muted">Wgraj filmy „1 sekunda dziennie”, a tu zobaczysz, co robiłeś tego dnia w poprzednich latach.</p>`}
-    </a>`;
+    </a>`}`;
 }
 
 function tasksHtml(d) {
@@ -111,10 +111,10 @@ export function render(params) {
         <textarea class="note" data-action="note" rows="2" placeholder="Jedno zdanie o tym dniu. Za rok będzie bezcenne.">${esc(day.note || '')}</textarea>
         <label class="muted small grat"><span>Za co jestem wdzięczny</span><input data-action="gratitude" value="${esc(day.gratitude || '')}" placeholder="opcjonalnie"></label>
       </section>
-      <section class="card">
+      ${M.moduleOn('zadania') ? `<section class="card">
         <div class="row-between"><h2>Zadania</h2><a href="#/zadania" class="muted small">wszystkie</a></div>
         <div id="today-tasks">${tasksHtml(d)}</div>
-      </section>
+      </section>` : ''}
     </div>
   </div>`;
 }
