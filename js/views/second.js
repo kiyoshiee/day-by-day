@@ -9,8 +9,13 @@ import { icon, openModal, closeModal, toast, compressImage, hydrateImages, empty
 import { today, iso, fmtDate, esc, daysInYear, MONTHS, MONTHS_GEN, cap, fmtNum, fmtMinutes, sum, pad } from '../util.js';
 
 const FIRST_YEAR = 2018;
+const FPS = 30;
 const framePath = (date) => `frames/${date.slice(0, 4)}/${date.slice(5)}.jpg`;
 const frameId = (date) => `frame:${date}`;
+const videoId = (year) => `video:${year}`;
+let ctxRef = null;
+const dayIndex = (date) => Math.round((new Date(date + 'T12:00') - new Date(Number(date.slice(0, 4)), 0, 1, 12)) / 86400000);
+const yearsWithFrames = () => [...new Set(db.list('frame').map((f) => Number(f.date.slice(0, 4))))].sort((a, b) => b - a);
 
 const shiftMD = (md, n) => { const d = new Date(2024, Number(md.slice(0, 2)) - 1, Number(md.slice(3)) + n); return `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const mdLabel = (md) => `${Number(md.slice(3))} ${MONTHS_GEN[Number(md.slice(0, 2)) - 1]}`;
@@ -49,7 +54,7 @@ function dayTab(md) {
     return `<article class="frame-card${date === t ? ' is-today' : ''}">
       <div class="frame-img">${f ? `<img data-blob="${esc(f.data.path)}" alt="${date}" data-action="zoom" data-date="${date}">`
         : `<label class="frame-empty">${icon('camera', 22)}<span>dodaj klatkę</span><input type="file" accept="image/*" hidden data-action="upload" data-date="${date}"></label>`}</div>
-      <div class="frame-meta"><b>${y}</b><span class="muted small">${cap(new Date(date + 'T12:00').toLocaleDateString('pl-PL', { weekday: 'long' }))}</span></div>
+      <div class="frame-meta"><b>${y}</b><span class="muted small">${cap(new Date(date + 'T12:00').toLocaleDateString('pl-PL', { weekday: 'long' }))}${f ? ` · <a href="#/sekunda?tab=rok&y=${y}">cały rok →</a>` : ''}</span></div>
       ${daySummary(date, idx)}
     </article>`;
   }).join('');
@@ -66,7 +71,10 @@ function yearTab(y) {
   const frames = db.list('frame').filter((f) => f.date.startsWith(String(y))).sort((a, b) => a.date.localeCompare(b.date));
   const byMonth = Array.from({ length: 12 }, () => []);
   frames.forEach((f) => byMonth[Number(f.date.slice(5, 7)) - 1].push(f));
-  return `<div class="toolbar">
+  const ys = yearsWithFrames();
+  return `${ys.length ? `<div class="chips">${ys.map((yy) => `<a class="chip${yy === y ? ' on' : ''}" href="#/sekunda?tab=rok&y=${yy}">${yy} <b>${db.list('frame').filter((f) => f.date.startsWith(String(yy))).length}</b></a>`).join('')}</div>` : ''}
+    <p class="muted small">Kliknij klatkę, żeby ją powiększyć. Kadr poprawisz w zakładce <a href="#/sekunda?tab=import&y=${y}">Import filmu</a>: wczytaj ten sam film, a pod spodem pojawią się wszystkie klatki.</p>
+    <div class="toolbar">
       <a class="icon-btn" href="#/sekunda?tab=rok&y=${y - 1}">${icon('left')}</a>
       <h2 class="month-title">${y} <span class="muted small">${frames.length} klatek</span></h2>
       <a class="icon-btn" href="#/sekunda?tab=rok&y=${y + 1}">${icon('right')}</a>
@@ -109,13 +117,18 @@ function importTab(y) {
       <div class="rate-list">${ys.map((yy) => `<div class="rate"><span>${yy}</span><span class="pbar"><span style="width:${Math.round((counts[yy] / daysInYear(yy)) * 100)}%;background:var(--accent)"></span></span><b>${counts[yy]}</b></div>`).join('')}</div>
       <p class="muted small">Wskazówka: jeśli film z iPhone'a (HEVC/.mov) się nie otwiera, wyeksportuj go jako MP4 (H.264) albo otwórz tę stronę w Safari na telefonie.</p>
     </section>
-  </div>`;
+  </div>
+  <section class="card import-frames" hidden>
+    <h3 class="ft"></h3>
+    <p class="muted small">Kliknij klatkę, żeby dobrać lepszy kadr z filmu (np. gdy wyszła prześwietlona). Po zapisaniu zostaje na stałe, film nie jest już potrzebny.</p>
+    <div class="thumbs"></div>
+  </section>`;
 }
 
 export function render(p) {
   const tab = ['rok', 'import'].includes(p.tab) ? p.tab : 'dzien';
   const md = /^\d{2}-\d{2}$/.test(p.d || '') ? p.d : today().slice(5);
-  const y = Number(p.y) || new Date().getFullYear() - (tab === 'import' ? 0 : 0);
+  const y = Number(p.y) || yearsWithFrames()[0] || new Date().getFullYear();
   return `<header class="page-head"><div><p class="eyebrow">1 sekunda dziennie</p><h1>Ten dzień w historii</h1></div>
     <div class="seg"><a href="#/sekunda?d=${md}" class="${tab === 'dzien' ? 'on' : ''}">Dzień</a><a href="#/sekunda?tab=rok&y=${y}" class="${tab === 'rok' ? 'on' : ''}">Rok</a><a href="#/sekunda?tab=import" class="${tab === 'import' ? 'on' : ''}">Import filmu</a></div></header>
     ${tab === 'dzien' ? dayTab(md) : tab === 'rok' ? yearTab(y) : importTab(Number(p.y) || new Date().getFullYear() - 1)}`;
@@ -133,7 +146,7 @@ function lightbox(date) {
       <div class="center"><b>${fmtDate(d)}</b>${daySummary(d, M.buildIndex())}</div>
       <button class="icon-btn" data-nav="${all[i + 1] || ''}" ${i < all.length - 1 ? '' : 'disabled'}>${icon('right')}</button></div>
       <div class="center"><a class="btn ghost sm" href="#/sekunda?d=${d.slice(5)}" data-close>Ten dzień w innych latach</a>
-      <label class="btn ghost sm">${icon('camera', 14)} Podmień<input type="file" accept="image/*" hidden data-replace="${d}"></label></div></div>`, { wide: true });
+      <label class="btn ghost sm">${icon('camera', 14)} Wgraj zdjęcie<input type="file" accept="image/*" hidden data-replace="${d}"></label></div></div>`, { wide: true });
     m.addEventListener('click', (e) => { const b = e.target.closest('[data-nav]'); if (b && b.dataset.nav) show(b.dataset.nav); });
     m.querySelector('[data-replace]').onchange = async (e) => { await saveFrame(d, e.target.files[0]); show(d); };
     const key = (e) => { if (!document.body.contains(m)) return document.removeEventListener('keydown', key); if (e.key === 'ArrowLeft' && all[i - 1]) { document.removeEventListener('keydown', key); show(all[i - 1]); } if (e.key === 'ArrowRight' && all[i + 1]) { document.removeEventListener('keydown', key); show(all[i + 1]); } };
@@ -148,6 +161,83 @@ async function saveFrame(date, file) {
   await db.putBlob(framePath(date), blob);
   await db.save('frame', { date, path: framePath(date) }, frameId(date));
   toast('Zapisano klatkę');
+  ctxRef?.rerender();
+}
+
+// ---------- Poprawianie kadru z filmu ----------
+// Wybierasz dokładny moment (klatka po klatce) w obrębie sekundy danego dnia i zapisujesz go jako klatkę.
+// Używany tylko w zakładce Import, gdy film jest wczytany.
+function adjustModal(date, { url, offset }, onSaved) {
+  const frame = db.get(frameId(date))?.data || {};
+  const idx = dayIndex(date);
+  const base = () => offset + idx; // początek sekundy tego dnia w filmie
+  let t = frame.t ?? base() + 0.5;
+
+  const m = openModal(`<h2>Popraw kadr: ${fmtDate(date)}</h2>
+    <p class="status muted small"></p>
+    <div class="editor checker" hidden>
+      <div class="video-box"><video muted playsinline preload="auto"></video></div>
+      <input type="range" class="fine" aria-label="Moment w filmie">
+      <div class="row-between"><b class="tlabel"></b><span class="muted small dlabel"></span></div>
+      <div class="nudge">
+        <button type="button" class="btn ghost sm" data-step="-1">−1 s</button>
+        <button type="button" class="btn ghost sm" data-step="${-1 / FPS}">‹ klatka</button>
+        <button type="button" class="btn ghost sm" data-step="${1 / FPS}">klatka ›</button>
+        <button type="button" class="btn ghost sm" data-step="1">+1 s</button>
+      </div>
+      <div class="form-actions"><button type="button" class="btn" data-save>${icon('check', 16)} Zapisz ten kadr</button></div>
+    </div>`, { wide: true });
+
+  const video = m.querySelector('video');
+  const range = m.querySelector('.fine');
+  const clampT = () => { t = Math.max(Number(range.min), Math.min(Number(range.max), t)); };
+  const setRange = () => {
+    range.min = Math.max(0, base() - 1).toFixed(3);
+    range.max = Math.max(0, Math.min(video.duration - 0.04, base() + 2)).toFixed(3);
+    range.step = (1 / FPS).toFixed(4);
+    clampT(); range.value = t;
+  };
+  let showing = Promise.resolve();
+  const show = () => {
+    clampT(); range.value = t;
+    m.querySelector('.tlabel').textContent = `${fmtNum(t, 2)} s filmu`;
+    const where = t < base() ? 'to już sekunda poprzedniego dnia' : t >= base() + 1 ? 'to już sekunda następnego dnia' : `w obrębie ${fmtDate(date, false)}`;
+    m.querySelector('.dlabel').textContent = where;
+    showing = showing.then(() => seek(video, t)).catch(() => {});
+  };
+  const start = async (url) => {
+    video.src = url;
+    await new Promise((res, rej) => { video.onloadedmetadata = res; video.onerror = () => rej(new Error('Przeglądarka nie umie odtworzyć tego pliku. Spróbuj MP4 (H.264).')); });
+    await ensureDuration(video);
+    m.querySelector('.editor').hidden = false;
+    setRange(); show();
+  };
+  start(url).catch((err) => { m.querySelector('.status').textContent = err.message; });
+
+  range.oninput = () => { t = Number(range.value); show(); };
+  m.addEventListener('click', async (e) => {
+    const st = e.target.closest('[data-step]');
+    if (st) { t += Number(st.dataset.step); show(); return; }
+    if (e.target.closest('[data-save]')) {
+      await showing;
+      const s = Math.min(1, 720 / Math.max(video.videoWidth, video.videoHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(video.videoWidth * s); c.height = Math.round(video.videoHeight * s);
+      c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+      const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.8));
+      await db.putBlob(framePath(date), blob);
+      await db.save('frame', { ...frame, date, path: framePath(date), t: Math.round(t * 1000) / 1000 }, frameId(date));
+      toast('Zapisano nowy kadr');
+      closeModal();
+      onSaved?.(date);
+    }
+  });
+}
+
+// Niektóre pliki (np. WebM) nie mają zapisanej długości – wymuszamy jej odczyt.
+async function ensureDuration(video) {
+  if (Number.isFinite(video.duration)) return;
+  await new Promise((r) => { video.ondurationchange = () => { if (Number.isFinite(video.duration)) { video.ondurationchange = null; r(); } }; video.currentTime = 1e9; });
 }
 
 // ---------- Wycinanie klatek ----------
@@ -164,7 +254,7 @@ function mountImport(el, ctx) {
   if (!f) return;
   const video = f.querySelector('video');
   const box = f.querySelector('.video-box');
-  let url = null, running = false, cancel = false;
+  let url = null, fileName = '', running = false, cancel = false;
   const year = () => Number(f.year.value);
   const offset = () => Number(String(f.offset.value).replace(',', '.')) || 0;
   const dayDate = (i) => iso(new Date(year(), 0, i));
@@ -181,6 +271,24 @@ function mountImport(el, ctx) {
       : `Przy tym przesunięciu zmieści się ${Math.max(0, fits)} dni (do ${fmtDate(dayDate(Math.max(1, fits)), false)}). Jeśli film kończy się wcześniej, to normalne.`}`;
     f.querySelector('[type=submit]').innerHTML = `${icon('film', 18)} Wytnij ${Math.min(n, Math.max(0, fits))} klatek z ${year()}`;
   };
+  // Panel wszystkich klatek z wybranego roku – klik = popraw kadr z wczytanego filmu.
+  const panel = el.querySelector('.import-frames');
+  const renderFrames = () => {
+    if (!url || !video.duration) { panel.hidden = true; return; }
+    const frames = db.list('frame').filter((x) => x.date.startsWith(String(year()))).sort((a, b) => a.date.localeCompare(b.date));
+    panel.hidden = !frames.length;
+    panel.querySelector('.ft').textContent = `Klatki z ${year()} (${frames.length})`;
+    panel.querySelector('.thumbs').innerHTML = frames.map((x) => `<button type="button" class="thumb" data-fix="${x.date}" title="${fmtDate(x.date)}"><img data-blob="${esc(x.data.path)}" alt=""><span>${Number(x.date.slice(8))}.${x.date.slice(5, 7)}</span></button>`).join('');
+    hydrateImages(panel);
+  };
+  panel.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-fix]'); if (!b || running) return;
+    adjustModal(b.dataset.fix, { url, offset: offset() }, (date) => {
+      const img = panel.querySelector(`[data-fix="${date}"] img`);
+      if (img) { img.removeAttribute('src'); hydrateImages(panel); }
+    });
+  });
+
   const preview = async () => {
     const i = Number(f.day.value);
     f.querySelector('.day-label').innerHTML = `Dzień ${i}: <b>${fmtDate(dayDate(i))}</b> → ${fmtNum(offset() + i - 1 + 0.5, 1)} s filmu`;
@@ -189,23 +297,27 @@ function mountImport(el, ctx) {
 
   f.file.onchange = () => {
     const file = f.file.files[0]; if (!file) return;
-    if (url) URL.revokeObjectURL(url);
-    url = URL.createObjectURL(file);
+    url = URL.createObjectURL(file); // nie zwalniamy – przyda się do poprawiania kadrów w tej sesji
+    fileName = file.name;
     video.src = url;
     box.hidden = false;
     f.querySelector('.status').textContent = 'Ładuję film…';
     video.onloadedmetadata = async () => {
-      if (!Number.isFinite(video.duration)) {
-        // niektóre pliki (np. WebM) nie mają zapisanej długości – wymuszamy jej odczyt
-        await new Promise((r) => { video.ondurationchange = () => { if (Number.isFinite(video.duration)) { video.ondurationchange = null; r(); } }; video.currentTime = 1e9; });
-      }
-      f.querySelector('.status').textContent = ''; updateInfo(); preview();
+      await ensureDuration(video);
+      const meta = db.get(videoId(year()))?.data;
+      if (meta?.offset !== undefined) f.offset.value = meta.offset;
+      setBusy(true); // nie przerysowuj zakładki, dopóki pracujemy z filmem
+      f.querySelector('.status').textContent = ''; updateInfo(); preview(); renderFrames();
     };
     video.onerror = () => { f.querySelector('.status').textContent = 'Przeglądarka nie umie odtworzyć tego pliku. Spróbuj MP4 (H.264).'; };
   };
   f.day.oninput = preview;
   f.offset.oninput = () => { updateInfo(); preview(); };
-  f.year.onchange = () => { updateInfo(); preview(); };
+  f.year.onchange = () => {
+    const meta = db.get(videoId(year()))?.data;
+    if (meta?.offset !== undefined) f.offset.value = meta.offset;
+    updateInfo(); preview(); renderFrames();
+  };
   f.addEventListener('click', (e) => {
     const b = e.target.closest('[data-nudge]'); if (!b) return;
     f.offset.value = Math.max(0, Math.round((offset() + Number(b.dataset.nudge)) * 10) / 10);
@@ -229,6 +341,7 @@ function mountImport(el, ctx) {
     const onLeave = (ev) => { ev.preventDefault(); ev.returnValue = ''; };
     window.addEventListener('beforeunload', onLeave);
     let made = 0, skipped = 0, batch = [];
+    await db.save('video', { year: year(), offset: off, file: fileName, duration: Math.round(video.duration * 10) / 10 }, videoId(year()));
     try {
       for (let i = 0; i < n && !cancel; i++) {
         const date = dayDate(i + 1);
@@ -239,20 +352,22 @@ function mountImport(el, ctx) {
         c2d.drawImage(video, 0, 0, canvas.width, canvas.height);
         const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.74));
         await db.putBlob(framePath(date), blob);
-        batch.push({ kind: 'frame', id: frameId(date), data: { date, path: framePath(date) } });
+        batch.push({ kind: 'frame', id: frameId(date), data: { date, path: framePath(date), t: tt } });
         made++;
         if (batch.length >= 30) { await db.saveMany(batch); batch = []; }
         bar.firstElementChild.style.width = `${Math.round(((i + 1) / n) * 100)}%`;
         status.textContent = `${fmtDate(date)} · ${made} klatek`;
       }
       if (batch.length) await db.saveMany(batch);
-      status.innerHTML = `<b>${cancel ? 'Przerwano.' : 'Gotowe!'}</b> Zapisano ${made} klatek${skipped ? `, pominięto ${skipped} istniejących` : ''}. <a href="#/sekunda?tab=rok&y=${year()}">Zobacz rok ${year()} →</a>`;
+      status.innerHTML = `<b>${cancel ? 'Przerwano.' : 'Gotowe!'}</b> Zapisano ${made} klatek${skipped ? `, pominięto ${skipped} istniejących` : ''}. Poniżej możesz poprawić pojedyncze kadry.`;
+      renderFrames();
+      panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
       toast(`Zapisano ${made} klatek`);
     } catch (err) {
       if (batch.length) await db.saveMany(batch);
       status.textContent = `Błąd: ${err.message}`;
     } finally {
-      running = false; setBusy(false);
+      running = false; setBusy(true);
       window.removeEventListener('beforeunload', onLeave);
       updateInfo();
     }
@@ -260,6 +375,7 @@ function mountImport(el, ctx) {
 }
 
 export function mount(el, p, ctx) {
+  ctxRef = ctx;
   mountImport(el, ctx);
   el.addEventListener('click', (e) => {
     const t = e.target.closest('[data-action="zoom"]');
