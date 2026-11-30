@@ -167,7 +167,7 @@ async function saveFrame(date, file) {
 // ---------- Poprawianie kadru z filmu ----------
 // Wybierasz dokładny moment (klatka po klatce) w obrębie sekundy danego dnia i zapisujesz go jako klatkę.
 // Używany tylko w zakładce Import, gdy film jest wczytany.
-function adjustModal(date, { url, offset }, onSaved) {
+function adjustModal(date, { url, offset, onOffset }, onSaved) {
   const frame = db.get(frameId(date))?.data || {};
   const idx = dayIndex(date);
   const base = () => offset + idx; // początek sekundy tego dnia w filmie
@@ -184,6 +184,12 @@ function adjustModal(date, { url, offset }, onSaved) {
         <button type="button" class="btn ghost sm" data-step="${-1 / FPS}">‹ klatka</button>
         <button type="button" class="btn ghost sm" data-step="${1 / FPS}">klatka ›</button>
         <button type="button" class="btn ghost sm" data-step="1">+1 s</button>
+      </div>
+      <div class="calib">
+        <p class="small"><b>Film pokazuje inny dzień?</b> Przesuń start filmu, aż obraz będzie z ${fmtDate(date, false)}. Ustawienie zapisze się dla całego roku.</p>
+        <div class="nudge"><span class="small muted">1 stycznia = <b class="offv">${fmtNum(offset, 1)}</b> s</span>
+          <button type="button" class="btn ghost sm" data-off="-1">−1 s</button><button type="button" class="btn ghost sm" data-off="-0.1">−0,1</button>
+          <button type="button" class="btn ghost sm" data-off="0.1">+0,1</button><button type="button" class="btn ghost sm" data-off="1">+1 s</button></div>
       </div>
       <div class="form-actions"><button type="button" class="btn" data-save>${icon('check', 16)} Zapisz ten kadr</button></div>
     </div>`, { wide: true });
@@ -218,6 +224,16 @@ function adjustModal(date, { url, offset }, onSaved) {
   m.addEventListener('click', async (e) => {
     const st = e.target.closest('[data-step]');
     if (st) { t += Number(st.dataset.step); show(); return; }
+    const of = e.target.closest('[data-off]');
+    if (of) {
+      const d = Number(of.dataset.off);
+      offset = Math.max(0, Math.round((offset + d) * 10) / 10);
+      t += d; // ten sam moment względem dnia
+      m.querySelector('.offv').textContent = fmtNum(offset, 1);
+      setRange(); show();
+      onOffset?.(offset);
+      return;
+    }
     if (e.target.closest('[data-save]')) {
       await showing;
       const s = Math.min(1, 720 / Math.max(video.videoWidth, video.videoHeight));
@@ -284,7 +300,12 @@ function mountImport(el, ctx) {
     panel.querySelector('.thumbs').innerHTML = frames.map((x) => `<button type="button" class="thumb" data-fix="${x.date}" title="${fmtDate(x.date)}"><img data-blob="${esc(x.data.path)}" alt=""><span>${Number(x.date.slice(8))}.${x.date.slice(5, 7)}</span></button>`).join('');
     hydrateImages(panel);
   };
-  const openFix = (date) => adjustModal(date, { url, offset: offset() }, (d) => {
+  const saveOffset = async (v) => {
+    f.offset.value = v; updateInfo();
+    const meta = db.get(videoId(year()))?.data || { year: year() };
+    await db.save('video', { ...meta, year: year(), offset: v, file: fileName || meta.file }, videoId(year()));
+  };
+  const openFix = (date) => adjustModal(date, { url, offset: offset(), onOffset: saveOffset }, (d) => {
     const img = panel.querySelector(`[data-fix="${d}"] img`);
     if (img) { img.removeAttribute('src'); hydrateImages(panel); }
   });

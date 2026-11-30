@@ -339,6 +339,9 @@ a.link-tag:hover { color: var(--text); }
 .progress { height: 10px; border-radius: 99px; background: var(--track); overflow: hidden; }
 .progress span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
 .status { font-size: 14px; margin: 0; }
+.calib { background: var(--card-2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.calib p { margin: 0 0 6px; }
+.calib .nudge { align-items: center; }
 
 /* ---------- Ustawienia ---------- */
 .habit-edit-list { list-style: none; padding: 0; margin: 0; }
