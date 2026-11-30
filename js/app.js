@@ -2,10 +2,10 @@
 
 import * as db from './db.js';
 import { icon, openModal, closeModal } from './ui.js';
-import { settings } from './model.js';
+import { settings, MODULES } from './model.js';
 import * as today from './views/today.js';
 import * as habits from './views/habits.js';
-import * as runs from './views/runs.js';
+import { makeSport, SPORTS } from './views/sport.js';
 import * as magic from './views/magic.js';
 import * as cooking from './views/cooking.js';
 import * as tasks from './views/tasks.js';
@@ -15,14 +15,18 @@ import * as settingsView from './views/settings.js';
 const ROUTES = {
   dzis: { label: 'Dziś', icon: 'today', view: today },
   nawyki: { label: 'Nawyki', icon: 'grid', view: habits },
-  bieganie: { label: 'Bieganie', icon: 'run', view: runs },
+  bieganie: { label: 'Bieganie', icon: 'run', view: makeSport(SPORTS.run) },
+  rower: { label: 'Rower', icon: 'bike', view: makeSport(SPORTS.ride) },
   magia: { label: 'Magia', icon: 'magic', view: magic },
   kuchnia: { label: 'Kuchnia', icon: 'cook', view: cooking },
   zadania: { label: 'Zadania', icon: 'tasks', view: tasks },
   sekunda: { label: 'Sekunda', icon: 'film', view: second },
   ustawienia: { label: 'Ustawienia', icon: 'settings', view: settingsView },
 };
-const MOBILE_MAIN = ['dzis', 'nawyki', 'bieganie', 'magia'];
+// Zakładki z wyłączonych modułów znikają z menu.
+const enabledRoutes = () => { const m = settings().modules; return Object.keys(ROUTES).filter((k) => !MODULES[k] || m[k] !== false); };
+// Na telefonie: 4 pierwsze zakładki na dole, reszta pod „Więcej” (Ustawienia zawsze w „Więcej”).
+const mobileMain = () => enabledRoutes().filter((k) => k !== 'ustawienia').slice(0, 4);
 
 let current = { route: 'dzis', params: {} };
 let pendingRerender = false;
@@ -55,17 +59,19 @@ function syncBadge() {
 }
 
 function renderNav() {
+  const routes = enabledRoutes();
+  const main = mobileMain();
   const side = document.getElementById('side-nav');
-  side.innerHTML = Object.entries(ROUTES).map(([k, r]) =>
-    `<a href="#/${k}" class="nav-item${current.route === k ? ' active' : ''}">${icon(r.icon)}<span>${r.label}</span></a>`).join('');
+  side.innerHTML = routes.map((k) =>
+    `<a href="#/${k}" class="nav-item${current.route === k ? ' active' : ''}">${icon(ROUTES[k].icon)}<span>${ROUTES[k].label}</span></a>`).join('');
   const bottom = document.getElementById('bottom-nav');
-  const inMore = !MOBILE_MAIN.includes(current.route);
-  bottom.innerHTML = MOBILE_MAIN.map((k) =>
+  const inMore = !main.includes(current.route);
+  bottom.innerHTML = main.map((k) =>
     `<a href="#/${k}" class="tab${current.route === k ? ' active' : ''}">${icon(ROUTES[k].icon, 22)}<span>${ROUTES[k].label}</span></a>`).join('') +
     `<button class="tab${inMore ? ' active' : ''}" id="more-btn">${icon(inMore ? ROUTES[current.route].icon : 'more', 22)}<span>${inMore ? ROUTES[current.route].label : 'Więcej'}</span></button>`;
   document.getElementById('more-btn').onclick = () => {
-    openModal(`<h2>Więcej</h2><div class="more-grid">${Object.entries(ROUTES).filter(([k]) => !MOBILE_MAIN.includes(k))
-      .map(([k, r]) => `<a href="#/${k}" class="more-item" data-close>${icon(r.icon, 26)}<span>${r.label}</span></a>`).join('')}</div>`);
+    openModal(`<h2>Więcej</h2><div class="more-grid">${routes.filter((k) => !main.includes(k))
+      .map((k) => `<a href="#/${k}" class="more-item" data-close>${icon(ROUTES[k].icon, 26)}<span>${ROUTES[k].label}</span></a>`).join('')}</div>`);
   };
   document.querySelectorAll('.sync-slot').forEach((el) => (el.innerHTML = syncBadge()));
 }
@@ -79,14 +85,17 @@ function render() {
   const el = document.createElement('main');
   el.id = 'view';
   el.className = `view view-${current.route}`;
+  const off = MODULES[current.route] && settings().modules[current.route] === false;
   try {
-    el.innerHTML = view.render(current.params);
+    el.innerHTML = off
+      ? `<div class="card"><h2>${ROUTES[current.route].label}: moduł wyłączony</h2><p class="muted">Możesz go włączyć w ustawieniach.</p><a class="btn" href="#/ustawienia">Przejdź do ustawień</a></div>`
+      : view.render(current.params);
   } catch (e) {
     console.error(e);
     el.innerHTML = `<div class="card"><h2>Ups, coś poszło nie tak</h2><pre class="muted">${e.message}</pre></div>`;
   }
   old.replaceWith(el);
-  view.mount?.(el, current.params, { rerender: render, go });
+  if (!off) view.mount?.(el, current.params, { rerender: render, go });
   import('./ui.js').then((ui) => ui.hydrateImages(el));
 }
 export const rerender = render;

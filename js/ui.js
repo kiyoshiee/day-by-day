@@ -7,6 +7,7 @@ const P = {
   today: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   run: '<circle cx="14" cy="4.5" r="2"/><path d="M5 21l4-6 3 2 1-5 4 3h3M9 9l4-2 2 3"/>',
+  bike: '<circle cx="5.5" cy="17" r="3.5"/><circle cx="18.5" cy="17" r="3.5"/><path d="M5.5 17l4-8h6l3 8M9.5 9L8 6H6M15.5 9l-3 8H5.5M14 5h2.5"/>',
   magic: '<rect x="4" y="3" width="11" height="15" rx="2" transform="rotate(-8 9.5 10.5)"/><path d="M15.5 5.5l3.3.9a2 2 0 0 1 1.4 2.4l-2.9 10.7a2 2 0 0 1-2.4 1.4l-4-1.1"/><path d="M9.6 8.2c-1.2 1.1-2.3 2-2 3.2.3 1 1.5 1 2.1.3l-.5 1.8h1.6l-.6-1.6c.8.4 1.9 0 1.9-1 0-1.2-1.3-1.8-2.5-2.7z"/>',
   cook: '<path d="M4 11h16v3a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6v-3zM2 11h20"/><path d="M9 7c0-1.5 1-1.5 1-3M14 7c0-1.5 1-1.5 1-3"/>',
   tasks: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 12l3 3 5-6"/>',

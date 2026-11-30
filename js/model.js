@@ -7,8 +7,22 @@ export const PALETTE = ['#7c6cf2', '#4f8ff7', '#2ec4b6', '#22c55e', '#f5a524', '
 
 // type: check (ptaszek) | number (więcej = lepiej, cel) | limit (mniej = lepiej, limit) | auto (liczone z modułu)
 // perWeek: puste = codziennie; liczba = cel X razy w tygodniu (nie obniża dziennego %)
+// Moduły (zakładki), które można wyłączyć w ustawieniach.
+export const MODULES = {
+  bieganie: { label: 'Bieganie', desc: 'dziennik biegów, rekordy, import ze Stravy' },
+  rower: { label: 'Rower', desc: 'dziennik jazd, prędkość, przewyższenia, import ze Stravy' },
+  magia: { label: 'Magia karciana', desc: 'sesje ćwiczeń i biblioteka trików' },
+  kuchnia: { label: 'Kuchnia', desc: 'dania ze zdjęciami i ocenami' },
+  zadania: { label: 'Zadania', desc: 'lista zadań z terminami' },
+  sekunda: { label: 'Sekunda dziennie', desc: 'klatki z rocznych filmów, „ten dzień w historii”' },
+};
+const SOURCE_MODULE = { run: 'bieganie', ride: 'rower', magic: 'magia', meal: 'kuchnia' };
+export const habitModule = (h) => h.module || (h.type === 'auto' ? SOURCE_MODULE[h.source] : null);
+
 export const DEFAULT_SETTINGS = {
+  v: 2,
   theme: 'auto',
+  modules: Object.fromEntries(Object.keys(MODULES).map((k) => [k, true])),
   habits: [
     { id: 'medytacja', name: 'Medytacja', type: 'number', unit: 'min', goal: 10, color: '#4f8ff7', active: true },
     { id: 'czytanie', name: 'Czytanie', type: 'number', unit: 'str.', goal: 10, color: '#7c6cf2', active: true },
@@ -17,19 +31,36 @@ export const DEFAULT_SETTINGS = {
     { id: 'bez-telefonu-w-lozku', name: 'Bez telefonu w łóżku', type: 'check', color: '#14b8a6', active: true },
     { id: 'sen', name: 'Sen', type: 'number', unit: 'h', goal: 7.5, color: '#a855f7', active: true },
     { id: 'rozciaganie', name: 'Rozciąganie', type: 'check', color: '#ec4899', active: true },
-    { id: 'sekunda', name: 'Sekunda dnia nagrana', type: 'check', color: '#e11d48', active: true },
+    { id: 'sekunda', name: 'Sekunda dnia nagrana', type: 'check', module: 'sekunda', color: '#e11d48', active: true },
     { id: 'bieganie', name: 'Bieganie', type: 'auto', source: 'run', unit: 'km', perWeek: 3, color: '#22c55e', active: true },
+    { id: 'rower', name: 'Rower', type: 'auto', source: 'ride', unit: 'km', perWeek: 2, color: '#0ea5e9', active: true },
     { id: 'magia', name: 'Magia karciana', type: 'auto', source: 'magic', unit: 'min', color: '#f5a524', active: true },
     { id: 'gotowanie', name: 'Gotowanie', type: 'auto', source: 'meal', perWeek: 3, color: '#fb7a3c', active: true },
     { id: 'woda', name: 'Woda', type: 'check', color: '#38bdf8', active: false },
   ],
 };
 
-export const SOURCES = { run: 'Bieganie (z modułu)', magic: 'Magia (z sesji)', meal: 'Gotowanie (z kuchni)' };
+export const SOURCES = { run: 'Bieganie (z modułu)', ride: 'Rower (z modułu)', magic: 'Magia (z sesji)', meal: 'Gotowanie (z kuchni)' };
 export const TYPES = { check: 'Ptaszek', number: 'Liczba z celem', limit: 'Limit (mniej = lepiej)', auto: 'Automatycznie z modułu' };
 
-export const settings = () => db.getSettings(DEFAULT_SETTINGS);
-export const activeHabits = () => settings().habits.filter((h) => h.active);
+// Ustawienia + migracja starszych zapisów (np. nowy moduł Rower).
+export function settings() {
+  const s = db.getSettings(DEFAULT_SETTINGS);
+  s.modules = { ...DEFAULT_SETTINGS.modules, ...(s.modules || {}) };
+  const raw = db.get('settings')?.data;
+  if (raw && (raw.v || 1) < 2) {
+    let habits = s.habits.map((h) => (h.id === 'sekunda' && !h.module ? { ...h, module: 'sekunda' } : h));
+    if (!habits.some((h) => h.source === 'ride')) {
+      const rower = DEFAULT_SETTINGS.habits.find((h) => h.id === 'rower');
+      const i = habits.findIndex((h) => h.source === 'run');
+      habits = i >= 0 ? [...habits.slice(0, i + 1), rower, ...habits.slice(i + 1)] : [...habits, rower];
+    }
+    s.habits = habits; s.v = 2;
+  }
+  return s;
+}
+export const moduleOn = (key, s = settings()) => !key || s.modules[key] !== false;
+export const activeHabits = () => { const s = settings(); return s.habits.filter((h) => h.active && moduleOn(habitModule(h), s)); };
 
 // Indeksy modułów po dacie (budowane raz na render).
 export function buildIndex() {
@@ -40,6 +71,7 @@ export function buildIndex() {
   };
   return {
     run: byDate('run', (d) => Number(d.km) || 0.0001),
+    ride: byDate('ride', (d) => Number(d.km) || 0.0001),
     magic: byDate('magic', (d) => Number(d.minutes) || 1),
     meal: byDate('meal', () => 1),
   };
@@ -107,7 +139,7 @@ export function displayValue(habit, v) {
   if (v === null || v === undefined || v === '') return '';
   if (habit.type === 'check') return v ? '✓' : '';
   if (habit.type === 'auto') {
-    if (habit.source === 'run') return `${Number(v).toLocaleString('pl-PL', { maximumFractionDigits: 1 })} km`;
+    if (habit.source === 'run' || habit.source === 'ride') return `${Number(v).toLocaleString('pl-PL', { maximumFractionDigits: 1 })} km`;
     if (habit.source === 'magic') return `${Math.round(v)} min`;
     if (habit.source === 'meal') return v > 1 ? `${v} dania` : '1 danie';
   }

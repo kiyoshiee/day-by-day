@@ -34,13 +34,24 @@ function syncCard() {
   </section>`;
 }
 
+function modulesCard() {
+  const s = M.settings();
+  return `<section class="card"><h2>Moduły</h2>
+    <p class="muted small">Wyłączony moduł znika z menu, a jego automatyczne nawyki z „Dziś” i siatki. Dane zostają, po włączeniu wszystko wraca.</p>
+    <ul class="habit-edit-list">${Object.entries(M.MODULES).map(([k, m]) => `<li class="${s.modules[k] === false ? 'off' : ''}">
+      <span class="he-name"><b>${esc(m.label)}</b><small class="muted">${esc(m.desc)}</small></span>
+      <label class="switch" title="Włączony"><input type="checkbox" data-action="module" data-key="${k}" ${s.modules[k] === false ? '' : 'checked'}><span></span></label>
+    </li>`).join('')}</ul></section>`;
+}
+
 function habitsCard() {
-  const hs = M.settings().habits;
+  const s0 = M.settings();
+  const hs = s0.habits;
   return `<section class="card"><div class="row-between"><h2>Nawyki</h2><button class="btn sm" data-action="habit-new">${icon('plus', 16)} Dodaj</button></div>
     <p class="muted small">Kolejność tutaj = kolejność w „Dziś” i w siatce. Wyłączony nawyk znika z widoków, ale jego historia zostaje.</p>
     <ul class="habit-edit-list">${hs.map((h, i) => `<li class="${h.active ? '' : 'off'}">
       <span class="dot" style="--c:${h.color}"></span>
-      <span class="he-name"><b>${esc(h.name)}</b><small class="muted">${esc(M.TYPES[h.type])}${h.type === 'auto' ? ' · ' + esc(M.SOURCES[h.source] || '') : ''}${h.goal ? ' · ' + (h.type === 'limit' ? 'limit ' : 'cel ') + h.goal + ' ' + (h.unit || '') : ''}${h.perWeek ? ` · ${h.perWeek}×/tydz.` : ''}</small></span>
+      <span class="he-name"><b>${esc(h.name)}</b><small class="muted">${esc(M.TYPES[h.type])}${h.type === 'auto' ? ' · ' + esc(M.SOURCES[h.source] || '') : ''}${h.goal ? ' · ' + (h.type === 'limit' ? 'limit ' : 'cel ') + h.goal + ' ' + (h.unit || '') : ''}${h.perWeek ? ` · ${h.perWeek}×/tydz.` : ''}${!M.moduleOn(M.habitModule(h), s0) ? ' · moduł wyłączony' : ''}</small></span>
       <span class="he-actions">
         <button class="icon-btn sm" data-action="habit-up" data-i="${i}" ${i === 0 ? 'disabled' : ''} aria-label="W górę">▲</button>
         <button class="icon-btn sm" data-action="habit-down" data-i="${i}" ${i === hs.length - 1 ? 'disabled' : ''} aria-label="W dół">▼</button>
@@ -55,6 +66,7 @@ export function render() {
   <div class="grid-2 settings">
     <div class="stack">${syncCard()}${habitsCard()}</div>
     <div class="stack">
+      ${modulesCard()}
       <section class="card"><h2>Wygląd</h2>${pills('theme', { auto: 'Jak system', light: 'Jasny', dark: 'Ciemny' }, s.theme, { toggleable: false })}</section>
       <section class="card"><h2>Kopia zapasowa</h2>
         <p class="muted">Plik JSON ze wszystkimi wpisami (bez zdjęć). Dobrze zrobić raz na jakiś czas, nawet z synchronizacją.</p>
@@ -147,7 +159,10 @@ export function mount(el, p, ctx) {
   });
   el.addEventListener('change', async (e) => {
     const t = e.target;
-    if (t.dataset.action === 'habit-active') {
+    if (t.dataset.action === 'module') {
+      const s = M.settings();
+      await db.saveSettings({ ...s, modules: { ...s.modules, [t.dataset.key]: t.checked } }); ctx.rerender();
+    } else if (t.dataset.action === 'habit-active') {
       const s = M.settings(); const habits = [...s.habits];
       habits[Number(t.dataset.i)] = { ...habits[Number(t.dataset.i)], active: t.checked };
       await db.saveSettings({ ...s, habits }); ctx.rerender();

@@ -27,6 +27,8 @@ function daySummary(date, idx) {
   const bits = [];
   const runs = db.list('run').filter((r) => r.data.date === date);
   if (runs.length) bits.push(`🏃 ${fmtNum(sum(runs.map((r) => Number(r.data.km))), 1)} km`);
+  const rides = db.list('ride').filter((r) => r.data.date === date);
+  if (rides.length) bits.push(`🚴 ${fmtNum(sum(rides.map((r) => Number(r.data.km))), 1)} km`);
   const meals = db.list('meal').filter((r) => r.data.date === date);
   if (meals.length) bits.push(`🍳 ${meals.map((m) => esc(m.data.name)).join(', ')}`);
   const magic = db.list('magic').filter((r) => r.data.date === date);

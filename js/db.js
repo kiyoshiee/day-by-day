@@ -187,7 +187,7 @@ export async function signIn(email, password) {
   if (error) throw error;
 }
 export async function signUp(email, password) {
-  const { data, error } = await sb.auth.signUp({ email, password });
+  const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } });
   if (error) throw error;
   return data;
 }
