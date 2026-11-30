@@ -1,7 +1,7 @@
 // Start aplikacji: routing (#/dzis, #/nawyki ...), nawigacja, przerysowywanie widoków.
 
 import * as db from './db.js';
-import { icon, openModal, closeModal } from './ui.js';
+import { icon, openModal, closeModal, toast } from './ui.js';
 import { settings, MODULES } from './model.js';
 import * as today from './views/today.js';
 import * as habits from './views/habits.js';
@@ -120,6 +120,7 @@ async function start() {
   });
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
   render();
+  import('./strava.js').then((s) => s.onStart(toast, rerenderSafely)).catch(() => {});
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
