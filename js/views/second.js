@@ -120,7 +120,7 @@ function importTab(y) {
   </div>
   <section class="card import-frames" hidden>
     <h3 class="ft"></h3>
-    <p class="muted small">Kliknij klatkę, żeby dobrać lepszy kadr z filmu (np. gdy wyszła prześwietlona). Po zapisaniu zostaje na stałe, film nie jest już potrzebny.</p>
+    <p class="muted small fhint"></p>
     <div class="thumbs"></div>
   </section>`;
 }
@@ -273,20 +273,25 @@ function mountImport(el, ctx) {
   };
   // Panel wszystkich klatek z wybranego roku – klik = popraw kadr z wczytanego filmu.
   const panel = el.querySelector('.import-frames');
+  let pendingFix = null;
   const renderFrames = () => {
-    if (!url || !video.duration) { panel.hidden = true; return; }
     const frames = db.list('frame').filter((x) => x.date.startsWith(String(year()))).sort((a, b) => a.date.localeCompare(b.date));
     panel.hidden = !frames.length;
     panel.querySelector('.ft').textContent = `Klatki z ${year()} (${frames.length})`;
+    panel.querySelector('.fhint').textContent = url && video.duration
+      ? 'Kliknij klatkę, żeby dobrać lepszy kadr z filmu (np. gdy wyszła prześwietlona). Po zapisaniu zostaje na stałe, film nie jest już potrzebny.'
+      : `Kliknij klatkę, żeby ją poprawić. Najpierw poprosimy o film z ${year()} (zostaje na Twoim komputerze).`;
     panel.querySelector('.thumbs').innerHTML = frames.map((x) => `<button type="button" class="thumb" data-fix="${x.date}" title="${fmtDate(x.date)}"><img data-blob="${esc(x.data.path)}" alt=""><span>${Number(x.date.slice(8))}.${x.date.slice(5, 7)}</span></button>`).join('');
     hydrateImages(panel);
   };
+  const openFix = (date) => adjustModal(date, { url, offset: offset() }, (d) => {
+    const img = panel.querySelector(`[data-fix="${d}"] img`);
+    if (img) { img.removeAttribute('src'); hydrateImages(panel); }
+  });
   panel.addEventListener('click', (e) => {
     const b = e.target.closest('[data-fix]'); if (!b || running) return;
-    adjustModal(b.dataset.fix, { url, offset: offset() }, (date) => {
-      const img = panel.querySelector(`[data-fix="${date}"] img`);
-      if (img) { img.removeAttribute('src'); hydrateImages(panel); }
-    });
+    if (!url || !video.duration) { pendingFix = b.dataset.fix; f.file.click(); return; }
+    openFix(b.dataset.fix);
   });
 
   const preview = async () => {
@@ -308,9 +313,12 @@ function mountImport(el, ctx) {
       if (meta?.offset !== undefined) f.offset.value = meta.offset;
       setBusy(true); // nie przerysowuj zakładki, dopóki pracujemy z filmem
       f.querySelector('.status').textContent = ''; updateInfo(); preview(); renderFrames();
+      if (pendingFix) { const d = pendingFix; pendingFix = null; openFix(d); }
     };
     video.onerror = () => { f.querySelector('.status').textContent = 'Przeglądarka nie umie odtworzyć tego pliku. Spróbuj MP4 (H.264).'; };
   };
+  { const meta = db.get(videoId(year()))?.data; if (meta?.offset !== undefined) f.offset.value = meta.offset; }
+  renderFrames();
   f.day.oninput = preview;
   f.offset.oninput = () => { updateInfo(); preview(); };
   f.year.onchange = () => {
