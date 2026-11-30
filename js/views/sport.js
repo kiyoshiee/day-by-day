@@ -2,7 +2,6 @@
 // Dziennik treningów, rekordy, wykresy, import ze Stravy (activities.csv – biegi i jazdy naraz).
 
 import * as db from '../db.js';
-import * as strava from '../strava.js';
 import { barChart, lineChart } from '../charts.js';
 import { icon, openModal, closeModal, toast, pills, bindPills, emptyState, formData } from '../ui.js';
 import { today, addDays, weekStart, fmtDate, esc, num, fmtNum, fmtDuration, parseDuration, fmtPace, fmtMinutes, sum, parseCSV, iso, pad, MONTHS_SHORT } from '../util.js';
@@ -46,14 +45,6 @@ function records(cfg, items) {
   return out;
 }
 
-function stravaButton() {
-  if (!strava.configured() || !db.sync.user) return '';
-  const st = strava.cachedStatus();
-  return st?.connected
-    ? `<button class="btn ghost strava" data-action="strava-sync" title="Pobierz nowe treningi ze Stravy">${icon('sync', 18)} Strava</button>`
-    : `<button class="btn strava" data-action="strava-connect">${icon('link', 18)} Połącz ze Stravą</button>`;
-}
-
 const speedText = (cfg, r) => (cfg.speed === 'pace' ? fmtPace(pace(r)) : fmtKmh(kmh(r)));
 
 export function makeSport(cfg) {
@@ -75,7 +66,7 @@ export function makeSport(cfg) {
     const speedVals = recent.map((r) => (cfg.speed === 'pace' ? Math.round(pace(r)) : Math.round(kmh(r) * 10) / 10));
 
     return `<header class="page-head"><div><p class="eyebrow">Aktywność</p><h1>${cfg.title}</h1></div>
-      <div class="head-actions">${stravaButton()}<button class="btn ghost" data-action="import" title="Import z pliku activities.csv">${icon('upload', 18)} ${strava.configured() ? 'Plik CSV' : 'Import ze Stravy'}</button><button class="btn" data-action="add">${icon('plus', 18)} ${cfg.addLabel}</button></div></header>
+      <div class="head-actions"><button class="btn ghost" data-action="import" title="Import z pliku activities.csv">${icon('upload', 18)} Import ze Stravy</button><button class="btn" data-action="add">${icon('plus', 18)} ${cfg.addLabel}</button></div></header>
     <div class="grid-4 kpis">
       <div class="card kpi"><small>${year}</small><strong>${fmtNum(yrKm, 0)} <span class="unit-s">km</span></strong><span class="muted small">${yr.length} ${cfg.nounPl}</span></div>
       <div class="card kpi"><small>Ten miesiąc</small><strong>${fmtNum(sum(mo.map((r) => r.km)), 1)} <span class="unit-s">km</span></strong><span class="muted small">${mo.length} ${cfg.nounPl}</span></div>
@@ -143,12 +134,6 @@ export function makeSport(cfg) {
       if (!t) return;
       if (t.dataset.action === 'add') form({}, ctx);
       else if (t.dataset.action === 'import') importModal(ctx);
-      else if (t.dataset.action === 'strava-connect') strava.connect();
-      else if (t.dataset.action === 'strava-sync') {
-        t.disabled = true; t.textContent = 'Pobieram…';
-        strava.sync().then((r) => { toast(r.added ? `Strava: ${r.added} nowych treningów` : 'Strava: wszystko aktualne'); ctx.rerender(); })
-          .catch((err) => { toast(err.message, 6000); ctx.rerender(); });
-      }
       else if (t.dataset.action === 'open') { const r = db.get(t.dataset.id); form({ id: r.id, ...r.data }, ctx); }
     });
   }

@@ -85,10 +85,7 @@ a.card:hover { transform: translateY(-2px); }
 .btn.ghost { background: transparent; color: var(--text); border: 1.5px solid var(--line); }
 .btn.ghost:hover { border-color: var(--muted-2); }
 .btn.sm { padding: 6px 12px; font-size: 13px; }
-.btn.danger { color: var(--accent); }
-.btn.strava:not(.ghost) { background: #fc4c02; color: #fff; }
-.btn.strava.ghost { color: #fc4c02; }
-.icon-btn { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 1.5px solid var(--line); background: var(--card); cursor: pointer; text-decoration: none; padding: 0; flex: none; }
+.btn.danger { color: var(--accent); }.icon-btn { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 1.5px solid var(--line); background: var(--card); cursor: pointer; text-decoration: none; padding: 0; flex: none; }
 .icon-btn:hover { border-color: var(--muted-2); }
 .icon-btn.sm { width: 30px; height: 30px; font-size: 10px; }
 .icon-btn.disabled, .icon-btn:disabled { opacity: .35; pointer-events: none; }

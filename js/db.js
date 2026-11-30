@@ -191,19 +191,6 @@ export async function signUp(email, password) {
   if (error) throw error;
   return data;
 }
-// Wywołanie funkcji Supabase (Edge Function) jako zalogowany użytkownik.
-export async function invoke(name, body) {
-  if (!sb || !sync.user) throw new Error('Najpierw zaloguj się (Ustawienia → Synchronizacja)');
-  const { data, error } = await sb.functions.invoke(name, { body });
-  if (error) {
-    let msg = error.message;
-    try { const j = await error.context?.json?.(); if (j?.error) msg = j.error; } catch { /* brak treści */ }
-    throw new Error(msg);
-  }
-  if (data?.error) throw new Error(data.error);
-  return data;
-}
-
 export async function signOut() { await sb.auth.signOut(); sync.user = null; emit('auth'); }
 
 const scheduleSync = debounce(() => syncNow(), 1500);
