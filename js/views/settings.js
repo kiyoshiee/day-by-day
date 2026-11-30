@@ -2,6 +2,7 @@
 
 import * as db from '../db.js';
 import * as M from '../model.js';
+import * as strava from '../strava.js';
 import { icon, openModal, closeModal, formData, toast, pills, bindPills } from '../ui.js';
 import { esc, num, today } from '../util.js';
 
@@ -31,6 +32,21 @@ function syncCard() {
     <p>Zalogowano jako <b>${esc(s.user.email)}</b>.</p>
     <p class="muted">${esc(status)}${s.lastSync ? ` · ostatnio ${new Date(s.lastSync).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })}` : ''}${s.pending ? ` · plików w kolejce: ${s.pending}` : ''}</p>
     <div class="form-actions left"><button class="btn" data-action="sync">${icon('sync', 16)} Synchronizuj teraz</button><button class="btn ghost" data-action="logout">Wyloguj</button></div>
+  </section>`;
+}
+
+function stravaCard() {
+  if (!strava.configured() || !db.sync.user) return '';
+  const st = strava.cachedStatus();
+  return `<section class="card"><h2>Strava</h2>
+    ${st?.connected
+      ? `<p>Połączono${st.athlete ? ` jako <b>${esc(st.athlete)}</b>` : ''}. Nowe biegi i jazdy pobierają się same przy otwieraniu aplikacji (najwyżej raz na godzinę).</p>
+         <p class="muted small">${st.last_sync ? `Ostatnio: ${new Date(st.last_sync).toLocaleString('pl-PL', { dateStyle: 'medium', timeStyle: 'short' })}` : ''}</p>
+         <div class="form-actions left"><button class="btn strava" data-action="strava-sync">${icon('sync', 16)} Pobierz teraz</button>
+         <button class="btn ghost" data-action="strava-full">Pobierz całą historię</button>
+         <button class="btn ghost danger" data-action="strava-disconnect">Rozłącz</button></div>`
+      : `<p>Połącz konto, a biegi i jazdy rowerem będą się zaciągać same, bez ręcznego importu.</p>
+         <div class="form-actions left"><button class="btn strava" data-action="strava-connect">${icon('link', 16)} Połącz ze Stravą</button></div>`}
   </section>`;
 }
 
@@ -66,6 +82,7 @@ export function render() {
   <div class="grid-2 settings">
     <div class="stack">${syncCard()}${habitsCard()}</div>
     <div class="stack">
+      ${stravaCard()}
       ${modulesCard()}
       <section class="card"><h2>Wygląd</h2>${pills('theme', { auto: 'Jak system', light: 'Jasny', dark: 'Ciemny' }, s.theme, { toggleable: false })}</section>
       <section class="card"><h2>Kopia zapasowa</h2>
@@ -141,6 +158,17 @@ export function mount(el, p, ctx) {
       [habits[i], habits[j]] = [habits[j], habits[i]];
       await db.saveSettings({ ...s, habits }); ctx.rerender();
     } else if (a === 'sync') { db.syncNow().then(() => ctx.rerender()); toast('Synchronizuję…'); }
+    else if (a === 'strava-connect') strava.connect();
+    else if (a === 'strava-sync' || a === 'strava-full') {
+      t.disabled = true; t.textContent = 'Pobieram…';
+      try { const r = await strava.sync({ full: a === 'strava-full' }); toast(`Strava: ${r.added} nowych, ${r.updated} zaktualizowanych`, 5000); }
+      catch (err) { toast(err.message, 6000); }
+      ctx.rerender();
+    } else if (a === 'strava-disconnect') {
+      if (!confirm('Rozłączyć Stravę? Zaimportowane treningi zostaną w aplikacji.')) return;
+      try { await strava.disconnect(); toast('Rozłączono'); } catch (err) { toast(err.message, 6000); }
+      ctx.rerender();
+    }
     else if (a === 'logout') { await db.signOut(); ctx.rerender(); }
     else if (a === 'sb-reset') { localStorage.removeItem('dpd.sbUrl'); localStorage.removeItem('dpd.sbKey'); location.reload(); }
     else if (a === 'signup') {
