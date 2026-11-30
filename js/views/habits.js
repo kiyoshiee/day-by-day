@@ -38,20 +38,22 @@ function monthView(m) {
   const idx = M.buildIndex();
   const habits = M.activeHabits();
 
-  const head = days.map((d) => { const dw = dowMon(parseISO(d)); return `<th class="dc${dw >= 5 ? ' we' : ''}${d === t ? ' today' : ''}">${Number(d.slice(8))}<small>${DOW_SHORT[dw][0]}</small></th>`; }).join('');
+  // Tydzień zaczyna się w poniedziałek: przed każdym poniedziałkiem (poza 1. kolumną) jest odstęp.
+  const wk = (d, i) => (i > 0 && dowMon(parseISO(d)) === 0 ? ' wk' : '');
+  const head = days.map((d, i) => { const dw = dowMon(parseISO(d)); return `<th class="dc${dw >= 5 ? ' we' : ''}${d === t ? ' today' : ''}${wk(d, i)}">${Number(d.slice(8))}<small>${DOW_SHORT[dw]}</small></th>`; }).join('');
   const rows = habits.map((h) => {
-    const cells = days.map((d) => {
-      if (d > t) return `<td><span class="cell future"></span></td>`;
+    const cells = days.map((d, i) => {
+      if (d > t) return `<td class="${wk(d, i)}"><span class="cell future"></span></td>`;
       const v = M.habitValue(h, d, idx);
       const lv = M.level(h, v);
       const title = `${h.name} · ${d}${v !== null && v !== '' ? ' · ' + M.displayValue(h, v) : ''}`;
-      return `<td><button class="cell${lv ? ' on' : ''}${d === t ? ' today' : ''}" style="--o:${lv}" data-action="cell" data-h="${h.id}" data-d="${d}" title="${esc(title)}"></button></td>`;
+      return `<td class="${wk(d, i)}"><button class="cell${lv ? ' on' : ''}${d === t ? ' today' : ''}" style="--o:${lv}" data-action="cell" data-h="${h.id}" data-d="${d}" title="${esc(title)}"></button></td>`;
     }).join('');
     const r = habitRate(h, past, idx);
     return `<tr style="--c:${h.color}"><th class="hn"><span class="dot"></span>${esc(h.name)}</th>${cells}<td class="pc">${h.perWeek ? `${r.done}×` : Math.round(r.rate * 100) + '%'}</td></tr>`;
   }).join('');
   const dayPcts = days.map((d) => (d > t ? null : M.dayScore(d, idx, habits).pct));
-  const sumRow = `<tr class="sumrow"><th class="hn">Dzień</th>${dayPcts.map((p) => `<td>${p === null ? '' : Math.round(p * 100)}</td>`).join('')}<td></td></tr>`;
+  const sumRow = `<tr class="sumrow"><th class="hn">Dzień</th>${dayPcts.map((p, i) => `<td class="${wk(days[i], i)}">${p === null ? '' : Math.round(p * 100)}</td>`).join('')}<td></td></tr>`;
 
   const avg = past.length ? sum(dayPcts.filter((p) => p !== null)) / past.length : 0;
   const rates = habits.map((h) => ({ h, ...habitRate(h, past, idx) })).sort((a, b) => b.rate - a.rate);
