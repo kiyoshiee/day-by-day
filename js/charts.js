@@ -1,0 +1,114 @@
+// Wykresy w czystym SVG – bez bibliotek, skalują się do szerokości kontenera.
+
+import { esc, addDays, parseISO, dowMon, MONTHS_SHORT, iso } from './util.js';
+
+const W = 640;
+
+export function donut(pct, { size = 120, stroke = 12, color = 'var(--accent)', label = '', sub = '' } = {}) {
+  const r = (size - stroke) / 2, c = 2 * Math.PI * r, p = Math.max(0, Math.min(1, pct || 0));
+  return `<svg class="donut" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="${Math.round(p * 100)}%">
+    <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--track)" stroke-width="${stroke}"/>
+    <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round"
+      stroke-dasharray="${(c * p).toFixed(2)} ${c.toFixed(2)}" transform="rotate(-90 ${size / 2} ${size / 2})"/>
+    <text x="50%" y="${sub ? '47%' : '53%'}" text-anchor="middle" dominant-baseline="middle" class="donut-num">${esc(label || Math.round(p * 100) + '%')}</text>
+    ${sub ? `<text x="50%" y="66%" text-anchor="middle" class="donut-sub">${esc(sub)}</text>` : ''}
+  </svg>`;
+}
+
+// series: [{values:[number|null], color, area?:bool, label}], labels: [string]
+export function lineChart({ series, labels = [], height = 160, yMin = 0, yMax = null, yFmt = (v) => v, showDots = false, labelEvery = 5 }) {
+  const all = series.flatMap((s) => s.values).filter((v) => v !== null && v !== undefined);
+  const max = yMax ?? niceMax(Math.max(1, ...all));
+  const pad = { l: 8, r: 8, t: 18, b: 22 };
+  const n = Math.max(1, ...series.map((s) => s.values.length));
+  const iw = W - pad.l - pad.r, ih = height - pad.t - pad.b;
+  const x = (i) => pad.l + (n === 1 ? iw / 2 : (i / (n - 1)) * iw);
+  const y = (v) => pad.t + ih - ((v - yMin) / (max - yMin || 1)) * ih;
+  let html = '';
+  let out = `<svg class="chart" viewBox="0 0 ${W} ${height}" preserveAspectRatio="none" style="height:${height}px">`;
+  for (let k = 0; k <= 2; k++) {
+    const v = yMin + ((max - yMin) * k) / 2;
+    out += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y(v)}" y2="${y(v)}" class="grid"/>`;
+    html += lbl(0, y(v) - 8, yFmt(v), 'start');
+  }
+  const last = labels.length - 1;
+  labels.forEach((l, i) => { if (l && (i === last || (i % labelEvery === 0 && last - i >= labelEvery / 2))) html += lbl(x(i), height - 9, l, 'middle'); });
+  for (const s of series) {
+    const segs = []; let cur = [];
+    s.values.forEach((v, i) => { if (v === null || v === undefined) { if (cur.length) segs.push(cur); cur = []; } else cur.push([x(i), y(v)]); });
+    if (cur.length) segs.push(cur);
+    for (const seg of segs) {
+      const d = seg.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('');
+      if (s.area && seg.length > 1) out += `<path d="${d}L${seg[seg.length - 1][0]},${y(yMin)}L${seg[0][0]},${y(yMin)}Z" fill="${s.color}" opacity=".14"/>`;
+      out += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.dash ? 1.5 : 2.5}" ${s.dash ? 'stroke-dasharray="5 5"' : ''} stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
+      if (!s.dash && (showDots || seg.length === 1)) seg.forEach((p) => { out += `<path d="M${p[0]},${p[1]}h0" stroke="${s.color}" stroke-width="7" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`; });
+    }
+  }
+  return `<div class="chart-wrap" style="height:${height}px">${out}</svg>${html}</div>`;
+}
+
+const niceMax = (v) => { const p = 10 ** Math.floor(Math.log10(v)); return [1, 2, 2.5, 5, 10].map((k) => k * p).find((k) => k >= v) || v; };
+
+// Napisy jako HTML nad SVG – nie rozciągają się razem z wykresem.
+const lbl = (x, y, text, anchor = 'middle', cls = '') =>
+  `<span class="clbl ${anchor} ${cls}" style="left:${((x / W) * 100).toFixed(2)}%;top:${y.toFixed(1)}px">${esc(text)}</span>`;
+
+export function barChart({ values, labels = [], height = 150, color = 'var(--accent)', fmt = (v) => v, highlightLast = false, labelEvery = 1 }) {
+  const max = Math.max(1, ...values.map((v) => v || 0));
+  const pad = { l: 6, r: 6, t: 18, b: 22 };
+  const n = values.length, iw = W - pad.l - pad.r, ih = height - pad.t - pad.b;
+  const bw = iw / n;
+  let html = '';
+  let out = `<svg class="chart" viewBox="0 0 ${W} ${height}" preserveAspectRatio="none" style="height:${height}px">`;
+  values.forEach((v, i) => {
+    const h = ((v || 0) / max) * ih;
+    const x = pad.l + i * bw + bw * 0.15;
+    const op = highlightLast && i !== n - 1 ? 0.55 : 1;
+    out += `<rect x="${x}" y="${pad.t + ih - h}" width="${bw * 0.7}" height="${Math.max(h, v ? 2 : 0)}" rx="3" fill="${color}" opacity="${op}"><title>${esc(labels[i] || '')}: ${esc(fmt(v || 0))}</title></rect>`;
+    if (v && n <= 16) html += lbl(x + bw * 0.35, pad.t + ih - h - 9, fmt(v), 'middle', 'val');
+    if (labels[i] && i % labelEvery === 0) html += lbl(x + bw * 0.35, height - 9, labels[i], 'middle');
+  });
+  return `<div class="chart-wrap" style="height:${height}px">${out}</svg>${html}</div>`;
+}
+
+// Mapa roku jak na GitHubie: kolumny = tygodnie, wiersze = pn..nd.
+// valueFn(date) -> null (brak) | 0..1 ; colorFn(v) -> kolor
+export function yearHeatmap(year, valueFn, { color = 'var(--accent)', onClickAttr = null } = {}) {
+  const first = iso(new Date(year, 0, 1));
+  const start = addDays(first, -dowMon(parseISO(first)));
+  const cell = 12, gap = 3, step = cell + gap, top = 16, left = 22;
+  const weeks = 54;
+  const t = iso(new Date());
+  let out = `<svg class="heat" viewBox="0 0 ${left + weeks * step} ${top + 7 * step}" role="img" aria-label="Rok ${year}">`;
+  ['Pn', '', 'Śr', '', 'Pt', '', 'Nd'].forEach((l, i) => { if (l) out += `<text x="0" y="${top + i * step + 10}" class="axis">${l}</text>`; });
+  let lastMonth = -1;
+  for (let w = 0; w < weeks; w++) {
+    for (let d = 0; d < 7; d++) {
+      const date = addDays(start, w * 7 + d);
+      const dt = parseISO(date);
+      if (dt.getFullYear() !== year) continue;
+      if (dt.getMonth() !== lastMonth && d === 0 || (dt.getDate() === 1 && dt.getMonth() !== lastMonth)) {
+        if (dt.getMonth() !== lastMonth) { out += `<text x="${left + w * step}" y="10" class="axis">${MONTHS_SHORT[dt.getMonth()]}</text>`; lastMonth = dt.getMonth(); }
+      }
+      const v = date > t ? null : valueFn(date);
+      const fill = v === null || v === undefined || v === 0 ? '' : `style="fill:${color};fill-opacity:${(0.3 + 0.7 * v).toFixed(2)}"`;
+      const cls = `hc${date > t ? ' future' : ''}${date === t ? ' today' : ''}${fill ? ' on' : ''}`;
+      out += `<rect x="${left + w * step}" y="${top + d * step}" width="${cell}" height="${cell}" rx="3" class="${cls}" ${fill} ${onClickAttr ? `data-action="${onClickAttr}" data-date="${date}"` : ''}><title>${date}${v !== null && v !== undefined ? ' · ' + Math.round(v * 100) + '%' : ''}</title></rect>`;
+    }
+  }
+  return out + '</svg>';
+}
+
+export function stars(n, { interactive = false, name = 'rating' } = {}) {
+  let s = `<span class="stars${interactive ? ' interactive' : ''}">`;
+  for (let i = 1; i <= 5; i++) {
+    s += interactive
+      ? `<button type="button" class="star${i <= n ? ' on' : ''}" data-action="set-stars" data-name="${name}" data-value="${i}" aria-label="${i} z 5">★</button>`
+      : `<span class="star${i <= n ? ' on' : ''}">★</span>`;
+  }
+  return s + '</span>';
+}
+
+export function progressBar(p, color = 'var(--accent)') {
+  return `<span class="pbar"><span style="width:${Math.round(Math.max(0, Math.min(1, p)) * 100)}%;background:${color}"></span></span>`;
+}

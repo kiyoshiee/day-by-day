@@ -1,0 +1,305 @@
+// Warstwa danych.
+// Wszystko zapisuje się najpierw lokalnie (IndexedDB) - aplikacja działa offline.
+// Jeśli podłączony jest Supabase i jesteś zalogowany, zmiany synchronizują się w tle
+// między urządzeniami (telefon <-> komputer).
+
+import { uid, debounce } from './util.js';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
+
+const SUPABASE_CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
+const DB_NAME = 'dzien-po-dniu';
+const BUCKET = 'media';
+
+let idb = null;
+const mem = new Map();           // id -> rekord (cała baza w pamięci, jest mała)
+const listeners = new Set();
+const blobUrls = new Map();      // ścieżka -> objectURL
+
+export const sync = { mode: 'local', user: null, status: 'idle', lastSync: null, error: null, pending: 0 };
+let sb = null;
+let syncing = false;
+let syncAgain = false;
+
+// ---------- IndexedDB ----------
+const req = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const store = (name, mode = 'readonly') => idb.transaction(name, mode).objectStore(name);
+
+export async function open() {
+  idb = await new Promise((res, rej) => {
+    const r = indexedDB.open(DB_NAME, 1);
+    r.onupgradeneeded = () => {
+      const db = r.result;
+      db.createObjectStore('records', { keyPath: 'id' });
+      db.createObjectStore('blobs');
+      db.createObjectStore('queue');
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+  const all = await req(store('records').getAll());
+  all.forEach((r) => mem.set(r.id, r));
+  await initRemote();
+}
+
+export const onChange = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
+const emit = (source) => listeners.forEach((fn) => fn(source));
+
+// ---------- Rekordy ----------
+export const get = (id) => { const r = mem.get(id); return r && !r.deleted ? r : null; };
+export const list = (kind) => [...mem.values()].filter((r) => r.kind === kind && !r.deleted);
+export const allRecords = () => [...mem.values()].filter((r) => !r.deleted);
+
+async function writeLocal(rec) {
+  mem.set(rec.id, rec);
+  await req(store('records', 'readwrite').put(rec));
+}
+
+export async function save(kind, data, id = null) {
+  const rec = {
+    id: id || `${kind}:${uid()}`,
+    kind,
+    date: data.date || null,
+    data,
+    updated_at: Date.now(),
+    deleted: false,
+    dirty: 1,
+  };
+  await writeLocal(rec);
+  emit('local');
+  scheduleSync();
+  return rec;
+}
+
+export async function remove(id) {
+  const r = mem.get(id);
+  if (!r) return;
+  await writeLocal({ ...r, deleted: true, updated_at: Date.now(), dirty: 1 });
+  emit('local');
+  scheduleSync();
+}
+
+// Zapis wielu rekordów naraz (import), bez emitowania po każdym.
+export async function saveMany(items) {
+  const tx = idb.transaction('records', 'readwrite');
+  const st = tx.objectStore('records');
+  const now = Date.now();
+  for (const { kind, data, id } of items) {
+    const rec = { id: id || `${kind}:${uid()}`, kind, date: data.date || null, data, updated_at: now, deleted: false, dirty: 1 };
+    mem.set(rec.id, rec);
+    st.put(rec);
+  }
+  await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
+  emit('local');
+  scheduleSync();
+}
+
+// ---------- Ustawienia (też synchronizowane) ----------
+export const getSettings = (defaults) => {
+  const r = get('settings');
+  return r ? { ...defaults, ...r.data } : structuredClone(defaults);
+};
+export const saveSettings = (data) => save('settings', data, 'settings');
+
+// ---------- Dzień ----------
+export const dayId = (date) => `day:${date}`;
+export const getDay = (date) => get(dayId(date))?.data || { date, h: {} };
+export async function updateDay(date, patch) {
+  const cur = getDay(date);
+  const next = { ...cur, ...patch, date, h: { ...(cur.h || {}), ...(patch.h || {}) } };
+  return save('day', next, dayId(date));
+}
+
+// ---------- Pliki (zdjęcia, klatki) ----------
+export async function putBlob(path, blob) {
+  await req(store('blobs', 'readwrite').put(blob, path));
+  await req(store('queue', 'readwrite').put('up', path));
+  const old = blobUrls.get(path);
+  if (old) { URL.revokeObjectURL(old); blobUrls.delete(path); }
+  scheduleSync();
+}
+
+export async function deleteBlob(path) {
+  await req(store('blobs', 'readwrite').delete(path));
+  await req(store('queue', 'readwrite').put('del', path));
+  const old = blobUrls.get(path);
+  if (old) { URL.revokeObjectURL(old); blobUrls.delete(path); }
+  scheduleSync();
+}
+
+export async function hasLocalBlob(path) {
+  return !!(await req(store('blobs').getKey(path)));
+}
+
+const downloading = new Map();
+export async function getBlobUrl(path) {
+  if (blobUrls.has(path)) return blobUrls.get(path);
+  let blob = await req(store('blobs').get(path));
+  if (!blob && sb && sync.user) {
+    if (!downloading.has(path)) {
+      downloading.set(path, (async () => {
+        const { data, error } = await sb.storage.from(BUCKET).download(`${sync.user.id}/${path}`);
+        if (error || !data) return null;
+        await req(store('blobs', 'readwrite').put(data, path));
+        return data;
+      })().finally(() => downloading.delete(path)));
+    }
+    blob = await downloading.get(path);
+  }
+  if (!blob) return null;
+  const url = URL.createObjectURL(blob);
+  blobUrls.set(path, url);
+  return url;
+}
+
+// ---------- Supabase ----------
+function remoteConfig() {
+  const url = localStorage.getItem('dpd.sbUrl') || SUPABASE_URL;
+  const key = localStorage.getItem('dpd.sbKey') || SUPABASE_ANON_KEY;
+  return url && key ? { url, key } : null;
+}
+export const hasRemoteConfig = () => !!remoteConfig();
+
+export async function initRemote() {
+  const cfg = remoteConfig();
+  if (!cfg) { sync.mode = 'local'; return; }
+  try {
+    const { createClient } = await import(SUPABASE_CDN);
+    sb = createClient(cfg.url, cfg.key, { auth: { persistSession: true, autoRefreshToken: true } });
+    sync.mode = 'remote';
+    const { data } = await sb.auth.getSession();
+    sync.user = data.session?.user || null;
+    sb.auth.onAuthStateChange((_e, session) => {
+      const was = sync.user?.id;
+      sync.user = session?.user || null;
+      if (sync.user && sync.user.id !== was) syncNow();
+      emit('auth');
+    });
+    if (sync.user) syncNow();
+  } catch (e) {
+    sync.mode = 'local';
+    sync.status = 'error';
+    sync.error = 'Nie udało się załadować Supabase (brak internetu?)';
+  }
+}
+
+export async function signIn(email, password) {
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) throw error;
+}
+export async function signUp(email, password) {
+  const { data, error } = await sb.auth.signUp({ email, password });
+  if (error) throw error;
+  return data;
+}
+export async function signOut() { await sb.auth.signOut(); sync.user = null; emit('auth'); }
+
+const scheduleSync = debounce(() => syncNow(), 1500);
+
+export async function syncNow() {
+  if (!sb || !sync.user) return;
+  if (syncing) { syncAgain = true; return; }
+  if (!navigator.onLine) { sync.status = 'offline'; emit('sync'); return; }
+  syncing = true; sync.status = 'syncing'; sync.error = null; emit('sync');
+  const userId = sync.user.id;
+  let pulled = 0;
+  try {
+    // 1. Wysyłka zmienionych rekordów
+    const dirty = [...mem.values()].filter((r) => r.dirty);
+    for (let i = 0; i < dirty.length; i += 300) {
+      const chunk = dirty.slice(i, i + 300);
+      const rows = chunk.map((r) => ({ user_id: userId, id: r.id, kind: r.kind, date: r.date, data: r.data, updated_at: r.updated_at, deleted: !!r.deleted }));
+      const { error } = await sb.from('records').upsert(rows, { onConflict: 'user_id,id' });
+      if (error) throw error;
+      const tx = idb.transaction('records', 'readwrite');
+      for (const r of chunk) {
+        const cur = mem.get(r.id);
+        if (cur && cur.updated_at === r.updated_at) { cur.dirty = 0; tx.objectStore('records').put(cur); }
+      }
+      await new Promise((res) => { tx.oncomplete = res; tx.onerror = res; });
+    }
+
+    // 2. Pliki w kolejce
+    const keys = await req(store('queue').getAllKeys());
+    sync.pending = keys.length;
+    for (const path of keys) {
+      const op = await req(store('queue').get(path));
+      const remotePath = `${userId}/${path}`;
+      if (op === 'up') {
+        const blob = await req(store('blobs').get(path));
+        if (blob) {
+          const { error } = await sb.storage.from(BUCKET).upload(remotePath, blob, { upsert: true, contentType: blob.type || 'image/jpeg' });
+          if (error) throw error;
+        }
+      } else if (op === 'del') {
+        await sb.storage.from(BUCKET).remove([remotePath]);
+      }
+      // usuń z kolejki tylko jeśli w międzyczasie nic się nie zmieniło
+      if ((await req(store('queue').get(path))) === op) await req(store('queue', 'readwrite').delete(path));
+      sync.pending--;
+      if (sync.pending % 10 === 0) emit('sync');
+    }
+
+    // 3. Pobranie zmian z innych urządzeń
+    const pullKey = `dpd.pull.${userId}`;
+    let since = localStorage.getItem(pullKey) || '1970-01-01T00:00:00Z';
+    for (;;) {
+      const { data, error } = await sb.from('records').select('id,kind,date,data,updated_at,deleted,server_ts')
+        .gt('server_ts', since).order('server_ts', { ascending: true }).limit(1000);
+      if (error) throw error;
+      if (!data.length) break;
+      const tx = idb.transaction('records', 'readwrite');
+      for (const row of data) {
+        const local = mem.get(row.id);
+        const newer = !local || (local.dirty ? row.updated_at > local.updated_at : row.updated_at >= local.updated_at);
+        if (newer) {
+          const rec = { id: row.id, kind: row.kind, date: row.date, data: row.data, updated_at: Number(row.updated_at), deleted: row.deleted, dirty: 0 };
+          if (!local || local.updated_at !== rec.updated_at) pulled++;
+          mem.set(rec.id, rec);
+          tx.objectStore('records').put(rec);
+        }
+      }
+      await new Promise((res) => { tx.oncomplete = res; tx.onerror = res; });
+      since = data[data.length - 1].server_ts;
+      localStorage.setItem(pullKey, since);
+      if (data.length < 1000) break;
+    }
+    sync.status = 'ok';
+    sync.lastSync = Date.now();
+  } catch (e) {
+    sync.status = 'error';
+    sync.error = e.message || String(e);
+  } finally {
+    syncing = false;
+    emit(pulled ? 'remote' : 'sync');
+    if (syncAgain) { syncAgain = false; scheduleSync(); }
+  }
+}
+
+window.addEventListener('online', () => syncNow());
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow(); });
+setInterval(() => syncNow(), 60_000);
+
+// ---------- Kopia zapasowa ----------
+export function exportJSON() {
+  return JSON.stringify({ app: 'dzien-po-dniu', version: 1, exported: new Date().toISOString(), records: allRecords().map(({ dirty, ...r }) => r) }, null, 1);
+}
+
+export async function importJSON(text) {
+  const parsed = JSON.parse(text);
+  if (!Array.isArray(parsed.records)) throw new Error('To nie jest plik kopii z tej aplikacji');
+  const tx = idb.transaction('records', 'readwrite');
+  let n = 0;
+  for (const r of parsed.records) {
+    const local = mem.get(r.id);
+    if (!local || r.updated_at > local.updated_at) {
+      const rec = { ...r, dirty: 1 };
+      mem.set(rec.id, rec);
+      tx.objectStore('records').put(rec);
+      n++;
+    }
+  }
+  await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
+  emit('remote');
+  scheduleSync();
+  return n;
+}

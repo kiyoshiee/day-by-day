@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Dzień po dniu</title>
+  <meta name="description" content="Prywatny tracker nawyków, biegania, magii, gotowania i sekundy dziennie.">
+  <meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b0d17" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Dzień po dniu">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <a href="#/dzis" class="logo"><span class="logo-mark"></span>dzień<br>po dniu.</a>
+    <nav id="side-nav"></nav>
+    <div class="sync-slot"></div>
+  </aside>
+  <div class="mobile-top">
+    <a href="#/dzis" class="logo sm"><span class="logo-mark"></span>dzień po dniu.</a>
+    <div class="sync-slot"></div>
+  </div>
+  <div class="content">
+    <main id="view" class="view"></main>
+  </div>
+  <nav id="bottom-nav" class="bottom-nav"></nav>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
