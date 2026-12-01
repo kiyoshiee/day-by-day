@@ -22,6 +22,7 @@ export const MODULES = {
   kalendarz: mod('Kalendarz', 'Calendar', 'wydarzenia, połączenie z Kalendarzem Google albo pliki .ics', 'events, Google Calendar connection or .ics files'),
   jezyk: mod('Język', 'Language', 'Anki i nauka każdego dnia, słówka, powtórki, słówko dnia', 'daily Anki and study log, word bank, reviews, word of the day'),
   geo: mod('Geocaching', 'Geocaching', 'wyjścia, znalezione skrytki, ulubione (FP), zdjęcia, kamienie milowe', 'outings, finds, favourites (FP), photos, milestones'),
+  podroze: mod('Podróże', 'Travel', 'miasta i kraje na mapie świata, statystyki, ciekawostki', 'cities and countries on a world map, stats, fun facts'),
   sekunda: mod('Sekunda dziennie', 'Second a day', 'klatki z rocznych filmów, „ten dzień w historii”', 'frames from yearly videos, “this day in history”'),
 };
 const SOURCE_MODULE = { run: 'bieganie', ride: 'rower', act: 'aktywnosci', magic: 'magia', meal: 'kuchnia', lang: 'jezyk', geo: 'geo' };
@@ -116,6 +117,7 @@ export const TABS = {
   get dzis() { return L('Dziś', 'Today'); }, get nawyki() { return L('Nawyki', 'Habits'); }, get bieganie() { return L('Bieganie', 'Running'); },
   get rower() { return L('Rower', 'Cycling'); }, get aktywnosci() { return L('Aktywności', 'Activities'); }, get magia() { return L('Magia', 'Magic'); }, get kuchnia() { return L('Kuchnia', 'Kitchen'); },
   get zadania() { return L('Zadania', 'Tasks'); }, get kalendarz() { return L('Kalendarz', 'Calendar'); }, get zakupy() { return L('Zakupy', 'Shopping'); }, get jezyk() { return L('Język', 'Language'); }, get geo() { return 'Geocaching'; },
+  get podroze() { return L('Podróże', 'Travel'); },
   get sekunda() { return L('Sekunda', 'Second'); },
 };
 export const tabName = (k, s = settings()) => (s.names?.[k] || '').trim() || TABS[k] || k;

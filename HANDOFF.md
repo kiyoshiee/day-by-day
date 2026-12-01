@@ -7,12 +7,12 @@ Live: https://kiyoshiee.github.io/dzien-po-dniu (GitHub Pages from `main`), inst
 - Vanilla JS ES modules, no build step. Hash routing in `js/app.js` (`ROUTES`); each view in `js/views/*.js` exports `render(p)` and `mount(el, p, ctx)`.
 - Data: IndexedDB local-first (`js/db.js`), synced to Supabase table `records` (last-write-wins). The first sync on a new device takes the server's data. Settings snapshots are kept as `settingsbak:YYYY-MM-DD` (restore in Settings → Backup).
 - Supabase client is vendored (`js/vendor/supabase.js`). `.github/workflows/keepalive.yml` pings Supabase every 3 days and makes a monthly commit, so **always `git fetch && git merge origin/main` before pushing**.
-- Service worker `sw.js`: bump `CACHE = 'dpd-vN'` on each deploy (currently v15). It fetches with no-cache and reloads the page on update.
+- Service worker `sw.js`: bump `CACHE = 'dpd-vN'` on each deploy (currently v34). It fetches with no-cache and reloads the page on update.
 - i18n: `L(pl, en)` from `js/i18n.js`.
 - Config (`js/config.js`): Supabase URL + anon key, Google Client ID (Calendar), the owner email stored only as a SHA-256 hash (owner-only About links). Never put secret or service_role keys in the client.
 
 ## Modules (`js/model.js` MODULES / TABS)
-Today, Habits (month/year), Running, Cycling, Activities (other Strava sports), Card magic, Cooking (meals, half-star ratings, recipe book with Markdown import/export + chat prompt in `js/recipes.js`, ingredients → shopping), Tasks, Shopping (voice dictation, smart splitting; dictation is unavailable in Opera), Calendar (Google Calendar + .ics fallback), Language (Anki, word bank, word of the day, meme), Geocaching (GPX/ZIP import, stats, map, owned caches, FP), Second of the day.
+Today, Habits (month/year), Running, Cycling, Activities (other Strava sports), Card magic, Cooking (meals, half-star ratings, recipe book with Markdown import/export + chat prompt in `js/recipes.js`, ingredients → shopping), Tasks, Shopping (voice dictation, smart splitting; dictation is unavailable in Opera), Calendar (Google Calendar + .ics fallback), Language (Anki, word bank, word of the day, meme), Geocaching (GPX/ZIP import, stats, map, owned caches, FP), Travel (`js/views/travel.js`: cities via OpenStreetMap Nominatim search, countries marked or derived from geocaching finds, Equal Earth SVG world map + country facts in `js/data/world.js`, generated from Natural Earth + mledoze/countries), Second of the day.
 Extras (`js/extras.js`): quick add, week summary, optional yearly goals, reminders, auto backup. Settings has a phone menu mode (bottom bar or side drawer).
 
 ## Habit logic worth knowing
