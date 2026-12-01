@@ -15,6 +15,7 @@ import * as language from './views/language.js';
 import * as geo from './views/geo.js';
 import * as activities from './views/activities.js';
 import * as calendar from './views/calendar.js';
+import * as shopping from './views/shopping.js';
 import * as second from './views/second.js';
 import * as settingsView from './views/settings.js';
 
@@ -28,6 +29,7 @@ const ROUTES = {
   kuchnia: { label: 'Kuchnia', icon: 'cook', view: cooking },
   zadania: { label: 'Zadania', icon: 'tasks', view: tasks },
   kalendarz: { label: 'Kalendarz', icon: 'calendar', view: calendar },
+  zakupy: { label: 'Zakupy', icon: 'cart', view: shopping },
   jezyk: { label: 'Język', icon: 'lang', view: language },
   geo: { label: 'Geocaching', icon: 'geo', view: geo },
   sekunda: { label: 'Sekunda', icon: 'film', view: second },
