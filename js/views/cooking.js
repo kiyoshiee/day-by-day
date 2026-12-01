@@ -219,6 +219,7 @@ function recipeView(rec, ctx) {
       <button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button>
       <button type="button" class="btn ghost" data-copy>${icon('copy', 16)} ${L('Kopiuj', 'Copy')}</button>
       <button type="button" class="btn ghost" data-md>${icon('download', 16)} .md</button>
+      <button type="button" class="btn ghost" data-pdf>${icon('download', 16)} PDF</button>
       <button type="button" class="btn ghost" data-edit>${icon('edit', 16)} ${L('Edytuj', 'Edit')}</button>
       <button type="button" class="btn" data-cooked>${icon('camera', 16)} ${L('Dodaj danie', 'Add dish')}</button>
     </div></div>`, {
@@ -231,6 +232,7 @@ function recipeView(rec, ctx) {
       m.querySelector('[data-shop]')?.addEventListener('click', () => shopModal(r));
       m.querySelector('[data-cooked]').onclick = () => mealForm({ name: r.title, recipeId: rec.id, cat: r.cat, tags: r.tags, link: /^https?:/.test(r.source || '') ? r.source : '' }, ctx);
       m.querySelector('[data-md]').onclick = () => downloadText(`${slug(r.title)}.md`, toMarkdown(r));
+      m.querySelector('[data-pdf]').onclick = () => printRecipe(r);
       m.querySelector('[data-copy]').onclick = async () => { try { await navigator.clipboard.writeText(toMarkdown(r)); toast(L('Skopiowano przepis', 'Recipe copied')); } catch { toast(L('Nie udało się skopiować', 'Couldn’t copy')); } };
       m.querySelector('[data-del]').onclick = async () => {
         if (!confirm(L(`Usunąć przepis „${r.title}”? Ugotowane dania w dzienniku zostaną.`, `Delete the recipe “${r.title}”? Dishes in your journal will stay.`))) return;
@@ -417,4 +419,38 @@ function stepsHtml(list) {
     return `<section class="stage">${st.title ? `<h4 class="stage-h"><span class="stage-n">${++k}</span><span>${esc(name)}</span>${t ? `<span class="stage-t">⏱ ${esc((t[1] || t[2]).trim())}</span>` : ''}</h4>` : ''}
       <ol class="steps">${st.steps.map(li).join('')}</ol></section>`;
   }).join('')}</div>`;
+}
+
+// PDF przepisu: czysta strona do druku w nowej karcie; w oknie drukowania „Zapisz jako PDF”.
+// Przez druk przeglądarki polskie znaki zawsze są poprawne i nie trzeba żadnej biblioteki.
+function printRecipe(r) {
+  const meta = [r.time && `⏱ ${r.time}`, r.servings && `${r.servings} ${plural(Number(r.servings) || 2, 'porcja', 'porcje', 'porcji', ['serving', 'servings'])}`, CATS[r.cat]].filter(Boolean).map(esc).join(' · ');
+  const ingr = (r.ingredients || []).map((x) => (x.startsWith('# ') ? `</ul><h4>${esc(x.slice(2))}</h4><ul>` : `<li>${esc(x)}</li>`)).join('');
+  const html = `<!doctype html><html lang="${L('pl', 'en')}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(r.title)}</title><style>
+  @page { margin: 16mm 15mm; }
+  body { font: 11.5pt/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1f1d1a; max-width: 720px; margin: 24px auto; padding: 0 16px; }
+  h1 { font-size: 22pt; line-height: 1.15; margin: 0 0 6px; } .meta { color: #6b665e; margin: 0 0 4px; } .tags { color: #6b665e; font-size: 10pt; margin: 0 0 12px; }
+  .intro { margin: 10px 0 0; } h2 { font-size: 14pt; margin: 22px 0 8px; padding-bottom: 4px; border-bottom: 1.5px solid #e11d48; }
+  h4 { margin: 10px 0 2px; font-size: 9.5pt; text-transform: uppercase; letter-spacing: .05em; color: #6b665e; }
+  ul.ingr { columns: 2; column-gap: 28px; margin: 0; padding-left: 18px; } ul.ingr li { break-inside: avoid; margin: 2px 0; }
+  .stage { break-inside: avoid; margin: 0 0 12px; } .stage h3 { font-size: 12pt; margin: 0 0 4px; display: flex; gap: 10px; } .stage h3 .t { margin-left: auto; color: #6b665e; font-weight: 600; }
+  ol { margin: 0; padding-left: 22px; } ol li { margin: 3px 0; } .notes li { margin: 3px 0; }
+  .hint { color: #6b665e; font-size: 10pt; margin-top: 28px; } @media print { .hint { display: none; } body { margin: 0; } }
+</style></head><body>
+<h1>${esc(r.title)}</h1>${meta ? `<p class="meta">${meta}</p>` : ''}${r.tags ? `<p class="tags">${esc(r.tags)}</p>` : ''}${r.intro ? `<p class="intro">${esc(r.intro)}</p>` : ''}
+${r.ingredients?.length ? `<h2>${L('Składniki', 'Ingredients')}</h2><div class="ingr-wrap"><ul class="ingr">${ingr}</ul></div>` : ''}
+${r.steps?.length ? `<h2>${L('Przygotowanie', 'Method')}</h2>${stepsHtml(r.steps)}` : ''}
+${r.notes ? `<h2>${L('Notatki', 'Notes')}</h2><div class="notes">${notesHtml(r.notes)}</div>` : ''}
+${r.source ? `<p class="meta" style="margin-top:20px">${L('Źródło', 'Source')}: ${esc(r.source)}</p>` : ''}
+<p class="hint">${L('Jeśli okno drukowania się nie otworzyło: menu przeglądarki → Drukuj → Zapisz jako PDF.', 'If the print dialog didn’t open: browser menu → Print → Save as PDF.')}</p>
+<script>window.onload = () => setTimeout(() => window.print(), 300);<\/script></body></html>`
+    // etapy w wersji do druku: bez kółek i klikania
+    .replace(/<section class="stage">/g, '<div class="stage">').replace(/<\/section>/g, '</div>')
+    .replace(/<h4 class="stage-h"><span class="stage-n">(\d+)<\/span><span>(.*?)<\/span>(?:<span class="stage-t">⏱ (.*?)<\/span>)?<\/h4>/g, (_, n, name, t) => `<h3>${n}. ${name}${t ? `<span class="t">${t}</span>` : ''}</h3>`)
+    .replace(/ data-step data-n="\d+"/g, '');
+  const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+  const w = window.open(url, '_blank');
+  if (!w) toast(L('Przeglądarka zablokowała nową kartę – zezwól na wyskakujące okna dla tej strony.', 'The browser blocked the new tab – allow pop-ups for this site.'), 6000);
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
