@@ -55,7 +55,9 @@ One or two sentences of description (optional).
 2. Second step.
 
 ## Notes
-Tips, substitutions, things to watch out for.
+- Frying: short tip.
+- Swap: e.g. spelt flour instead of wheat flour, 1:1.
+- Storage: how long and how to reheat.
 
 Rules:
 - Put the whole file in ONE \`\`\`markdown code block so it is easy to copy. No comments outside it.
@@ -66,6 +68,7 @@ Rules:
 - Time is the total time, e.g. "45 min" or "1 h 15 min". Servings is a number.
 - Category is exactly one of: breakfast, lunch, dinner, dessert, snack, other. Tags: 2–5 short words (cuisine, main ingredient, e.g. vegetarian).
 - Do not invent anything that was not in the conversation; if something is unknown (e.g. time), leave that line out.
+- Notes: a bulleted list ("- "), one short tip per line (max 1–2 sentences), each starting with a one- or two-word topic and a colon (e.g. Frying:, Sauce:, Storage:, Reheating:). Group similar tips under the same topic word.
 - Plain text inside lines: no bold, emoji or links (except the URL in Source).`;
 
 export const chatPrompt = () => L(CHAT_PROMPT_PL, CHAT_PROMPT_EN);
@@ -91,7 +94,9 @@ Jedno-dwa zdania opisu (opcjonalnie).
 2. Krok drugi.
 
 ## Notatki
-Wskazówki, zamienniki, na co uważać.
+- Smażenie: krótka wskazówka.
+- Zamiennik: np. mąka orkiszowa zamiast pszennej, 1:1.
+- Przechowywanie: ile i jak odgrzać.
 
 Zasady:
 - Cały plik daj w JEDNYM bloku kodu \`\`\`markdown, żeby łatwo go skopiować. Bez komentarzy poza nim.
@@ -102,6 +107,7 @@ Zasady:
 - Czas to czas całkowity, np. "45 min" albo "1 h 15 min". Porcje to liczba.
 - Kategoria to dokładnie jedno z: śniadanie, obiad, kolacja, deser, przekąska, inne. Tagi: 2–5 krótkich słów (kuchnia, główny składnik, np. wege).
 - Nie dopisuj niczego, czego nie było w rozmowie; jeśli czegoś nie wiadomo (np. czasu), pomiń tę linię.
+- Notatki: lista punktów ("- "), jedna krótka wskazówka na linię (max 1–2 zdania), każda zaczyna się od tematu w 1–2 słowach i dwukropka (np. Smażenie:, Sos:, Przechowywanie:, Odgrzewanie:). Podobne wskazówki pod tym samym tematem.
 - Zwykły tekst w liniach: bez pogrubień, emoji i linków (poza adresem w Źródle).`;
 
 const norm = (s) => (s || '').trim().toLowerCase();
