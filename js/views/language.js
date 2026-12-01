@@ -79,7 +79,7 @@ const memeSubs = (c = cfg()) => (c.memeSubs ?? MEME_SUBS[c.code] ?? '').split(/[
 async function memeOfDay(shift = 0) {
   const subs = memeSubs();
   if (!subs.length) return null;
-  const key = `dpd.meme.${today()}.${subs.join('+')}`;
+  const key = `dpd.meme.v2.${today()}.${subs.join('+')}`;
   let list = null;
   try { list = JSON.parse(localStorage.getItem(key) || 'null'); } catch { /* brak */ }
   if (!list) {
@@ -89,7 +89,7 @@ async function memeOfDay(shift = 0) {
         const r = await fetch(`https://meme-api.com/gimme/${encodeURIComponent(s)}/30`);
         if (!r.ok) continue;
         const j = await r.json();
-        for (const m of j.memes || []) if (!m.nsfw && !m.spoiler && /\.(jpe?g|png|gif|webp)$/i.test(m.url)) all.push({ title: m.title, url: m.url, img: m.preview?.[Math.min(3, m.preview.length - 1)] || m.url, link: m.postLink, sub: m.subreddit, ups: m.ups });
+        for (const m of j.memes || []) if (/\.(jpe?g|png|gif|webp)$/i.test(m.url)) all.push({ title: m.title, url: m.url, img: m.preview?.[Math.min(3, m.preview.length - 1)] || m.url, link: m.postLink, sub: m.subreddit, ups: m.ups });
       } catch { /* offline albo serwis nie działa */ }
     }
     list = all.sort((a, b) => b.ups - a.ups);
@@ -147,6 +147,7 @@ export function render(p) {
     <div class="card kpi"><small>${L('Moje słówka', 'My words')}</small><strong>${words.length}</strong><span class="muted small">${L(`${words.filter((w) => (w.data.box || 0) >= 5).length} opanowanych`, `${words.filter((w) => (w.data.box || 0) >= 5).length} mastered`)}</span></div>
   </div>
   <div class="grid-2 lang-top">
+    <div class="stack">
     <form class="card lang-log" data-form="log">
       <div class="card-head"><h2>${d === t ? L('Dziś', 'Today') : esc(fmtDate(d))}</h2><input type="date" name="date" value="${d}" max="${t}" class="date-sm" aria-label="${L('Dzień', 'Day')}"></div>
       <label class="anki-toggle${rec.anki ? ' on' : ''}"><input type="checkbox" name="anki" ${rec.anki ? 'checked' : ''} hidden>
@@ -160,6 +161,12 @@ export function render(p) {
       </div>
       ${c.goal ? `<div class="goal-bar"><span style="width:${Math.min(100, Math.round(((Number(rec.minutes) || 0) / c.goal) * 100))}%"></span></div>` : ''}
     </form>
+      <section class="card review-card">
+        <div class="card-head"><h2>${L('Powtórka', 'Review')}</h2><button class="btn sm" data-action="review" ${due.length ? '' : 'disabled'}>${L('Zacznij', 'Start')} (${due.length})</button></div>
+        <p class="muted small">${due.length ? L(`${due.length} ${plural(due.length, 'słówko czeka', 'słówka czekają', 'słówek czeka')} na powtórkę. Znane wracają coraz rzadziej (1, 2, 4, 8, 16 dni).`, `${due.length} ${due.length === 1 ? 'word is' : 'words are'} due. Known words come back less and less often (1, 2, 4, 8, 16 days).`) : L('Nic na dziś. Dodawaj trudniejsze słówka, na które trafisz; Anki zostaje do reszty.', 'Nothing due today. Add the tricky words you come across; Anki handles the rest.')}</p>
+      </section>
+    <div class="card"><h3>${L('Minuty tygodniowo', 'Minutes per week')}</h3>${barChart({ values: weekMin, labels: weeks.map((w) => `${Number(w.slice(8))}.${w.slice(5, 7)}`), color: '#e879f9', height: 150, highlightLast: true, labelEvery: 2 })}</div>
+    </div>
     <div class="stack">
       <section class="panel-dark wod">
         <p class="eyebrow">${L('Słówko dnia', 'Word of the day')}</p>
@@ -168,21 +175,15 @@ export function render(p) {
           <a class="btn ghost sm" href="#/jezyk?w=${(Number(p.w) || 0) + 1}">${L('Inne', 'Another')}</a></div>`
         : `<p class="wod-tr">${L('Dodaj kilka słówek do bazy, a tu codziennie pokażę jedno z nich do przypomnienia.', 'Add a few words to your bank and one will show up here every day as a reminder.')}</p>`}
       </section>
-      <section class="card review-card">
-        <div class="card-head"><h2>${L('Powtórka', 'Review')}</h2><button class="btn sm" data-action="review" ${due.length ? '' : 'disabled'}>${L('Zacznij', 'Start')} (${due.length})</button></div>
-        <p class="muted small">${due.length ? L(`${due.length} ${plural(due.length, 'słówko czeka', 'słówka czekają', 'słówek czeka')} na powtórkę. Znane wracają coraz rzadziej (1, 2, 4, 8, 16 dni).`, `${due.length} ${due.length === 1 ? 'word is' : 'words are'} due. Known words come back less and less often (1, 2, 4, 8, 16 days).`) : L('Nic na dziś. Dodawaj trudniejsze słówka, na które trafisz; Anki zostaje do reszty.', 'Nothing due today. Add the tricky words you come across; Anki handles the rest.')}</p>
-      </section>
       ${memeSubs(c).length ? `<section class="card meme" data-meme><div class="card-head"><h2>${L('Mem dnia', 'Meme of the day')}</h2><button class="btn ghost sm" data-action="meme-next">${L('Inny', 'Another')}</button></div><div class="meme-body"><p class="muted small">${L('Ładuję…', 'Loading…')}</p></div></section>` : ''}
     </div>
   </div>
   <div class="panel-dark"><h3>${L('Dni nauki', 'Study days')} ${year}</h3><div class="heat-wrap">${yearHeatmap(year, (x) => { const r = dayRec(x); return studied(r) ? (r.anki && Number(r.minutes) >= (c.goal || 1) ? 1 : 0.55) : null; }, { color: '#e879f9', onClickAttr: 'day' })}</div></div>
-  <div class="grid-2">
-    <div class="card"><h3>${L('Minuty tygodniowo', 'Minutes per week')}</h3>${barChart({ values: weekMin, labels: weeks.map((w) => `${Number(w.slice(8))}.${w.slice(5, 7)}`), color: '#e879f9', height: 150, highlightLast: true, labelEvery: 2 })}</div>
     <section class="card"><div class="card-head"><h3>${L('Moje słówka', 'My words')} <span class="muted">${words.length}</span></h3><input class="search sm" type="search" placeholder="${L('Szukaj…', 'Search…')}" value="${esc(p.q || '')}" data-action="search"></div>
       ${list.length ? `<ul class="word-list">${list.slice(0, 60).map((w) => `<li><button data-action="word" data-id="${w.id}"><b>${esc(w.data.word)}</b><span class="muted">${esc(w.data.tr || '')}</span><span class="box b${w.data.box || 0}">${BOX_LABEL()[w.data.box || 0]}</span></button></li>`).join('')}</ul>${list.length > 60 ? `<p class="muted small">+${list.length - 60}</p>` : ''}`
         : emptyState(words.length ? L('Brak wyników.', 'No results.') : L('Zapisuj tu tylko trudniejsze słowa i zwroty, na które trafisz. Nie wszystko, od tego jest Anki.', 'Only save the tricky words and phrases you run into. Not everything, that’s what Anki is for.'))}
     </section>
-  </div>`;
+  `;
 }
 
 function wordForm(w = {}, ctx) {
