@@ -454,7 +454,7 @@ function dayDetails(d) {
   // Geocaching: skrytki znalezione tego dnia (z importu historii), z linkami
   const finds = db.list('find').filter((r) => r.data.date === d).map((r) => r.data);
   const geoHtml = finds.length ? `<details class="dd-sec dd-geo"${finds.length <= 3 ? ' open' : ''}><summary><h4>${L('Geocaching', 'Geocaching')} · ${finds.length}</h4></summary>
-    <ul class="dd-finds">${finds.map((c) => `<li><a href="https://coord.info/${esc(c.gc)}" target="_blank" rel="noopener"><b>${esc(c.name || c.gc)}</b></a> <span class="muted">${esc(c.gc)}${c.d ? ` · D${c.d}/T${c.t}` : ''}${c.state || c.country ? ` · ${esc(c.state || c.country)}` : ''}</span></li>`).join('')}</ul></details>` : '';
+    <ul class="dd-finds">${finds.map((c) => `<li><a href="https://coord.info/${esc(c.gc)}" target="_blank" rel="noopener"><b>${esc(c.name || c.gc)}</b></a> <span class="muted">${esc(c.gc)}${c.d ? ` · D${c.d}/T${c.t}` : ''}${(c.state && c.state !== 'None') || c.country ? ` · ${esc(c.state && c.state !== 'None' ? c.state : c.country)}` : ''}</span></li>`).join('')}</ul></details>` : '';
   const local = db.list('event').filter((r) => r.data.date === d).map((r) => r.data);
   const evHtml = (list) => list.map((e) => `<li>${e.birthday ? '🎂' : `<span class="dd-time">${e.time || L('cały dzień', 'all day')}</span>`} ${esc(e.title)}${e.location ? ` <span class="muted">· ${esc(e.location)}</span>` : ''}</li>`).join('');
   return `<div class="day-details">
