@@ -134,7 +134,13 @@ async function start() {
   });
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
   render();
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    // Gdy nowa wersja service workera przejmie stronę, przeładuj raz, żeby od razu załadować nowy kod.
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController && !reloaded && !document.querySelector('.modal-wrap')) { reloaded = true; location.reload(); } });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => r.update()).catch(() => {});
+  }
 }
 
 start().catch((e) => {
