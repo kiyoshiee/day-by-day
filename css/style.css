@@ -430,7 +430,9 @@ details[open] summary { margin-bottom: 8px; }
 .v-new { background: var(--accent); }
 .recipe .meal-body small { font-size: 12px; }
 .tag-row { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
-.recipe-view { display: grid; gap: 22px; }
+.recipe-view { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
+.recipe-view > * { min-width: 0; }
+.recipe-view li, .recipe-view p { overflow-wrap: anywhere; }
 .recipe-view .eyebrow { margin: 0; }
 .rv-head { display: grid; gap: 12px; padding-right: 44px; }
 .rv-intro { margin: 2px 0 0; color: var(--muted); font-size: 15px; line-height: 1.65; max-width: 68ch; }
@@ -448,6 +450,8 @@ details[open] summary { margin-bottom: 8px; }
 .rv-ingr h4 { margin: 14px 0 2px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
 .rv-ingr h4:first-child { margin-top: 0; }
 .ingr-actions { margin-top: 14px; display: flex; justify-content: flex-end; }
+.ingr-actions .btn { border: 1.5px solid var(--accent); color: var(--text); }
+.ingr-actions .btn svg { color: var(--accent); }
 .recipe-view .form-actions { margin-top: 4px; }
 .recipe-title { font-size: 30px; line-height: 1.15; margin: 0; }
 .recipe-meta { display: flex; flex-wrap: wrap; gap: 8px; }
