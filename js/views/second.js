@@ -47,7 +47,6 @@ function daySummary(date, idx) {
   const geoN = Math.round(M.geoByDate()[date] || 0);
   if (geoN) bits.push(`🧭 ${geoN}`);
   const sc = M.dayScore(date, idx);
-  if (day.place) bits.unshift(`📍 ${esc(day.place)}`);
   if (sc.done) bits.push(L(`✓ ${sc.done}/${sc.total} nawyków`, `✓ ${sc.done}/${sc.total} habits`));
   return `${day.note ? `<p class="quote">${L('„', '“')}${esc(day.note)}”</p>` : ''}${day.gratitude ? `<p class="small grat-line">🙏 ${esc(day.gratitude)}</p>` : ''}${bits.length ? `<p class="muted small">${bits.join(' · ')}</p>` : ''}`;
 }
@@ -434,7 +433,8 @@ const MOOD_FACES = ['😞', '😕', '😐', '🙂', '😄'];
 function dayDetails(d) {
   const idx = M.buildIndex();
   const day = db.getDay(d);
-  const habits = M.activeHabits().filter((h) => M.started(h, d, idx));
+  // te same nawyki co w liczniku „x/y” (codzienne, które wtedy już były prowadzone)
+  const habits = M.activeHabits().filter((h) => !h.perWeek && M.started(h, d, idx));
   const chips = habits.map((h) => {
     const v = M.habitValue(h, d, idx);
     const done = M.isDone(h, v);
@@ -445,15 +445,12 @@ function dayDetails(d) {
   const local = db.list('event').filter((r) => r.data.date === d).map((r) => r.data);
   const evHtml = (list) => list.map((e) => `<li>${e.birthday ? '🎂' : `<span class="dd-time">${e.time || L('cały dzień', 'all day')}</span>`} ${esc(e.title)}${e.location ? ` <span class="muted">· ${esc(e.location)}</span>` : ''}</li>`).join('');
   return `<div class="day-details">
-    <label class="dd-place">📍 <input data-place value="${esc(day.place || '')}" placeholder="${L('Miejsce, np. Poznań', 'Place, e.g. Poznań')}"></label>
     ${habits.length ? `<div class="dd-sec"><h4>${L('Nawyki', 'Habits')}</h4><div class="dd-habits">${chips}</div></div>` : ''}
     ${day.mood || day.energy ? `<p class="small muted">${day.mood ? `${L('Nastrój', 'Mood')} ${MOOD_FACES[day.mood - 1] || ''}` : ''}${day.mood && day.energy ? ' · ' : ''}${day.energy ? `${L('Energia', 'Energy')} ${day.energy}/5` : ''}</p>` : ''}
     <div class="dd-sec" data-events ${local.length ? '' : 'hidden'}><h4>${L('Kalendarz', 'Calendar')}</h4><ul class="dd-events">${evHtml(local)}</ul></div>
   </div>`;
 }
 function bindDayDetails(m, d) {
-  const inp = m.querySelector('[data-place]');
-  inp?.addEventListener('change', () => db.updateDay(d, { place: inp.value.trim() }));
   // Wydarzenia z Kalendarza Google dociągamy w tle (także dla dawnych dat)
   import('./calendar.js').then(async ({ googleEventsOn }) => {
     const list = await googleEventsOn(d);
