@@ -1,4 +1,6 @@
-# Dzień po dniu
+# Day by day (Dzień po dniu)
+
+Interfejs po angielsku (domyślnie) albo po polsku: Ustawienia → Wygląd i język. Teksty w kodzie są parami L('pl', 'en'), patrz js/i18n.js.
 
 Prywatny tracker: nawyki, bieganie, magia karciana, gotowanie, zadania i „1 sekunda dziennie”.
 Działa w przeglądarce na komputerze i telefonie (można dodać do ekranu głównego jak aplikację), także offline.
@@ -16,6 +18,8 @@ Działa w przeglądarce na komputerze i telefonie (można dodać do ekranu głó
 | **Bieganie** | dziennik biegów (data, godzina, dystans, czas, tempo, trasa, rodzaj, samopoczucie, link do Stravy), rekordy, wykresy, import historii ze Stravy |
 | **Magia** | sesje ćwiczeń (czas, co ćwiczyłem, czego się nauczyłem) + biblioteka (Trick / Sleight / Flourish / Routine / Theory) ze statusem, linkami, notatkami i licznikiem pokazów |
 | **Kuchnia** | dania ze zdjęciami, ocena ★ co pół gwiazdki, werdykt „wracam / może / nigdy więcej”, notatki co poprawić, historia gotowania tego samego dania; książka przepisów z importem/eksportem Markdown (.md) - format i gotowe polecenie dla czatu są w oknie Import, parser w js/recipes.js |
+| **Język** | dziennik nauki (Anki zrobione, minuty, co robiłem), słówko dnia (wbudowana lista hiszpańska), własna baza trudniejszych słówek z powtórkami co 1/2/4/8/16 dni, mapa roku |
+| **Geocaching** | wyjścia (znalezione, DNF, miejsce, zdjęcia), zapamiętane skrytki (FP, typ, D/T, link GC), kamienie milowe, stan sprzed aplikacji |
 | **Zadania** | pasek tygodnia, listy (#dom, #praca), szybkie dodawanie: "jutro", "pt", "!" = ważne; przekładanie na jutro, % tygodnia, wykres zrobionych |
 | **Sekunda** | klatka z każdego dnia z rocznych filmów; widok „ten dzień w innych latach” i cały rok w miniaturach |
 | **Ustawienia** | linki do GitHuba i Supabase, nazwy i kolejność zakładek, włączanie modułów, lista nawyków (dodawanie, kolejność, cele, kolory), synchronizacja, motyw, kopia zapasowa |

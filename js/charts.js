@@ -1,6 +1,6 @@
 // Wykresy w czystym SVG – bez bibliotek, skalują się do szerokości kontenera.
 
-import { esc, addDays, parseISO, dowMon, MONTHS_SHORT, iso } from './util.js';
+import { esc, addDays, parseISO, dowMon, MONTHS_SHORT, DOW_SHORT, iso } from './util.js';
 
 const W = 640;
 
@@ -79,8 +79,8 @@ export function yearHeatmap(year, valueFn, { color = 'var(--accent)', onClickAtt
   const cell = 12, gap = 3, step = cell + gap, top = 16, left = 22;
   const weeks = 54;
   const t = iso(new Date());
-  let out = `<svg class="heat" viewBox="0 0 ${left + weeks * step} ${top + 7 * step}" role="img" aria-label="Rok ${year}">`;
-  ['Pn', '', 'Śr', '', 'Pt', '', 'Nd'].forEach((l, i) => { if (l) out += `<text x="0" y="${top + i * step + 10}" class="axis">${l}</text>`; });
+  let out = `<svg class="heat" viewBox="0 0 ${left + weeks * step} ${top + 7 * step}" role="img" aria-label="${year}">`;
+  [DOW_SHORT[0], '', DOW_SHORT[2], '', DOW_SHORT[4], '', DOW_SHORT[6]].forEach((l, i) => { if (l) out += `<text x="0" y="${top + i * step + 10}" class="axis">${l}</text>`; });
   let lastMonth = -1;
   for (let w = 0; w < weeks; w++) {
     for (let d = 0; d < 7; d++) {
@@ -103,13 +103,13 @@ export function yearHeatmap(year, valueFn, { color = 'var(--accent)', onClickAtt
 export const starCls = (i, n) => (n >= i ? ' on' : n >= i - 0.5 ? ' half' : '');
 export function stars(n, { interactive = false, name = 'rating', showNum = false } = {}) {
   n = Math.round((Number(n) || 0) * 2) / 2;
-  let s = `<span class="stars${interactive ? ' interactive' : ''}"${!interactive && n ? ` title="${String(n).replace('.', ',')} / 5"` : ''}>`;
+  let s = `<span class="stars${interactive ? ' interactive' : ''}"${!interactive && n ? ` title="${(document.documentElement.lang === 'pl' ? String(n).replace('.', ',') : String(n))} / 5"` : ''}>`;
   for (let i = 1; i <= 5; i++) {
     s += interactive
-      ? `<button type="button" class="star${starCls(i, n)}" data-action="set-stars" data-name="${name}" data-value="${i}" aria-label="${i} z 5 (lewa połowa: ${i - 0.5})">★</button>`
+      ? `<button type="button" class="star${starCls(i, n)}" data-action="set-stars" data-name="${name}" data-value="${i}" aria-label="${i} / 5">★</button>`
       : `<span class="star${starCls(i, n)}">★</span>`;
   }
-  if (interactive || showNum) s += `<span class="stars-num" data-stars-num="${name}">${n ? String(n).replace('.', ',') : ''}</span>`;
+  if (interactive || showNum) s += `<span class="stars-num" data-stars-num="${name}">${n ? (document.documentElement.lang === 'pl' ? String(n).replace('.', ',') : String(n)) : ''}</span>`;
   return s + '</span>';
 }
 

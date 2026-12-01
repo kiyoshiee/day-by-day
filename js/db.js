@@ -178,7 +178,7 @@ export async function initRemote() {
   } catch (e) {
     sync.mode = 'local';
     sync.status = 'error';
-    sync.error = 'Nie udało się załadować Supabase (brak internetu?)';
+    sync.error = (document.documentElement.lang === 'pl' ? 'Nie udało się załadować Supabase (brak internetu?)' : 'Could not load Supabase (offline?)');
   }
 }
 

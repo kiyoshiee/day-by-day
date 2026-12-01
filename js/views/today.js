@@ -5,14 +5,15 @@ import * as M from '../model.js';
 import { donut } from '../charts.js';
 import { icon, toast } from '../ui.js';
 import { today, addDays, fmtDate, fmtDow, cap, esc, num, parseMinutes, weekStart, DOW_SHORT, parseISO, pad } from '../util.js';
+import { L } from '../i18n.js';
 
 const MOODS = ['😣', '🙁', '😐', '🙂', '😄'];
 
 const goalText = (h) => {
-  if (h.type === 'number') return h.goal ? `cel: ${String(h.goal).replace('.', ',')} ${h.unit || ''}` : (h.unit || '');
+  if (h.type === 'number') return h.goal ? L(`cel: ${String(h.goal).replace('.', ',')} ${h.unit || ''}`, `goal: ${String(h.goal).replace('.', ',')} ${h.unit || ''}`) : (h.unit || '');
   if (h.type === 'limit') return `limit: ${h.unit === 'min' ? fmtHM(h.goal) : h.goal + ' ' + (h.unit || '')}`;
-  if (h.type === 'auto') return h.perWeek ? `${h.perWeek}× w tygodniu` : 'z modułu';
-  return h.perWeek ? `${h.perWeek}× w tygodniu` : '';
+  if (h.type === 'auto') return h.perWeek ? L(`${h.perWeek}× w tygodniu`, `${h.perWeek}× a week`) : L('z modułu', 'from module');
+  return h.perWeek ? L(`${h.perWeek}× w tygodniu`, `${h.perWeek}× a week`) : '';
 };
 const fmtHM = (min) => (min >= 60 ? `${Math.floor(min / 60)}h${min % 60 ? pad(min % 60) : ''}` : `${min} min`);
 const inputValue = (h, v) => {
@@ -24,10 +25,10 @@ const inputValue = (h, v) => {
 function habitControl(h, v, d) {
   if (h.type === 'check') return `<button class="tick${v ? ' on' : ''}" data-action="toggle" data-id="${h.id}" aria-label="${esc(h.name)}">${icon('check', 18)}</button>`;
   if (h.type === 'auto') {
-    const route = { run: 'bieganie', ride: 'rower', magic: 'magia', meal: 'kuchnia' }[h.source];
-    return `<span class="auto-val">${v ? esc(M.displayValue(h, v)) : '—'}</span><a class="icon-btn sm" href="#/${route}?add=1&d=${d}" title="Dodaj">${icon('plus', 16)}</a>`;
+    const route = { run: 'bieganie', ride: 'rower', magic: 'magia', meal: 'kuchnia', lang: 'jezyk', geo: 'geo' }[h.source];
+    return `<span class="auto-val">${v ? esc(M.displayValue(h, v)) : '—'}</span><a class="icon-btn sm" href="#/${route}?add=1&d=${d}" title="${L('Dodaj', 'Add')}">${icon('plus', 16)}</a>`;
   }
-  return `<input class="hinput" data-habit="${h.id}" inputmode="${h.unit === 'min' && h.type === 'limit' ? 'text' : 'decimal'}" value="${esc(inputValue(h, v))}" placeholder="${h.type === 'limit' && h.unit === 'min' ? 'np. 2h15' : '0'}" aria-label="${esc(h.name)}"><span class="unit">${esc(h.unit || '')}</span>`;
+  return `<input class="hinput" data-habit="${h.id}" inputmode="${h.unit === 'min' && h.type === 'limit' ? 'text' : 'decimal'}" value="${esc(inputValue(h, v))}" placeholder="${h.type === 'limit' && h.unit === 'min' ? L('np. 2h15', 'e.g. 2h15') : '0'}" aria-label="${esc(h.name)}"><span class="unit">${esc(h.unit || '')}</span>`;
 }
 
 function topCards(d) {
@@ -44,17 +45,17 @@ function topCards(d) {
   const frames = db.list('frame').filter((f) => f.date?.slice(5) === mmdd && f.date < d).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4);
   return `
     <div class="card stat-card">
-      ${donut(sc.pct, { size: 112, label: `${Math.round(sc.pct * 100)}%`, sub: `${sc.done} z ${sc.total}` })}
-      <div><h3>Ten dzień</h3><p class="muted">${sc.done === sc.total && sc.total ? 'Wszystko odhaczone. Pięknie.' : sc.done ? 'Dobrze idzie.' : 'Każdy ptaszek się liczy.'}</p></div>
+      ${donut(sc.pct, { size: 112, label: `${Math.round(sc.pct * 100)}%`, sub: L(`${sc.done} z ${sc.total}`, `${sc.done} of ${sc.total}`) })}
+      <div><h3>${L('Ten dzień', 'This day')}</h3><p class="muted">${sc.done === sc.total && sc.total ? L('Wszystko odhaczone. Pięknie.', 'All done. Lovely.') : sc.done ? L('Dobrze idzie.', 'Going well.') : L('Każdy ptaszek się liczy.', 'Every tick counts.')}</p></div>
     </div>
     <div class="card">
-      <div class="row-between"><h3>Tydzień</h3><strong class="big-num">${Math.round(wk.pct * 100)}%</strong></div>
+      <div class="row-between"><h3>${L('Tydzień', 'Week')}</h3><strong class="big-num">${Math.round(wk.pct * 100)}%</strong></div>
       <div class="wbars">${bars}</div>
     </div>
     ${!M.moduleOn('sekunda') ? '' : `<a class="card history-card" href="#/sekunda?d=${mmdd}">
-      <div class="row-between"><h3>Tego dnia kiedyś</h3>${icon('film', 18)}</div>
+      <div class="row-between"><h3>${L('Tego dnia kiedyś', 'On this day')}</h3>${icon('film', 18)}</div>
       ${frames.length ? `<div class="mini-frames">${frames.map((f) => `<figure><img data-blob="${esc(f.data.path)}" alt=""><figcaption>${f.date.slice(0, 4)}</figcaption></figure>`).join('')}</div>`
-        : `<p class="muted">Wgraj filmy „1 sekunda dziennie”, a tu zobaczysz, co robiłeś tego dnia w poprzednich latach.</p>`}
+        : `<p class="muted">${L('Wgraj filmy „1 sekunda dziennie”, a tu zobaczysz, co robiłeś tego dnia w poprzednich latach.', 'Upload your “1 second a day” clips to see what you were doing on this day in past years.')}</p>`}
     </a>`}`;
 }
 
@@ -63,8 +64,8 @@ function tasksHtml(d) {
     .sort((a, b) => (a.data.done - b.data.done) || (a.data.due || '').localeCompare(b.data.due || ''));
   return `<ul class="task-list">${ts.map((t) => `<li class="${t.data.done ? 'done' : ''}">
       <button class="tick sm${t.data.done ? ' on' : ''}" data-action="task" data-id="${t.id}">${icon('check', 14)}</button>
-      <span>${esc(t.data.title)}${t.data.due && t.data.due < d && !t.data.done ? ` <em class="late">zaległe</em>` : ''}</span></li>`).join('')}</ul>
-    <form class="quick-add" data-form="task"><input name="title" placeholder="Dodaj zadanie na ten dzień…" autocomplete="off"><button class="icon-btn" aria-label="Dodaj">${icon('plus')}</button></form>`;
+      <span>${esc(t.data.title)}${t.data.due && t.data.due < d && !t.data.done ? ` <em class="late">${L('zaległe', 'overdue')}</em>` : ''}</span></li>`).join('')}</ul>
+    <form class="quick-add" data-form="task"><input name="title" placeholder="${L('Dodaj zadanie na ten dzień…', 'Add a task for this day…')}" autocomplete="off"><button class="icon-btn" aria-label="${L('Dodaj', 'Add')}">${icon('plus')}</button></form>`;
 }
 
 export function render(params) {
@@ -84,35 +85,35 @@ export function render(params) {
   return `
   <header class="page-head">
     <div>
-      <p class="eyebrow">${isToday ? 'Dziś · ' : ''}${cap(fmtDow(d))}</p>
+      <p class="eyebrow">${isToday ? L('Dziś · ', 'Today · ') : ''}${cap(fmtDow(d))}</p>
       <h1>${fmtDate(d, parseISO(d).getFullYear() !== new Date().getFullYear())}</h1>
     </div>
     <div class="date-nav">
-      <a class="icon-btn" href="#/dzis?d=${addDays(d, -1)}" aria-label="Poprzedni dzień">${icon('left')}</a>
-      ${isToday ? '' : `<a class="btn ghost sm" href="#/dzis">Dziś</a>`}
-      <label class="icon-btn date-pick" aria-label="Wybierz datę">${icon('grid', 18)}<input type="date" value="${d}" data-action="pick-date"></label>
-      <a class="icon-btn${d >= today() ? ' disabled' : ''}" href="#/dzis?d=${addDays(d, 1)}" aria-label="Następny dzień">${icon('right')}</a>
+      <a class="icon-btn" href="#/dzis?d=${addDays(d, -1)}" aria-label="${L('Poprzedni dzień', 'Previous day')}">${icon('left')}</a>
+      ${isToday ? '' : `<a class="btn ghost sm" href="#/dzis">${L('Dziś', 'Today')}</a>`}
+      <label class="icon-btn date-pick" aria-label="${L('Wybierz datę', 'Pick a date')}">${icon('grid', 18)}<input type="date" value="${d}" data-action="pick-date"></label>
+      <a class="icon-btn${d >= today() ? ' disabled' : ''}" href="#/dzis?d=${addDays(d, 1)}" aria-label="${L('Następny dzień', 'Next day')}">${icon('right')}</a>
     </div>
   </header>
   <div class="grid-3" id="today-top">${topCards(d)}</div>
   <div class="grid-2 today-main">
     <section class="card">
-      <div class="row-between"><h2>Nawyki</h2><a href="#/ustawienia" class="muted small">edytuj listę</a></div>
-      <div class="habit-list">${rows || '<p class="muted">Brak aktywnych nawyków. Dodaj je w ustawieniach.</p>'}</div>
+      <div class="row-between"><h2>${L('Nawyki', 'Habits')}</h2><a href="#/ustawienia" class="muted small">${L('edytuj listę', 'edit list')}</a></div>
+      <div class="habit-list">${rows || `<p class="muted">${L('Brak aktywnych nawyków. Dodaj je w ustawieniach.', 'No active habits. Add some in Settings.')}</p>`}</div>
     </section>
     <div class="stack">
       <section class="card">
-        <h2>Samopoczucie</h2>
-        <div class="mood-row"><span class="muted small">Nastrój</span><div class="moods">${MOODS.map((m, i) => `<button class="mood${day.mood === i + 1 ? ' on' : ''}" data-action="mood" data-key="mood" data-v="${i + 1}">${m}</button>`).join('')}</div></div>
-        <div class="mood-row"><span class="muted small">Energia</span><div class="moods">${[1, 2, 3, 4, 5].map((i) => `<button class="mood num${day.energy === i ? ' on' : ''}" data-action="mood" data-key="energy" data-v="${i}">${i}</button>`).join('')}</div></div>
+        <h2>${L('Samopoczucie', 'Wellbeing')}</h2>
+        <div class="mood-row"><span class="muted small">${L('Nastrój', 'Mood')}</span><div class="moods">${MOODS.map((m, i) => `<button class="mood${day.mood === i + 1 ? ' on' : ''}" data-action="mood" data-key="mood" data-v="${i + 1}">${m}</button>`).join('')}</div></div>
+        <div class="mood-row"><span class="muted small">${L('Energia', 'Energy')}</span><div class="moods">${[1, 2, 3, 4, 5].map((i) => `<button class="mood num${day.energy === i ? ' on' : ''}" data-action="mood" data-key="energy" data-v="${i}">${i}</button>`).join('')}</div></div>
       </section>
       <section class="card">
-        <h2>Zdanie dnia</h2>
-        <textarea class="note" data-action="note" rows="2" placeholder="Jedno zdanie o tym dniu. Za rok będzie bezcenne.">${esc(day.note || '')}</textarea>
-        <label class="muted small grat"><span>Za co jestem wdzięczny</span><input data-action="gratitude" value="${esc(day.gratitude || '')}" placeholder="opcjonalnie"></label>
+        <h2>${L('Zdanie dnia', 'Line of the day')}</h2>
+        <textarea class="note" data-action="note" rows="2" placeholder="${L('Jedno zdanie o tym dniu. Za rok będzie bezcenne.', 'One sentence about this day. In a year it will be priceless.')}">${esc(day.note || '')}</textarea>
+        <label class="muted small grat"><span>${L('Za co jestem wdzięczny', 'Grateful for')}</span><input data-action="gratitude" value="${esc(day.gratitude || '')}" placeholder="${L('opcjonalnie', 'optional')}"></label>
       </section>
       ${M.moduleOn('zadania') ? `<section class="card">
-        <div class="row-between"><h2>Zadania</h2><a href="#/zadania" class="muted small">wszystkie</a></div>
+        <div class="row-between"><h2>${L('Zadania', 'Tasks')}</h2><a href="#/zadania" class="muted small">${L('wszystkie', 'all')}</a></div>
         <div id="today-tasks">${tasksHtml(d)}</div>
       </section>` : ''}
     </div>
@@ -157,7 +158,7 @@ export function mount(el, params, ctx) {
     if (t.dataset.habit) {
       const h = hab(t.dataset.habit);
       let v = h.unit === 'min' && h.type === 'limit' ? parseMinutes(t.value) : num(t.value);
-      if (t.value.trim() && v === null) { toast('Nie rozumiem tej wartości'); return; }
+      if (t.value.trim() && v === null) { toast(L('Nie rozumiem tej wartości', "Can't read that value")); return; }
       await db.updateDay(d, { h: { [h.id]: v } });
       t.value = inputValue(h, v);
       refreshRow(h.id); refreshTop();

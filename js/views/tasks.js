@@ -6,9 +6,10 @@ import { pageTitle, PALETTE } from '../model.js';
 import { donut, barChart } from '../charts.js';
 import { icon, openModal, closeModal, formData, toast, emptyState } from '../ui.js';
 import { today, addDays, weekStart, fmtDate, esc, parseISO, dowMon, DOW_SHORT } from '../util.js';
+import { L } from '../i18n.js';
 
-const PRIOS = { 1: 'Ważne', 0: 'Normalne' };
-const DOW_WORDS = [['pn', 'pon', 'poniedzialek', 'poniedziałek'], ['wt', 'wto', 'wtorek'], ['sr', 'śr', 'sroda', 'środa'], ['czw', 'cz', 'czwartek'], ['pt', 'pia', 'pią', 'piatek', 'piątek'], ['sb', 'sob', 'sobota'], ['nd', 'nie', 'ndz', 'niedz', 'niedziela']];
+const PRIOS = { get 1() { return L('Ważne', 'Important'); }, get 0() { return L('Normalne', 'Normal'); } };
+const DOW_WORDS = [['pn', 'pon', 'poniedzialek', 'poniedziałek', 'mon', 'monday'], ['wt', 'wto', 'wtorek', 'tue', 'tues', 'tuesday'], ['sr', 'śr', 'sroda', 'środa', 'wed', 'weds', 'wednesday'], ['czw', 'cz', 'czwartek', 'thu', 'thur', 'thurs', 'thursday'], ['pt', 'pia', 'pią', 'piatek', 'piątek', 'fri', 'friday'], ['sb', 'sob', 'sobota', 'saturday'], ['nd', 'ndz', 'niedz', 'niedziela', 'sunday']];
 
 const listColor = (name) => { let h = 0; for (const ch of name || '') h = (h * 31 + ch.charCodeAt(0)) >>> 0; return PALETTE[h % PALETTE.length]; };
 
@@ -19,8 +20,8 @@ export function parseQuick(text, d = today()) {
     const lw = w.toLowerCase().replace(/[.,]$/, '');
     if (lw === '!' || lw === '!!') { prio = 1; return false; }
     if (/^#\S+/.test(w)) { list = w.slice(1).toLowerCase(); return false; }
-    if (lw === 'dziś' || lw === 'dzis' || lw === 'dzisiaj') { due = d; return false; }
-    if (lw === 'jutro') { due = addDays(d, 1); return false; }
+    if (lw === 'dziś' || lw === 'dzis' || lw === 'dzisiaj' || lw === 'today' || lw === 'tonight') { due = d; return false; }
+    if (lw === 'jutro' || lw === 'tomorrow' || lw === 'tmr' || lw === 'tmrw') { due = addDays(d, 1); return false; }
     if (lw === 'pojutrze') { due = addDays(d, 2); return false; }
     const di = DOW_WORDS.findIndex((ws) => ws.includes(lw));
     if (di >= 0) { const cur = dowMon(parseISO(d)); due = addDays(d, (di - cur + 7) % 7); return false; }
@@ -31,9 +32,9 @@ export function parseQuick(text, d = today()) {
 
 function dueLabel(due, d) {
   if (!due) return '';
-  if (due === d) return 'dziś';
-  if (due === addDays(d, 1)) return 'jutro';
-  if (due < d) { const n = Math.round((parseISO(d) - parseISO(due)) / 864e5); return n === 1 ? 'wczoraj' : `${n} dni temu`; }
+  if (due === d) return L('dziś', 'today');
+  if (due === addDays(d, 1)) return L('jutro', 'tomorrow');
+  if (due < d) { const n = Math.round((parseISO(d) - parseISO(due)) / 864e5); return n === 1 ? L('wczoraj', 'yesterday') : L(`${n} dni temu`, `${n} days ago`); }
   if (due <= addDays(d, 6)) return DOW_SHORT[dowMon(parseISO(due))].toLowerCase() + ' ' + Number(due.slice(8));
   return fmtDate(due, false);
 }
@@ -42,16 +43,16 @@ function item(t, d) {
   const x = t.data;
   const late = !x.done && x.due && x.due < d;
   return `<li class="task${x.done ? ' done' : ''}${x.prio == 1 ? ' prio' : ''}" ${x.list ? `style="--lc:${listColor(x.list)}"` : ''}>
-    <button class="tick sm${x.done ? ' on' : ''}" data-action="done" data-id="${t.id}" aria-label="Zrobione">${icon('check', 14)}</button>
+    <button class="tick sm${x.done ? ' on' : ''}" data-action="done" data-id="${t.id}" aria-label="${L('Zrobione', 'Done')}">${icon('check', 14)}</button>
     <button class="task-body" data-action="edit" data-id="${t.id}">
-      <span class="task-title">${x.prio == 1 ? `<span class="prio-flag" title="Ważne">${icon('flag', 13)}</span>` : ''}${esc(x.title)}</span>
+      <span class="task-title">${x.prio == 1 ? `<span class="prio-flag" title="${L('Ważne', 'Important')}">${icon('flag', 13)}</span>` : ''}${esc(x.title)}</span>
       <span class="task-meta">
         ${x.due ? `<span class="due${late ? ' late' : x.due === d ? ' today' : ''}">${dueLabel(x.due, d)}</span>` : ''}
         ${x.list ? `<span class="list-tag">#${esc(x.list)}</span>` : ''}
         ${x.note ? `<span class="note-prev">${esc(x.note.slice(0, 60))}</span>` : ''}
       </span>
     </button>
-    ${!x.done ? `<button class="icon-btn sm later" data-action="later" data-id="${t.id}" title="Przełóż na jutro" aria-label="Przełóż na jutro">${icon('right', 16)}</button>` : ''}
+    ${!x.done ? `<button class="icon-btn sm later" data-action="later" data-id="${t.id}" title="${L('Przełóż na jutro', 'Move to tomorrow')}" aria-label="${L('Przełóż na jutro', 'Move to tomorrow')}">${icon('right', 16)}</button>` : ''}
   </li>`;
 }
 
@@ -65,11 +66,11 @@ export function render(p) {
   const sortFn = (a, b) => (b.data.prio || 0) - (a.data.prio || 0) || (a.data.due || '9').localeCompare(b.data.due || '9') || (a.data.created || '').localeCompare(b.data.created || '');
   const ws = weekStart(d), we = addDays(ws, 6);
   const groups = [
-    ['late', 'Zaległe', open.filter((t) => t.data.due && t.data.due < d)],
-    ['today', 'Dziś', open.filter((t) => t.data.due === d)],
-    ['week', 'Do końca tygodnia', open.filter((t) => t.data.due > d && t.data.due <= we)],
-    ['later', 'Później', open.filter((t) => t.data.due > we)],
-    ['none', 'Bez terminu', open.filter((t) => !t.data.due)],
+    ['late', L('Zaległe', 'Overdue'), open.filter((t) => t.data.due && t.data.due < d)],
+    ['today', L('Dziś', 'Today'), open.filter((t) => t.data.due === d)],
+    ['week', L('Do końca tygodnia', 'Rest of the week'), open.filter((t) => t.data.due > d && t.data.due <= we)],
+    ['later', L('Później', 'Later'), open.filter((t) => t.data.due > we)],
+    ['none', L('Bez terminu', 'No due date'), open.filter((t) => !t.data.due)],
   ];
   const weekTasks = all.filter((t) => inList(t) && ((t.data.due && t.data.due >= ws && t.data.due <= we) || (t.data.done && t.data.doneAt >= ws && t.data.doneAt <= we)));
   const weekDone = weekTasks.filter((t) => t.data.done).length;
@@ -89,37 +90,37 @@ export function render(p) {
   }).join('');
 
   const listChips = lists.length ? `<div class="chips">
-    <a class="chip${!lf ? ' on' : ''}" href="#/zadania">Wszystkie <b>${all.filter((t) => !t.data.done).length}</b></a>
+    <a class="chip${!lf ? ' on' : ''}" href="#/zadania">${L('Wszystkie', 'All')} <b>${all.filter((t) => !t.data.done).length}</b></a>
     ${lists.map((l) => `<a class="chip${lf === l ? ' on' : ''}" href="#/zadania?l=${encodeURIComponent(l)}" style="--c:${listColor(l)}"><span class="dot"></span>#${esc(l)} <b>${all.filter((t) => !t.data.done && t.data.list === l).length}</b></a>`).join('')}
   </div>` : '';
 
-  return `<header class="page-head"><div><p class="eyebrow">Plan</p><h1>${esc(pageTitle('zadania', 'Zadania'))}</h1></div></header>
+  return `<header class="page-head"><div><p class="eyebrow">Plan</p><h1>${esc(pageTitle('zadania', L('Zadania', 'Tasks')))}</h1></div></header>
   <div class="card week-strip">${strip}</div>
   <div class="grid-2 tasks-layout">
     <div class="stack">
       <form class="card quick-add big" data-form="add">
         <div class="qa-row">
-          <input name="title" placeholder="Co jest do zrobienia? np. zadzwonić do mamy jutro #dom !" autocomplete="off" required>
-          <input name="due" type="date" value="" aria-label="Termin">
-          <button class="btn">${icon('plus', 18)} Dodaj</button>
+          <input name="title" placeholder="${L('Co jest do zrobienia? np. zadzwonić do mamy jutro #dom !', 'What needs doing? e.g. call mum tomorrow #home !')}" autocomplete="off" required>
+          <input name="due" type="date" value="" aria-label="${L('Termin', 'Due date')}">
+          <button class="btn">${icon('plus', 18)} ${L('Dodaj', 'Add')}</button>
         </div>
-        <small class="qa-hint muted" data-hint>Podpowiedź: <b>dziś</b>, <b>jutro</b>, <b>pt</b> ustawiają termin, <b>#lista</b> przypisuje listę, <b>!</b> oznacza ważne.</small>
+        <small class="qa-hint muted" data-hint>${L('Podpowiedź: <b>dziś</b>, <b>jutro</b>, <b>pt</b> ustawiają termin, <b>#lista</b> przypisuje listę, <b>!</b> oznacza ważne.', 'Tip: <b>today</b>, <b>tomorrow</b>, <b>fri</b> set a due date, <b>#list</b> assigns a list, <b>!</b> marks it important.')}</small>
       </form>
       ${listChips}
       ${groups.filter(([, , l]) => l.length).map(([k, name, l]) => `<section class="card task-group g-${k}"><h3>${name} <span class="count">${l.length}</span></h3><ul class="task-list">${l.sort(sortFn).map((t) => item(t, d)).join('')}</ul></section>`).join('')
-        || `<div class="card">${emptyState(all.length ? 'Wszystko zrobione. Dobra robota.' : 'Pusto. Dodaj pierwsze zadanie powyżej.')}</div>`}
-      ${done.length ? `<details class="card task-group g-done"><summary><h3>Zrobione <span class="count">${doneAll.length}</span></h3></summary><ul class="task-list">${done.map((t) => item(t, d)).join('')}</ul></details>` : ''}
+        || `<div class="card">${emptyState(all.length ? L('Wszystko zrobione. Dobra robota.', 'All done. Nice work.') : L('Pusto. Dodaj pierwsze zadanie powyżej.', 'Nothing here yet. Add your first task above.'))}</div>`}
+      ${done.length ? `<details class="card task-group g-done"><summary><h3>${L('Zrobione', 'Done')} <span class="count">${doneAll.length}</span></h3></summary><ul class="task-list">${done.map((t) => item(t, d)).join('')}</ul></details>` : ''}
     </div>
     <aside class="stack">
       <div class="card stat-card col">
         ${donut(weekTasks.length ? weekDone / weekTasks.length : 0, { size: 150, stroke: 14 })}
-        <div><h3>Ten tydzień${lf ? ` · #${esc(lf)}` : ''}</h3><p class="muted">${weekDone} z ${weekTasks.length} zadań zrobione</p></div>
+        <div><h3>${L('Ten tydzień', 'This week')}${lf ? ` · #${esc(lf)}` : ''}</h3><p class="muted">${L(`${weekDone} z ${weekTasks.length} zadań zrobione`, `${weekDone} of ${weekTasks.length} tasks done`)}</p></div>
       </div>
       <div class="grid-2 mini-kpis">
-        <div class="card kpi"><small>Otwarte</small><strong>${open.length}</strong></div>
-        <div class="card kpi"><small>Zrobione w tym mies.</small><strong>${doneMonth}</strong></div>
+        <div class="card kpi"><small>${L('Otwarte', 'Open')}</small><strong>${open.length}</strong></div>
+        <div class="card kpi"><small>${L('Zrobione w tym mies.', 'Done this month')}</small><strong>${doneMonth}</strong></div>
       </div>
-      <div class="card"><h3>Zrobione tygodniowo</h3>${barChart({ values: perWeek, labels: weeks.map((w) => `${Number(w.slice(8))}.${w.slice(5, 7)}`), height: 130, highlightLast: true, labelEvery: 2 })}</div>
+      <div class="card"><h3>${L('Zrobione tygodniowo', 'Done per week')}</h3>${barChart({ values: perWeek, labels: weeks.map((w) => `${Number(w.slice(8))}.${w.slice(5, 7)}`), height: 130, highlightLast: true, labelEvery: 2 })}</div>
     </aside>
   </div>`;
 }
@@ -127,13 +128,13 @@ export function render(p) {
 function editModal(t, ctx) {
   const x = t.data;
   const lists = [...new Set(db.list('task').map((r) => r.data.list).filter(Boolean))];
-  openModal(`<h2>Zadanie</h2><form class="form" data-form="edit">
-    <label>Treść<input name="title" value="${esc(x.title)}" required></label>
-    <div class="row2"><label>Termin<input type="date" name="due" value="${x.due || ''}"></label>
-    <label>Priorytet<select name="prio">${Object.entries(PRIOS).map(([v, l]) => `<option value="${v}"${(x.prio || 0) == v ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>
-    <label>Lista<input name="list" value="${esc(x.list || '')}" list="task-lists" placeholder="np. dom, praca, zakupy"><datalist id="task-lists">${lists.map((l) => `<option value="${esc(l)}">`).join('')}</datalist></label>
-    <label>Notatka<textarea name="note" rows="3">${esc(x.note || '')}</textarea></label>
-    <div class="form-actions"><button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} Usuń</button><button class="btn">Zapisz</button></div>
+  openModal(`<h2>${L('Zadanie', 'Task')}</h2><form class="form" data-form="edit">
+    <label>${L('Treść', 'Task')}<input name="title" value="${esc(x.title)}" required></label>
+    <div class="row2"><label>${L('Termin', 'Due date')}<input type="date" name="due" value="${x.due || ''}"></label>
+    <label>${L('Priorytet', 'Priority')}<select name="prio">${Object.entries(PRIOS).map(([v, l]) => `<option value="${v}"${(x.prio || 0) == v ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>
+    <label>${L('Lista', 'List')}<input name="list" value="${esc(x.list || '')}" list="task-lists" placeholder="${L('np. dom, praca, zakupy', 'e.g. home, work, shopping')}"><datalist id="task-lists">${lists.map((l) => `<option value="${esc(l)}">`).join('')}</datalist></label>
+    <label>${L('Notatka', 'Note')}<textarea name="note" rows="3">${esc(x.note || '')}</textarea></label>
+    <div class="form-actions"><button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button><button class="btn">${L('Zapisz', 'Save')}</button></div>
   </form>`, {
     onMount(m) {
       m.querySelector('form').onsubmit = async (e) => {
@@ -142,7 +143,7 @@ function editModal(t, ctx) {
         await db.save('task', { ...x, title: f.title.trim(), due: f.due || null, prio: Number(f.prio), list: f.list.trim().replace(/^#/, '').toLowerCase() || null, note: f.note.trim() }, t.id);
         closeModal(); ctx.rerender();
       };
-      m.querySelector('[data-del]').onclick = async () => { await db.remove(t.id); closeModal(); ctx.rerender(); toast('Usunięto'); };
+      m.querySelector('[data-del]').onclick = async () => { await db.remove(t.id); closeModal(); ctx.rerender(); toast(L('Usunięto', 'Deleted')); };
     },
   });
 }
@@ -154,7 +155,7 @@ export function mount(el, p, ctx) {
   const hint0 = hint.innerHTML;
   titleIn.addEventListener('input', () => {
     const q = parseQuick(titleIn.value);
-    const bits = [q.due && `termin: ${dueLabel(q.due, today())}`, q.list && `lista: #${q.list}`, q.prio && 'ważne'].filter(Boolean);
+    const bits = [q.due && L(`termin: ${dueLabel(q.due, today())}`, `due: ${dueLabel(q.due, today())}`), q.list && L(`lista: #${q.list}`, `list: #${q.list}`), q.prio && L('ważne', 'important')].filter(Boolean);
     hint.innerHTML = bits.length ? `→ ${esc(bits.join(' · '))}` : hint0;
   });
   form.addEventListener('submit', async (e) => {
@@ -186,7 +187,7 @@ export function mount(el, p, ctx) {
     } else if (a === 'later') {
       const base = r.data.due && r.data.due > today() ? r.data.due : today();
       await db.save('task', { ...r.data, due: addDays(base, 1) }, r.id);
-      ctx.rerender(); toast('Przełożone o dzień');
+      ctx.rerender(); toast(L('Przełożone o dzień', 'Moved by a day'));
     } else if (a === 'edit') editModal(r, ctx);
   });
 }

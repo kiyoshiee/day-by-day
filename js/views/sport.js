@@ -6,23 +6,47 @@ import { pageTitle } from '../model.js';
 import { barChart, lineChart } from '../charts.js';
 import { icon, openModal, closeModal, toast, pills, bindPills, emptyState, formData } from '../ui.js';
 import { today, addDays, weekStart, fmtDate, esc, num, fmtNum, fmtDuration, parseDuration, fmtPace, fmtMinutes, sum, parseCSV, iso, pad, MONTHS_SHORT } from '../util.js';
+import { L, plural } from '../i18n.js';
 
-const FEEL = { 1: 'ciężko', 2: 'słabo', 3: 'ok', 4: 'dobrze', 5: 'lekko' };
+const FEEL = {
+  get 1() { return L('ciężko', 'hard'); },
+  get 2() { return L('słabo', 'meh'); },
+  get 3() { return L('ok', 'ok'); },
+  get 4() { return L('dobrze', 'good'); },
+  get 5() { return L('lekko', 'easy'); },
+};
 
 export const SPORTS = {
   run: {
-    kind: 'run', route: 'bieganie', title: 'Bieganie', noun: 'bieg', nounPl: 'biegów', addLabel: 'Dodaj bieg', newTitle: 'Nowy bieg',
-    color: '#22c55e', speed: 'pace', fastMinKm: 3, namePh: 'np. Poranny bieg', routePh: 'np. pętla nad rzeką',
-    types: { easy: 'Spokojny', long: 'Długi', tempo: 'Tempo', interval: 'Interwały', race: 'Zawody', trail: 'Trail' },
-    distances: [[5, '5 km'], [10, '10 km'], [21.0975, 'Półmaraton'], [42.195, 'Maraton']],
+    kind: 'run', route: 'bieganie',
+    get title() { return L('Bieganie', 'Running'); },
+    get noun() { return L('bieg', 'run'); },
+    get nounPl() { return L('biegów', 'runs'); },
+    get addLabel() { return L('Dodaj bieg', 'Add run'); },
+    get newTitle() { return L('Nowy bieg', 'New run'); },
+    color: '#22c55e', speed: 'pace', fastMinKm: 3,
+    get namePh() { return L('np. Poranny bieg', 'e.g. Morning run'); },
+    get routePh() { return L('np. pętla nad rzeką', 'e.g. river loop'); },
+    get types() { return { easy: L('Spokojny', 'Easy'), long: L('Długi', 'Long'), tempo: L('Tempo', 'Tempo'), interval: L('Interwały', 'Intervals'), race: L('Zawody', 'Race'), trail: L('Trail', 'Trail') }; },
+    get distances() { return [[5, '5 km'], [10, '10 km'], [21.0975, L('Półmaraton', 'Half marathon')], [42.195, L('Maraton', 'Marathon')]]; },
   },
   ride: {
-    kind: 'ride', route: 'rower', title: 'Rower', noun: 'jazda', nounPl: 'jazd', addLabel: 'Dodaj jazdę', newTitle: 'Nowa jazda',
-    color: '#0ea5e9', speed: 'kmh', fastMinKm: 10, namePh: 'np. Popołudniowa jazda', routePh: 'np. Wisła do Tyńca i z powrotem',
-    types: { road: 'Szosa', gravel: 'Gravel', mtb: 'MTB', city: 'Miasto / dojazd', trainer: 'Trenażer', ebike: 'E-bike' },
+    kind: 'ride', route: 'rower',
+    get title() { return L('Rower', 'Cycling'); },
+    get noun() { return L('jazda', 'ride'); },
+    get nounPl() { return L('jazd', 'rides'); },
+    get addLabel() { return L('Dodaj jazdę', 'Add ride'); },
+    get newTitle() { return L('Nowa jazda', 'New ride'); },
+    color: '#0ea5e9', speed: 'kmh', fastMinKm: 10,
+    get namePh() { return L('np. Popołudniowa jazda', 'e.g. Afternoon ride'); },
+    get routePh() { return L('np. Wisła do Tyńca i z powrotem', 'e.g. along the river and back'); },
+    get types() { return { road: L('Szosa', 'Road'), gravel: L('Gravel', 'Gravel'), mtb: L('MTB', 'MTB'), city: L('Miasto / dojazd', 'City / commute'), trainer: L('Trenażer', 'Indoor trainer'), ebike: L('E-bike', 'E-bike') }; },
     distances: [[20, '20 km'], [40, '40 km'], [100, '100 km']],
   },
 };
+
+// Liczba treningów: po polsku zawsze dopełniacz (jak dotąd), po angielsku liczba poj./mn.
+const countNoun = (cfg, n) => L(cfg.nounPl, plural(n, cfg.noun, cfg.nounPl, cfg.nounPl, [cfg.noun, cfg.nounPl]));
 
 const pace = (r) => (r.km > 0 && r.sec > 0 ? r.sec / r.km : null);
 const kmh = (r) => (r.km > 0 && r.sec > 0 ? r.km / (r.sec / 3600) : null);
@@ -31,14 +55,14 @@ const fmtKmh = (v) => (v ? `${fmtNum(v, 1)} km/h` : '–');
 function records(cfg, items) {
   const out = [];
   const longest = [...items].sort((a, b) => b.km - a.km)[0];
-  if (longest) out.push({ label: cfg.kind === 'run' ? 'Najdłuższy bieg' : 'Najdłuższa jazda', value: `${fmtNum(longest.km, cfg.kind === 'run' ? 2 : 1)} km`, item: longest });
+  if (longest) out.push({ label: cfg.kind === 'run' ? L('Najdłuższy bieg', 'Longest run') : L('Najdłuższa jazda', 'Longest ride'), value: `${fmtNum(longest.km, cfg.kind === 'run' ? 2 : 1)} km`, item: longest });
   const cand = items.filter((r) => r.km >= cfg.fastMinKm && pace(r));
   const fast = cand.sort((a, b) => pace(a) - pace(b))[0];
   if (fast) out.push(cfg.speed === 'pace'
-    ? { label: `Najszybsze tempo (≥ ${cfg.fastMinKm} km)`, value: fmtPace(pace(fast)), item: fast }
-    : { label: `Najwyższa średnia (≥ ${cfg.fastMinKm} km)`, value: fmtKmh(kmh(fast)), item: fast });
+    ? { label: L(`Najszybsze tempo (≥ ${cfg.fastMinKm} km)`, `Fastest pace (≥ ${cfg.fastMinKm} km)`), value: fmtPace(pace(fast)), item: fast }
+    : { label: L(`Najwyższa średnia (≥ ${cfg.fastMinKm} km)`, `Best average (≥ ${cfg.fastMinKm} km)`), value: fmtKmh(kmh(fast)), item: fast });
   const climb = [...items].filter((r) => r.elev).sort((a, b) => b.elev - a.elev)[0];
-  if (climb) out.push({ label: 'Największe przewyższenie', value: `${fmtNum(climb.elev, 0)} m`, item: climb });
+  if (climb) out.push({ label: L('Największe przewyższenie', 'Most climbing'), value: `${fmtNum(climb.elev, 0)} m`, item: climb });
   for (const [dist, label] of cfg.distances) {
     const c = items.filter((r) => r.km >= dist * 0.985 && pace(r)).sort((a, b) => pace(a) - pace(b))[0];
     if (c) out.push({ label, value: fmtDuration(pace(c) * dist), item: c, est: Math.abs(c.km - dist) > dist * 0.03 });
@@ -66,29 +90,29 @@ export function makeSport(cfg) {
     const recs = records(cfg, items);
     const speedVals = recent.map((r) => (cfg.speed === 'pace' ? Math.round(pace(r)) : Math.round(kmh(r) * 10) / 10));
 
-    return `<header class="page-head"><div><p class="eyebrow">Aktywność</p><h1>${esc(pageTitle(cfg.route, cfg.title))}</h1></div>
-      <div class="head-actions"><button class="btn ghost" data-action="import" title="Import z pliku activities.csv">${icon('upload', 18)} Import ze Stravy</button><button class="btn" data-action="add">${icon('plus', 18)} ${cfg.addLabel}</button></div></header>
+    return `<header class="page-head"><div><p class="eyebrow">${L('Aktywność', 'Activity')}</p><h1>${esc(pageTitle(cfg.route, cfg.title))}</h1></div>
+      <div class="head-actions"><button class="btn ghost" data-action="import" title="${L('Import z pliku activities.csv', 'Import from activities.csv')}">${icon('upload', 18)} ${L('Import ze Stravy', 'Import from Strava')}</button><button class="btn" data-action="add">${icon('plus', 18)} ${cfg.addLabel}</button></div></header>
     <div class="grid-4 kpis">
-      <div class="card kpi"><small>${year}</small><strong>${fmtNum(yrKm, 0)} <span class="unit-s">km</span></strong><span class="muted small">${yr.length} ${cfg.nounPl}</span></div>
-      <div class="card kpi"><small>Ten miesiąc</small><strong>${fmtNum(sum(mo.map((r) => r.km)), 1)} <span class="unit-s">km</span></strong><span class="muted small">${mo.length} ${cfg.nounPl}</span></div>
-      <div class="card kpi"><small>${cfg.speed === 'pace' ? 'Średnie tempo' : 'Średnia prędkość'} (${year})</small><strong class="kpi-txt">${avgSpeed}</strong>${yr.some((r) => r.elev) ? `<span class="muted small">${fmtNum(sum(yr.map((r) => r.elev)), 0)} m w górę</span>` : ''}</div>
-      <div class="card kpi"><small>Łącznie</small><strong>${fmtNum(sum(items.map((r) => r.km)), 0)} <span class="unit-s">km</span></strong><span class="muted small">${fmtMinutes(sum(items.map((r) => r.sec)) / 60)} w ruchu</span></div>
+      <div class="card kpi"><small>${year}</small><strong>${fmtNum(yrKm, 0)} <span class="unit-s">km</span></strong><span class="muted small">${yr.length} ${countNoun(cfg, yr.length)}</span></div>
+      <div class="card kpi"><small>${L('Ten miesiąc', 'This month')}</small><strong>${fmtNum(sum(mo.map((r) => r.km)), 1)} <span class="unit-s">km</span></strong><span class="muted small">${mo.length} ${countNoun(cfg, mo.length)}</span></div>
+      <div class="card kpi"><small>${cfg.speed === 'pace' ? L('Średnie tempo', 'Average pace') : L('Średnia prędkość', 'Average speed')} (${year})</small><strong class="kpi-txt">${avgSpeed}</strong>${yr.some((r) => r.elev) ? `<span class="muted small">${L(`${fmtNum(sum(yr.map((r) => r.elev)), 0)} m w górę`, `${fmtNum(sum(yr.map((r) => r.elev)), 0)} m climbed`)}</span>` : ''}</div>
+      <div class="card kpi"><small>${L('Łącznie', 'All time')}</small><strong>${fmtNum(sum(items.map((r) => r.km)), 0)} <span class="unit-s">km</span></strong><span class="muted small">${L(`${fmtMinutes(sum(items.map((r) => r.sec)) / 60)} w ruchu`, `${fmtMinutes(sum(items.map((r) => r.sec)) / 60)} moving`)}</span></div>
     </div>
     <div class="grid-2">
-      <div class="card"><h3>Kilometry tygodniowo</h3>${barChart({ values: weekKm.map((v) => Math.round(v * 10) / 10), labels: weeks.map((w) => `${Number(w.slice(8))}.${w.slice(5, 7)}`), color: cfg.color, fmt: (v) => fmtNum(v, 0), height: 170, highlightLast: true, labelEvery: 3 })}</div>
-      <div class="card"><h3>${cfg.speed === 'pace' ? 'Tempo' : 'Średnia prędkość'} ostatnich treningów</h3>${recent.length > 1 ? lineChart({ series: [{ values: speedVals, color: cfg.color }], labels: recent.map((r) => `${Number(r.date.slice(8))}.${r.date.slice(5, 7)}`), height: 170, showDots: true, labelEvery: 6, yMin: Math.min(...speedVals) * 0.95, yMax: Math.max(...speedVals) * 1.03, yFmt: (v) => (cfg.speed === 'pace' ? fmtDuration(v) : fmtNum(v, 0)) }) + `<p class="muted small">${cfg.speed === 'pace' ? 'niżej = szybciej' : 'km/h, wyżej = szybciej'}</p>` : '<p class="muted">Za mało danych.</p>'}</div>
+      <div class="card"><h3>${L('Kilometry tygodniowo', 'Kilometres per week')}</h3>${barChart({ values: weekKm.map((v) => Math.round(v * 10) / 10), labels: weeks.map((w) => `${Number(w.slice(8))}.${w.slice(5, 7)}`), color: cfg.color, fmt: (v) => fmtNum(v, 0), height: 170, highlightLast: true, labelEvery: 3 })}</div>
+      <div class="card"><h3>${cfg.speed === 'pace' ? L('Tempo ostatnich treningów', 'Pace of recent workouts') : L('Średnia prędkość ostatnich treningów', 'Average speed of recent rides')}</h3>${recent.length > 1 ? lineChart({ series: [{ values: speedVals, color: cfg.color }], labels: recent.map((r) => `${Number(r.date.slice(8))}.${r.date.slice(5, 7)}`), height: 170, showDots: true, labelEvery: 6, yMin: Math.min(...speedVals) * 0.95, yMax: Math.max(...speedVals) * 1.03, yFmt: (v) => (cfg.speed === 'pace' ? fmtDuration(v) : fmtNum(v, 0)) }) + `<p class="muted small">${cfg.speed === 'pace' ? L('niżej = szybciej', 'lower = faster') : L('km/h, wyżej = szybciej', 'km/h, higher = faster')}</p>` : `<p class="muted">${L('Za mało danych.', 'Not enough data yet.')}</p>`}</div>
     </div>
-    <section><h2 class="section-title">${icon('trophy', 20)} Rekordy</h2>
-      ${recs.length ? `<div class="grid-4 recs">${recs.map((r) => `<button class="card rec" data-action="open" data-id="${r.item.id}"><small>${r.label}</small><strong>${r.value}${r.est ? '<sup title="szacunek z tempa dłuższego treningu">*</sup>' : ''}</strong><span class="muted small">${fmtDate(r.item.date)}</span></button>`).join('')}</div>
-      ${recs.some((r) => r.est) ? '<p class="muted small">* szacunek ze średniej całego, dłuższego treningu (Strava w eksporcie nie podaje najlepszych odcinków).</p>' : ''}` : `<div class="card">${emptyState('Rekordy pojawią się po pierwszych treningach.')}</div>`}
+    <section><h2 class="section-title">${icon('trophy', 20)} ${L('Rekordy', 'Records')}</h2>
+      ${recs.length ? `<div class="grid-4 recs">${recs.map((r) => `<button class="card rec" data-action="open" data-id="${r.item.id}"><small>${r.label}</small><strong>${r.value}${r.est ? `<sup title="${L('szacunek z tempa dłuższego treningu', 'estimated from the pace of a longer workout')}">*</sup>` : ''}</strong><span class="muted small">${fmtDate(r.item.date)}</span></button>`).join('')}</div>
+      ${recs.some((r) => r.est) ? `<p class="muted small">${L('* szacunek ze średniej całego, dłuższego treningu (Strava w eksporcie nie podaje najlepszych odcinków).', '* estimated from the average of a whole, longer workout (the Strava export doesn\'t include best efforts).')}</p>` : ''}` : `<div class="card">${emptyState(L('Rekordy pojawią się po pierwszych treningach.', 'Records will show up after your first workouts.'))}</div>`}
     </section>
     <div class="grid-2">
-      <section class="card"><h3>Kilometry w ${year}</h3>${barChart({ values: monthsKm.map((v) => Math.round(v)), labels: MONTHS_SHORT, color: cfg.color, fmt: (v) => v, height: 160 })}</section>
-      <section class="card"><h3>Ostatnie</h3>
+      <section class="card"><h3>${L(`Kilometry w ${year}`, `Kilometres in ${year}`)}</h3>${barChart({ values: monthsKm.map((v) => Math.round(v)), labels: MONTHS_SHORT, color: cfg.color, fmt: (v) => v, height: 160 })}</section>
+      <section class="card"><h3>${L('Ostatnie', 'Recent')}</h3>
       ${items.length ? `<ul class="run-list">${items.slice(0, 80).map((r) => `<li><button data-action="open" data-id="${r.id}">
         <span class="run-date">${Number(r.date.slice(8))}<small>${MONTHS_SHORT[Number(r.date.slice(5, 7)) - 1]}</small></span>
         <span class="run-main"><span><b>${fmtNum(r.km, cfg.kind === 'run' ? 2 : 1)} km</b> · ${fmtDuration(r.sec)} · ${speedText(cfg, r)}${r.elev ? ` · ↗ ${fmtNum(r.elev, 0)} m` : ''}</span><small class="muted">${esc([r.name, cfg.types[r.type], r.route].filter(Boolean).join(' · '))}</small></span>
-        ${r.link ? `<span class="muted">${icon('link', 16)}</span>` : ''}</button></li>`).join('')}</ul>` : emptyState(`Pusto. Dodaj pierwszy trening albo zaimportuj historię ze Stravy.`)}
+        ${r.link ? `<span class="muted">${icon('link', 16)}</span>` : ''}</button></li>`).join('')}</ul>` : emptyState(L(`Pusto. Dodaj pierwszy trening albo zaimportuj historię ze Stravy.`, `Nothing here yet. Add your first workout or import your history from Strava.`))}
       </section>
     </div>`;
   }
@@ -96,34 +120,34 @@ export function makeSport(cfg) {
   function form(r = {}, ctx) {
     const isNew = !r.id;
     openModal(`<h2>${isNew ? cfg.newTitle : cfg.title}</h2><form class="form">
-      <div class="row2"><label>Data<input type="date" name="date" value="${r.date || today()}" required></label>
-      <label>Godzina<input type="time" name="time" value="${r.time || ''}"></label></div>
-      <div class="row2"><label>Dystans (km)<input name="km" inputmode="decimal" value="${r.km ? String(r.km).replace('.', ',') : ''}" required placeholder="${cfg.kind === 'run' ? '5,2' : '42,5'}"></label>
-      <label>Czas<input name="sec" value="${r.sec ? fmtDuration(r.sec) : ''}" required placeholder="${cfg.kind === 'run' ? '27:45' : '1:35:00'}"></label></div>
+      <div class="row2"><label>${L('Data', 'Date')}<input type="date" name="date" value="${r.date || today()}" required></label>
+      <label>${L('Godzina', 'Time')}<input type="time" name="time" value="${r.time || ''}"></label></div>
+      <div class="row2"><label>${L('Dystans (km)', 'Distance (km)')}<input name="km" inputmode="decimal" value="${r.km ? String(r.km).replace('.', ',') : ''}" required placeholder="${cfg.kind === 'run' ? L('5,2', '5.2') : L('42,5', '42.5')}"></label>
+      <label>${L('Czas', 'Duration')}<input name="sec" value="${r.sec ? fmtDuration(r.sec) : ''}" required placeholder="${cfg.kind === 'run' ? '27:45' : '1:35:00'}"></label></div>
       <p class="muted small pace-preview"></p>
-      <div class="row2"><label>Przewyższenie (m)<input name="elev" inputmode="numeric" value="${r.elev || ''}" placeholder="opcjonalnie"></label>
-      <label>Nazwa<input name="name" value="${esc(r.name || '')}" placeholder="${esc(cfg.namePh)}"></label></div>
-      <label>Trasa<input name="route" value="${esc(r.route || '')}" placeholder="${esc(cfg.routePh)}"></label>
-      <label>Rodzaj</label>${pills('type', cfg.types, r.type)}
-      <label>Jak się jechało / biegło</label>${pills('feel', FEEL, r.feel)}
-      <label>Link do Stravy<input name="link" type="url" value="${esc(r.link || '')}" placeholder="https://www.strava.com/activities/…"></label>
-      <label>Notatka<textarea name="note" rows="2">${esc(r.note || '')}</textarea></label>
-      <div class="form-actions">${isNew ? '' : `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} Usuń</button>`}<button class="btn">Zapisz</button></div>
+      <div class="row2"><label>${L('Przewyższenie (m)', 'Elevation gain (m)')}<input name="elev" inputmode="numeric" value="${r.elev || ''}" placeholder="${L('opcjonalnie', 'optional')}"></label>
+      <label>${L('Nazwa', 'Name')}<input name="name" value="${esc(r.name || '')}" placeholder="${esc(cfg.namePh)}"></label></div>
+      <label>${L('Trasa', 'Route')}<input name="route" value="${esc(r.route || '')}" placeholder="${esc(cfg.routePh)}"></label>
+      <label>${L('Rodzaj', 'Type')}</label>${pills('type', cfg.types, r.type)}
+      <label>${L('Jak się jechało / biegło', 'How did it feel')}</label>${pills('feel', FEEL, r.feel)}
+      <label>${L('Link do Stravy', 'Strava link')}<input name="link" type="url" value="${esc(r.link || '')}" placeholder="https://www.strava.com/activities/…"></label>
+      <label>${L('Notatka', 'Note')}<textarea name="note" rows="2">${esc(r.note || '')}</textarea></label>
+      <div class="form-actions">${isNew ? '' : `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button>`}<button class="btn">${L('Zapisz', 'Save')}</button></div>
     </form>`, {
       onMount(m) {
         bindPills(m);
         const f = m.querySelector('form');
-        const upd = () => { const km = num(f.km.value), s = parseDuration(f.sec.value); m.querySelector('.pace-preview').textContent = km && s ? (cfg.speed === 'pace' ? `Tempo: ${fmtPace(s / km)}` : `Średnia: ${fmtKmh(km / (s / 3600))}`) : ''; };
+        const upd = () => { const km = num(f.km.value), s = parseDuration(f.sec.value); m.querySelector('.pace-preview').textContent = km && s ? (cfg.speed === 'pace' ? L(`Tempo: ${fmtPace(s / km)}`, `Pace: ${fmtPace(s / km)}`) : L(`Średnia: ${fmtKmh(km / (s / 3600))}`, `Average: ${fmtKmh(km / (s / 3600))}`)) : ''; };
         f.km.oninput = f.sec.oninput = upd; upd();
         f.onsubmit = async (e) => {
           e.preventDefault();
           const d = formData(f);
           const km = num(d.km), sec = parseDuration(d.sec);
-          if (!km || !sec) { toast('Podaj dystans i czas'); return; }
+          if (!km || !sec) { toast(L('Podaj dystans i czas', 'Enter distance and time')); return; }
           await db.save(cfg.kind, { ...(r.id ? db.get(r.id).data : {}), date: d.date, time: d.time, km, sec, elev: num(d.elev), name: d.name.trim(), route: d.route.trim(), type: d.type, feel: d.feel ? Number(d.feel) : null, link: d.link.trim(), note: d.note.trim() }, r.id || null);
-          closeModal(); ctx.rerender(); toast('Zapisano');
+          closeModal(); ctx.rerender(); toast(L('Zapisano', 'Saved'));
         };
-        m.querySelector('[data-del]')?.addEventListener('click', async () => { if (confirm('Usunąć ten trening?')) { await db.remove(r.id); closeModal(); ctx.rerender(); } });
+        m.querySelector('[data-del]')?.addEventListener('click', async () => { if (confirm(L('Usunąć ten trening?', 'Delete this workout?'))) { await db.remove(r.id); closeModal(); ctx.rerender(); } });
       },
     });
   }
@@ -171,7 +195,7 @@ export function importStravaCSV(text) {
   const col = (name) => head.indexOf(name);
   const iId = col('Activity ID'), iDate = col('Activity Date'), iName = col('Activity Name'), iType = col('Activity Type'),
     iDist = col('Distance'), iMove = col('Moving Time'), iEl = col('Elapsed Time'), iDesc = col('Activity Description'), iElev = col('Elevation Gain');
-  if (iDate < 0 || iDist < 0) throw new Error('To nie wygląda na activities.csv ze Stravy');
+  if (iDate < 0 || iDist < 0) throw new Error(L('To nie wygląda na activities.csv ze Stravy', 'This doesn\'t look like a Strava activities.csv'));
   const items = [];
   const counts = { run: 0, ride: 0, skipped: 0 };
   for (const r of rows) {
@@ -196,14 +220,14 @@ export function importStravaCSV(text) {
 }
 
 function importModal(ctx) {
-  openModal(`<h2>Import ze Stravy</h2>
+  openModal(`<h2>${L('Import ze Stravy', 'Import from Strava')}</h2>
   <ol class="steps">
-    <li>Na komputerze wejdź na strava.com → <b>Ustawienia</b> → <b>Moje konto</b> → <b>Pobierz lub usuń konto</b> → <b>Poproś o archiwum</b>.</li>
-    <li>Strava wyśle maila z linkiem do pliku ZIP (zwykle w kilka minut).</li>
-    <li>Rozpakuj go i wybierz tutaj plik <code>activities.csv</code>.</li>
+    ${L('<li>Na komputerze wejdź na strava.com → <b>Ustawienia</b> → <b>Moje konto</b> → <b>Pobierz lub usuń konto</b> → <b>Poproś o archiwum</b>.</li>', '<li>On a computer, go to strava.com → <b>Settings</b> → <b>My Account</b> → <b>Download or Delete Your Account</b> → <b>Request Your Archive</b>.</li>')}
+    <li>${L('Strava wyśle maila z linkiem do pliku ZIP (zwykle w kilka minut).', 'Strava will email you a link to a ZIP file (usually within a few minutes).')}</li>
+    <li>${L('Rozpakuj go i wybierz tutaj plik', 'Unzip it and pick the')} <code>activities.csv</code>${L('.', ' file here.')}</li>
   </ol>
-  <p class="muted small">Importuję biegi i jazdy rowerem naraz (inne aktywności pomijam). Ponowny import niczego nie dubluje, tylko aktualizuje.</p>
-  <label class="btn file-btn">${icon('upload', 18)} Wybierz activities.csv<input type="file" accept=".csv,text/csv" hidden></label>
+  <p class="muted small">${L('Importuję biegi i jazdy rowerem naraz (inne aktywności pomijam). Ponowny import niczego nie dubluje, tylko aktualizuje.', 'Runs and rides are imported together (other activities are skipped). Importing again won\'t create duplicates, it just updates.')}</p>
+  <label class="btn file-btn">${icon('upload', 18)} ${L('Wybierz activities.csv', 'Choose activities.csv')}<input type="file" accept=".csv,text/csv" hidden></label>
   <p class="import-result"></p>`, {
     onMount(m) {
       m.querySelector('input[type=file]').onchange = async (e) => {
@@ -211,7 +235,9 @@ function importModal(ctx) {
         try {
           const { items, counts } = importStravaCSV(await file.text());
           await db.saveMany(items);
-          m.querySelector('.import-result').innerHTML = `<b>Zaimportowano: ${counts.run} biegów i ${counts.ride} jazd rowerem.</b> <span class="muted">(pominięto ${counts.skipped} innych aktywności)</span>`;
+          m.querySelector('.import-result').innerHTML = L(
+            `<b>Zaimportowano: ${counts.run} biegów i ${counts.ride} jazd rowerem.</b> <span class="muted">(pominięto ${counts.skipped} innych aktywności)</span>`,
+            `<b>Imported ${counts.run} ${plural(counts.run, '', '', '', ['run', 'runs'])} and ${counts.ride} ${plural(counts.ride, '', '', '', ['ride', 'rides'])}.</b> <span class="muted">(skipped ${counts.skipped} other ${plural(counts.skipped, '', '', '', ['activity', 'activities'])})</span>`);
           ctx.rerender();
         } catch (err) { m.querySelector('.import-result').textContent = err.message; }
       };

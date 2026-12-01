@@ -3,6 +3,7 @@
 import * as db from './db.js';
 import { icon, openModal, closeModal } from './ui.js';
 import { esc } from './util.js';
+import { L, setLang } from './i18n.js';
 import { settings, MODULES, tabName, tabOrder } from './model.js';
 import * as today from './views/today.js';
 import * as habits from './views/habits.js';
@@ -10,6 +11,8 @@ import { makeSport, SPORTS } from './views/sport.js';
 import * as magic from './views/magic.js';
 import * as cooking from './views/cooking.js';
 import * as tasks from './views/tasks.js';
+import * as language from './views/language.js';
+import * as geo from './views/geo.js';
 import * as second from './views/second.js';
 import * as settingsView from './views/settings.js';
 
@@ -21,13 +24,15 @@ const ROUTES = {
   magia: { label: 'Magia', icon: 'magic', view: magic },
   kuchnia: { label: 'Kuchnia', icon: 'cook', view: cooking },
   zadania: { label: 'Zadania', icon: 'tasks', view: tasks },
+  jezyk: { label: 'Język', icon: 'lang', view: language },
+  geo: { label: 'Geocaching', icon: 'geo', view: geo },
   sekunda: { label: 'Sekunda', icon: 'film', view: second },
   ustawienia: { label: 'Ustawienia', icon: 'settings', view: settingsView },
 };
 // Zakładki z wyłączonych modułów znikają z menu.
 // Kolejność i nazwy zakładek ustawia się w Ustawieniach; Ustawienia zawsze na końcu.
 const enabledRoutes = () => { const s = settings(); return [...tabOrder(s), 'ustawienia'].filter((k) => ROUTES[k] && (!MODULES[k] || s.modules[k] !== false)); };
-const label = (k) => (k === 'ustawienia' ? ROUTES[k].label : tabName(k));
+const label = (k) => (k === 'ustawienia' ? L('Ustawienia', 'Settings') : tabName(k));
 // Na telefonie: 4 pierwsze zakładki na dole, reszta pod „Więcej” (Ustawienia zawsze w „Więcej”).
 const mobileMain = () => enabledRoutes().filter((k) => k !== 'ustawienia').slice(0, 4);
 
@@ -47,6 +52,7 @@ export function go(route, params = {}) {
 }
 
 function applyTheme() {
+  setLang(settings().lang);
   const t = settings().theme;
   if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
   else delete document.documentElement.dataset.theme;
@@ -54,9 +60,9 @@ function applyTheme() {
 
 function syncBadge() {
   const s = db.sync;
-  if (s.mode === 'local') return `<a href="#/ustawienia" class="sync-badge local" title="Dane tylko na tym urządzeniu">● tylko lokalnie</a>`;
-  if (!s.user) return `<a href="#/ustawienia" class="sync-badge warn">● zaloguj się</a>`;
-  const map = { syncing: ['busy', 'synchronizuję…'], ok: ['ok', 'zsynchronizowano'], error: ['err', 'błąd synchronizacji'], offline: ['warn', 'offline'], idle: ['ok', 'połączono'] };
+  if (s.mode === 'local') return `<a href="#/ustawienia" class="sync-badge local" title="${L('Dane tylko na tym urządzeniu', 'Data only on this device')}">● ${L('tylko lokalnie', 'local only')}</a>`;
+  if (!s.user) return `<a href="#/ustawienia" class="sync-badge warn">● ${L('zaloguj się', 'sign in')}</a>`;
+  const map = { syncing: ['busy', L('synchronizuję…', 'syncing…')], ok: ['ok', L('zsynchronizowano', 'synced')], error: ['err', L('błąd synchronizacji', 'sync error')], offline: ['warn', 'offline'], idle: ['ok', L('połączono', 'connected')] };
   const [cls, txt] = map[s.status] || map.idle;
   return `<a href="#/ustawienia" class="sync-badge ${cls}" title="${s.error || ''}">● ${txt}${s.pending > 0 ? ` (${s.pending})` : ''}</a>`;
 }
@@ -71,9 +77,9 @@ function renderNav() {
   const inMore = !main.includes(current.route);
   bottom.innerHTML = main.map((k) =>
     `<a href="#/${k}" class="tab${current.route === k ? ' active' : ''}">${icon(ROUTES[k].icon, 22)}<span>${esc(label(k))}</span></a>`).join('') +
-    `<button class="tab${inMore ? ' active' : ''}" id="more-btn">${icon(inMore ? ROUTES[current.route].icon : 'more', 22)}<span>${inMore ? esc(label(current.route)) : 'Więcej'}</span></button>`;
+    `<button class="tab${inMore ? ' active' : ''}" id="more-btn">${icon(inMore ? ROUTES[current.route].icon : 'more', 22)}x</button>`;
   document.getElementById('more-btn').onclick = () => {
-    openModal(`<h2>Więcej</h2><div class="more-grid">${routes.filter((k) => !main.includes(k))
+    openModal(`<h2>${L('Więcej', 'More')}</h2><div class="more-grid">${routes.filter((k) => !main.includes(k))
       .map((k) => `<a href="#/${k}" class="more-item" data-close>${icon(ROUTES[k].icon, 26)}<span>${esc(label(k))}</span></a>`).join('')}</div>`);
   };
   document.querySelectorAll('.sync-slot').forEach((el) => (el.innerHTML = syncBadge()));
@@ -91,11 +97,11 @@ function render() {
   const off = MODULES[current.route] && settings().modules[current.route] === false;
   try {
     el.innerHTML = off
-      ? `<div class="card"><h2>${esc(label(current.route))}: moduł wyłączony</h2><p class="muted">Możesz go włączyć w ustawieniach.</p><a class="btn" href="#/ustawienia">Przejdź do ustawień</a></div>`
+      ? `<div class="card"><h2>${esc(label(current.route))}: ${L('moduł wyłączony', 'module turned off')}</h2><p class="muted">${L('Możesz go włączyć w ustawieniach.', 'You can turn it on in Settings.')}</p><a class="btn" href="#/ustawienia">${L('Przejdź do ustawień', 'Go to Settings')}</a></div>`
       : view.render(current.params);
   } catch (e) {
     console.error(e);
-    el.innerHTML = `<div class="card"><h2>Ups, coś poszło nie tak</h2><pre class="muted">${e.message}</pre></div>`;
+    el.innerHTML = `<div class="card"><h2>${L('Ups, coś poszło nie tak', 'Oops, something went wrong')}</h2><pre class="muted">${e.message}</pre></div>`;
   }
   old.replaceWith(el);
   if (!off) view.mount?.(el, current.params, { rerender: render, go });
@@ -113,7 +119,7 @@ document.addEventListener('focusout', () => setTimeout(() => { if (pendingRerend
 export const setBusy = (b) => { current.busy = b; };
 
 async function start() {
-  document.getElementById('view').innerHTML = '<p class="muted pad">Ładuję…</p>';
+  document.getElementById('view').innerHTML = '<p class="muted pad">…</p>';
   await db.open();
   window.addEventListener('hashchange', () => { closeModal(); render(); window.scrollTo(0, 0); });
   db.onChange((src) => {
@@ -127,5 +133,5 @@ async function start() {
 }
 
 start().catch((e) => {
-  document.getElementById('view').innerHTML = `<div class="card pad"><h2>Nie udało się uruchomić</h2><p>${e.message}</p></div>`;
+  document.getElementById('view').innerHTML = `<div class="card pad"><h2>${L('Nie udało się uruchomić', 'Could not start')}</h2><p>${e.message}</p></div>`;
 });

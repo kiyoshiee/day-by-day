@@ -7,6 +7,10 @@ import * as M from '../model.js';
 import { setBusy } from '../app.js';
 import { icon, openModal, closeModal, toast, compressImage, hydrateImages, emptyState } from '../ui.js';
 import { today, iso, fmtDate, esc, daysInYear, MONTHS, MONTHS_GEN, cap, fmtNum, fmtMinutes, sum, pad } from '../util.js';
+import { L, plural, locale } from '../i18n.js';
+
+const nFrames = (n) => `${n} ${plural(n, 'klatka', 'klatki', 'klatek', ['frame', 'frames'])}`;
+const nFramesAcc = (n) => `${n} ${plural(n, 'klatkę', 'klatki', 'klatek', ['frame', 'frames'])}`;
 
 const FIRST_YEAR = 2018;
 const FPS = 30;
@@ -39,8 +43,8 @@ function daySummary(date, idx) {
   const magic = db.list('magic').filter((r) => r.data.date === date);
   if (magic.length) bits.push(`🃏 ${fmtMinutes(sum(magic.map((m) => Number(m.data.minutes))))}`);
   const sc = M.dayScore(date, idx);
-  if (sc.done) bits.push(`✓ ${sc.done}/${sc.total} nawyków`);
-  return `${day.note ? `<p class="quote">„${esc(day.note)}”</p>` : ''}${bits.length ? `<p class="muted small">${bits.join(' · ')}</p>` : ''}`;
+  if (sc.done) bits.push(L(`✓ ${sc.done}/${sc.total} nawyków`, `✓ ${sc.done}/${sc.total} habits`));
+  return `${day.note ? `<p class="quote">${L('„', '“')}${esc(day.note)}”</p>` : ''}${bits.length ? `<p class="muted small">${bits.join(' · ')}</p>` : ''}`;
 }
 
 function dayTab(md) {
@@ -53,8 +57,8 @@ function dayTab(md) {
     const f = db.get(frameId(date));
     return `<article class="frame-card${date === t ? ' is-today' : ''}">
       <div class="frame-img">${f ? `<img data-blob="${esc(f.data.path)}" alt="${date}" data-action="zoom" data-date="${date}">`
-        : `<label class="frame-empty">${icon('camera', 22)}<span>dodaj klatkę</span><input type="file" accept="image/*" hidden data-action="upload" data-date="${date}"></label>`}</div>
-      <div class="frame-meta"><b>${y}</b><span class="muted small">${cap(new Date(date + 'T12:00').toLocaleDateString('pl-PL', { weekday: 'long' }))}${f ? ` · <a href="#/sekunda?tab=rok&y=${y}">cały rok →</a>` : ''}</span></div>
+        : `<label class="frame-empty">${icon('camera', 22)}<span>${L('dodaj klatkę', 'add a frame')}</span><input type="file" accept="image/*" hidden data-action="upload" data-date="${date}"></label>`}</div>
+      <div class="frame-meta"><b>${y}</b><span class="muted small">${cap(new Date(date + 'T12:00').toLocaleDateString(locale(), { weekday: 'long' }))}${f ? ` · <a href="#/sekunda?tab=rok&y=${y}">${L('cały rok →', 'whole year →')}</a>` : ''}</span></div>
       ${daySummary(date, idx)}
     </article>`;
   }).join('');
@@ -62,7 +66,7 @@ function dayTab(md) {
       <a class="icon-btn" href="#/sekunda?d=${shiftMD(md, -1)}">${icon('left')}</a>
       <h2 class="month-title">${mdLabel(md)}</h2>
       <a class="icon-btn" href="#/sekunda?d=${shiftMD(md, 1)}">${icon('right')}</a>
-      ${md !== t.slice(5) ? `<a class="btn ghost sm" href="#/sekunda">Dziś</a>` : ''}
+      ${md !== t.slice(5) ? `<a class="btn ghost sm" href="#/sekunda">${L('Dziś', 'Today')}</a>` : ''}
     </div>
     <div class="frames-grid">${cards}</div>`;
 }
@@ -73,14 +77,14 @@ function yearTab(y) {
   frames.forEach((f) => byMonth[Number(f.date.slice(5, 7)) - 1].push(f));
   const ys = yearsWithFrames();
   return `${ys.length ? `<div class="chips">${ys.map((yy) => `<a class="chip${yy === y ? ' on' : ''}" href="#/sekunda?tab=rok&y=${yy}">${yy} <b>${db.list('frame').filter((f) => f.date.startsWith(String(yy))).length}</b></a>`).join('')}</div>` : ''}
-    <p class="muted small">Kliknij klatkę, żeby ją powiększyć. Kadr poprawisz w zakładce <a href="#/sekunda?tab=import&y=${y}">Import filmu</a>: wczytaj ten sam film, a pod spodem pojawią się wszystkie klatki.</p>
+    <p class="muted small">${L(`Kliknij klatkę, żeby ją powiększyć. Kadr poprawisz w zakładce <a href="#/sekunda?tab=import&y=${y}">Import filmu</a>: wczytaj ten sam film, a pod spodem pojawią się wszystkie klatki.`, `Click a frame to enlarge it. To fix a shot, go to <a href="#/sekunda?tab=import&y=${y}">Video import</a>: load the same video and all frames will appear below.`)}</p>
     <div class="toolbar">
       <a class="icon-btn" href="#/sekunda?tab=rok&y=${y - 1}">${icon('left')}</a>
-      <h2 class="month-title">${y} <span class="muted small">${frames.length} klatek</span></h2>
+      <h2 class="month-title">${y} <span class="muted small">${nFrames(frames.length)}</span></h2>
       <a class="icon-btn" href="#/sekunda?tab=rok&y=${y + 1}">${icon('right')}</a>
     </div>
     ${frames.length ? byMonth.map((fs, i) => fs.length ? `<h3 class="section-title">${cap(MONTHS[i])}</h3><div class="thumbs">${fs.map((f) => `<button class="thumb" data-action="zoom" data-date="${f.date}"><img data-blob="${esc(f.data.path)}" alt=""><span>${Number(f.date.slice(8))}</span></button>`).join('')}</div>` : '').join('')
-      : `<div class="card">${emptyState(`Brak klatek z ${y}.`, `<a class="btn" href="#/sekunda?tab=import&y=${y}">${icon('upload', 18)} Wgraj film z ${y}</a>`)}</div>`}`;
+      : `<div class="card">${emptyState(L(`Brak klatek z ${y}.`, `No frames from ${y}.`), `<a class="btn" href="#/sekunda?tab=import&y=${y}">${icon('upload', 18)} ${L(`Wgraj film z ${y}`, `Upload the ${y} video`)}</a>`)}</div>`}`;
 }
 
 function importTab(y) {
@@ -88,24 +92,24 @@ function importTab(y) {
   const counts = Object.fromEntries(ys.map((yy) => [yy, db.list('frame').filter((f) => f.date.startsWith(String(yy))).length]));
   return `<div class="grid-2 import-layout">
     <section class="card">
-      <h2>Wgraj film roczny</h2>
-      <p class="muted">Wybierz film z danego roku. Przeglądarka wytnie po jednej klatce na każdy dzień. Sam film nigdzie nie jest wysyłany.</p>
+      <h2>${L('Wgraj film roczny', 'Upload a year video')}</h2>
+      <p class="muted">${L('Wybierz film z danego roku. Przeglądarka wytnie po jednej klatce na każdy dzień. Sam film nigdzie nie jest wysyłany.', 'Pick the video for a given year. Your browser will cut one frame for each day. The video itself is never uploaded anywhere.')}</p>
       <form class="form" data-form="import">
         <div class="row2">
-          <label>Rok filmu<select name="year">${ys.map((yy) => `<option value="${yy}"${yy === y ? ' selected' : ''}>${yy}${counts[yy] ? ` (${counts[yy]} klatek)` : ''}</option>`).join('')}</select></label>
-          <label>1 stycznia zaczyna się w sekundzie<input name="offset" type="number" step="0.1" min="0" value="6"></label>
+          <label>${L('Rok filmu', 'Video year')}<select name="year">${ys.map((yy) => `<option value="${yy}"${yy === y ? ' selected' : ''}>${yy}${counts[yy] ? ` (${nFrames(counts[yy])})` : ''}</option>`).join('')}</select></label>
+          <label>${L('1 stycznia zaczyna się w sekundzie', '1 January starts at second')}<input name="offset" type="number" step="0.1" min="0" value="6"></label>
         </div>
-        <label class="btn file-btn">${icon('film', 18)} Wybierz plik wideo<input type="file" accept="video/*" hidden name="file"></label>
+        <label class="btn file-btn">${icon('film', 18)} ${L('Wybierz plik wideo', 'Choose a video file')}<input type="file" accept="video/*" hidden name="file"></label>
         <div class="video-box" hidden>
           <video muted playsinline preload="auto"></video>
           <div class="checker">
-            <p><b>Sprawdź dopasowanie.</b> Przesuń suwak i zobacz, czy klatka pasuje do daty. Jeśli nie, popraw przesunięcie.</p>
+            <p>${L('<b>Sprawdź dopasowanie.</b> Przesuń suwak i zobacz, czy klatka pasuje do daty. Jeśli nie, popraw przesunięcie.', '<b>Check the alignment.</b> Move the slider and see if the frame matches the date. If not, adjust the offset.')}</p>
             <input type="range" name="day" min="1" max="365" value="1">
             <p class="day-label"></p>
-            <div class="nudge"><button type="button" class="btn ghost sm" data-nudge="-1">−1 s</button><button type="button" class="btn ghost sm" data-nudge="-0.1">−0,1 s</button><button type="button" class="btn ghost sm" data-nudge="0.1">+0,1 s</button><button type="button" class="btn ghost sm" data-nudge="1">+1 s</button></div>
+            <div class="nudge"><button type="button" class="btn ghost sm" data-nudge="-1">−1 s</button><button type="button" class="btn ghost sm" data-nudge="-0.1">${L('−0,1 s', '−0.1 s')}</button><button type="button" class="btn ghost sm" data-nudge="0.1">${L('+0,1 s', '+0.1 s')}</button><button type="button" class="btn ghost sm" data-nudge="1">+1 s</button></div>
             <p class="muted small info"></p>
-            <label class="inline"><input type="checkbox" name="overwrite"> Nadpisz klatki, które już istnieją</label>
-            <button type="submit" class="btn">${icon('film', 18)} Wytnij klatki</button>
+            <label class="inline"><input type="checkbox" name="overwrite"> ${L('Nadpisz klatki, które już istnieją', 'Overwrite existing frames')}</label>
+            <button type="submit" class="btn">${icon('film', 18)} ${L('Wytnij klatki', 'Cut frames')}</button>
             <div class="progress" hidden><span></span></div>
             <p class="status"></p>
           </div>
@@ -113,9 +117,9 @@ function importTab(y) {
       </form>
     </section>
     <section class="card">
-      <h3>Stan lat</h3>
+      <h3>${L('Stan lat', 'Years so far')}</h3>
       <div class="rate-list">${ys.map((yy) => `<div class="rate"><span>${yy}</span><span class="pbar"><span style="width:${Math.round((counts[yy] / daysInYear(yy)) * 100)}%;background:var(--accent)"></span></span><b>${counts[yy]}</b></div>`).join('')}</div>
-      <p class="muted small">Wskazówka: jeśli film z iPhone'a (HEVC/.mov) się nie otwiera, wyeksportuj go jako MP4 (H.264) albo otwórz tę stronę w Safari na telefonie.</p>
+      <p class="muted small">${L('Wskazówka: jeśli film z iPhone\'a (HEVC/.mov) się nie otwiera, wyeksportuj go jako MP4 (H.264) albo otwórz tę stronę w Safari na telefonie.', 'Tip: if an iPhone video (HEVC/.mov) won\'t open, export it as MP4 (H.264) or open this page in Safari on your phone.')}</p>
     </section>
   </div>
   <section class="card import-frames" hidden>
@@ -129,8 +133,8 @@ export function render(p) {
   const tab = ['rok', 'import'].includes(p.tab) ? p.tab : 'dzien';
   const md = /^\d{2}-\d{2}$/.test(p.d || '') ? p.d : today().slice(5);
   const y = Number(p.y) || yearsWithFrames()[0] || new Date().getFullYear();
-  return `<header class="page-head"><div><p class="eyebrow">1 sekunda dziennie</p><h1>${esc(M.pageTitle('sekunda', 'Ten dzień w historii'))}</h1></div>
-    <div class="seg"><a href="#/sekunda?d=${md}" class="${tab === 'dzien' ? 'on' : ''}">Dzień</a><a href="#/sekunda?tab=rok&y=${y}" class="${tab === 'rok' ? 'on' : ''}">Rok</a><a href="#/sekunda?tab=import" class="${tab === 'import' ? 'on' : ''}">Import filmu</a></div></header>
+  return `<header class="page-head"><div><p class="eyebrow">${L('1 sekunda dziennie', '1 second a day')}</p><h1>${esc(M.pageTitle('sekunda', L('Ten dzień w historii', 'This day in history')))}</h1></div>
+    <div class="seg"><a href="#/sekunda?d=${md}" class="${tab === 'dzien' ? 'on' : ''}">${L('Dzień', 'Day')}</a><a href="#/sekunda?tab=rok&y=${y}" class="${tab === 'rok' ? 'on' : ''}">${L('Rok', 'Year')}</a><a href="#/sekunda?tab=import" class="${tab === 'import' ? 'on' : ''}">${L('Import filmu', 'Video import')}</a></div></header>
     ${tab === 'dzien' ? dayTab(md) : tab === 'rok' ? yearTab(y) : importTab(Number(p.y) || new Date().getFullYear() - 1)}`;
 }
 
@@ -145,8 +149,8 @@ function lightbox(date) {
       <div class="row-between"><button class="icon-btn" data-nav="${all[i - 1] || ''}" ${i > 0 ? '' : 'disabled'}>${icon('left')}</button>
       <div class="center"><b>${fmtDate(d)}</b>${daySummary(d, M.buildIndex())}</div>
       <button class="icon-btn" data-nav="${all[i + 1] || ''}" ${i < all.length - 1 ? '' : 'disabled'}>${icon('right')}</button></div>
-      <div class="center"><a class="btn ghost sm" href="#/sekunda?d=${d.slice(5)}" data-close>Ten dzień w innych latach</a>
-      <label class="btn ghost sm">${icon('camera', 14)} Wgraj zdjęcie<input type="file" accept="image/*" hidden data-replace="${d}"></label></div></div>`, { wide: true });
+      <div class="center"><a class="btn ghost sm" href="#/sekunda?d=${d.slice(5)}" data-close>${L('Ten dzień w innych latach', 'This day in other years')}</a>
+      <label class="btn ghost sm">${icon('camera', 14)} ${L('Wgraj zdjęcie', 'Upload a photo')}<input type="file" accept="image/*" hidden data-replace="${d}"></label></div></div>`, { wide: true });
     m.addEventListener('click', (e) => { const b = e.target.closest('[data-nav]'); if (b && b.dataset.nav) show(b.dataset.nav); });
     m.querySelector('[data-replace]').onchange = async (e) => { await saveFrame(d, e.target.files[0]); show(d); };
     const key = (e) => { if (!document.body.contains(m)) return document.removeEventListener('keydown', key); if (e.key === 'ArrowLeft' && all[i - 1]) { document.removeEventListener('keydown', key); show(all[i - 1]); } if (e.key === 'ArrowRight' && all[i + 1]) { document.removeEventListener('keydown', key); show(all[i + 1]); } };
@@ -160,7 +164,7 @@ async function saveFrame(date, file) {
   const blob = await compressImage(file, 720, 0.78);
   await db.putBlob(framePath(date), blob);
   await db.save('frame', { date, path: framePath(date) }, frameId(date));
-  toast('Zapisano klatkę');
+  toast(L('Zapisano klatkę', 'Frame saved'));
   ctxRef?.rerender();
 }
 
@@ -173,25 +177,25 @@ function adjustModal(date, { url, offset, onOffset }, onSaved) {
   const base = () => offset + idx; // początek sekundy tego dnia w filmie
   let t = frame.t ?? base() + 0.5;
 
-  const m = openModal(`<h2>Popraw kadr: ${fmtDate(date)}</h2>
+  const m = openModal(`<h2>${L(`Popraw kadr: ${fmtDate(date)}`, `Fix shot: ${fmtDate(date)}`)}</h2>
     <p class="status muted small"></p>
     <div class="editor checker" hidden>
       <div class="video-box"><video muted playsinline preload="auto"></video></div>
-      <input type="range" class="fine" aria-label="Moment w filmie">
+      <input type="range" class="fine" aria-label="${L('Moment w filmie', 'Moment in the video')}">
       <div class="row-between"><b class="tlabel"></b><span class="muted small dlabel"></span></div>
       <div class="nudge">
         <button type="button" class="btn ghost sm" data-step="-1">−1 s</button>
-        <button type="button" class="btn ghost sm" data-step="${-1 / FPS}">‹ klatka</button>
-        <button type="button" class="btn ghost sm" data-step="${1 / FPS}">klatka ›</button>
+        <button type="button" class="btn ghost sm" data-step="${-1 / FPS}">${L('‹ klatka', '‹ frame')}</button>
+        <button type="button" class="btn ghost sm" data-step="${1 / FPS}">${L('klatka ›', 'frame ›')}</button>
         <button type="button" class="btn ghost sm" data-step="1">+1 s</button>
       </div>
       <div class="calib">
-        <p class="small"><b>Film pokazuje inny dzień?</b> Przesuń start filmu, aż obraz będzie z ${fmtDate(date, false)}. Ustawienie zapisze się dla całego roku.</p>
-        <div class="nudge"><span class="small muted">1 stycznia = <b class="offv">${fmtNum(offset, 1)}</b> s</span>
-          <button type="button" class="btn ghost sm" data-off="-1">−1 s</button><button type="button" class="btn ghost sm" data-off="-0.1">−0,1</button>
-          <button type="button" class="btn ghost sm" data-off="0.1">+0,1</button><button type="button" class="btn ghost sm" data-off="1">+1 s</button></div>
+        <p class="small">${L(`<b>Film pokazuje inny dzień?</b> Przesuń start filmu, aż obraz będzie z ${fmtDate(date, false)}. Ustawienie zapisze się dla całego roku.`, `<b>Video showing a different day?</b> Shift the video start until the picture is from ${fmtDate(date, false)}. The setting is saved for the whole year.`)}</p>
+        <div class="nudge"><span class="small muted">${L('1 stycznia', '1 January')} = <b class="offv">${fmtNum(offset, 1)}</b> s</span>
+          <button type="button" class="btn ghost sm" data-off="-1">−1 s</button><button type="button" class="btn ghost sm" data-off="-0.1">${L('−0,1', '−0.1')}</button>
+          <button type="button" class="btn ghost sm" data-off="0.1">${L('+0,1', '+0.1')}</button><button type="button" class="btn ghost sm" data-off="1">+1 s</button></div>
       </div>
-      <div class="form-actions"><button type="button" class="btn" data-save>${icon('check', 16)} Zapisz ten kadr</button></div>
+      <div class="form-actions"><button type="button" class="btn" data-save>${icon('check', 16)} ${L('Zapisz ten kadr', 'Save this shot')}</button></div>
     </div>`, { wide: true });
 
   const video = m.querySelector('video');
@@ -206,14 +210,14 @@ function adjustModal(date, { url, offset, onOffset }, onSaved) {
   let showing = Promise.resolve();
   const show = () => {
     clampT(); range.value = t;
-    m.querySelector('.tlabel').textContent = `${fmtNum(t, 2)} s filmu`;
-    const where = t < base() ? 'to już sekunda poprzedniego dnia' : t >= base() + 1 ? 'to już sekunda następnego dnia' : `w obrębie ${fmtDate(date, false)}`;
+    m.querySelector('.tlabel').textContent = L(`${fmtNum(t, 2)} s filmu`, `${fmtNum(t, 2)} s into the video`);
+    const where = t < base() ? L('to już sekunda poprzedniego dnia', 'that\'s the previous day\'s second') : t >= base() + 1 ? L('to już sekunda następnego dnia', 'that\'s the next day\'s second') : L(`w obrębie ${fmtDate(date, false)}`, `within ${fmtDate(date, false)}`);
     m.querySelector('.dlabel').textContent = where;
     showing = showing.then(() => seek(video, t)).catch(() => {});
   };
   const start = async (url) => {
     video.src = url;
-    await new Promise((res, rej) => { video.onloadedmetadata = res; video.onerror = () => rej(new Error('Przeglądarka nie umie odtworzyć tego pliku. Spróbuj MP4 (H.264).')); });
+    await new Promise((res, rej) => { video.onloadedmetadata = res; video.onerror = () => rej(new Error(L('Przeglądarka nie umie odtworzyć tego pliku. Spróbuj MP4 (H.264).', 'Your browser can\'t play this file. Try MP4 (H.264).'))); });
     await ensureDuration(video);
     m.querySelector('.editor').hidden = false;
     setRange(); show();
@@ -243,7 +247,7 @@ function adjustModal(date, { url, offset, onOffset }, onSaved) {
       const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.8));
       await db.putBlob(framePath(date), blob);
       await db.save('frame', { ...frame, date, path: framePath(date), t: Math.round(t * 1000) / 1000 }, frameId(date));
-      toast('Zapisano nowy kadr');
+      toast(L('Zapisano nowy kadr', 'New shot saved'));
       closeModal();
       onSaved?.(date);
     }
@@ -259,7 +263,7 @@ async function ensureDuration(video) {
 // ---------- Wycinanie klatek ----------
 const seek = (v, t) => new Promise((res, rej) => {
   const done = () => { v.removeEventListener('seeked', done); v.removeEventListener('error', fail); clearTimeout(to); res(); };
-  const fail = () => { v.removeEventListener('seeked', done); rej(new Error('Błąd odczytu filmu')); };
+  const fail = () => { v.removeEventListener('seeked', done); rej(new Error(L('Błąd odczytu filmu', 'Couldn\'t read the video'))); };
   const to = setTimeout(done, 4000);
   v.addEventListener('seeked', done); v.addEventListener('error', fail);
   v.currentTime = t;
@@ -282,10 +286,12 @@ function mountImport(el, ctx) {
     const last = offset() + n - 1 + 0.5;
     const ok = last <= video.duration;
     const fits = Math.floor(video.duration - offset());
-    f.querySelector('.info').innerHTML = `Film trwa ${fmtNum(video.duration, 1)} s. ${ok
-      ? `Ostatni dzień (31 grudnia) wypada na ${fmtNum(last, 1)} s ✓`
-      : `Przy tym przesunięciu zmieści się ${Math.max(0, fits)} dni (do ${fmtDate(dayDate(Math.max(1, fits)), false)}). Jeśli film kończy się wcześniej, to normalne.`}`;
-    f.querySelector('[type=submit]').innerHTML = `${icon('film', 18)} Wytnij ${Math.min(n, Math.max(0, fits))} klatek z ${year()}`;
+    const nd = Math.max(0, fits);
+    f.querySelector('.info').innerHTML = `${L(`Film trwa ${fmtNum(video.duration, 1)} s.`, `The video is ${fmtNum(video.duration, 1)} s long.`)} ${ok
+      ? L(`Ostatni dzień (31 grudnia) wypada na ${fmtNum(last, 1)} s ✓`, `The last day (31 December) falls at ${fmtNum(last, 1)} s ✓`)
+      : L(`Przy tym przesunięciu zmieści się ${nd} ${plural(nd, 'dzień', 'dni', 'dni')} (do ${fmtDate(dayDate(Math.max(1, fits)), false)}). Jeśli film kończy się wcześniej, to normalne.`, `With this offset ${nd} ${nd === 1 ? 'day fits' : 'days fit'} (up to ${fmtDate(dayDate(Math.max(1, fits)), false)}). It's fine if the video ends early.`)}`;
+    const nc = Math.min(n, Math.max(0, fits));
+    f.querySelector('[type=submit]').innerHTML = `${icon('film', 18)} ${L(`Wytnij ${nFramesAcc(nc)} z ${year()}`, `Cut ${nFramesAcc(nc)} from ${year()}`)}`;
   };
   // Panel wszystkich klatek z wybranego roku – klik = popraw kadr z wczytanego filmu.
   const panel = el.querySelector('.import-frames');
@@ -293,10 +299,10 @@ function mountImport(el, ctx) {
   const renderFrames = () => {
     const frames = db.list('frame').filter((x) => x.date.startsWith(String(year()))).sort((a, b) => a.date.localeCompare(b.date));
     panel.hidden = !frames.length;
-    panel.querySelector('.ft').textContent = `Klatki z ${year()} (${frames.length})`;
+    panel.querySelector('.ft').textContent = L(`Klatki z ${year()} (${frames.length})`, `Frames from ${year()} (${frames.length})`);
     panel.querySelector('.fhint').textContent = url && video.duration
-      ? 'Kliknij klatkę, żeby dobrać lepszy kadr z filmu (np. gdy wyszła prześwietlona). Po zapisaniu zostaje na stałe, film nie jest już potrzebny.'
-      : `Kliknij klatkę, żeby ją poprawić. Najpierw poprosimy o film z ${year()} (zostaje na Twoim komputerze).`;
+      ? L('Kliknij klatkę, żeby dobrać lepszy kadr z filmu (np. gdy wyszła prześwietlona). Po zapisaniu zostaje na stałe, film nie jest już potrzebny.', 'Click a frame to pick a better shot from the video (e.g. if it came out overexposed). Once saved it stays for good; the video is no longer needed.')
+      : L(`Kliknij klatkę, żeby ją poprawić. Najpierw poprosimy o film z ${year()} (zostaje na Twoim komputerze).`, `Click a frame to fix it. We'll first ask for the ${year()} video (it stays on your computer).`);
     panel.querySelector('.thumbs').innerHTML = frames.map((x) => `<button type="button" class="thumb" data-fix="${x.date}" title="${fmtDate(x.date)}"><img data-blob="${esc(x.data.path)}" alt=""><span>${Number(x.date.slice(8))}.${x.date.slice(5, 7)}</span></button>`).join('');
     hydrateImages(panel);
   };
@@ -317,7 +323,7 @@ function mountImport(el, ctx) {
 
   const preview = async () => {
     const i = Number(f.day.value);
-    f.querySelector('.day-label').innerHTML = `Dzień ${i}: <b>${fmtDate(dayDate(i))}</b> → ${fmtNum(offset() + i - 1 + 0.5, 1)} s filmu`;
+    f.querySelector('.day-label').innerHTML = L(`Dzień ${i}: <b>${fmtDate(dayDate(i))}</b> → ${fmtNum(offset() + i - 1 + 0.5, 1)} s filmu`, `Day ${i}: <b>${fmtDate(dayDate(i))}</b> → ${fmtNum(offset() + i - 1 + 0.5, 1)} s into the video`);
     if (video.duration) await seek(video, Math.min(video.duration - 0.05, offset() + i - 1 + 0.5));
   };
 
@@ -327,7 +333,7 @@ function mountImport(el, ctx) {
     fileName = file.name;
     video.src = url;
     box.hidden = false;
-    f.querySelector('.status').textContent = 'Ładuję film…';
+    f.querySelector('.status').textContent = L('Ładuję film…', 'Loading video…');
     video.onloadedmetadata = async () => {
       await ensureDuration(video);
       const meta = db.get(videoId(year()))?.data;
@@ -336,7 +342,7 @@ function mountImport(el, ctx) {
       f.querySelector('.status').textContent = ''; updateInfo(); preview(); renderFrames();
       if (pendingFix) { const d = pendingFix; pendingFix = null; openFix(d); }
     };
-    video.onerror = () => { f.querySelector('.status').textContent = 'Przeglądarka nie umie odtworzyć tego pliku. Spróbuj MP4 (H.264).'; };
+    video.onerror = () => { f.querySelector('.status').textContent = L('Przeglądarka nie umie odtworzyć tego pliku. Spróbuj MP4 (H.264).', 'Your browser can\'t play this file. Try MP4 (H.264).'); };
   };
   { const meta = db.get(videoId(year()))?.data; if (meta?.offset !== undefined) f.offset.value = meta.offset; }
   renderFrames();
@@ -359,7 +365,7 @@ function mountImport(el, ctx) {
     if (!video.duration) return;
     running = true; cancel = false; setBusy(true);
     const btn = f.querySelector('[type=submit]');
-    btn.textContent = 'Przerwij';
+    btn.textContent = L('Przerwij', 'Stop');
     const bar = f.querySelector('.progress'); bar.hidden = false;
     const status = f.querySelector('.status');
     const n = daysInYear(year()), off = offset(), overwrite = f.overwrite.checked;
@@ -385,16 +391,16 @@ function mountImport(el, ctx) {
         made++;
         if (batch.length >= 30) { await db.saveMany(batch); batch = []; }
         bar.firstElementChild.style.width = `${Math.round(((i + 1) / n) * 100)}%`;
-        status.textContent = `${fmtDate(date)} · ${made} klatek`;
+        status.textContent = `${fmtDate(date)} · ${nFrames(made)}`;
       }
       if (batch.length) await db.saveMany(batch);
-      status.innerHTML = `<b>${cancel ? 'Przerwano.' : 'Gotowe!'}</b> Zapisano ${made} klatek${skipped ? `, pominięto ${skipped} istniejących` : ''}. Poniżej możesz poprawić pojedyncze kadry.`;
+      status.innerHTML = `<b>${cancel ? L('Przerwano.', 'Stopped.') : L('Gotowe!', 'Done!')}</b> ${L(`Zapisano ${nFramesAcc(made)}${skipped ? `, pominięto ${skipped} ${plural(skipped, 'istniejącą', 'istniejące', 'istniejących')}` : ''}. Poniżej możesz poprawić pojedyncze kadry.`, `Saved ${nFramesAcc(made)}${skipped ? `, skipped ${skipped} existing` : ''}. You can fix individual shots below.`)}`;
       renderFrames();
       panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      toast(`Zapisano ${made} klatek`);
+      toast(L(`Zapisano ${nFramesAcc(made)}`, `Saved ${nFramesAcc(made)}`));
     } catch (err) {
       if (batch.length) await db.saveMany(batch);
-      status.textContent = `Błąd: ${err.message}`;
+      status.textContent = L(`Błąd: ${err.message}`, `Error: ${err.message}`);
     } finally {
       running = false; setBusy(true);
       window.removeEventListener('beforeunload', onLeave);
