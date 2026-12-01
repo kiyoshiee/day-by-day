@@ -143,7 +143,7 @@ export function habitImportModal(ctx) {
             if (id === '__magic') { if (!db.list('magic').some((r) => r.data.date === e.date)) magic.push({ kind: 'magic', id: `magic:loop-${e.date}`, data: { date: e.date, minutes: typeof e.value === 'number' ? Math.round(e.value) : 15, tricks: [], learned: '', links: '', source: 'import' } }); continue; }
             if (id === '__lang') { if (!db.get(`lang:${e.date}`)) lang.push({ kind: 'lang', id: `lang:${e.date}`, data: { date: e.date, anki: false, minutes: typeof e.value === 'number' && e.value > 1 ? Math.round(e.value) : null, acts: ['import'], note: '' } }); continue; }
             const h = byId[id];
-            const v = h.type === 'check' ? true : typeof e.value === 'number' ? e.value : (h.goal || 1);
+            const v = h.type === 'check' || typeof e.value !== 'number' ? true : e.value; // ptaszek bez liczby = zrobione, bez wymyślania wartości
             (days[e.date] ||= {})[id] = v;
           }
           const items = [];

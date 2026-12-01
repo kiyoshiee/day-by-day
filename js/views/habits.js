@@ -14,7 +14,7 @@ const tabs = (view, m, y) => `<div class="seg">
 const shiftMonth = (m, n) => { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo - 1 + n, 1); return iso(d).slice(0, 7); };
 
 function totalFor(h, dates, idx) {
-  const vals = dates.map((d) => M.habitValue(h, d, idx)).filter((v) => v !== null && v !== '' && v !== false);
+  const vals = dates.map((d) => M.habitValue(h, d, idx)).filter((v) => v !== null && v !== '' && typeof v !== 'boolean'); // ptaszek bez liczby nie wchodzi do sum
   if (h.type === 'check') return null;
   if (h.type === 'auto' && h.source === 'meal') return `${sum(vals)} ${plural(sum(vals), 'danie', 'dania', 'dań', ['meal', 'meals'])}`;
   if (h.type === 'auto' && h.source === 'run') return `${fmtNum(sum(vals))} km`;
@@ -71,7 +71,7 @@ function monthView(m) {
 
   const trendHabits = habits.filter((h) => h.type === 'number' || h.type === 'limit');
   const trends = trendHabits.map((h) => {
-    const vals = days.map((d) => { if (d > t) return null; const v = M.habitValue(h, d, idx); return v === null || v === '' ? null : Number(v); });
+    const vals = days.map((d) => { if (d > t) return null; const v = M.habitValue(h, d, idx); return v === null || v === '' || typeof v === 'boolean' ? null : Number(v); });
     if (!vals.some((v) => v !== null)) return '';
     return `<div class="card"><div class="row-between"><h3><span class="dot" style="--c:${h.color}"></span>${esc(h.name)}</h3><span class="muted small">${esc(totalFor(h, past, idx) || '')}</span></div>
       ${lineChart({ series: [{ values: vals, color: h.color, area: true }, ...(h.goal ? [{ values: days.map(() => Number(h.goal)), color: 'var(--muted)', dash: true }] : [])], labels, height: 120, showDots: true, labelEvery: 7, yFmt: (v) => fmtNum(v, 0) })}</div>`;

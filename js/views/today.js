@@ -18,7 +18,7 @@ const goalText = (h) => {
 };
 const fmtHM = (min) => (min >= 60 ? `${Math.floor(min / 60)}h${min % 60 ? pad(min % 60) : ''}` : `${min} min`);
 const inputValue = (h, v) => {
-  if (v === null || v === undefined || v === '') return '';
+  if (v === null || v === undefined || v === '' || v === true) return ''; // true = odhaczone bez liczby
   if (h.unit === 'min' && h.type === 'limit') return String(Math.round(Number(v)));
   return String(v).replace('.', ',');
 };
