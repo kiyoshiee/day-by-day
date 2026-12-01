@@ -11,3 +11,6 @@ export const GITHUB_REPO = 'kiyoshiee/dzien-po-dniu';
 // Linki administracyjne w Ustawieniach → O aplikacji widzi tylko właściciel.
 // Zapisany jest skrót SHA-256 e-maila (małymi literami), nie sam e-mail – repozytorium jest publiczne.
 export const OWNER_EMAIL_SHA256 = 'dd30865cb73ca0e70215d2c3f599cedbae1a15b8c6060787f50db295031abd3b';
+// Kalendarz Google: identyfikator klienta OAuth (Client ID) z console.cloud.google.com.
+// Nie jest tajny. Puste = każdy wpisuje własny w zakładce Kalendarz → "ustawienia połączenia".
+export const GOOGLE_CLIENT_ID = '';

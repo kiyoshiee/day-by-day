@@ -9,6 +9,7 @@ import { L, getLang, APP_NAME } from '../i18n.js';
 import { GITHUB_REPO, SUPABASE_URL, OWNER_EMAIL_SHA256 } from '../config.js';
 import { stravaImportModal } from './sport.js';
 import { rerender } from '../app.js';
+import { GOALS, setupReminderSync } from '../extras.js';
 
 function syncCard() {
   const s = db.sync;
@@ -161,6 +162,23 @@ function settingsHistoryHtml() {
     <button class="btn ghost sm" data-action="hist-restore">${L('Przywróć', 'Restore')}</button></div></details>`;
 }
 
+// Przypomnienie o nawykach + opcjonalne cele roczne
+function extrasCard() {
+  const s = M.settings();
+  const r = s.reminder || { on: false, time: '21:00' };
+  const goals = s.goals || {};
+  const defs = Object.entries(GOALS()).filter(([, g]) => M.moduleOn(g.mod));
+  const notif = 'Notification' in window ? Notification.permission : 'unsupported';
+  return `<section class="card"><h2>⏰ ${L('Przypomnienie i cele', 'Reminder and goals')}</h2>
+    <label class="inline"><input type="checkbox" data-action="rem-on" ${r.on ? 'checked' : ''}> ${L('Przypomnij o nieodhaczonych nawykach po', 'Remind me about unticked habits after')} <input type="time" class="time-sm" data-action="rem-time" value="${r.time || '21:00'}"></label>
+    <p class="muted small">${L('Na stronie „Dziś” pojawi się baner. W zainstalowanej aplikacji (Chrome na Androidzie) także powiadomienie; telefon budzi aplikację co kilka godzin, więc przychodzi przy pierwszej okazji po tej godzinie.', 'A banner shows on “Today”. In the installed app (Chrome on Android) also a notification; the phone wakes the app every few hours, so it arrives at the first chance after that time.')}
+      ${r.on && notif === 'default' ? `<button class="link-btn" data-action="rem-perm">${L('Zezwól na powiadomienia', 'Allow notifications')}</button>` : ''}${r.on && notif === 'denied' ? L(' Powiadomienia są zablokowane w przeglądarce.', ' Notifications are blocked in the browser.') : ''}</p>
+    <details class="goals-edit"${Object.keys(goals).some((k) => goals[k]) ? ' open' : ''}><summary class="small"><b>${L('Cele roczne (opcjonalne)', 'Yearly goals (optional)')}</b></summary>
+      <p class="muted small">${L('Wpisz tylko te, które chcesz. Puste = brak celu. Postęp pokaże się na stronie „Dziś”.', 'Fill in only the ones you want. Empty = no goal. Progress shows on “Today”.')}</p>
+      <div class="goal-inputs">${defs.map(([k, g]) => `<label>${esc(g.label)}<input inputmode="numeric" data-goal="${k}" value="${goals[k] || ''}" placeholder="–"></label>`).join('')}</div>
+    </details></section>`;
+}
+
 function backupInfo() {
   let last = null;
   try { last = localStorage.getItem('dpd.lastExport'); } catch { /* brak */ }
@@ -179,6 +197,7 @@ export function render() {
       <section class="card"><h2>${icon('download', 20)} ${L('Kopia zapasowa', 'Backup')}</h2>
         <p class="muted small">${L('Plik JSON ze wszystkimi wpisami (bez zdjęć). Dane są też w chmurze i na każdym urządzeniu, ale własna kopia raz w miesiącu to dobry pomysł.', 'A JSON file with all entries (no photos). Your data also lives in the cloud and on each device, but a copy of your own once a month is a good idea.')}</p>
         ${backupInfo()}
+        <label class="inline small auto-bk"><input type="checkbox" data-action="auto-backup" ${(() => { try { return localStorage.getItem('dpd.autoBackup') === '1' ? 'checked' : ''; } catch { return ''; } })()}> ${L('Automatycznie pobieraj kopię co tydzień na tym urządzeniu', 'Automatically download a backup every week on this device')}</label>
         <div class="form-actions left"><button class="btn ghost sm" data-action="export">${icon('download', 16)} ${L('Pobierz', 'Download')}</button>
         <label class="btn ghost sm">${icon('upload', 16)} ${L('Wczytaj', 'Restore')}<input type="file" accept=".json,application/json" hidden data-action="import"></label></div>
         ${settingsHistoryHtml()}
@@ -195,6 +214,7 @@ export function render() {
         <div class="form-actions left"><button class="btn sm" data-action="strava">${icon('upload', 16)} ${L('Importuj ze Stravy', 'Import from Strava')}</button></div>
       </section>
       ${appCard()}
+      ${extrasCard()}
     </div>
   </div>
   <div class="grid-2 settings">
@@ -285,6 +305,9 @@ export function mount(el, p, ctx) {
       setTimeout(() => URL.revokeObjectURL(aEl.href), 2000);
       try { localStorage.setItem('dpd.lastExport', today()); } catch { /* brak */ }
       ctx.rerender();
+    } else if (a === 'rem-perm') {
+      if ('Notification' in window) await Notification.requestPermission();
+      setupReminderSync(true); ctx.rerender();
     } else if (a === 'hist-restore') {
       const r = db.get(el.querySelector('[data-hist]').value);
       if (r && confirm(L('Przywrócić ustawienia z tego dnia? Obecne trafią do historii.', 'Restore settings from that day? The current ones go to the history.'))) {
@@ -299,6 +322,22 @@ export function mount(el, p, ctx) {
   });
   el.addEventListener('change', async (e) => {
     const t = e.target;
+    if (t.dataset.goal) {
+      const s = M.settings();
+      await db.saveSettings({ ...s, goals: { ...(s.goals || {}), [t.dataset.goal]: num(t.value) || null } }); toast(L('Zapisano cel', 'Goal saved')); return;
+    }
+    if (t.dataset.action === 'rem-on' || t.dataset.action === 'rem-time') {
+      const s = M.settings(); const box = el.querySelector('[data-action="rem-on"]');
+      const reminder = { on: box.checked, time: el.querySelector('[data-action="rem-time"]').value || '21:00' };
+      await db.saveSettings({ ...s, reminder });
+      if (reminder.on && 'Notification' in window && Notification.permission === 'default') await Notification.requestPermission();
+      setupReminderSync(reminder.on);
+      ctx.rerender(); return;
+    }
+    if (t.dataset.action === 'auto-backup') {
+      try { localStorage.setItem('dpd.autoBackup', t.checked ? '1' : '0'); } catch { /* brak */ }
+      toast(t.checked ? L('Kopia będzie pobierana co tydzień', 'A backup will download weekly') : L('Wyłączono', 'Turned off')); return;
+    }
     if (t.dataset.action === 'tab-name') {
       const s = M.settings();
       await db.saveSettings({ ...s, names: { ...(s.names || {}), [t.dataset.key]: t.value.trim() } });
