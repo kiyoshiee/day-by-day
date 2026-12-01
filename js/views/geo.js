@@ -91,7 +91,7 @@ export function render(p) {
   <div class="grid-4 kpis">
     <div class="card kpi"><small>${L('Wszystkie znalezione', 'Total finds')}</small><strong>${total}</strong><span class="muted small"><a href="#" data-action="cfg" class="link-btn">${cfg().before ? L(`w tym ${cfg().before} sprzed aplikacji`, `incl. ${cfg().before} before the app`) : imported.length ? L(`${imported.length} z importu${labs ? ` + ${labs} Labów` : ''}`, `${imported.length} imported${labs ? ` + ${labs} Labs` : ''}`) : L('ustaw stan początkowy', 'set starting count')}</a></span></div>
     <div class="card kpi"><small>${L('W tym roku', 'This year')}</small><strong>${yearFinds}</strong><span class="muted small">${yearDays.length} ${plural(yearDays.length, 'dzień', 'dni', 'dni', ['day', 'days'])} ${L('w terenie', 'out caching')}</span></div>
-    <div class="card kpi"><small>${L('Ulubione (FP)', 'Favourites (FP)')}</small><strong>${favGc.size}</strong>${bestDay ? `<span class="muted small">${L('rekord dnia', 'best day')}: ${dayN(bestDay)}</span>` : ''}</div>
+    <div class="card kpi"><small>${L('Ulubione (FP)', 'Favourites (FP)')}</small><strong>${favGc.size}</strong><span class="muted small"><a href="#" data-action="fav-paste" class="link-btn">★ ${L('oznacz ulubione', 'mark favourites')}</a></span></div>
     <div class="card kpi"><small>${L('Do', 'Next:')} ${next}</small><strong>${next - total}</strong><span class="pbar"><span style="width:${Math.round(((total - prev) / Math.max(1, next - prev)) * 100)}%;background:#84cc16"></span></span><span class="muted small">${L('zostało', 'to go')}</span></div>
   </div>
   <div class="stack">
@@ -256,6 +256,7 @@ async function drawMap(el) {
 function importModal(ctx) {
   let parsed = null;
   openModal(`<h2>${L('Import historii z geocaching.com', 'Import history from geocaching.com')}</h2>
+  <p class="small"><button type="button" class="link-btn" data-fav-paste>★ ${L('Chcesz tylko oznaczyć ulubione (FP)? Wklej kody lub linki', 'Only want to mark favourites (FP)? Paste codes or links')}</button></p>
   <div class="form">
     <ol class="steps-list small">
       <li>${L('Wejdź na', 'Go to')} <a href="https://www.geocaching.com/pocket/default.aspx" target="_blank" rel="noopener">geocaching.com → Pocket Queries</a> (Premium).</li>
@@ -273,6 +274,7 @@ function importModal(ctx) {
     wide: true,
     onMount(m) {
       const prev = m.querySelector('[data-preview]');
+      m.querySelector('[data-fav-paste]').onclick = () => favPasteModal(ctx);
       m.querySelector('[data-file]').addEventListener('change', async (e) => {
         prev.innerHTML = `<p class="muted small">${L('Czytam plik…', 'Reading file…')}</p>`;
         try {
