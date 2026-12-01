@@ -8,6 +8,7 @@ import { esc, num, today } from '../util.js';
 import { L, getLang, APP_NAME } from '../i18n.js';
 import { GITHUB_REPO, SUPABASE_URL } from '../config.js';
 import { stravaImportModal } from './sport.js';
+import { rerender } from '../app.js';
 
 function syncCard() {
   const s = db.sync;
@@ -109,6 +110,39 @@ const FLAGS = {
 };
 const langPills = (v) => `<div class="pills"><input type="hidden" name="lang" value="${v}">${[['en', 'English'], ['pl', 'Polski']].map(([k, l]) => `<button type="button" class="pill${v === k ? ' on' : ''}" data-pill="lang" data-value="${k}">${FLAGS[k]} ${l}</button>`).join('')}</div>`;
 
+// ---------- Aplikacja na telefonie (PWA) ----------
+// Chrome / Edge / Opera / Samsung Internet na Androidzie i komputerze zgłaszają "beforeinstallprompt" –
+// wtedy pokazujemy przycisk "Zainstaluj". Na iPhonie instalacja jest tylko z Safari: Udostępnij → Do ekranu początkowego.
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; if (location.hash.startsWith('#/ustawienia')) rerender(); });
+const installed = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const appUrl = () => location.origin + location.pathname;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+
+function appCard() {
+  if (installed()) return `<section class="card"><h2>📱 ${L('Aplikacja', 'App')}</h2><p class="muted small">${L('Działasz w zainstalowanej aplikacji. Nowe wersje wczytują się same po uruchomieniu.', 'You are in the installed app. New versions load by themselves when you open it.')}</p></section>`;
+  return `<section class="card"><h2>📱 ${L('Aplikacja na telefon', 'App on your phone')}</h2>
+    <p class="muted small">${L('„Day by day” instaluje się jak zwykła aplikacja: ikona na ekranie, pełny ekran bez paska przeglądarki, działa offline, dane synchronizują się z komputerem.', '“Day by day” installs like a normal app: an icon on your home screen, full screen without the browser bar, works offline, data syncs with your computer.')}</p>
+    ${installEvt ? `<div class="form-actions left"><button class="btn sm" data-action="install">${icon('download', 16)} ${L('Zainstaluj na tym urządzeniu', 'Install on this device')}</button></div>` : ''}
+    <ol class="steps-list small install-steps">
+      <li>${L('Otwórz na telefonie adres', 'On your phone open')} <button class="link-btn" data-action="copy-url"><b>${esc(appUrl().replace(/^https?:\/\//, ''))}</b></button></li>
+      <li><b>Android</b> (Chrome, Opera, Samsung): ${L('menu ⋮ → <b>Zainstaluj aplikację</b> albo <b>Dodaj do ekranu głównego</b>.', 'menu ⋮ → <b>Install app</b> or <b>Add to Home screen</b>.')}</li>
+      <li><b>iPhone</b> (${L('tylko Safari', 'Safari only')}): ${L('przycisk <b>Udostępnij</b> □↑ → <b>Do ekranu początkowego</b>.', '<b>Share</b> button □↑ → <b>Add to Home Screen</b>.')}</li>
+      <li>${L('Otwórz aplikację z ikony i zaloguj się tym samym kontem (Sync).', 'Open the app from the icon and sign in with the same account (Sync).')}</li>
+    </ol>
+    ${isIOS() ? `<p class="muted small">${L('Na iPhonie zainstaluj z Safari – z innych przeglądarek nie da się.', 'On iPhone install from Safari – other browsers can’t do it.')}</p>` : ''}
+  </section>`;
+}
+
+function backupInfo() {
+  let last = null;
+  try { last = localStorage.getItem('dpd.lastExport'); } catch { /* brak */ }
+  const days = last ? Math.round((new Date(today()) - new Date(last)) / 864e5) : null;
+  if (days === null) return `<p class="small backup-warn">${L('Na tym urządzeniu nie pobrano jeszcze kopii.', 'No backup downloaded on this device yet.')}</p>`;
+  return `<p class="small ${days > 30 ? 'backup-warn' : 'muted'}">${L('Ostatnia kopia', 'Last backup')}: ${fmtDateShort(last)}${days > 30 ? ` · ${L(`${days} dni temu, czas na nową`, `${days} days ago, time for a new one`)}` : ''}</p>`;
+}
+const fmtDateShort = (d) => new Date(d).toLocaleDateString(document.documentElement.lang === 'pl' ? 'pl-PL' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+
 export function render() {
   const s = M.settings();
   return `<header class="page-head"><div><p class="eyebrow">${L('Konfiguracja', 'Configuration')}</p><h1>${L('Ustawienia', 'Settings')}</h1></div></header>
@@ -119,11 +153,13 @@ export function render() {
         <p class="muted small">${L('Import z pliku activities.csv (z archiwum konta Strava): biegi → Bieganie, jazdy → Rower, reszta → Aktywności. Ponowny import niczego nie dubluje.', 'Import activities.csv (from your Strava account archive): runs → Running, rides → Cycling, the rest → Activities. Re-importing never duplicates.')}</p>
         <div class="form-actions left"><button class="btn sm" data-action="strava">${icon('upload', 16)} ${L('Importuj ze Stravy', 'Import from Strava')}</button></div>
       </section>
+      ${appCard()}
     </div>
     <div class="stack">
       ${syncCard()}
       <section class="card"><h2>${icon('download', 20)} ${L('Kopia zapasowa', 'Backup')}</h2>
-        <p class="muted small">${L('Plik JSON ze wszystkimi wpisami (bez zdjęć).', 'A JSON file with all entries (no photos).')}</p>
+        <p class="muted small">${L('Plik JSON ze wszystkimi wpisami (bez zdjęć). Dane są też w chmurze i na każdym urządzeniu, ale własna kopia raz w miesiącu to dobry pomysł.', 'A JSON file with all entries (no photos). Your data also lives in the cloud and on each device, but a copy of your own once a month is a good idea.')}</p>
+        ${backupInfo()}
         <div class="form-actions left"><button class="btn ghost sm" data-action="export">${icon('download', 16)} ${L('Pobierz', 'Download')}</button>
         <label class="btn ghost sm">${icon('upload', 16)} ${L('Wczytaj', 'Restore')}<input type="file" accept=".json,application/json" hidden data-action="import"></label></div>
       </section>
@@ -218,6 +254,12 @@ export function mount(el, p, ctx) {
       const aEl = document.createElement('a');
       aEl.href = URL.createObjectURL(blob); aEl.download = `day-by-day-${today()}.json`; aEl.click();
       setTimeout(() => URL.revokeObjectURL(aEl.href), 2000);
+      try { localStorage.setItem('dpd.lastExport', today()); } catch { /* brak */ }
+      ctx.rerender();
+    } else if (a === 'install') {
+      if (installEvt) { installEvt.prompt(); installEvt.userChoice.finally(() => { installEvt = null; ctx.rerender(); }); }
+    } else if (a === 'copy-url') {
+      navigator.clipboard?.writeText(appUrl()).then(() => toast(L('Skopiowano adres', 'Address copied')), () => {});
     }
   });
   el.addEventListener('change', async (e) => {

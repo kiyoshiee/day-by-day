@@ -405,6 +405,8 @@ details[open] summary { margin-bottom: 8px; }
 .lang-row { margin-top: 10px; }
 .look-row { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; }
 .year-sel { margin-top: -6px; }
+.backup-warn { color: #d97706; font-weight: 600; }
+.install-steps li { margin-bottom: 4px; }
 .flag { width: 20px; height: 12px; border-radius: 2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .15); flex: none; }
 .year-sel .chip { padding: 6px 12px; }
 .side-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }

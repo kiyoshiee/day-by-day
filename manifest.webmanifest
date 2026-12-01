@@ -1,16 +1,24 @@
 {
+  "id": "./",
   "name": "Day by day",
   "short_name": "Day by day",
   "description": "Private tracker for habits, sport, magic, cooking, languages, geocaching and a second a day.",
   "start_url": "./#/dzis",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f6f5f2",
-  "theme_color": "#f6f5f2",
+  "orientation": "portrait",
+  "background_color": "#0b0d17",
+  "theme_color": "#0b0d17",
   "lang": "en",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Today", "short_name": "Today", "url": "./#/dzis", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Habits", "short_name": "Habits", "url": "./#/nawyki", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Tasks", "short_name": "Tasks", "url": "./#/zadania", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Language", "short_name": "Language", "url": "./#/jezyk", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }
