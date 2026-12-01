@@ -889,3 +889,11 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 .dd-place:focus-within { opacity: 1; }
 .dd-place input { flex: 1; min-width: 0; background: transparent; border: 0; border-bottom: 1px dashed var(--line); border-radius: 0; padding: 4px 2px; color: var(--text); font: inherit; }
 .dd-place input:focus { outline: none; border-bottom-color: var(--accent); }
+.dd-geo > summary { list-style: none; cursor: pointer; }
+.dd-geo > summary::-webkit-details-marker { display: none; }
+.dd-geo > summary h4 { display: inline-flex; gap: 6px; align-items: center; margin: 0; }
+.dd-geo > summary h4::after { content: '›'; font-size: 15px; transform: rotate(0); transition: transform .15s; }
+.dd-geo[open] > summary h4::after { transform: rotate(90deg); }
+.dd-finds { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
+.dd-finds a { color: var(--text); text-decoration: none; border-bottom: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); }
+.dd-finds .muted { font-size: 12.5px; }
