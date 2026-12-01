@@ -16,7 +16,8 @@ export function donut(pct, { size = 120, stroke = 12, color = 'var(--accent)', l
 }
 
 // series: [{values:[number|null], color, area?:bool, label}], labels: [string]
-export function lineChart({ series, labels = [], height = 160, yMin = 0, yMax = null, yFmt = (v) => v, showDots = false, labelEvery = 5 }) {
+// tips: [tekst podpowiedzi dla punktu i] – po najechaniu na punkt (globalny tooltip z ui.js, atrybut data-tip)
+export function lineChart({ series, labels = [], height = 160, yMin = 0, yMax = null, yFmt = (v) => v, showDots = false, labelEvery = 5, tips = null }) {
   const all = series.flatMap((s) => s.values).filter((v) => v !== null && v !== undefined);
   const max = yMax ?? niceMax(Math.max(1, ...all));
   const pad = { l: 8, r: 8, t: 18, b: 22 };
@@ -44,6 +45,8 @@ export function lineChart({ series, labels = [], height = 160, yMin = 0, yMax = 
       if (!s.dash && (showDots || seg.length === 1)) seg.forEach((p) => { out += `<path d="M${p[0]},${p[1]}h0" stroke="${s.color}" stroke-width="7" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`; });
     }
   }
+  // Niewidoczne, większe pola pod punktami – łatwiej najechać myszką / palcem
+  if (tips) series[0].values.forEach((v, i) => { if (v !== null && v !== undefined && tips[i]) out += `<path class="hit" d="M${x(i)},${y(v)}h0" stroke="rgba(0,0,0,0)" stroke-width="18" stroke-linecap="round" vector-effect="non-scaling-stroke" data-tip="${esc(tips[i])}"/>`; });
   return `<div class="chart-wrap" style="height:${height}px">${out}</svg>${html}</div>`;
 }
 
@@ -53,7 +56,8 @@ const niceMax = (v) => { const p = 10 ** Math.floor(Math.log10(v)); return [1, 2
 const lbl = (x, y, text, anchor = 'middle', cls = '') =>
   `<span class="clbl ${anchor} ${cls}" style="left:${((x / W) * 100).toFixed(2)}%;top:${y.toFixed(1)}px">${esc(text)}</span>`;
 
-export function barChart({ values, labels = [], height = 150, color = 'var(--accent)', fmt = (v) => v, highlightLast = false, labelEvery = 1 }) {
+// tips: [tekst podpowiedzi dla słupka i] (domyślnie etykieta + wartość)
+export function barChart({ values, labels = [], height = 150, color = 'var(--accent)', fmt = (v) => v, highlightLast = false, labelEvery = 1, tips = null }) {
   const max = Math.max(1, ...values.map((v) => v || 0));
   const pad = { l: 6, r: 6, t: 18, b: 22 };
   const n = values.length, iw = W - pad.l - pad.r, ih = height - pad.t - pad.b;
@@ -64,7 +68,9 @@ export function barChart({ values, labels = [], height = 150, color = 'var(--acc
     const h = ((v || 0) / max) * ih;
     const x = pad.l + i * bw + bw * 0.15;
     const op = highlightLast && i !== n - 1 ? 0.55 : 1;
-    out += `<rect x="${x}" y="${pad.t + ih - h}" width="${bw * 0.7}" height="${Math.max(h, v ? 2 : 0)}" rx="3" fill="${color}" opacity="${op}"><title>${esc(labels[i] || '')}: ${esc(fmt(v || 0))}</title></rect>`;
+    out += `<rect x="${x}" y="${pad.t + ih - h}" width="${bw * 0.7}" height="${Math.max(h, v ? 2 : 0)}" rx="3" fill="${color}" opacity="${op}"/>`;
+    // cała kolumna reaguje na najechanie (też gdy słupek jest pusty)
+    out += `<rect class="hit" x="${pad.l + i * bw}" y="${pad.t}" width="${bw}" height="${ih}" fill="rgba(0,0,0,0)" data-tip="${esc(tips?.[i] ?? `${labels[i] || ''}: ${fmt(v || 0)}`)}"/>`;
     if (v && n <= 16) html += lbl(x + bw * 0.35, pad.t + ih - h - 9, fmt(v), 'middle', 'val');
     if (labels[i] && i % labelEvery === 0) html += lbl(x + bw * 0.35, height - 9, labels[i], 'middle');
   });
