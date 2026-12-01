@@ -39,6 +39,17 @@ function keyOf(s) {
   return k || 'other';
 }
 const info = (s) => { const k = keyOf(s); const x = SPORTS[k]; return x ? { k, emoji: x[0], label: L(x[1], x[2]), color: x[3] } : { k, emoji: '✨', label: s || L('Inne', 'Other'), color: '#64748b' }; };
+// Strava w CSV zapisuje nowsze dyscypliny (Squash, Padel…) jako ogólny "Workout"/"Trening".
+// Dla takich wpisów zgadujemy dyscyplinę z nazwy aktywności.
+const NAME_HINTS = [[/squash/i, 'Squash'], [/padel/i, 'Padel'], [/badminton/i, 'Badminton'], [/ping.?pong|tenis stołowy|table tennis/i, 'Table tennis'], [/tenis|tennis/i, 'Tennis'],
+  [/siłown|silown|gym|ciężar/i, 'Weight training'], [/joga|yoga/i, 'Yoga'], [/pilates/i, 'Pilates'], [/crossfit/i, 'CrossFit'], [/wspin|ściank|scianka|boulder|climb/i, 'Climbing'],
+  [/basen|pływ|plyw|swim/i, 'Swimming'], [/kajak|kayak/i, 'Kayaking'], [/\bsup\b/i, 'Stand up paddling'], [/rolk|inline/i, 'Inline skating'], [/łyżw|lyzw|skating/i, 'Ice skating'],
+  [/piłk|pilk|football|soccer/i, 'Football'], [/kosz|basket/i, 'Basketball'], [/siatk|volley/i, 'Volleyball'], [/golf/i, 'Golf'], [/boks|boxing/i, 'Boxing'], [/taniec|tańc|dance/i, 'Dance']];
+function sportOf(a) {
+  if (['workout', 'other', ''].includes(keyOf(a.sport))) { const hit = NAME_HINTS.find(([re]) => re.test(a.name || '')); if (hit) return hit[1]; }
+  return a.sport;
+}
+const infoA = (a) => info(sportOf(a));
 const mins = (a) => (Number(a.sec) || 0) / 60;
 
 export function render(p) {
@@ -48,10 +59,10 @@ export function render(p) {
   const all = every.filter((a) => yp.inSel(a.date));
   const isCur = yp.sel === t.slice(0, 4);
   const sel = p.s || '';
-  const list = all.filter((a) => !sel || info(a.sport).k === sel);
+  const list = all.filter((a) => !sel || infoA(a).k === sel);
   const month = every.filter((a) => a.date.startsWith(t.slice(0, 7)));
   const year = all; // wybrany rok (albo wszystkie)
-  const bySport = Object.values(all.reduce((m, a) => { const i = info(a.sport); (m[i.k] ||= { ...i, n: 0, min: 0, km: 0, last: '' }); m[i.k].n++; m[i.k].min += mins(a); m[i.k].km += Number(a.km) || 0; if (a.date > m[i.k].last) m[i.k].last = a.date; return m; }, {})).sort((a, b) => b.min - a.min || b.n - a.n);
+  const bySport = Object.values(all.reduce((m, a) => { const i = infoA(a); (m[i.k] ||= { ...i, n: 0, min: 0, km: 0, last: '' }); m[i.k].n++; m[i.k].min += mins(a); m[i.k].km += Number(a.km) || 0; if (a.date > m[i.k].last) m[i.k].last = a.date; return m; }, {})).sort((a, b) => b.min - a.min || b.n - a.n);
   // Wykres: bieżący rok -> ostatnie 12 miesięcy; inny rok -> jego miesiące; wszystkie lata -> lata
   const months = yp.sel === 'all' ? [...yp.years].reverse()
     : isCur ? [...Array(12)].map((_, i) => { const d = new Date(Number(t.slice(0, 4)), Number(t.slice(5, 7)) - 1 - (11 - i), 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; })
@@ -68,7 +79,7 @@ export function render(p) {
       : `<div class="card kpi"><small>${L('Najdłuższa', 'Longest')}</small><strong class="kpi-txt">${all.length ? fmtMinutes(Math.max(...all.map(mins))) : '–'}</strong></div>`}
     <div class="card kpi"><small>${selLabel}</small><strong class="kpi-txt">${fmtMinutes(sum(year.map(mins)))}</strong><span class="muted small">${year.length} ${plural(year.length, 'aktywność', 'aktywności', 'aktywności', ['activity', 'activities'])}</span></div>
     <div class="card kpi"><small>${L('Dyscypliny', 'Sports')}</small><strong>${bySport.length}</strong><span class="muted small">${bySport.slice(0, 4).map((s) => s.emoji).join(' ')}</span></div>
-    <div class="card kpi"><small>${L('Ostatnio', 'Latest')}</small><strong class="kpi-txt">${all[0] ? `${info(all[0].sport).emoji} ${esc(info(all[0].sport).label)}` : '–'}</strong><span class="muted small">${all[0] ? fmtDate(all[0].date) : ''}</span></div>
+    <div class="card kpi"><small>${L('Ostatnio', 'Latest')}</small><strong class="kpi-txt">${all[0] ? `${infoA(all[0]).emoji} ${esc(infoA(all[0]).label)}` : '–'}</strong><span class="muted small">${all[0] ? fmtDate(all[0].date) : ''}</span></div>
   </div>
   ${bySport.length ? `<div class="chips"><a class="chip${!sel ? ' on' : ''}" href="#/aktywnosci?y=${yp.sel}">${L('Wszystkie', 'All')} <b>${all.length}</b></a>
     ${bySport.map((s) => `<a class="chip${sel === s.k ? ' on' : ''}" href="#/aktywnosci?s=${s.k}&y=${yp.sel}">${s.emoji} ${esc(s.label)} <b>${s.n}</b></a>`).join('')}</div>` : ''}
@@ -76,7 +87,7 @@ export function render(p) {
     <div class="card"><h3>${yp.sel === 'all' ? L('Godziny rocznie', 'Hours per year') : L('Godziny miesięcznie', 'Hours per month')}${sel ? ` · ${esc(info(sel).label)}` : ''}</h3>${barChart({ values: perMonth, labels: months.map((m) => (m.length === 4 ? m : MONTHS_SHORT[Number(m.slice(5)) - 1])), color: sel ? info(sel).color : '#0891b2', height: 150, highlightLast: isCur || yp.sel === 'all' })}</div>
     <div class="card"><h3>${L('Dyscypliny', 'Sports')}</h3><ul class="hbars">${bySport.map((s) => `<li><span>${s.emoji} ${esc(s.label)}</span><span class="hbar"><span style="width:${Math.max(2, (s.min / maxMin) * 100)}%;background:${s.color}"></span></span><b>${fmtMinutes(s.min)}</b></li>`).join('')}</ul></div>
   </div>` : ''}
-  <section class="card">${list.length ? `<ul class="session-list">${list.slice(0, 150).map((a) => { const i = info(a.sport); return `<li><button data-action="open" data-id="${a.id}">
+  <section class="card">${list.length ? `<ul class="session-list">${list.slice(0, 150).map((a) => { const i = infoA(a); return `<li><button data-action="open" data-id="${a.id}">
       <span class="run-date">${Number(a.date.slice(8))}<small>${MONTHS_SHORT[Number(a.date.slice(5, 7)) - 1]}${a.date.slice(0, 4) !== t.slice(0, 4) ? ` ’${a.date.slice(2, 4)}` : ''}</small></span>
       <span class="act-emoji" style="--c:${i.color}">${i.emoji}</span>
       <span class="run-main"><span><b>${esc(i.label)}</b>${a.sec ? ` · ${fmtDuration(a.sec)}` : ''}${a.km ? ` · ${Number(a.km).toLocaleString(locale(), { maximumFractionDigits: 1 })} km` : ''}</span><small class="muted">${esc([a.name, a.note].filter(Boolean).join(' · ').slice(0, 140))}</small></span></button></li>`; }).join('')}</ul>`
@@ -84,9 +95,9 @@ export function render(p) {
 }
 
 function form(a = {}, ctx) {
-  const known = [...new Set([...db.list('act').map((r) => info(r.data.sport).label), ...Object.values(SPORTS).map((x) => L(x[1], x[2]))])];
-  const cur = a.sport ? info(a.sport).label : '';
-  openModal(`<h2>${a.id ? `${info(a.sport).emoji} ${esc(cur)}` : L('Nowa aktywność', 'New activity')}</h2><form class="form">
+  const known = [...new Set([...db.list('act').map((r) => infoA(r.data).label), ...Object.values(SPORTS).map((x) => L(x[1], x[2]))])];
+  const cur = a.sport ? infoA(a).label : '';
+  openModal(`<h2>${a.id ? `${infoA(a).emoji} ${esc(cur)}` : L('Nowa aktywność', 'New activity')}</h2><form class="form">
     <label>${L('Dyscyplina', 'Sport')}<input name="sport" value="${esc(cur)}" list="act-sports" required placeholder="${L('np. Kajak, Squash', 'e.g. Kayaking, Squash')}"><datalist id="act-sports">${known.map((k) => `<option value="${esc(k)}">`).join('')}</datalist></label>
     <div class="row2"><label>${L('Data', 'Date')}<input type="date" name="date" value="${a.date || today()}" required></label><label>${L('Godzina', 'Time')}<input type="time" name="time" value="${a.time || ''}"></label></div>
     <div class="row2"><label>${L('Czas trwania', 'Duration')}<input name="dur" value="${a.sec ? fmtDuration(a.sec) : ''}" placeholder="${L('np. 1:15:00 albo 45', 'e.g. 1:15:00 or 45')}"></label><label>${L('Dystans (km, opcjonalnie)', 'Distance (km, optional)')}<input name="km" inputmode="decimal" value="${a.km || ''}"></label></div>
