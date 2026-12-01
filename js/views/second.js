@@ -438,7 +438,8 @@ function dayDetails(d) {
   const chips = habits.map((h) => {
     const v = M.habitValue(h, d, idx);
     const done = M.isDone(h, v);
-    const val = v !== null && v !== '' && v !== true && v !== false && h.type !== 'check' ? ` · ${esc(M.displayValue(h, v))}` : '';
+    const shown = v !== null && v !== '' && typeof v !== 'boolean' && h.type !== 'check' && Number(v) >= 0.001 ? M.displayValue(h, v) : '';
+    const val = shown && shown !== '✓' ? ` · ${esc(shown)}` : '';
     return `<span class="dd-habit${done ? ' on' : ''}" style="--c:${h.color}">${done ? '✓' : '○'} ${esc(h.name)}${done ? val : ''}</span>`;
   }).join('');
   const local = db.list('event').filter((r) => r.data.date === d).map((r) => r.data);
