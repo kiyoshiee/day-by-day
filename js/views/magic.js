@@ -48,7 +48,7 @@ export function render(p) {
       <span class="run-date">${Number(s.data.date.slice(8))}<small>${fmtDate(s.data.date, false).split(' ')[1].slice(0, 3)}</small></span>
       <span class="run-main"><span><b>${fmtMinutes(Number(s.data.minutes) || 0)}</b>${(s.data.tricks || []).length ? ' · ' + (s.data.tricks || []).map((id) => esc(trickById[id]?.data.name || '')).filter(Boolean).join(', ') : ''}</span>
       <small class="muted">${esc((s.data.learned || '').slice(0, 140))}</small></span></button></li>`).join('')}</ul>`
-    : emptyState(L('Zapisz pierwszą sesję: czas i co było ćwiczone.', 'Log your first session: how long you practised and what you learned.'));
+    : emptyState(L('Zapisz pierwszą sesję: czas i co było ćwiczone.', 'Log your first session: how long and what you practised.'));
 
   const trickList = tricks.filter((x) => (!filter || x.data.status === filter) && (!cat || (x.data.cat || 'trick') === cat));
   const catCount = (k) => tricks.filter((x) => (x.data.cat || 'trick') === k).length;
@@ -72,7 +72,7 @@ export function render(p) {
     <div class="head-actions"><button class="btn ghost" data-action="new-trick">${icon('plus', 18)} ${L('Do biblioteki', 'To library')}</button><button class="btn" data-action="new-session">${icon('plus', 18)} ${L('Sesja', 'Session')}</button></div></header>
   <div class="grid-4 kpis">
     <div class="card kpi"><small>${L('Ten miesiąc', 'This month')}</small><strong class="kpi-txt">${fmtMinutes(monthMin)}</strong></div>
-    <div class="card kpi"><small>${L('Ten rok', 'This year')}</small><strong class="kpi-txt">${fmtMinutes(yearMin)}</strong><span class="muted small">${((n) => L(`${n} sesji`, `${n} ${plural(n, '', '', '', ['session', 'sessions'])}`))(sessions.filter((s) => s.data.date.startsWith(t.slice(0, 4))).length)}</span></div>
+    <div class="card kpi"><small>${L('Ten rok', 'This year')}</small><strong class="kpi-txt">${fmtMinutes(yearMin)}</strong><span class="muted small">${((n) => `${n} ${plural(n, 'sesja', 'sesje', 'sesji', ['session', 'sessions'])}`)(sessions.filter((s) => s.data.date.startsWith(t.slice(0, 4))).length)}</span></div>
     <div class="card kpi"><small>${L('Uczę się', 'Learning')}</small><strong>${counts.learning}</strong></div>
     <div class="card kpi"><small>${L('Opanowane i pokazywane', 'Mastered and performing')}</small><strong>${counts.mastered + counts.performing}</strong></div>
   </div>
@@ -87,7 +87,7 @@ function sessionForm(s = {}, ctx) {
   openModal(`<h2>${s.id ? L('Sesja', 'Session') : L('Nowa sesja', 'New session')}</h2><form class="form">
     <div class="row2"><label>${L('Data', 'Date')}<input type="date" name="date" value="${s.date || today()}" required></label>
     <label>${L('Ile minut', 'Minutes')}<input name="minutes" inputmode="numeric" value="${s.minutes || ''}" required placeholder="30"></label></div>
-    ${tricks.length ? `<label>${L('Co ćwiczyłem', 'What I practised')}</label><div class="check-pills">${tricks.map((x) => `<label class="pill${sel.has(x.id) ? ' on' : ''}"><input type="checkbox" name="tricks" value="${x.id}"${sel.has(x.id) ? ' checked' : ''} hidden>${esc(x.data.name)}</label>`).join('')}</div>` : ''}
+    ${tricks.length ? `<label>${L('Co było ćwiczone', 'Practised')}</label><div class="check-pills">${tricks.map((x) => `<label class="pill${sel.has(x.id) ? ' on' : ''}"><input type="checkbox" name="tricks" value="${x.id}"${sel.has(x.id) ? ' checked' : ''} hidden>${esc(x.data.name)}</label>`).join('')}</div>` : ''}
     <label>${L('Notatki', 'Notes')}<textarea name="learned" rows="3" placeholder="${L('np. pass wreszcie czysty z prawej strony, popracować nad kątami', 'e.g. pass finally clean from the right, work on angles')}">${esc(s.learned || '')}</textarea></label>
     <label>${L('Linki (filmy, źródła), oddziel spacją', 'Links (videos, sources), separated by spaces')}<input name="links" value="${esc(s.links || '')}" placeholder="https://…"></label>
     <div class="form-actions">${s.id ? `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button>` : ''}<button class="btn">${L('Zapisz', 'Save')}</button></div>
@@ -118,7 +118,7 @@ function trickForm(x = {}, ctx) {
     <label>${L('Linki (filmy, tutoriale), jeden pod drugim', 'Links (videos, tutorials), one per line')}<textarea name="links" rows="3" placeholder="https://youtube.com/…">${esc(x.links || '')}</textarea></label>
     <label>${L('Notatki (kroki, na co uważać, patter)', 'Notes (steps, pitfalls, patter)')}<textarea name="notes" rows="4" placeholder="${L('np. sekwencja, przygotowanie talii, puenta', 'e.g. sequence, deck setup, punchline')}">${esc(x.notes || '')}</textarea></label>
     ${x.id ? `<div class="row-between perf"><span>${L('Pokazany publiczności:', 'Performed for an audience:')} <b data-perf>${x.performed || 0}</b>×</span><button type="button" class="btn ghost sm" data-plus>${L('+1 pokaz', '+1 show')}</button></div>
-    <p class="muted small">${L(`Ćwiczony w ${sessions.length} sesjach, łącznie ${fmtMinutes(sum(sessions.map((s) => Number(s.data.minutes) || 0)))} (cały czas sesji).`, `Practised in ${sessions.length} ${plural(sessions.length, '', '', '', ['session', 'sessions'])}, ${fmtMinutes(sum(sessions.map((s) => Number(s.data.minutes) || 0)))} in total (full session time).`)}</p>` : ''}
+    <p class="muted small">${L(`Ćwiczony w ${sessions.length} ${sessions.length === 1 ? 'sesji' : 'sesjach'}, łącznie ${fmtMinutes(sum(sessions.map((s) => Number(s.data.minutes) || 0)))} (cały czas sesji).`, `Practised in ${sessions.length} ${plural(sessions.length, '', '', '', ['session', 'sessions'])}, ${fmtMinutes(sum(sessions.map((s) => Number(s.data.minutes) || 0)))} in total (full session time).`)}</p>` : ''}
     <input type="hidden" name="performed" value="${x.performed || 0}">
     ${links(x.links).length ? `<div class="link-row">${links(x.links).map((l) => `<a href="${esc(l)}" target="_blank" rel="noopener" class="link-tag">${icon('link', 12)} ${esc(host(l))}</a>`).join('')}</div>` : ''}
     <div class="form-actions">${x.id ? `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button>` : ''}<button class="btn">${L('Zapisz', 'Save')}</button></div>
@@ -138,7 +138,7 @@ function trickForm(x = {}, ctx) {
         await db.save('trick', { ...prev, name: d.name.trim(), cat: d.cat, status: d.status, source: d.source.trim(), links: d.links.trim(), notes: d.notes.trim(), performed: Number(d.performed) || 0, added: prev.added || today(), masteredOn: mastered }, x.id || null);
         closeModal(); ctx.rerender();
       };
-      m.querySelector('[data-del]')?.addEventListener('click', async () => { if (confirm(L('Usunąć z biblioteki?', 'Remove from library?'))) { await db.remove(x.id); closeModal(); ctx.rerender(); } });
+      m.querySelector('[data-del]')?.addEventListener('click', async () => { if (confirm(L('Usunąć z biblioteki?', 'Delete from the library?'))) { await db.remove(x.id); closeModal(); ctx.rerender(); } });
     },
   });
 }

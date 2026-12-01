@@ -11,7 +11,7 @@ import * as db from '../db.js';
 import * as M from '../model.js';
 import { barChart, lineChart, yearHeatmap } from '../charts.js';
 import { icon, openModal, closeModal, formData, toast, pills, bindPills, compressImage, hydrateImages, emptyState } from '../ui.js';
-import { today, addDays, fmtDate, esc, num, uid, sum, MONTHS_SHORT, DOW_SHORT, parseISO } from '../util.js';
+import { today, fmtNum, addDays, fmtDate, esc, num, uid, sum, MONTHS_SHORT, DOW_SHORT, parseISO } from '../util.js';
 import { L, plural, locale } from '../i18n.js';
 import { readGpxFiles, parseFinds, parseCaches } from '../gpx.js';
 
@@ -99,7 +99,7 @@ export function render(p) {
       <a class="chip${onlyFav ? ' on' : ''}" href="${fHref(selTypes, !onlyFav)}">★ FP <b>${items.filter((c) => c.fav).length}</b></a>
       ${usedTypes.map((k) => `<a class="chip${selTypes.has(k) ? ' on' : ''}" style="--c:${types[k][1]}" href="${fHref(toggle(k), onlyFav)}"><span class="dot"></span>${types[k][0]} <b>${items.filter((c) => c.type === k).length}</b></a>`).join('')}</div>
     ${shown.length ? (view === 'grid' ? `<div class="card sort-card">${sortBar}</div>${grid}` : list)
-      : `<div class="card">${emptyState(items.length ? L('Nic nie pasuje do filtra.', 'Nothing matches the filter.') : L('Tu zapisuj skrytki, które warto zapamiętać: ulubione (FP), najładniejsze miejsca, sprytne pojemniki. Ze zdjęciem i linkiem.', 'Save the caches worth remembering here: favourites (FP), beautiful spots, clever containers. With a photo and a link.'))}</div>`}`;
+      : `<div class="card">${emptyState(items.length ? L('Nic nie pasuje do filtra.', 'Nothing matches this filter.') : L('Tu zapisuj skrytki, które warto zapamiętać: ulubione (FP), najładniejsze miejsca, sprytne pojemniki. Ze zdjęciem i linkiem.', 'Save the caches worth remembering here: favourites (FP), beautiful spots, clever containers. With a photo and a link.'))}</div>`}`;
 
   const tabLink = (k, l) => `<a href="#/geo${k === 'wyjscia' ? '' : '?tab=' + k}" class="${tab === k ? 'on' : ''}">${l}</a>`;
   let body;
@@ -116,7 +116,7 @@ export function render(p) {
     <div class="card kpi"><small>${L('Wszystkie znalezione', 'Total finds')}</small><strong>${total}</strong><span class="muted small"><a href="#" data-action="cfg" class="link-btn">${cfg().before ? L(`w tym ${cfg().before} sprzed aplikacji`, `incl. ${cfg().before} before the app`) : imported.length ? L(`${imported.length} z importu${labs ? ` + ${labs} Labów` : ''}`, `${imported.length} imported${labs ? ` + ${labs} Labs` : ''}`) : L('ustaw stan początkowy', 'set starting count')}</a></span></div>
     <div class="card kpi"><small>${L('W tym roku', 'This year')}</small><strong>${yearFinds}</strong><span class="muted small">${yearDays.length} ${plural(yearDays.length, 'dzień', 'dni', 'dni', ['day', 'days'])} ${L('w terenie', 'out caching')}</span></div>
     <div class="card kpi"><small>${L('Ulubione (FP)', 'Favourites (FP)')}</small><strong>${favGc.size}</strong><span class="muted small"><a href="#" data-action="fav-paste" class="link-btn">★ ${L('oznacz ulubione', 'mark favourites')}</a></span></div>
-    <div class="card kpi"><small>${L('Do', 'Next:')} ${next}</small><strong>${next - total}</strong><span class="pbar"><span style="width:${Math.round(((total - prev) / Math.max(1, next - prev)) * 100)}%;background:#84cc16"></span></span><span class="muted small">${L('zostało', 'to go')}</span></div>
+    <div class="card kpi"><small>${L('Następny cel:', 'Next:')} ${next}</small><strong>${next - total}</strong><span class="pbar"><span style="width:${Math.round(((total - prev) / Math.max(1, next - prev)) * 100)}%;background:#84cc16"></span></span><span class="muted small">${L('zostało', 'to go')}</span></div>
   </div>
   <div class="stack">
     <div class="card"><h3>${L('Znalezione miesięcznie', 'Finds per month')}</h3>${barChart({ values: perMonth, labels: months.map((m) => MONTHS_SHORT[Number(m.slice(5)) - 1]), color: '#84cc16', height: 150, highlightLast: true })}</div>
@@ -154,7 +154,7 @@ function statsHtml(imported, byDate) {
   const jas = new Set(imported.map((x) => x.placed?.slice(0, 7)).filter(Boolean));
   const jasYears = [...Array(Number(today().slice(0, 4)) - 2000 + 1)].map((_, i) => 2000 + i);
   const jasTotal = (Number(today().slice(0, 4)) - 2000) * 12 + Number(today().slice(5, 7)) - 4;
-  const avg = (k) => { const v = imported.filter((x) => x[k]); return v.length ? (sum(v.map((x) => x[k])) / v.length).toFixed(2) : '–'; };
+  const avg = (k) => { const v = imported.filter((x) => x[k]); return v.length ? fmtNum(sum(v.map((x) => x[k])) / v.length, 2) : '–'; };
   const byRegion = Object.entries(imported.reduce((m, x) => { const k = [x.state, x.country].filter(Boolean).join(', ') || '?'; m[k] = (m[k] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 10);
   const countries = new Set(imported.map((x) => x.country).filter(Boolean)).size;
   const dt = {};
@@ -166,7 +166,7 @@ function statsHtml(imported, byDate) {
   const maxType = byType[0]?.[1] || 1;
 
   return `<div class="grid-4 kpis">
-    <div class="card kpi"><small>${L('Dni w terenie', 'Caching days')}</small><strong>${totalDays}</strong><span class="muted small">${L('średnio', 'avg')} ${(totalFinds / Math.max(1, totalDays)).toFixed(1)} / ${L('dzień', 'day')}</span></div>
+    <div class="card kpi"><small>${L('Dni w terenie', 'Caching days')}</small><strong>${totalDays}</strong><span class="muted small">${L('średnio', 'avg')} ${fmtNum(totalFinds / Math.max(1, totalDays), 1)} / ${L('dzień', 'day')}</span></div>
     <div class="card kpi"><small>${L('Najlepszy dzień', 'Best day')}</small><strong>${bestDay ? dayN(bestDay) : '–'}</strong><span class="muted small">${bestDay ? fmtDate(bestDay) : ''}</span></div>
     <div class="card kpi"><small>${L('Najdłuższa seria', 'Longest streak')}</small><strong>${best}</strong><span class="muted small">${plural(best, 'dzień z rzędu', 'dni z rzędu', 'dni z rzędu', ['day in a row', 'days in a row'])}</span></div>
     <div class="card kpi"><small>${L('Siatka D/T', 'D/T grid')}</small><strong>${dtDone}<small class="muted">/81</small></strong><span class="muted small">${countries ? `${countries} ${plural(countries, 'kraj', 'kraje', 'krajów', ['country', 'countries'])}` : ''}</span></div>
@@ -313,7 +313,7 @@ function importModal(ctx) {
         const fresh = fs.filter((x) => !have.has(x.gc)).length;
         prev.innerHTML = fs.length ? `<div class="import-sum"><b>${fs.length}</b> ${plural(fs.length, 'skrytka', 'skrytki', 'skrytek', ['cache', 'caches'])}${fs.length ? ` · ${fmtDate(fs[0].date)} – ${fmtDate(fs[fs.length - 1].date)}` : ''}${me ? ` · ${L('logi', 'logs by')} <b>${esc(me)}</b>` : ''}
           <br><span class="muted small">${L(`nowych: ${fresh}, do aktualizacji: ${fs.length - fresh}`, `new: ${fresh}, to update: ${fs.length - fresh}`)}${noDate ? L(` · pominięte bez daty znalezienia: ${noDate}`, ` · skipped without a find date: ${noDate}`) : ''}</span></div>`
-          : `<p class="small late">${L('Nie znalazłem skrytek z wpisem „Found it”.', 'No caches with a “Found it” log found.')}</p>`;
+          : `<p class="small late">${L('Nie znaleziono skrytek z wpisem „Found it”.', 'No caches with a “Found it” log found.')}</p>`;
         m.querySelector('[data-go]').disabled = !fs.length;
       });
       m.querySelector('[data-go]').onclick = async () => {
@@ -324,7 +324,7 @@ function importModal(ctx) {
         for (let i = 0; i < items.length; i += 500) await db.saveMany(items.slice(i, i + 500));
         if (m.querySelector('[data-reset]').checked) await db.saveSettings({ ...M.settings(), geoCfg: { ...cfg(), before: 0 } });
         closeModal(); ctx.go('geo', { tab: 'statystyki' });
-        toast(L(`Zaimportowano ${items.length} skrytek`, `Imported ${items.length} caches`), 3500);
+        toast(L(`Zaimportowano ${items.length} ${plural(items.length, 'skrytkę', 'skrytki', 'skrytek')}`, `Imported ${items.length} caches`), 3500);
       };
     },
   });
@@ -371,7 +371,7 @@ function outForm(o = {}, ctx) {
     <label>DNF<input name="dnf" inputmode="numeric" value="${o.dnf || ''}" placeholder="0"></label>
     <label>${L('Przejście (km)', 'Walked (km)')}<input name="km" inputmode="decimal" value="${o.km || ''}" placeholder="${L('np. 6,5', 'e.g. 6.5')}"></label></div>
     <label>${L('Notatka', 'Note')}<textarea name="note" rows="3" placeholder="${L('z kim, pogoda, co było fajne', 'who with, weather, highlights')}">${esc(o.note || '')}</textarea></label>
-    <div class="form-actions">${o.id ? `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)}</button>` : ''}<button type="button" class="btn ghost" data-add-cache>${icon('star', 16)} ${L('Zapamiętaj skrytkę', 'Remember a cache')}</button><button class="btn">${L('Zapisz', 'Save')}</button></div>
+    <div class="form-actions">${o.id ? `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button>` : ''}<button type="button" class="btn ghost" data-add-cache>${icon('star', 16)} ${L('Zapamiętaj skrytkę', 'Remember a cache')}</button><button class="btn">${L('Zapisz', 'Save')}</button></div>
   </form>`, {
     wide: true,
     onMount(m) {
@@ -402,7 +402,7 @@ function cacheForm(c = {}, ctx) {
   const types = TYPES();
   const url = gcUrl(c.gc);
   const dt = { 1: '1', 1.5: '1.5', 2: '2', 2.5: '2.5', 3: '3', 3.5: '3.5', 4: '4', 4.5: '4.5', 5: '5' };
-  openModal(`<h2>${c.id ? esc(c.name || c.gc) : L('Skrytka do zapamiętania', 'A cache to remember')}</h2><form class="form">
+  openModal(`<h2>${c.id ? esc(c.name || c.gc) : L('Nowa skrytka', 'New cache')}</h2><form class="form">
     ${pb.html()}
     <div class="row2"><label>${L('Kod GC', 'GC code')}<input name="gc" value="${esc(c.gc || '')}" placeholder="GC12AB3" autocapitalize="characters"></label>
     <label>${L('Nazwa', 'Name')}<input name="name" value="${esc(c.name || '')}" placeholder="${L('Nazwa skrytki', 'Cache name')}" required></label></div>
@@ -410,11 +410,11 @@ function cacheForm(c = {}, ctx) {
     <div class="row3"><label>${L('Data', 'Date')}<input type="date" name="date" value="${c.date || today()}"></label>
     <label>${L('Trudność (D)', 'Difficulty (D)')}<select name="d"><option value="">–</option>${Object.keys(dt).map((v) => `<option${String(c.d) === v ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
     <label>${L('Teren (T)', 'Terrain (T)')}<select name="t"><option value="">–</option>${Object.keys(dt).map((v) => `<option${String(c.t) === v ? ' selected' : ''}>${v}</option>`).join('')}</select></label></div>
-    <label class="inline"><input type="checkbox" name="fav" ${c.fav ? 'checked' : ''}> ★ ${L('Dałem punkt ulubionych (FP)', 'I gave it a favourite point (FP)')}</label>
-    <label class="inline"><input type="checkbox" name="dnf" ${c.dnf ? 'checked' : ''}> ${L('Nie znalazłem (DNF), wrócić tu', 'Did not find (DNF), come back')}</label>
+    <label class="inline"><input type="checkbox" name="fav" ${c.fav ? 'checked' : ''}> ★ ${L('Punkt ulubionych przyznany (FP)', 'Favourite point given (FP)')}</label>
+    <label class="inline"><input type="checkbox" name="dnf" ${c.dnf ? 'checked' : ''}> ${L('Nieznaleziona (DNF), wrócić tu', 'Not found (DNF), come back')}</label>
     <label>${L('Notatka', 'Note')}<textarea name="note" rows="3" placeholder="${L('co było wyjątkowe: miejsce, pojemnik, zagadka', 'what made it special: place, container, puzzle')}">${esc(c.note || '')}</textarea></label>
     ${url ? `<a class="link-tag" href="${url}" target="_blank" rel="noopener">${icon('link', 12)} ${L('otwórz na geocaching.com', 'open on geocaching.com')}</a>` : ''}
-    <div class="form-actions">${c.id ? `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)}</button>` : ''}<button class="btn">${L('Zapisz', 'Save')}</button></div>
+    <div class="form-actions">${c.id ? `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button>` : ''}<button class="btn">${L('Zapisz', 'Save')}</button></div>
   </form>`, {
     wide: true,
     onMount(m) {
@@ -471,7 +471,7 @@ function cfgModal(ctx) {
 // Oznaczanie FP: wklej kody GC albo linki (np. skopiowaną stronę ulubionych z geocaching.com)
 function favPasteModal(ctx) {
   openModal(`<h2>${L('Oznacz ulubione (FP)', 'Mark favourites (FP)')}</h2><div class="form">
-    <p class="muted small">${L('Wklej kody GC albo linki do skrytek, w dowolnej formie: po przecinku, w kolumnie, razem z innym tekstem. Możesz też zaznaczyć i skopiować całą listę z geocaching.com: kody wyłowię sam.', 'Paste GC codes or cache links in any form: comma-separated, one per line, mixed with other text. You can also select and copy a whole list page from geocaching.com: I’ll pick out the codes.')}</p>
+    <p class="muted small">${L('Wklej kody GC albo linki do skrytek, w dowolnej formie: po przecinku, w kolumnie, razem z innym tekstem. Możesz też zaznaczyć i skopiować całą listę z geocaching.com: kody zostaną wyłowione automatycznie.', 'Paste GC codes or cache links in any form: comma-separated, one per line, mixed with other text. You can also select and copy a whole list page from geocaching.com: I’ll pick out the codes.')}</p>
     <textarea rows="8" data-text placeholder="GC12AB3, https://coord.info/GC4XYZ1 …"></textarea>
     <div data-preview class="small"></div>
     <label class="inline"><input type="checkbox" data-replace> ${L('To pełna lista: zdejmij FP ze skrytek spoza niej', 'This is the full list: remove FP from caches not in it')}</label>
@@ -543,7 +543,7 @@ function ownedHtml() {
         </div>
       </div>
       <div class="own-stats">
-        ${stat(L('Znalezienia', 'Finds'), o.finds ?? '–', perMonth ? `${perMonth.toFixed(1)} / ${L('mies.', 'month')}` : '')}
+        ${stat(L('Znalezienia', 'Finds'), o.finds ?? '–', perMonth ? `${fmtNum(perMonth, 1)} / ${L('mies.', 'month')}` : '')}
         ${stat(L('Punkty FP', 'Favourite points'), o.fps ?? '–', fpPct !== null ? `${fpPct}% ${L('znalazców', 'of finders')}` : '')}
         ${stat(L('Ostatnie znalezienie', 'Last found'), lf !== null ? (lf === 0 ? L('dziś', 'today') : `${lf} ${plural(lf, 'dzień', 'dni', 'dni', ['day', 'days'])}`) : '–', o.lastFound ? fmtDate(o.lastFound) : '', lf !== null && lf > 180)}
         ${stat(L('Ostatni serwis', 'Last maintenance'), lm !== null ? `${lm} ${plural(lm, 'dzień', 'dni', 'dni', ['day', 'days'])}` : '–', lm !== null && lm > 365 ? L('czas zajrzeć!', 'time for a check!') : o.lastMaint ? fmtDate(o.lastMaint) : '', lm !== null && lm > 365)}
@@ -561,7 +561,7 @@ function ownedHtml() {
 function ownedForm(o = {}, ctx) {
   const pb = photoBox(o.photos);
   const types = TYPES();
-  openModal(`<h2>${o.id ? esc(o.name || o.gc) : L('Moja skrytka', 'My cache')}</h2><form class="form">
+  openModal(`<h2>${o.id ? esc(o.name || o.gc) : L('Nowa własna skrytka', 'New owned cache')}</h2><form class="form">
     ${pb.html()}
     <label class="btn ghost sm fill-gpx">${icon('upload', 14)} ${L('Wypełnij z pliku GPX/ZIP (Pocket Query „I own”)', 'Fill from a GPX/ZIP (Pocket Query “I own”)')}<input type="file" accept=".zip,.gpx" hidden data-gpx></label>
     <div class="row2"><label>${L('Kod GC', 'GC code')}<input name="gc" value="${esc(o.gc || '')}" placeholder="GC12AB3"></label>
@@ -576,7 +576,7 @@ function ownedForm(o = {}, ctx) {
     <label>${L('Najfajniejsze wpisy z logbooka', 'Favourite logbook entries')}<textarea name="logs" rows="3" placeholder="${L('cytaty z logów, które Cię ucieszyły', 'quotes from logs that made your day')}">${esc(o.logs || '')}</textarea></label>
     <label>${L('Notatka (pojemnik, gdzie dokładnie, co wymienić)', 'Note (container, exact spot, what to replace)')}<textarea name="note" rows="2" placeholder="${L('np. pod kamieniem, wymienić logbook', 'e.g. under a rock, replace the logbook')}">${esc(o.note || '')}</textarea></label>
     <p class="muted small">${L('Liczby znalezień i FP przepisz ze strony skrytki: geocaching.com nie udostępnia ich w plikach GPX.', 'Copy find and FP counts from the cache page: geocaching.com doesn’t include them in GPX files.')}</p>
-    <div class="form-actions">${o.id ? `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)}</button>` : ''}<button class="btn">${L('Zapisz', 'Save')}</button></div>
+    <div class="form-actions">${o.id ? `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button>` : ''}<button class="btn">${L('Zapisz', 'Save')}</button></div>
   </form>`, {
     wide: true,
     onMount(m) {
@@ -608,7 +608,7 @@ function ownedForm(o = {}, ctx) {
         closeModal(); ctx.go('geo', { tab: 'moje' }); toast(L('Zapisano', 'Saved'));
       };
       m.querySelector('[data-del]')?.addEventListener('click', async () => {
-        if (!confirm(L('Usunąć tę skrytkę z aplikacji?', 'Remove this cache from the app?'))) return;
+        if (!confirm(L('Usunąć tę skrytkę z aplikacji?', 'Delete this cache from the app?'))) return;
         for (const path of o.photos || []) await db.deleteBlob(path);
         await db.remove(o.id); closeModal(); ctx.rerender();
       });

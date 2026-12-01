@@ -148,7 +148,7 @@ export function render(p) {
   const year = Number(t.slice(0, 4));
 
   return `<header class="page-head"><div><p class="eyebrow">${LANGS[c.code]?.[2] || '🌍'} ${L('Nauka języka', 'Language learning')}</p><h1>${esc(M.pageTitle('jezyk', langName(c)))}</h1></div>
-    <div class="head-actions"><button class="btn ghost" data-action="cfg">${icon('settings', 18)} ${L('Język i cel', 'Language & goal')}</button><button class="btn" data-action="new-word">${icon('plus', 18)} ${L('Słówko', 'Word')}</button></div></header>
+    <div class="head-actions"><button class="btn ghost" data-action="cfg">${icon('settings', 18)} ${L('Język i cel', 'Language and goal')}</button><button class="btn" data-action="new-word">${icon('plus', 18)} ${L('Słówko', 'Word')}</button></div></header>
   <div class="grid-4 kpis">
     <div class="card kpi"><small>${L('Seria', 'Streak')}</small><strong>${s}</strong><span class="muted small">${plural(s, 'dzień z rzędu', 'dni z rzędu', 'dni z rzędu', ['day in a row', 'days in a row'])}</span></div>
     <div class="card kpi"><small>${L('Anki w tym miesiącu', 'Anki this month')}</small><strong>${ankiMonth}</strong><span class="muted small">${L(`z ${Number(t.slice(8))} dni`, `of ${Number(t.slice(8))} days`)}</span></div>
@@ -164,7 +164,7 @@ export function render(p) {
         <span><b>${L('Anki zrobione', 'Anki done')}</b><small class="muted">${L('powtórki na dziś', 'today’s reviews')}</small></span></label>
       <div class="form">
         <label>${L('Ile minut nauki łącznie', 'Total minutes studied')}<input name="minutes" inputmode="numeric" value="${rec.minutes ?? ''}" placeholder="${c.goal ? L(`cel: ${c.goal}`, `goal: ${c.goal}`) : '20'}"></label>
-        <label>${L('Co robiłem', 'What I did')}</label>
+        <label>${L('Rodzaj nauki', 'What you did')}</label>
         <div class="check-pills">${Object.entries(acts).filter(([k]) => k !== 'anki').map(([k, l]) => `<label class="pill${rec.acts?.includes(k) ? ' on' : ''}"><input type="checkbox" name="acts" value="${k}" ${rec.acts?.includes(k) ? 'checked' : ''} hidden>${esc(l)}</label>`).join('')}</div>
         <label>${L('Notatka', 'Note')}<input name="note" value="${esc(rec.note || '')}" placeholder="${L('Co nowego dzisiaj?', 'What did you learn?')}"></label>
       </div>
@@ -179,9 +179,9 @@ export function render(p) {
     <div class="stack">
       <section class="panel-dark wod">
         <p class="eyebrow">${L('Słówko dnia', 'Word of the day')}</p>
-        ${wod ? `<p class="wod-word">${esc(wod.word)}</p><p class="wod-tr">${esc(wod.tr)}</p>${wod.ex ? `<p class="wod-ex">„${esc(wod.ex)}”</p>` : ''}
+        ${wod ? `<p class="wod-word">${esc(wod.word)}</p><p class="wod-tr">${esc(wod.tr)}</p>${wod.ex ? `<p class="wod-ex">${L('„', '“')}${esc(wod.ex)}”</p>` : ''}
           <div class="form-actions left">${inBank ? `<span class="muted small">✓ ${L('jest w Twoich słówkach', 'in your words')}</span>` : `<button class="btn sm" data-action="wod-add" data-w="${esc(wod.word)}" data-tr="${esc(wod.tr)}" data-ex="${esc(wod.ex || '')}">${icon('plus', 14)} ${L('Do moich słówek', 'Add to my words')}</button>`}
-          <a class="btn ghost sm" href="#/jezyk?w=${(Number(p.w) || 0) + 1}">${L('Inne', 'Another')}</a></div>`
+          <a class="btn ghost sm" href="#/jezyk?w=${(Number(p.w) || 0) + 1}">${L('Następne', 'Next')}</a></div>`
         : `<p class="wod-tr">${L('Dodaj kilka słówek do bazy, a tu codziennie pokażę jedno z nich do przypomnienia.', 'Add a few words to your bank and one will show up here every day as a reminder.')}</p>`}
       </section>
       ${memeSubs(c).length ? `<section class="card meme" data-meme><div class="card-head"><h2>${L('Mem dnia', 'Meme of the day')}</h2><button class="btn ghost sm" data-action="meme-next">${L('Inny', 'Another')}</button></div><div class="meme-body"><p class="muted small">${L('Ładuję…', 'Loading…')}</p></div></section>` : ''}
@@ -201,7 +201,7 @@ function wordForm(w = {}, ctx) {
     <label>${L('Znaczenie', 'Meaning')}<input name="tr" value="${esc(w.tr || '')}" autocomplete="off" placeholder="${L('Tłumaczenie', 'Translation')}"></label>
     <label>${L('Przykład / notatka', 'Example / note')}<textarea name="note" rows="3" placeholder="${L('zdanie, w którym się pojawiło', 'the sentence where you found it')}">${esc(w.note || '')}</textarea></label>
     ${w.id ? `<p class="muted small">${L('Poziom', 'Level')}: ${BOX_LABEL()[w.box || 0]} · ${L('dodane', 'added')} ${w.added ? fmtDate(w.added) : '–'}</p>` : ''}
-    <div class="form-actions">${w.id ? `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)}</button>` : ''}<button class="btn">${L('Zapisz', 'Save')}</button></div>
+    <div class="form-actions">${w.id ? `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button>` : ''}<button class="btn">${L('Zapisz', 'Save')}</button></div>
   </form>`, {
     onMount(m) {
       m.querySelector('form').onsubmit = async (e) => {
@@ -222,7 +222,7 @@ function reviewModal(ctx) {
   let i = 0, known = 0;
   const draw = (m) => {
     if (i >= queue.length) {
-      m.querySelector('.rv').innerHTML = `<p class="rv-word">🎉</p><p class="center">${L(`Koniec! Znane: ${known} z ${queue.length}.`, `Done! Known: ${known} of ${queue.length}.`)}</p><div class="form-actions"><button class="btn" data-close>OK</button></div>`;
+      m.querySelector('.rv').innerHTML = `<p class="rv-word">🎉</p><p class="center">${L(`Koniec! Znane: ${known} z ${queue.length}.`, `Done! Known: ${known} of ${queue.length}.`)}</p><div class="form-actions"><button class="btn" data-close>${L('Zamknij', 'Close')}</button></div>`;
       return;
     }
     const w = queue[i].data;
@@ -254,7 +254,7 @@ function reviewModal(ctx) {
 
 function cfgModal(ctx) {
   const c = cfg();
-  openModal(`<h2>${L('Język i cel', 'Language & goal')}</h2><form class="form">
+  openModal(`<h2>${L('Język i cel', 'Language and goal')}</h2><form class="form">
     <label>${L('Którego języka się uczysz', 'Which language are you learning')}</label>
     ${pills('code', Object.fromEntries(Object.entries(LANGS).map(([k, v]) => [k, `${v[2]} ${L(v[0], v[1])}`])), c.code, { toggleable: false })}
     <label>${L('Nazwa (dla „Inny”)', 'Name (for “Other”)')}<input name="name" value="${esc(c.name || '')}" placeholder="${L('np. włoski', 'e.g. Italian')}"></label>

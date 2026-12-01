@@ -127,7 +127,7 @@ function editModal(r, ctx) {
         const name = e.target.elements.namedItem('name').value.trim();
         await db.save('shop', { ...r.data, name, cat: catOf(name) }, r.id); closeModal(); ctx.rerender();
       };
-      m.querySelector('[data-del]').onclick = async () => { await db.remove(r.id); closeModal(); ctx.rerender(); toast(L('Usunięto', 'Deleted')); };
+      m.querySelector('[data-del]').onclick = async () => { if (!confirm(L('Usunąć z listy?', 'Delete from the list?'))) return; await db.remove(r.id); closeModal(); ctx.rerender(); toast(L('Usunięto', 'Deleted')); };
     },
   });
 }
@@ -156,7 +156,7 @@ function dictate(el, ctx) {
   rec.onerror = (e) => { err = e.error; };
   rec.onend = async () => {
     clearTimeout(noResult);
-    const msg = { 'not-allowed': L('Brak zgody na mikrofon – zezwól w ustawieniach strony.', 'Microphone permission denied – allow it in the site settings.'), 'service-not-allowed': L('Ta przeglądarka nie obsługuje dyktowania. Działa w Chrome i Edge.', 'This browser doesn’t support dictation. It works in Chrome and Edge.'), network: L('Dyktowanie potrzebuje internetu (rozpoznawanie mowy działa na serwerze przeglądarki).', 'Dictation needs the internet (speech is recognised by the browser’s server).'), 'audio-capture': L('Nie znaleziono mikrofonu.', 'No microphone found.'), 'no-speech': L('Nic nie usłyszałem – spróbuj jeszcze raz.', 'Didn’t hear anything – try again.'), silent: L('Przeglądarka nie zwraca rozpoznanego tekstu. Dyktowanie działa w Chrome i Edge.', 'The browser returns no recognised text. Dictation works in Chrome and Edge.') }[err];
+    const msg = { 'not-allowed': L('Brak zgody na mikrofon – zezwól w ustawieniach strony.', 'Microphone permission denied – allow it in the site settings.'), 'service-not-allowed': L('Ta przeglądarka nie obsługuje dyktowania. Działa w Chrome i Edge.', 'This browser doesn’t support dictation. It works in Chrome and Edge.'), network: L('Dyktowanie potrzebuje internetu (rozpoznawanie mowy działa na serwerze przeglądarki).', 'Dictation needs the internet (speech is recognised by the browser’s server).'), 'audio-capture': L('Nie znaleziono mikrofonu.', 'No microphone found.'), 'no-speech': L('Nic nie słychać – spróbuj jeszcze raz.', 'Didn’t hear anything – try again.'), silent: L('Przeglądarka nie zwraca rozpoznanego tekstu. Dyktowanie działa w Chrome i Edge.', 'The browser returns no recognised text. Dictation works in Chrome and Edge.') }[err];
     if (msg) { btn.classList.remove('rec'); rec = null; hint.textContent = msg; return; }
     btn.classList.remove('rec'); rec = null;
     const items = splitItems(finalText);

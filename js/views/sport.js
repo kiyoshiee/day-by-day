@@ -45,8 +45,8 @@ export const SPORTS = {
   },
 };
 
-// Liczba treningów: po polsku zawsze dopełniacz (jak dotąd), po angielsku liczba poj./mn.
-const countNoun = (cfg, n) => L(cfg.nounPl, plural(n, cfg.noun, cfg.nounPl, cfg.nounPl, [cfg.noun, cfg.nounPl]));
+// Liczba treningów z odmianą (1 bieg, 2 biegi, 5 biegów)
+const countNoun = (cfg, n) => plural(n, cfg.noun, cfg.kind === 'ride' ? L('jazdy', 'rides') : L('biegi', 'runs'), cfg.nounPl, [cfg.noun, cfg.nounPl]);
 
 const pace = (r) => (r.km > 0 && r.sec > 0 ? r.sec / r.km : null);
 const kmh = (r) => (r.km > 0 && r.sec > 0 ? r.km / (r.sec / 3600) : null);
@@ -273,7 +273,7 @@ export function stravaImportModal(ctx) {
           const { items, counts } = importStravaCSV(await file.text());
           await db.saveMany(items);
           m.querySelector('.import-result').innerHTML = L(
-            `<b>Zaimportowano: ${counts.run} biegów, ${counts.ride} jazd rowerem i ${counts.act} innych aktywności.</b>${counts.skipped ? ` <span class="muted">(pominięto ${counts.skipped} bez daty)</span>` : ''}`,
+            `<b>Zaimportowano: ${counts.run} ${plural(counts.run, 'bieg', 'biegi', 'biegów')}, ${counts.ride} ${plural(counts.ride, 'jazdę', 'jazdy', 'jazd')} rowerem i ${counts.act} innych aktywności.</b>${counts.skipped ? ` <span class="muted">(pominięto ${counts.skipped} bez daty)</span>` : ''}`,
             `<b>Imported ${counts.run} ${counts.run === 1 ? 'run' : 'runs'}, ${counts.ride} ${counts.ride === 1 ? 'ride' : 'rides'} and ${counts.act} other ${counts.act === 1 ? 'activity' : 'activities'}.</b>${counts.skipped ? ` <span class="muted">(skipped ${counts.skipped} without a date)</span>` : ''}`);
           ctx.rerender();
         } catch (err) { m.querySelector('.import-result').textContent = err.message; }

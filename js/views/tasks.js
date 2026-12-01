@@ -94,7 +94,7 @@ export function render(p) {
     ${lists.map((l) => `<a class="chip${lf === l ? ' on' : ''}" href="#/zadania?l=${encodeURIComponent(l)}" style="--c:${listColor(l)}"><span class="dot"></span>#${esc(l)} <b>${all.filter((t) => !t.data.done && t.data.list === l).length}</b></a>`).join('')}
   </div>` : '';
 
-  return `<header class="page-head"><div><p class="eyebrow">Plan</p><h1>${esc(pageTitle('zadania', L('Zadania', 'Tasks')))}</h1></div></header>
+  return `<header class="page-head"><div><p class="eyebrow">${L('Plan', 'Plan')}</p><h1>${esc(pageTitle('zadania', L('Zadania', 'Tasks')))}</h1></div></header>
   <div class="card week-strip">${strip}</div>
   <div class="grid-2 tasks-layout">
     <div class="stack">
@@ -114,11 +114,11 @@ export function render(p) {
     <aside class="stack">
       <div class="card stat-card col">
         ${donut(weekTasks.length ? weekDone / weekTasks.length : 0, { size: 150, stroke: 14 })}
-        <div><h3>${L('Ten tydzień', 'This week')}${lf ? ` · #${esc(lf)}` : ''}</h3><p class="muted">${L(`${weekDone} z ${weekTasks.length} zadań zrobione`, `${weekDone} of ${weekTasks.length} tasks done`)}</p></div>
+        <div><h3>${L('Ten tydzień', 'This week')}${lf ? ` · #${esc(lf)}` : ''}</h3><p class="muted">${L(`${weekDone} z ${weekTasks.length} zadań zrobionych`, `${weekDone} of ${weekTasks.length} tasks done`)}</p></div>
       </div>
       <div class="grid-2 mini-kpis">
         <div class="card kpi"><small>${L('Otwarte', 'Open')}</small><strong>${open.length}</strong></div>
-        <div class="card kpi"><small>${L('Zrobione w tym mies.', 'Done this month')}</small><strong>${doneMonth}</strong></div>
+        <div class="card kpi"><small>${L('Zrobione w tym miesiącu', 'Done this month')}</small><strong>${doneMonth}</strong></div>
       </div>
       <div class="card"><h3>${L('Zrobione tygodniowo', 'Done per week')}</h3>${barChart({ values: perWeek, labels: weeks.map((w) => `${Number(w.slice(8))}.${w.slice(5, 7)}`), height: 130, highlightLast: true, labelEvery: 2 })}</div>
     </aside>
@@ -143,7 +143,7 @@ function editModal(t, ctx) {
         await db.save('task', { ...x, title: f.title.trim(), due: f.due || null, prio: Number(f.prio), list: f.list.trim().replace(/^#/, '').toLowerCase() || null, note: f.note.trim() }, t.id);
         closeModal(); ctx.rerender();
       };
-      m.querySelector('[data-del]').onclick = async () => { await db.remove(t.id); closeModal(); ctx.rerender(); toast(L('Usunięto', 'Deleted')); };
+      m.querySelector('[data-del]').onclick = async () => { if (!confirm(L('Usunąć to zadanie?', 'Delete this task?'))) return; await db.remove(t.id); closeModal(); ctx.rerender(); toast(L('Usunięto', 'Deleted')); };
     },
   });
 }

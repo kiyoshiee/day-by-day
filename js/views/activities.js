@@ -105,7 +105,7 @@ function form(a = {}, ctx) {
     <label>${L('Nazwa', 'Name')}<input name="name" value="${esc(a.name || '')}" placeholder="${L('np. Spływ Krutynią', 'e.g. River trip')}"></label>
     <label>${L('Notatka', 'Note')}<textarea name="note" rows="3" placeholder="${L('Jak poszło, z kim, wynik…', 'How it went, with whom, score…')}">${esc(a.note || '')}</textarea></label>
     ${a.link ? `<a class="link-tag" href="${esc(a.link)}" target="_blank" rel="noopener">${icon('link', 12)} Strava</a>` : ''}
-    <div class="form-actions">${a.id ? `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)}</button>` : ''}<button class="btn">${L('Zapisz', 'Save')}</button></div>
+    <div class="form-actions">${a.id ? `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button>` : ''}<button class="btn">${L('Zapisz', 'Save')}</button></div>
   </form>`, {
     onMount(m) {
       m.querySelector('form').onsubmit = async (e) => {

@@ -9,7 +9,7 @@ import { stars } from '../charts.js';
 import { icon, openModal, closeModal, formData, toast, pills, bindPills, bindStars, compressImage, hydrateImages, emptyState, downloadText } from '../ui.js';
 import { today, fmtDate, esc, num, uid, sum, groupBy } from '../util.js';
 import { parseRecipes, toMarkdown, allToMarkdown, linesToList, listToLines, chatPrompt, RECIPE_CATS } from '../recipes.js';
-import { L, isPL } from '../i18n.js';
+import { L, isPL, plural, locale } from '../i18n.js';
 
 const VERDICT = {
   get again() { return L('Wracam do tego', 'Would make again'); },
@@ -36,7 +36,7 @@ const avgRating = (ms) => { const r = ms.filter((m) => m.data.rating); return r.
 export function render(p) {
   const tab = p.tab === 'przepisy' ? 'przepisy' : 'dziennik';
   const meals = db.list('meal').sort((a, b) => b.data.date.localeCompare(a.data.date));
-  const recipes = db.list('recipe').sort((a, b) => a.data.title.localeCompare(b.data.title, 'pl'));
+  const recipes = db.list('recipe').sort((a, b) => a.data.title.localeCompare(b.data.title, locale()));
   const t = today();
   const rated = meals.filter((m) => m.data.rating);
   const avg = rated.length ? sum(rated.map((m) => m.data.rating)) / rated.length : null;
@@ -46,9 +46,9 @@ export function render(p) {
   const head = `<header class="page-head"><div><p class="eyebrow">${L('Gotowanie', 'Cooking')}</p><h1>${esc(pageTitle('kuchnia', L('Kuchnia', 'Kitchen')))}</h1></div>
     <div class="head-actions">${tab === 'przepisy'
       ? `<button class="btn ghost" data-action="import">${icon('upload', 18)} ${L('Import', 'Import')}</button><button class="btn ghost" data-action="export-all" ${recipes.length ? '' : 'disabled'}>${icon('download', 18)} ${L('Eksport', 'Export')}</button><button class="btn" data-action="new-recipe">${icon('plus', 18)} ${L('Przepis', 'Recipe')}</button>`
-      : `<button class="btn" data-action="add">${icon('camera', 18)} ${L('Ugotowałem', 'I cooked')}</button>`}</div></header>
+      : `<button class="btn" data-action="add">${icon('camera', 18)} ${L('Dodaj danie', 'Add dish')}</button>`}</div></header>
   <div class="grid-4 kpis">
-    <div class="card kpi"><small>${L('W tym miesiącu', 'This month')}</small><strong>${monthN}</strong><span class="muted small">${L('dań', monthN === 1 ? 'dish' : 'dishes')}</span></div>
+    <div class="card kpi"><small>${L('W tym miesiącu', 'This month')}</small><strong>${monthN}</strong><span class="muted small">${plural(monthN, 'danie', 'dania', 'dań', ['dish', 'dishes'])}</span></div>
     <div class="card kpi"><small>${L('Wszystkich dań', 'All dishes')}</small><strong>${meals.length}</strong><span class="muted small">${L(`${byName.length} różnych`, `${byName.length} different`)}</span></div>
     <div class="card kpi"><small>${L('Średnia ocena', 'Average rating')}</small><strong>${avg ? fmtR(avg) : '–'}</strong>${avg ? stars(avg) : ''}</div>
     <div class="card kpi"><small>${L('Przepisy', 'Recipes')}</small><strong>${recipes.length}</strong><span class="muted small">${recipes.filter((r) => !mealsOf(r, meals).length).length} ${L('jeszcze nie gotowanych', 'not cooked yet')}</span></div>
@@ -78,7 +78,7 @@ function journalTab(p, meals, byName) {
       <span class="meal-img">${m.data.photos?.length ? `<img data-blob="${esc(m.data.photos[0])}" alt="">` : `<span class="no-img">${icon('cook', 32)}</span>`}
         ${m.data.verdict ? `<span class="verdict v-${m.data.verdict}">${VERDICT_SHORT[m.data.verdict]}</span>` : ''}</span>
       <span class="meal-body"><b>${esc(m.data.name)}</b><span class="row-between">${stars(m.data.rating || 0)}<small class="muted">${fmtDate(m.data.date, !m.data.date.startsWith(t.slice(0, 4)))}</small></span></span>
-    </button>`).join('')}</div>` : `<div class="card">${emptyState(meals.length ? L('Nic nie pasuje do filtra.', 'Nothing matches this filter.') : L('Ugotuj coś, zrób zdjęcie i oceń. Za pół roku będziesz wiedział, do czego wracać.', 'Cook something, snap a photo and rate it. In six months you’ll know what’s worth making again.'))}</div>`}`;
+    </button>`).join('')}</div>` : `<div class="card">${emptyState(meals.length ? L('Nic nie pasuje do filtra.', 'Nothing matches this filter.') : L('Ugotuj coś, zrób zdjęcie i oceń. Za pół roku będzie wiadomo, do czego wracać.', 'Cook something, snap a photo and rate it. In six months you’ll know what’s worth making again.'))}</div>`}`;
 }
 
 function recipesTab(p, recipes, meals) {
@@ -95,7 +95,7 @@ function recipesTab(p, recipes, meals) {
       <span class="meal-img">${photo ? `<img data-blob="${esc(photo)}" alt="">` : `<span class="no-img">${icon('book', 30)}</span>`}
         ${ms.length ? `<span class="verdict v-again">${L(`${ms.length}× ugotowane`, `cooked ${ms.length}×`)}</span>` : `<span class="verdict v-new">${L('nowy', 'new')}</span>`}</span>
       <span class="meal-body"><b>${esc(r.data.title)}</b>
-        <small class="muted">${esc([r.data.time, r.data.servings ? r.data.servings + L(' porcje', ' servings') : '', CATS[r.data.cat]].filter(Boolean).join(' · '))}</small>
+        <small class="muted">${esc([r.data.time, r.data.servings ? r.data.servings + ' ' + plural(Number(r.data.servings) || 2, 'porcja', 'porcje', 'porcji', ['serving', 'servings']) : '', CATS[r.data.cat]].filter(Boolean).join(' · '))}</small>
         ${a ? `<span class="row-between">${stars(a, { showNum: true })}</span>` : ''}
         ${r.data.tags ? `<span class="tag-row">${r.data.tags.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 4).map((x) => `<span class="link-tag">${esc(x)}</span>`).join('')}</span>` : ''}</span>
     </button>`;
@@ -114,13 +114,13 @@ function mealForm(m = {}, ctx) {
   const removed = [];
   const history = m.name ? db.list('meal').filter((x) => norm(x.data.name) === norm(m.name) && x.id !== m.id).sort((a, b) => b.data.date.localeCompare(a.data.date)) : [];
   const names = [...new Set(db.list('meal').map((x) => x.data.name))];
-  const recipes = db.list('recipe').sort((a, b) => a.data.title.localeCompare(b.data.title, 'pl'));
+  const recipes = db.list('recipe').sort((a, b) => a.data.title.localeCompare(b.data.title, locale()));
   const recipeId = m.recipeId || recipes.find((r) => m.name && norm(r.data.title) === norm(m.name))?.id || '';
 
   const photosHtml = () => photos.map((ph) => `<span class="ph"><img ${newBlobs.has(ph) ? `src="${URL.createObjectURL(newBlobs.get(ph))}"` : `data-blob="${esc(ph)}"`} alt=""><button type="button" class="ph-x" data-rm="${esc(ph)}" aria-label="${L('Usuń zdjęcie', 'Remove photo')}">${icon('close', 14)}</button></span>`).join('')
     + `<label class="ph add">${icon('camera', 26)}<span>${L('Dodaj zdjęcie', 'Add photo')}</span><input type="file" accept="image/*" multiple hidden></label>`;
 
-  openModal(`<h2>${m.id ? esc(m.name) : L('Co dziś ugotowane?', 'What did you cook?')}</h2><form class="form">
+  openModal(`<h2>${m.id ? esc(m.name) : L('Nowe danie', 'New dish')}</h2><form class="form">
     <div class="photos">${photosHtml()}</div>
     <label>${L('Danie', 'Dish')}<input name="name" value="${esc(m.name || '')}" required list="meal-names" placeholder="${L('np. Ramen z boczkiem', 'e.g. Pork belly ramen')}"><datalist id="meal-names">${[...new Set([...names, ...recipes.map((r) => r.data.title)])].map((n) => `<option value="${esc(n)}">`).join('')}</datalist></label>
     <div class="row2"><label>${L('Data', 'Date')}<input type="date" name="date" value="${m.date || today()}" required></label>
@@ -135,7 +135,7 @@ function mealForm(m = {}, ctx) {
     ${m.link ? `<a class="link-tag" href="${esc(m.link)}" target="_blank" rel="noopener">${icon('link', 12)} ${L('otwórz przepis', 'open recipe')}</a>` : ''}
     ${history.length ? `<div class="history"><h4>${L('Gotowane wcześniej', 'Cooked before')} (${history.length})</h4>${history.slice(0, 6).map((h) => `<div class="hist-row"><span>${fmtDate(h.data.date)}</span>${stars(h.data.rating || 0)}<small class="muted">${esc((h.data.notes || '').slice(0, 80))}</small></div>`).join('')}</div>` : ''}
     <div class="form-actions">
-      ${m.id ? `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)}</button><button type="button" class="btn ghost" data-again>${icon('repeat', 16)} ${L('Ugotowałem znowu', 'Cooked it again')}</button>` : ''}
+      ${m.id ? `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button><button type="button" class="btn ghost" data-again>${icon('repeat', 16)} ${L('Ugotowane ponownie', 'Cooked again')}</button>` : ''}
       <button class="btn">${L('Zapisz', 'Save')}</button></div>
   </form>`, {
     wide: true,
@@ -201,7 +201,7 @@ function recipeView(rec, ctx) {
   const isUrl = /^https?:\/\//.test(r.source || '');
   openModal(`<div class="recipe-view">
     <p class="eyebrow">${esc(CATS[r.cat] || L('Przepis', 'Recipe'))}</p><h2 class="recipe-title">${esc(r.title)}</h2>
-    <div class="recipe-meta">${r.time ? `<span class="link-tag">⏱ ${esc(r.time)}</span>` : ''}${r.servings ? `<span class="link-tag">🍽 ${esc(r.servings)} ${L('porcje', 'servings')}</span>` : ''}
+    <div class="recipe-meta">${r.time ? `<span class="link-tag">⏱ ${esc(r.time)}</span>` : ''}${r.servings ? `<span class="link-tag">🍽 ${esc(r.servings)} ${plural(Number(r.servings) || 2, 'porcja', 'porcje', 'porcji', ['serving', 'servings'])}</span>` : ''}
       ${(r.tags || '').split(',').map((x) => x.trim()).filter(Boolean).map((x) => `<span class="link-tag">${esc(x)}</span>`).join('')}
       ${r.source ? (isUrl ? `<a class="link-tag" href="${esc(r.source)}" target="_blank" rel="noopener">${icon('link', 12)} ${L('źródło', 'source')}</a>` : `<span class="link-tag">${L('źródło', 'source')}: ${esc(r.source)}</span>`) : ''}
       ${ms.length ? `<span class="link-tag">${L(`ugotowane ${ms.length}×`, `cooked ${ms.length}×`)}${a ? ` · ★ ${fmtR(a)}` : ''}</span>` : ''}</div>
@@ -213,12 +213,12 @@ function recipeView(rec, ctx) {
     ${r.notes ? `<section class="recipe-notes"><h3>${L('Notatki', 'Notes')}</h3><p>${esc(r.notes).replace(/\n/g, '<br>')}</p></section>` : ''}
     ${ms.length ? `<div class="history"><h4>${L('Gotowane', 'Cooked')} (${ms.length})</h4>${ms.slice(0, 8).map((h) => `<div class="hist-row"><span>${fmtDate(h.data.date)}</span>${stars(h.data.rating || 0)}<small class="muted">${esc((h.data.notes || '').slice(0, 80))}</small></div>`).join('')}</div>` : ''}
     <div class="form-actions">
-      <button type="button" class="btn ghost danger" data-del>${icon('trash', 16)}</button>
+      <button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button>
       <button type="button" class="btn ghost" data-copy>${icon('copy', 16)} ${L('Kopiuj', 'Copy')}</button>
       <button type="button" class="btn ghost" data-md>${icon('download', 16)} .md</button>
       <button type="button" class="btn ghost" data-edit>${icon('edit', 16)} ${L('Edytuj', 'Edit')}</button>
       ${M.moduleOn('zakupy') ? `<button type="button" class="btn ghost" data-shop>🛒 ${L('Na listę zakupów', 'To shopping list')}</button>` : ''}
-      <button type="button" class="btn" data-cooked>${icon('camera', 16)} ${L('Ugotowałem', 'I cooked')}</button>
+      <button type="button" class="btn" data-cooked>${icon('camera', 16)} ${L('Dodaj danie', 'Add dish')}</button>
     </div></div>`, {
     wide: true,
     onMount(m) {
@@ -273,7 +273,7 @@ function recipeForm(rec, ctx) {
 // "12 składników, 5 kroków" w podglądzie importu
 const countsLabel = (r) => {
   const ni = r.ingredients.filter((x) => !x.startsWith('# ')).length, ns = r.steps.filter((x) => !x.startsWith('# ')).length;
-  return L(`${ni} składników, ${ns} kroków`, `${enN(ni, 'ingredient', 'ingredients')}, ${enN(ns, 'step', 'steps')}`);
+  return L(`${ni} ${plural(ni, 'składnik', 'składniki', 'składników')}, ${ns} ${plural(ns, 'krok', 'kroki', 'kroków')}`, `${enN(ni, 'ingredient', 'ingredients')}, ${enN(ns, 'step', 'steps')}`);
 };
 
 function importModal(ctx) {
@@ -299,7 +299,7 @@ function importModal(ctx) {
         m.querySelector('[data-go]').disabled = !parsed.length;
         m.querySelector('[data-preview]').innerHTML = ta.value.trim()
           ? (parsed.length ? `<p class="small"><b>${L(`Znaleziono ${parsed.length}`, `Found ${parsed.length}`)}</b>:</p><ul class="small">${parsed.map((r) => `<li><b>${esc(r.title)}</b> <span class="muted">· ${countsLabel(r)}${ex.has(norm(r.title)) ? ` · <i>${L('już jest w książce', 'already in your book')}</i>` : ''}</span></li>`).join('')}</ul>`
-            : `<p class="small late">${L('Nie rozpoznałem przepisu. Każdy powinien zaczynać się od „# Nazwa” i mieć sekcję „## Składniki” lub „## Przygotowanie”.', 'Couldn’t find a recipe. Each one should start with “# Title” and have an “## Ingredients” or “## Method” section.')}</p>`)
+            : `<p class="small late">${L('Nie rozpoznano przepisu. Każdy powinien zaczynać się od „# Nazwa” i mieć sekcję „## Składniki” lub „## Przygotowanie”.', 'Couldn’t find a recipe. Each one should start with “# Title” and have an “## Ingredients” or “## Method” section.')}</p>`)
           : '';
       };
       ta.addEventListener('input', preview);
@@ -338,7 +338,7 @@ export function mount(el, p, ctx) {
     else if (a === 'new-recipe') recipeForm(null, ctx);
     else if (a === 'import') importModal(ctx);
     else if (a === 'export-all') {
-      const list = db.list('recipe').sort((x, y) => x.data.title.localeCompare(y.data.title, 'pl')).map((r) => r.data);
+      const list = db.list('recipe').sort((x, y) => x.data.title.localeCompare(y.data.title, locale())).map((r) => r.data);
       downloadText(L(`przepisy-${today()}.md`, `recipes-${today()}.md`), allToMarkdown(list));
     }
   });
