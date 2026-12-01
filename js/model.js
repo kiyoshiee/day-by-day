@@ -193,9 +193,24 @@ export function level(habit, v) {
 
 const isDaily = (h) => !h.perWeek;
 
-// Dzienny wynik: tylko nawyki codzienne.
+// Od kiedy nawyk się liczy: pierwszy wpis (albo data dodania nawyku), żeby nowy nawyk
+// nie miał 0% przez dni sprzed jego istnienia. Bez wpisów i daty dodania – od dziś.
+const startCache = new WeakMap();
+export function habitStart(h, idx) {
+  let c = startCache.get(idx || startCache);
+  if (!c) { c = {}; startCache.set(idx || startCache, c); }
+  if (c[h.id] !== undefined) return c[h.id];
+  let first = null;
+  if (h.type === 'auto') first = Object.keys(idx?.[h.source] || {}).sort()[0] || null;
+  else for (const r of db.list('day')) { const v = r.data.h?.[h.id]; const d = r.data.date; if (d && v !== undefined && v !== null && v !== '' && (!first || d < first)) first = d; }
+  const cands = [first, h.created].filter(Boolean).sort();
+  return (c[h.id] = cands[0] || today());
+}
+export const started = (h, date, idx) => date >= habitStart(h, idx);
+
+// Dzienny wynik: tylko nawyki codzienne, które już wtedy istniały.
 export function dayScore(date, idx, habits = activeHabits()) {
-  const daily = habits.filter(isDaily);
+  const daily = habits.filter((h) => isDaily(h) && started(h, date, idx));
   const done = daily.filter((h) => isDone(h, habitValue(h, date, idx))).length;
   return { done, total: daily.length, pct: daily.length ? done / daily.length : 0, any: done > 0 };
 }
@@ -207,10 +222,12 @@ export function weekScore(date, idx, habits = activeHabits()) {
   const days = [...Array(7)].map((_, i) => addDays(start, i)).filter((d) => d <= t);
   if (!days.length) return { pct: 0, perHabit: [] };
   const perHabit = habits.map((h) => {
-    const done = days.filter((d) => isDone(h, habitValue(h, d, idx))).length;
-    const target = h.perWeek ? Math.min(h.perWeek, 7) : days.length;
+    const hd = days.filter((d) => started(h, d, idx));
+    if (!hd.length) return null;
+    const done = hd.filter((d) => isDone(h, habitValue(h, d, idx))).length;
+    const target = h.perWeek ? Math.min(h.perWeek, 7) : hd.length;
     return { habit: h, done, target, pct: Math.min(1, done / target) };
-  });
+  }).filter(Boolean);
   return { pct: perHabit.length ? sum(perHabit.map((p) => p.pct)) / perHabit.length : 0, perHabit, days };
 }
 
