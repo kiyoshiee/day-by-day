@@ -57,7 +57,16 @@ One or two sentences of description (optional).
 ## Notes
 Tips, substitutions, things to watch out for.
 
-Rules: each further recipe starts on a new line with "# Title". One ingredient per line, one step per number. Category is one of: breakfast, lunch, dinner, dessert, snack, other. Units: g, kg, ml, l, tbsp, tsp, pcs.`;
+Rules:
+- Put the whole file in ONE \`\`\`markdown code block so it is easy to copy. No comments outside it.
+- Each further recipe starts on a new line with "# Title". If we discussed variants, export each as a separate recipe.
+- Use the final version we agreed on (with all changes from the conversation), not the first draft.
+- Ingredients: one per line, amount and unit FIRST, then the ingredient name, e.g. "- 200 g spaghetti", "- 2 cloves garlic", "- salt to taste". Units: g, kg, ml, l, tbsp, tsp, pcs. Mark optional ones with "(optional)".
+- Method: one step per number, short and concrete (temperature, time, how to tell it is done). No sub-bullets.
+- Time is the total time, e.g. "45 min" or "1 h 15 min". Servings is a number.
+- Category is exactly one of: breakfast, lunch, dinner, dessert, snack, other. Tags: 2–5 short words (cuisine, main ingredient, e.g. vegetarian).
+- Do not invent anything that was not in the conversation; if something is unknown (e.g. time), leave that line out.
+- Plain text inside lines: no bold, emoji or links (except the URL in Source).`;
 
 export const chatPrompt = () => L(CHAT_PROMPT_PL, CHAT_PROMPT_EN);
 
@@ -84,7 +93,16 @@ Jedno-dwa zdania opisu (opcjonalnie).
 ## Notatki
 Wskazówki, zamienniki, na co uważać.
 
-Zasady: każdy kolejny przepis zaczyna się od nowej linii "# Nazwa". Jeden składnik na linię, jeden krok na numer. Kategoria to jedno z: śniadanie, obiad, kolacja, deser, przekąska, inne. Liczby po polsku (przecinek), jednostki: g, kg, ml, l, łyżka, łyżeczka, szt.`;
+Zasady:
+- Cały plik daj w JEDNYM bloku kodu \`\`\`markdown, żeby łatwo go skopiować. Bez komentarzy poza nim.
+- Każdy kolejny przepis zaczyna się od nowej linii "# Nazwa". Jeśli były warianty, każdy wyeksportuj jako osobny przepis.
+- Użyj ostatecznej wersji, na którą się umówiliśmy (ze wszystkimi zmianami z rozmowy), nie pierwszego szkicu.
+- Składniki: jeden na linię, NAJPIERW ilość i jednostka, potem nazwa, np. "- 200 g spaghetti", "- 2 ząbki czosnku", "- sól do smaku". Jednostki: g, kg, ml, l, łyżka, łyżeczka, szt. Liczby po polsku (przecinek). Opcjonalne oznacz „(opcjonalnie)”.
+- Przygotowanie: jeden krok na numer, krótko i konkretnie (temperatura, czas, po czym poznać, że gotowe). Bez podpunktów.
+- Czas to czas całkowity, np. "45 min" albo "1 h 15 min". Porcje to liczba.
+- Kategoria to dokładnie jedno z: śniadanie, obiad, kolacja, deser, przekąska, inne. Tagi: 2–5 krótkich słów (kuchnia, główny składnik, np. wege).
+- Nie dopisuj niczego, czego nie było w rozmowie; jeśli czegoś nie wiadomo (np. czasu), pomiń tę linię.
+- Zwykły tekst w liniach: bez pogrubień, emoji i linków (poza adresem w Źródle).`;
 
 const norm = (s) => (s || '').trim().toLowerCase();
 const strip = (s) => s.replace(/^\s*(?:[-*•–]|\d+[.)])\s+/, '').trim();
@@ -179,8 +197,9 @@ function fromMarkdown(text) {
 
 export function parseRecipes(text) {
   let t = (text || '').trim();
-  const fence = t.match(/^```[a-z]*\n([\s\S]*?)\n```$/i);
-  if (fence) t = fence[1].trim();
+  // blok kodu z czatu, także gdy wklejono razem z tekstem przed/po; kilka bloków = sklejamy
+  const fences = [...t.matchAll(/```[a-z]*[ \t]*\r?\n([\s\S]*?)\r?\n```/gi)].map((m) => m[1].trim());
+  if (fences.length) t = fences.join('\n\n');
   if (/^[[{]/.test(t)) { try { return fromJSON(t); } catch { /* spróbuj jako markdown */ } }
   return fromMarkdown(t);
 }

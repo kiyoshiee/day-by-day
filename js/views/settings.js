@@ -261,7 +261,7 @@ function habitForm(i, ctx) {
           goal: num(d.goal), perWeek: num(d.perWeek) || null, source: d.type === 'auto' ? d.source : undefined };
         if (!habit.id) habit.id = d.name.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + Date.now().toString(36).slice(-4);
         const habits = [...s.habits];
-        if (i === null) habits.push(habit); else habits[i] = habit;
+        if (i === null) { habit.created = today(); habits.push(habit); } else habits[i] = habit;
         await db.saveSettings({ ...s, habits });
         closeModal(); ctx.rerender();
       };

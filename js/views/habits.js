@@ -23,7 +23,8 @@ function totalFor(h, dates, idx) {
   return `${fmtNum(sum(vals), 0)} ${h.unit || ''}`;
 }
 
-function habitRate(h, dates, idx) {
+function habitRate(h, all, idx) {
+  const dates = all.filter((d) => M.started(h, d, idx)); // tylko dni od pierwszego wpisu nawyku
   const done = dates.filter((d) => M.isDone(h, M.habitValue(h, d, idx))).length;
   if (!h.perWeek) return { done, rate: dates.length ? done / dates.length : 0 };
   const weeks = Math.max(1, dates.length / 7);
