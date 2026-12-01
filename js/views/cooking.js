@@ -257,6 +257,7 @@ function recipeForm(rec, ctx) {
       <label>${L('Kroki: jeden na linię', 'Steps: one per line')}<textarea name="steps" rows="10" placeholder="${L('Zagotuj wodę.&#10;Ugotuj makaron al dente.', 'Boil the water.&#10;Cook the pasta al dente.')}">${esc(listToLines(r.steps))}</textarea></label>
     </div>
     <p class="muted small">${L('Linia zaczynająca się od <code>#</code> to nagłówek grupy (np. <code># Sos</code>).', 'A line starting with <code>#</code> is a group heading (e.g. <code># Sauce</code>).')}</p>
+    <label>${L('Lista zakupów: co kupić w sklepie, jedno na linię (puste = składniki)', 'Shopping list: what to buy, one per line (empty = ingredients)')}<textarea name="shop" rows="4" placeholder="${L('karkówka wieprzowa – ok. 600 g&#10;cebula – 2 szt.&#10;olej rzepakowy', 'pork neck – about 600 g&#10;onions – 2&#10;rapeseed oil')}">${esc(listToLines(r.shop))}</textarea></label>
     <label>${L('Notatki', 'Notes')}<textarea name="notes" rows="3" placeholder="${L('Wskazówki, zamienniki, na co uważać', 'Tips, swaps, what to watch out for')}">${esc(r.notes || '')}</textarea></label>
     <div class="form-actions"><button class="btn">${L('Zapisz', 'Save')}</button></div>
   </form>`, {
@@ -267,7 +268,7 @@ function recipeForm(rec, ctx) {
         e.preventDefault();
         const d = formData(e.target);
         const data = { ...r, title: d.title.trim(), time: d.time.trim(), servings: d.servings.trim(), cat: d.cat || null, tags: d.tags.trim(), source: d.source.trim(),
-          intro: d.intro.trim(), ingredients: linesToList(d.ingredients), steps: linesToList(d.steps), notes: d.notes.trim(), added: r.added || today() };
+          intro: d.intro.trim(), ingredients: linesToList(d.ingredients), steps: linesToList(d.steps), shop: linesToList(d.shop).filter((x) => !x.startsWith('# ')), notes: d.notes.trim(), added: r.added || today() };
         const saved = await db.save('recipe', data, rec?.id || null);
         ctx.rerender(); recipeView(saved, ctx); toast(L('Zapisano przepis', 'Recipe saved'));
       };
@@ -360,7 +361,8 @@ const pnorm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u
 function shopModal(r) {
   const s = M.settings();
   const pantry = (s.pantry || PANTRY_DEFAULT).map(pnorm);
-  const items = (r.ingredients || []).filter((x) => !x.startsWith('# '));
+  // osobna lista zakupów z przepisu (bez wody, ilości „do kupienia”); starsze przepisy – składniki
+  const items = r.shop?.length ? [...r.shop] : (r.ingredients || []).filter((x) => !x.startsWith('# ') && !/^[\d\s,./½¼¾–-]*(ml|l|szklank\w*|cups?)?\s*(wod[ayęe]|wrzątk\w*|water)\b/i.test(x.trim()));
   // całe słowo (żeby "sól" nie łapało "fasoli")
   const isPantry = (x) => { const words = pnorm(x).split(/[^a-z0-9]+/); return pantry.some((p) => p && (p.includes(' ') ? pnorm(x).includes(p) : words.includes(p))); };
   openModal(`<h2>🛒 ${esc(r.title)}</h2>
@@ -372,7 +374,7 @@ function shopModal(r) {
         const boxes = [...m.querySelectorAll('[data-i]')];
         const chosen = boxes.filter((b) => b.checked).map((b) => items[Number(b.dataset.i)]);
         // Zapamiętaj: odznaczone -> "mam w domu", zaznaczone -> usuń z tej listy
-        const keyOf = (x) => pnorm(x).replace(/^[\d\s,./]+(g|kg|ml|l|szt|łyżk\w*|lyzk\w*|łyżeczk\w*|lyzeczk\w*|szklank\w*|opak\w*|pęczek|peczek|ząb\w*|zab\w*|tbsp|tsp|cups?|pinch)?\.?\s*/i, '').split(/[,(]/)[0].trim();
+        const keyOf = (x) => pnorm(x).replace(/^[\d\s,./]+(g|kg|ml|l|szt|łyżk\w*|lyzk\w*|łyżeczk\w*|lyzeczk\w*|szklank\w*|opak\w*|pęczek|peczek|ząb\w*|zab\w*|tbsp|tsp|cups?|pinch)?\.?\s*/i, '').split(/[,(]|\s[–—-]\s/)[0].trim(); // „karkówka – ok. 600 g” → „karkówka”
         let p = new Set((M.settings().pantry || PANTRY_DEFAULT).map(pnorm));
         boxes.forEach((b) => { const k = keyOf(items[Number(b.dataset.i)]); if (!k) return; if (b.checked) [...p].forEach((x) => { if (k.includes(x) || x.includes(k)) p.delete(x); }); else p.add(k); });
         await db.saveSettings({ ...M.settings(), pantry: [...p] });
