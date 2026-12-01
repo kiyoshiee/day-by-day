@@ -62,19 +62,34 @@ export function render(p) {
 
   // Skrytki: zapamiętane + zaimportowane ulubione, których jeszcze nie zapamiętałeś
   const cacheGc = new Set(caches.map((c) => (c.data.gc || '').toUpperCase()).filter(Boolean));
-  const items = [...caches.map((c) => ({ id: c.id, ...c.data })), ...imported.filter((x) => x.fav && !cacheGc.has(x.gc)).map((x) => ({ ...x, imp: true }))];
-  const shown = items.filter((c) => !f || (f === 'fav' ? c.fav : c.type === f));
+  const items = [...caches.map((c) => ({ id: c.id, ...c.data })), ...imported.filter((x) => x.fav && !cacheGc.has(x.gc)).map((x) => ({ ...x, imp: true }))]
+    .sort((a, b) => (b.date || '').localeCompare(a.date || '')); // od najnowszych
+  // Filtry: kilka typów naraz (f=trad,multi) + osobno tylko ulubione (fav=1)
+  const selTypes = new Set((p.f || '').split(',').filter((k) => types[k]));
+  const onlyFav = p.fav === '1' || p.f === 'fav';
+  const shown = items.filter((c) => (!selTypes.size || selTypes.has(c.type)) && (!onlyFav || c.fav));
   const usedTypes = Object.keys(types).filter((k) => items.some((c) => c.type === k));
-  const cachesHtml = `<div class="form-actions left"><button class="btn ghost sm" data-action="fav-paste">★ ${L('Oznacz FP z listy kodów lub linków', 'Mark FPs from a list of codes or links')}</button></div>
-    <div class="chips"><a class="chip${!f ? ' on' : ''}" href="#/geo?tab=skrytki">${L('Wszystkie', 'All')} <b>${items.length}</b></a>
-      <a class="chip${f === 'fav' ? ' on' : ''}" href="#/geo?tab=skrytki&f=fav">★ FP <b>${items.filter((c) => c.fav).length}</b></a>
-      ${usedTypes.map((k) => `<a class="chip${f === k ? ' on' : ''}" style="--c:${types[k][1]}" href="#/geo?tab=skrytki&f=${k}"><span class="dot"></span>${types[k][0]}</a>`).join('')}</div>
-    ${shown.length ? `<div class="meal-grid">${shown.map((c) => { const ty = types[c.type] || types.other; return `<button class="meal cache" ${c.imp ? `data-action="remember" data-gc="${esc(c.gc)}"` : `data-action="cache" data-id="${c.id}"`} style="--c:${ty[1]}">
+  const fHref = (types2, fav2) => `#/geo?${new URLSearchParams(Object.entries({ tab: 'skrytki', f: [...types2].join(','), fav: fav2 ? '1' : '' }).filter(([, v]) => v))}`;
+  const toggle = (k) => { const s = new Set(selTypes); s.has(k) ? s.delete(k) : s.add(k); return s; };
+  let view = 'list';
+  try { view = localStorage.getItem('dpd.geoView') || 'list'; } catch { /* brak */ }
+  const open = (c) => (c.imp ? `data-action="remember" data-gc="${esc(c.gc)}"` : `data-action="cache" data-id="${c.id}"`);
+  const meta = (c, ty) => `${esc(ty[0])}${c.gc ? ` · ${esc(c.gc.toUpperCase())}` : ''}${c.d ? ` · D${c.d}/T${c.t || '?'}` : ''}`;
+  const grid = `<div class="meal-grid">${shown.map((c) => { const ty = types[c.type] || types.other; return `<button class="meal cache" ${open(c)} style="--c:${ty[1]}">
       <span class="meal-img">${c.photos?.length ? `<img data-blob="${esc(c.photos[0])}" alt="">` : `<span class="no-img cache-ph">${icon('geo', 34)}</span>`}
         ${c.fav ? '<span class="verdict v-fav">★ FP</span>' : ''}${c.dnf ? '<span class="verdict v-never">DNF</span>' : ''}</span>
       <span class="meal-body"><b>${esc(c.name || c.gc || '?')}</b>
-        <small class="muted"><span class="type-dot"></span>${esc(ty[0])}${c.gc ? ` · ${esc(c.gc.toUpperCase())}` : ''}${c.d ? ` · D${c.d}/T${c.t || '?'}` : ''}</small>
-        <small class="muted">${c.date ? fmtDate(c.date) : ''}</small></span></button>`; }).join('')}</div>`
+        <small class="muted"><span class="type-dot"></span>${meta(c, ty)}</small>
+        <small class="muted">${c.date ? fmtDate(c.date) : ''}</small></span></button>`; }).join('')}</div>`;
+  const list = `<section class="card"><ul class="cache-list">${shown.map((c) => { const ty = types[c.type] || types.other; return `<li style="--c:${ty[1]}"><button ${open(c)}>
+      <span class="type-dot"></span><span class="cl-main"><b>${esc(c.name || c.gc || '?')}</b><small class="muted">${meta(c, ty)}</small></span>
+      ${c.fav ? '<span class="cl-fav">★</span>' : ''}${c.dnf ? '<span class="cl-dnf">DNF</span>' : ''}<small class="muted cl-date">${c.date ? fmtDate(c.date) : ''}</small></button></li>`; }).join('')}</ul></section>`;
+  const cachesHtml = `<div class="row-between cache-tools"><button class="btn ghost sm" data-action="fav-paste">★ ${L('Oznacz FP z listy kodów lub linków', 'Mark FPs from a list of codes or links')}</button>
+      <div class="seg"><a href="#" data-action="view" data-v="list" class="${view === 'list' ? 'on' : ''}">${L('Lista', 'List')}</a><a href="#" data-action="view" data-v="grid" class="${view === 'grid' ? 'on' : ''}">${L('Kafelki', 'Tiles')}</a></div></div>
+    <div class="chips"><a class="chip${!selTypes.size && !onlyFav ? ' on' : ''}" href="${fHref([], false)}">${L('Wszystkie', 'All')} <b>${items.length}</b></a>
+      <a class="chip${onlyFav ? ' on' : ''}" href="${fHref(selTypes, !onlyFav)}">★ FP <b>${items.filter((c) => c.fav).length}</b></a>
+      ${usedTypes.map((k) => `<a class="chip${selTypes.has(k) ? ' on' : ''}" style="--c:${types[k][1]}" href="${fHref(toggle(k), onlyFav)}"><span class="dot"></span>${types[k][0]} <b>${items.filter((c) => c.type === k).length}</b></a>`).join('')}</div>
+    ${shown.length ? (view === 'grid' ? grid : list)
       : `<div class="card">${emptyState(items.length ? L('Nic nie pasuje do filtra.', 'Nothing matches the filter.') : L('Tu zapisuj skrytki, które warto zapamiętać: ulubione (FP), najładniejsze miejsca, sprytne pojemniki. Ze zdjęciem i linkiem.', 'Save the caches worth remembering here: favourites (FP), beautiful spots, clever containers. With a photo and a link.'))}</div>`}`;
 
   const tabLink = (k, l) => `<a href="#/geo${k === 'wyjscia' ? '' : '?tab=' + k}" class="${tab === k ? 'on' : ''}">${l}</a>`;
@@ -515,7 +530,7 @@ function ownedHtml() {
           <h2>${esc(o.name || o.gc)}</h2>
           <p class="muted small"><span class="type-dot"></span>${esc(ty[0])}${o.gc ? ` · <a href="${gcUrl(o.gc)}" target="_blank" rel="noopener">${esc(o.gc)}</a>` : ''}${o.d ? ` · D${o.d}/T${o.t || '?'}` : ''}${o.size ? ` · ${esc(o.size)}` : ''}${o.place ? ` · ${esc(o.place)}` : ''}</p>
           ${o.placed ? `<p class="small">${L('Założona', 'Placed')} ${fmtDate(o.placed)} · <b>${ageText(o.placed)}</b> ${L('temu', 'ago')}</p>` : ''}
-          <div class="form-actions left"><button class="btn sm" data-action="own-update" data-id="${r.id}">${icon('sync', 14)} ${L('Aktualizuj liczby', 'Update numbers')}</button><button class="btn ghost sm" data-action="own-maint" data-id="${r.id}">${icon('check', 14)} ${L('Serwis dziś', 'Maintained today')}</button><button class="btn ghost sm" data-action="own-edit" data-id="${r.id}">${icon('edit', 14)} ${L('Edytuj', 'Edit')}</button></div>
+          <div class="form-actions left"><button class="btn sm" data-action="own-update" data-id="${r.id}">${icon('sync', 14)} ${L('Aktualizuj liczby', 'Update numbers')}</button><button class="btn ghost sm" data-action="own-maint" data-id="${r.id}">${icon('check', 14)} ${L('Zapisz serwis', 'Log maintenance')}</button><button class="btn ghost sm" data-action="own-edit" data-id="${r.id}">${icon('edit', 14)} ${L('Edytuj', 'Edit')}</button></div>
         </div>
       </div>
       <div class="own-stats">
@@ -592,6 +607,26 @@ function ownedForm(o = {}, ctx) {
   });
 }
 
+// Serwis: wybór daty (domyślnie dziś) + krótka notatka, co zrobione
+function maintModal(r, ctx) {
+  const o = r.data;
+  openModal(`<h2>${L('Serwis skrytki', 'Cache maintenance')}</h2><form class="form">
+    <label>${L('Kiedy', 'When')}<input type="date" name="date" value="${today()}" max="${today()}" required></label>
+    <label>${L('Co zrobione (opcjonalnie)', 'What was done (optional)')}<input name="what" placeholder="${L('np. nowy logbook, wymiana pojemnika', 'e.g. new logbook, replaced container')}"></label>
+    ${o.maints?.length ? `<div class="history"><h4>${L('Poprzednie serwisy', 'Previous maintenance')}</h4>${o.maints.slice().reverse().map((x) => `<div class="hist-row"><span>${fmtDate(x.date)}</span><span></span><small class="muted">${esc(x.what || '')}</small></div>`).join('')}</div>` : ''}
+    <div class="form-actions"><button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {
+    onMount(m) {
+      m.querySelector('form').onsubmit = async (e) => {
+        e.preventDefault();
+        const d = formData(e.target);
+        const maints = [...(o.maints || []), { date: d.date, what: d.what.trim() }].sort((a, b) => a.date.localeCompare(b.date));
+        await db.save('owned', { ...o, maints, lastMaint: maints[maints.length - 1].date }, r.id);
+        closeModal(); ctx.rerender(); toast(L('Zapisano serwis', 'Maintenance logged'));
+      };
+    },
+  });
+}
+
 // Szybka aktualizacja: nowe liczby + punkt na wykresie
 function ownedUpdate(r, ctx) {
   const o = r.data;
@@ -652,7 +687,8 @@ export function mount(el, p, ctx) {
     else if (a === 'fav-paste') favPasteModal(ctx);
     else if (a === 'own-edit') { const r = db.get(t.dataset.id); ownedForm({ id: r.id, ...r.data }, ctx); }
     else if (a === 'own-update') ownedUpdate(db.get(t.dataset.id), ctx);
-    else if (a === 'own-maint') { const r = db.get(t.dataset.id); db.save('owned', { ...r.data, lastMaint: today() }, r.id).then(() => { ctx.rerender(); toast(L('Zapisano serwis', 'Maintenance logged')); }); }
+    else if (a === 'own-maint') maintModal(db.get(t.dataset.id), ctx);
+    else if (a === 'view') { try { localStorage.setItem('dpd.geoView', t.dataset.v); } catch { /* brak */ } ctx.rerender(); }
     else if (a === 'remember') { const x = db.get(`find:${t.dataset.gc}`)?.data; if (x) cacheForm({ gc: x.gc, name: x.name, type: x.type, d: x.d, t: x.t, date: x.date, fav: !!x.fav }, ctx); }
   });
 }
