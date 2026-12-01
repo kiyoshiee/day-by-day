@@ -48,6 +48,18 @@ export async function readGpxFiles(fileList) {
 
 const q = (el, tag) => el.getElementsByTagNameNS('*', tag)[0]?.textContent?.trim() || '';
 
+// Data wpisu z geocaching.com: zapis w UTC (np. „2024-11-30T01:55:16Z”), a serwis liczy dzień wpisu
+// według czasu na Pacyfiku (USA) – ten wpis to na stronie 29 listopada. Przeliczamy tak samo.
+// Daty bez strefy (np. „2012-06-10T00:00:00”) bierzemy dosłownie.
+const PT = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' });
+export function logDate(s) {
+  if (!s) return '';
+  if (!/T\d\d:\d\d.*(Z|[+-]\d\d:?\d\d)$/.test(s)) return s.slice(0, 10);
+  const d = new Date(s);
+  return Number.isNaN(d.getTime()) ? s.slice(0, 10) : PT.format(d);
+}
+const noneless = (s) => (/^none$/i.test(s) ? '' : s); // „None” = brak województwa w pliku
+
 export function parseFinds(texts) {
   const caches = [];
   const finderCount = {};
@@ -57,12 +69,12 @@ export function parseFinds(texts) {
     for (const w of doc.getElementsByTagName('wpt')) {
       const gc = q(w, 'name').toUpperCase();
       if (!/^GC[0-9A-Z]+$/.test(gc)) continue;
-      const logs = [...w.getElementsByTagNameNS('*', 'log')].map((l) => ({ type: q(l, 'type'), date: q(l, 'date').slice(0, 10), finder: q(l, 'finder') }));
+      const logs = [...w.getElementsByTagNameNS('*', 'log')].map((l) => ({ type: q(l, 'type'), date: logDate(q(l, 'date')), finder: q(l, 'finder') }));
       logs.filter((l) => FOUND.test(l.type)).forEach((l) => { finderCount[l.finder] = (finderCount[l.finder] || 0) + 1; });
       caches.push({
         gc, name: q(w, 'urlname') || q(w, 'name'), type: typeKey(q(w, 'type')), typeRaw: q(w, 'type'),
         d: Number(q(w, 'difficulty')) || null, t: Number(q(w, 'terrain')) || null, size: q(w, 'container'),
-        country: q(w, 'country'), state: q(w, 'state'), owner: q(w, 'placed_by'),
+        country: q(w, 'country'), state: noneless(q(w, 'state')), owner: q(w, 'placed_by'),
         lat: Number(w.getAttribute('lat')), lon: Number(w.getAttribute('lon')), placed: q(w, 'time').slice(0, 10), logs,
       });
     }
@@ -95,12 +107,12 @@ export function parseCaches(texts) {
       const gc = q(w, 'name').toUpperCase();
       if (!/^GC[0-9A-Z]+$/.test(gc)) continue;
       const cache = w.getElementsByTagNameNS('*', 'cache')[0];
-      const logs = [...w.getElementsByTagNameNS('*', 'log')].map((l) => ({ type: q(l, 'type'), date: q(l, 'date').slice(0, 10) }));
+      const logs = [...w.getElementsByTagNameNS('*', 'log')].map((l) => ({ type: q(l, 'type'), date: logDate(q(l, 'date')) }));
       const found = logs.filter((l) => FOUND.test(l.type)).map((l) => l.date).sort();
       const maint = logs.filter((l) => /owner maintenance/i.test(l.type)).map((l) => l.date).sort();
       out.push({
         gc, name: q(w, 'urlname') || q(w, 'name'), type: typeKey(q(w, 'type')), d: Number(q(w, 'difficulty')) || null, t: Number(q(w, 'terrain')) || null,
-        size: q(w, 'container'), place: [q(w, 'state'), q(w, 'country')].filter(Boolean).join(', '), lat: Number(w.getAttribute('lat')), lon: Number(w.getAttribute('lon')),
+        size: q(w, 'container'), place: [noneless(q(w, 'state')), q(w, 'country')].filter(Boolean).join(', '), lat: Number(w.getAttribute('lat')), lon: Number(w.getAttribute('lon')),
         placed: q(w, 'time').slice(0, 10), status: cache?.getAttribute('archived') === 'True' ? 'archived' : cache?.getAttribute('available') === 'False' ? 'disabled' : 'active',
         lastFound: found[found.length - 1] || null, lastMaint: maint[maint.length - 1] || null,
       });

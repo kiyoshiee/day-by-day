@@ -155,7 +155,7 @@ function statsHtml(imported, byDate) {
   const jasYears = [...Array(Number(today().slice(0, 4)) - 2000 + 1)].map((_, i) => 2000 + i);
   const jasTotal = (Number(today().slice(0, 4)) - 2000) * 12 + Number(today().slice(5, 7)) - 4;
   const avg = (k) => { const v = imported.filter((x) => x[k]); return v.length ? fmtNum(sum(v.map((x) => x[k])) / v.length, 2) : '–'; };
-  const byRegion = Object.entries(imported.reduce((m, x) => { const k = [x.state, x.country].filter(Boolean).join(', ') || '?'; m[k] = (m[k] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  const byRegion = Object.entries(imported.reduce((m, x) => { const k = [x.state, x.country].filter((s) => s && s !== 'None').join(', ') || '?'; m[k] = (m[k] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 10);
   const countries = new Set(imported.map((x) => x.country).filter(Boolean)).size;
   const dt = {};
   for (const x of imported) if (x.d && x.t) dt[`${x.d}|${x.t}`] = (dt[`${x.d}|${x.t}`] || 0) + 1;
@@ -209,7 +209,7 @@ const fmtKm = (n) => `${Math.round(n).toLocaleString(locale())} km`;
 // Ciekawostki: [etykieta, tekst/nazwa, dopisek, kod GC (jeśli link)]
 function funFacts(imported, days, dayN) {
   const out = [];
-  const where = (x) => [x.state, x.country].filter(Boolean).join(', ');
+  const where = (x) => [x.state, x.country].filter((s) => s && s !== 'None').join(', ');
   const ext = imported.filter((x) => x.lat || x.lon);
   const pick = (fn) => ext.reduce((b, x) => (!b || fn(x, b) ? x : b), null);
   if (ext.length) {
@@ -665,7 +665,7 @@ function dayModal(date, ctx) {
   const outs = db.list('geo').filter((r) => r.data.date === date);
   if (!fs.length && !outs.length) { outForm({ date }, ctx); return; }
   openModal(`<h2>${fmtDate(date)}</h2>
-    ${fs.length ? `<p class="muted small">${fs.length} ${plural(fs.length, 'skrytka', 'skrytki', 'skrytek', ['cache', 'caches'])}${[...new Set(fs.map((x) => x.state || x.country).filter(Boolean))].length ? ' · ' + esc([...new Set(fs.map((x) => x.state || x.country).filter(Boolean))].join(', ')) : ''}</p>
+    ${fs.length ? `<p class="muted small">${fs.length} ${plural(fs.length, 'skrytka', 'skrytki', 'skrytek', ['cache', 'caches'])}${[...new Set(fs.map((x) => (x.state && x.state !== 'None' ? x.state : x.country)).filter(Boolean))].length ? ' · ' + esc([...new Set(fs.map((x) => x.state || x.country).filter(Boolean))].join(', ')) : ''}</p>
     <ul class="day-finds">${fs.map((x) => { const ty = types[x.type] || types.other; return `<li style="--c:${ty[1]}"><span class="type-dot"></span><a href="${gcUrl(x.gc)}" target="_blank" rel="noopener"><b>${esc(x.name)}</b></a><small class="muted">${esc(ty[0])} · D${x.d || '?'}/T${x.t || '?'}${x.size ? ' · ' + esc(x.size) : ''}${x.fav ? ' · ★' : ''}</small></li>`; }).join('')}</ul>` : ''}
     ${outs.map((o) => `<button class="btn ghost sm" data-out="${o.id}">${icon('edit', 14)} ${L('Wyjście', 'Outing')}: ${finds(o.data)}${o.data.place ? ' · ' + esc(o.data.place) : ''}</button>`).join(' ')}
     <div class="form-actions">${!outs.length ? `<button class="btn ghost" data-new-out>${icon('plus', 16)} ${L('Dodaj notatkę / zdjęcia z tego dnia', 'Add note / photos for this day')}</button>` : ''}</div>`, {
