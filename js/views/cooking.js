@@ -210,7 +210,7 @@ function recipeView(rec, ctx) {
       <section><h3>${L('Składniki', 'Ingredients')}</h3>${r.ingredients?.length ? group(r.ingredients, false) : `<p class="muted">${L('brak', 'none')}</p>`}</section>
       <section><h3>${L('Przygotowanie', 'Method')}</h3>${r.steps?.length ? group(r.steps, true) : `<p class="muted">${L('brak', 'none')}</p>`}<p class="muted small">${L('Kliknij krok, żeby go odhaczyć.', 'Click a step to tick it off.')}</p></section>
     </div>
-    ${r.notes ? `<section class="recipe-notes"><h3>${L('Notatki', 'Notes')}</h3><p>${esc(r.notes).replace(/\n/g, '<br>')}</p></section>` : ''}
+    ${r.notes ? `<section class="recipe-notes"><h3>${L('Notatki', 'Notes')}</h3>${notesHtml(r.notes)}</section>` : ''}
     ${ms.length ? `<div class="history"><h4>${L('Gotowane', 'Cooked')} (${ms.length})</h4>${ms.slice(0, 8).map((h) => `<div class="hist-row"><span>${fmtDate(h.data.date)}</span>${stars(h.data.rating || 0)}<small class="muted">${esc((h.data.notes || '').slice(0, 80))}</small></div>`).join('')}</div>` : ''}
     <div class="form-actions">
       <button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button>
@@ -377,4 +377,16 @@ function shopModal(r) {
       };
     },
   });
+}
+
+// Notatki przepisu: każda linia to osobny punkt; „Temat: treść” – temat pogrubiony.
+// Linia kończąca się dwukropkiem (bez treści) to nagłówek grupy.
+function notesHtml(text) {
+  const lines = String(text || '').split('\n').map((s) => s.trim().replace(/^(?:[-*•–]|\d+[.)])\s+/, '').replace(/\*\*(.+?)\*\*/g, '$1')).filter(Boolean);
+  if (lines.length < 2 && !/^[^:]{2,30}:\s/.test(lines[0] || '')) return `<p>${esc(lines[0] || '')}</p>`;
+  return `<ul class="note-list">${lines.map((l) => {
+    if (/^[^:]{2,40}:$/.test(l)) return `<li class="note-head">${esc(l.slice(0, -1))}</li>`;
+    const m = l.match(/^([^:]{2,30}):\s+(.+)$/);
+    return `<li>${m ? `<b>${esc(m[1])}:</b> ${esc(m[2])}` : esc(l)}</li>`;
+  }).join('')}</ul>`;
 }

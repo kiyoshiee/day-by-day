@@ -446,6 +446,9 @@ details[open] summary { margin-bottom: 8px; }
 .steps li.done::before { background: #16a34a; color: #fff; content: '✓'; }
 .recipe-notes { background: var(--card-2); border-radius: 14px; padding: 12px 14px; margin-bottom: 12px; }
 .recipe-notes p { margin: 0; font-size: 14px; }
+.note-list { margin: 0; padding-left: 18px; font-size: 14px; display: grid; gap: 7px; }
+.note-list li::marker { color: var(--accent); }
+.note-list .note-head { list-style: none; margin: 6px 0 -2px -18px; font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 .prompt-box { background: var(--card-2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
 .prompt-box summary { font-weight: 700; font-size: 14px; }
 .prompt-box pre { white-space: pre-wrap; font-size: 12.5px; margin: 8px 0 0; max-height: 260px; overflow: auto; }
