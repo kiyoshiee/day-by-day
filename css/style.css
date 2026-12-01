@@ -878,12 +878,10 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 
 /* Sekundy: rozpisany dzień pod klatką */
 .day-details { display: grid; gap: 14px; margin: 14px 0 16px; padding: 14px 16px; background: var(--card-2); border-radius: 14px; text-align: left; }
-.dd-place { display: flex; align-items: center; gap: 8px; font-size: 15px; }
-.dd-place input { flex: 1; min-width: 0; background: transparent; border: 0; border-bottom: 1px dashed var(--line); border-radius: 0; padding: 4px 2px; color: var(--text); font: inherit; }
-.dd-place input:focus { outline: none; border-bottom-color: var(--accent); }
 .dd-sec h4 { margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 .dd-habits { display: flex; flex-wrap: wrap; gap: 6px; }
 .dd-habit { font-size: 13px; padding: 4px 10px; border-radius: 99px; background: var(--track); color: var(--muted); opacity: .7; }
 .dd-habit.on { opacity: 1; color: var(--text); background: color-mix(in srgb, var(--c) 22%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 55%, transparent); }
 .dd-events { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
 .dd-time { display: inline-block; min-width: 54px; font-weight: 700; font-size: 12.5px; color: var(--muted); }
+.day-details:not(:has(.dd-sec:not([hidden]), p)) { display: none; } /* nic do pokazania – bez pustej ramki */
