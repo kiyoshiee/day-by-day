@@ -6,7 +6,7 @@
 import * as db from '../db.js';
 import { pageTitle } from '../model.js';
 import { barChart } from '../charts.js';
-import { icon, openModal, closeModal, formData, toast, emptyState } from '../ui.js';
+import { icon, openModal, closeModal, formData, toast, emptyState, pickYear, yearChips } from '../ui.js';
 import { today, fmtDate, esc, num, sum, fmtDuration, parseDuration, fmtMinutes, MONTHS_SHORT } from '../util.js';
 import { L, plural, locale } from '../i18n.js';
 import { stravaImportModal } from './sport.js';
@@ -42,29 +42,38 @@ const info = (s) => { const k = keyOf(s); const x = SPORTS[k]; return x ? { k, e
 const mins = (a) => (Number(a.sec) || 0) / 60;
 
 export function render(p) {
-  const all = db.list('act').map((r) => ({ id: r.id, ...r.data })).sort((a, b) => (b.date + (b.time || '')).localeCompare(a.date + (a.time || '')));
+  const every = db.list('act').map((r) => ({ id: r.id, ...r.data })).sort((a, b) => (b.date + (b.time || '')).localeCompare(a.date + (a.time || '')));
   const t = today();
+  const yp = pickYear(p, every.map((a) => a.date));
+  const all = every.filter((a) => yp.inSel(a.date));
+  const isCur = yp.sel === t.slice(0, 4);
   const sel = p.s || '';
   const list = all.filter((a) => !sel || info(a.sport).k === sel);
-  const month = all.filter((a) => a.date.startsWith(t.slice(0, 7)));
-  const year = all.filter((a) => a.date.startsWith(t.slice(0, 4)));
+  const month = every.filter((a) => a.date.startsWith(t.slice(0, 7)));
+  const year = all; // wybrany rok (albo wszystkie)
   const bySport = Object.values(all.reduce((m, a) => { const i = info(a.sport); (m[i.k] ||= { ...i, n: 0, min: 0, km: 0, last: '' }); m[i.k].n++; m[i.k].min += mins(a); m[i.k].km += Number(a.km) || 0; if (a.date > m[i.k].last) m[i.k].last = a.date; return m; }, {})).sort((a, b) => b.min - a.min || b.n - a.n);
-  const months = [...Array(12)].map((_, i) => { const d = new Date(Number(t.slice(0, 4)), Number(t.slice(5, 7)) - 1 - (11 - i), 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; });
+  // Wykres: bieżący rok -> ostatnie 12 miesięcy; inny rok -> jego miesiące; wszystkie lata -> lata
+  const months = yp.sel === 'all' ? [...yp.years].reverse()
+    : isCur ? [...Array(12)].map((_, i) => { const d = new Date(Number(t.slice(0, 4)), Number(t.slice(5, 7)) - 1 - (11 - i), 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; })
+      : [...Array(12)].map((_, i) => `${yp.sel}-${String(i + 1).padStart(2, '0')}`);
   const perMonth = months.map((m) => Math.round(sum(list.filter((a) => a.date.startsWith(m)).map(mins)) / 6) / 10);
+  const selLabel = yp.sel === 'all' ? L('Wszystkie lata', 'All years') : yp.sel;
   const maxMin = bySport[0]?.min || 1;
 
   return `<header class="page-head"><div><p class="eyebrow">${L('Ruch poza bieganiem i rowerem', 'Beyond running and cycling')}</p><h1>${esc(pageTitle('aktywnosci', L('Aktywności', 'Activities')))}</h1></div>
     <div class="head-actions"><button class="btn ghost" data-action="import">${icon('upload', 18)} Strava</button><button class="btn" data-action="add">${icon('plus', 18)} ${L('Dodaj', 'Add')}</button></div></header>
+  ${every.length ? yearChips('aktywnosci', yp.years, yp.sel, { s: sel }) : ''}
   <div class="grid-4 kpis">
-    <div class="card kpi"><small>${L('Ten miesiąc', 'This month')}</small><strong>${month.length}</strong><span class="muted small">${fmtMinutes(sum(month.map(mins)))}</span></div>
-    <div class="card kpi"><small>${L('Ten rok', 'This year')}</small><strong class="kpi-txt">${fmtMinutes(sum(year.map(mins)))}</strong><span class="muted small">${year.length} ${plural(year.length, 'aktywność', 'aktywności', 'aktywności', ['activity', 'activities'])}</span></div>
+    ${isCur ? `<div class="card kpi"><small>${L('Ten miesiąc', 'This month')}</small><strong>${month.length}</strong><span class="muted small">${fmtMinutes(sum(month.map(mins)))}</span></div>`
+      : `<div class="card kpi"><small>${L('Najdłuższa', 'Longest')}</small><strong class="kpi-txt">${all.length ? fmtMinutes(Math.max(...all.map(mins))) : '–'}</strong></div>`}
+    <div class="card kpi"><small>${selLabel}</small><strong class="kpi-txt">${fmtMinutes(sum(year.map(mins)))}</strong><span class="muted small">${year.length} ${plural(year.length, 'aktywność', 'aktywności', 'aktywności', ['activity', 'activities'])}</span></div>
     <div class="card kpi"><small>${L('Dyscypliny', 'Sports')}</small><strong>${bySport.length}</strong><span class="muted small">${bySport.slice(0, 4).map((s) => s.emoji).join(' ')}</span></div>
     <div class="card kpi"><small>${L('Ostatnio', 'Latest')}</small><strong class="kpi-txt">${all[0] ? `${info(all[0].sport).emoji} ${esc(info(all[0].sport).label)}` : '–'}</strong><span class="muted small">${all[0] ? fmtDate(all[0].date) : ''}</span></div>
   </div>
-  ${bySport.length ? `<div class="chips"><a class="chip${!sel ? ' on' : ''}" href="#/aktywnosci">${L('Wszystkie', 'All')} <b>${all.length}</b></a>
-    ${bySport.map((s) => `<a class="chip${sel === s.k ? ' on' : ''}" href="#/aktywnosci?s=${s.k}">${s.emoji} ${esc(s.label)} <b>${s.n}</b></a>`).join('')}</div>` : ''}
+  ${bySport.length ? `<div class="chips"><a class="chip${!sel ? ' on' : ''}" href="#/aktywnosci?y=${yp.sel}">${L('Wszystkie', 'All')} <b>${all.length}</b></a>
+    ${bySport.map((s) => `<a class="chip${sel === s.k ? ' on' : ''}" href="#/aktywnosci?s=${s.k}&y=${yp.sel}">${s.emoji} ${esc(s.label)} <b>${s.n}</b></a>`).join('')}</div>` : ''}
   ${all.length ? `<div class="grid-2">
-    <div class="card"><h3>${L('Godziny miesięcznie', 'Hours per month')}${sel ? ` · ${esc(info(sel).label)}` : ''}</h3>${barChart({ values: perMonth, labels: months.map((m) => MONTHS_SHORT[Number(m.slice(5)) - 1]), color: sel ? info(sel).color : '#0891b2', height: 150, highlightLast: true })}</div>
+    <div class="card"><h3>${yp.sel === 'all' ? L('Godziny rocznie', 'Hours per year') : L('Godziny miesięcznie', 'Hours per month')}${sel ? ` · ${esc(info(sel).label)}` : ''}</h3>${barChart({ values: perMonth, labels: months.map((m) => (m.length === 4 ? m : MONTHS_SHORT[Number(m.slice(5)) - 1])), color: sel ? info(sel).color : '#0891b2', height: 150, highlightLast: isCur || yp.sel === 'all' })}</div>
     <div class="card"><h3>${L('Dyscypliny', 'Sports')}</h3><ul class="hbars">${bySport.map((s) => `<li><span>${s.emoji} ${esc(s.label)}</span><span class="hbar"><span style="width:${Math.max(2, (s.min / maxMin) * 100)}%;background:${s.color}"></span></span><b>${fmtMinutes(s.min)}</b></li>`).join('')}</ul></div>
   </div>` : ''}
   <section class="card">${list.length ? `<ul class="session-list">${list.slice(0, 150).map((a) => { const i = info(a.sport); return `<li><button data-action="open" data-id="${a.id}">

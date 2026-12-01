@@ -102,23 +102,34 @@ function aboutCard() {
     </div></section>`;
 }
 
+// Flagi jako SVG (Windows nie wyświetla emoji flag, tylko litery)
+const FLAGS = {
+  en: '<svg class="flag" viewBox="0 0 60 30" aria-hidden="true"><clipPath id="fl-t"><path d="M30,15h30v15zv15h-30zh-30v-15zv-15h30z"/></clipPath><path d="M0,0v30h60v-30z" fill="#012169"/><path d="M0,0L60,30M60,0L0,30" stroke="#fff" stroke-width="6"/><path d="M0,0L60,30M60,0L0,30" clip-path="url(#fl-t)" stroke="#C8102E" stroke-width="4"/><path d="M30,0v30M0,15h60" stroke="#fff" stroke-width="10"/><path d="M30,0v30M0,15h60" stroke="#C8102E" stroke-width="6"/></svg>',
+  pl: '<svg class="flag" viewBox="0 0 16 10" aria-hidden="true"><rect width="16" height="5" fill="#fff"/><rect y="5" width="16" height="5" fill="#dc143c"/></svg>',
+};
+const langPills = (v) => `<div class="pills"><input type="hidden" name="lang" value="${v}">${[['en', 'English'], ['pl', 'Polski']].map(([k, l]) => `<button type="button" class="pill${v === k ? ' on' : ''}" data-pill="lang" data-value="${k}">${FLAGS[k]} ${l}</button>`).join('')}</div>`;
+
 export function render() {
   const s = M.settings();
   return `<header class="page-head"><div><p class="eyebrow">${L('Konfiguracja', 'Configuration')}</p><h1>${L('Ustawienia', 'Settings')}</h1></div></header>
-  ${aboutCard()}
-  <div class="settings-tiles">
-    ${syncCard()}
+  <div class="settings-top">
+    ${aboutCard()}
+    <div class="stack">
+      ${syncCard()}
+      <section class="card"><h2>${icon('download', 20)} ${L('Kopia zapasowa', 'Backup')}</h2>
+        <p class="muted small">${L('Plik JSON ze wszystkimi wpisami (bez zdjęć).', 'A JSON file with all entries (no photos).')}</p>
+        <div class="form-actions left"><button class="btn ghost sm" data-action="export">${icon('download', 16)} ${L('Pobierz', 'Download')}</button>
+        <label class="btn ghost sm">${icon('upload', 16)} ${L('Wczytaj', 'Restore')}<input type="file" accept=".json,application/json" hidden data-action="import"></label></div>
+      </section>
+    </div>
+  </div>
+  <div class="grid-2 settings-row">
     <section class="card"><h2>${L('Wygląd i język', 'Look and language')}</h2>
-      ${pills('theme', { auto: L('Jak system', 'System'), light: L('Jasny', 'Light'), dark: L('Ciemny', 'Dark') }, s.theme, { toggleable: false })}
-      <div class="lang-row">${pills('lang', { en: 'English', pl: 'Polski' }, s.lang || 'en', { toggleable: false })}</div>
-    </section>
-    <section class="card"><h2>${icon('download', 20)} ${L('Kopia zapasowa', 'Backup')}</h2>
-      <p class="muted small">${L('Plik JSON ze wszystkimi wpisami (bez zdjęć).', 'A JSON file with all entries (no photos).')}</p>
-      <div class="form-actions left"><button class="btn ghost sm" data-action="export">${icon('download', 16)} ${L('Pobierz', 'Download')}</button>
-      <label class="btn ghost sm">${icon('upload', 16)} ${L('Wczytaj', 'Restore')}<input type="file" accept=".json,application/json" hidden data-action="import"></label></div>
+      <div class="look-row">${pills('theme', { auto: `🖥️ ${L('Jak system', 'System')}`, light: `☀️ ${L('Jasny', 'Light')}`, dark: `🌙 ${L('Ciemny', 'Dark')}` }, s.theme, { toggleable: false })}
+      ${langPills(s.lang || 'en')}</div>
     </section>
     <section class="card strava-tile"><h2><span class="strava-mark">S</span> Strava</h2>
-      <p class="muted small">${L('Import z pliku activities.csv: biegi → Bieganie, jazdy → Rower, reszta → Aktywności.', 'Import activities.csv: runs → Running, rides → Cycling, the rest → Activities.')}</p>
+      <p class="muted small">${L('Import z pliku activities.csv (z archiwum konta Strava): biegi → Bieganie, jazdy → Rower, reszta → Aktywności. Ponowny import niczego nie dubluje.', 'Import activities.csv (from your Strava account archive): runs → Running, rides → Cycling, the rest → Activities. Re-importing never duplicates.')}</p>
       <div class="form-actions left"><button class="btn sm" data-action="strava">${icon('upload', 16)} ${L('Importuj ze Stravy', 'Import from Strava')}</button></div>
     </section>
   </div>

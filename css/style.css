@@ -377,7 +377,7 @@ details summary h3 { margin: 0; }
 details[open] summary { margin-bottom: 8px; }
 
 /* ---------- Ustawienia: górny pasek, zakładki ---------- */
-.settings-top { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.settings-top { display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 .about-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 8px; }
 .about-cols h4 { margin: 0 0 6px; }
 .about-link { display: flex; flex-direction: column; padding: 7px 10px; margin: 0 -10px; border-radius: 10px; text-decoration: none; }
@@ -401,6 +401,10 @@ details[open] summary { margin-bottom: 8px; }
 .card-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; }
 .card-head h2 { margin: 0; }
 .lang-row { margin-top: 10px; }
+.look-row { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; }
+.year-sel { margin-top: -6px; }
+.flag { width: 20px; height: 12px; border-radius: 2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .15); flex: none; }
+.year-sel .chip { padding: 6px 12px; }
 .side-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
 .side-pair .card { padding: 16px; }
 .side-pair .pill { padding: 6px 11px; }
