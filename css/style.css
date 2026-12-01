@@ -961,3 +961,5 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 .tv-cta { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 18px; border: 1.5px solid color-mix(in srgb, #7c6cf2 55%, transparent); }
 .tv-cta p { margin: 4px 0 0; }
 @media (max-width: 700px) { .tv-cta { flex-direction: column; align-items: stretch; } }
+.tv-fun { margin: -4px 0 16px; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, #f5a524 12%, var(--card-2)); border-left: 3px solid #f5a524; font-size: 14.5px; line-height: 1.55; }
+.tv-fun b { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #d48806; margin-bottom: 3px; }
