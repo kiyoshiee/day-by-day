@@ -36,7 +36,6 @@ const ROUTES = {
 const enabledRoutes = () => { const s = settings(); return [...tabOrder(s), 'ustawienia'].filter((k) => ROUTES[k] && (!MODULES[k] || s.modules[k] !== false)); };
 const label = (k) => (k === 'ustawienia' ? L('Ustawienia', 'Settings') : tabName(k));
 // Na telefonie: 4 pierwsze zakładki na dole, reszta pod „Więcej” (Ustawienia zawsze w „Więcej”).
-const mobileMain = () => enabledRoutes().filter((k) => k !== 'ustawienia').slice(0, 4);
 
 let current = { route: 'dzis', params: {} };
 let pendingRerender = false;
@@ -71,19 +70,20 @@ function syncBadge() {
 
 function renderNav() {
   const routes = enabledRoutes();
-  const main = mobileMain();
   const side = document.getElementById('side-nav');
   side.innerHTML = routes.map((k) =>
     `<a href="#/${k}" class="nav-item${current.route === k ? ' active' : ''}">${icon(ROUTES[k].icon)}<span>${esc(label(k))}</span></a>`).join('');
+  // Telefon: wszystkie zakładki w jednym pasku, przewijanym w bok (bez "Więcej").
   const bottom = document.getElementById('bottom-nav');
-  const inMore = !main.includes(current.route);
-  bottom.innerHTML = main.map((k) =>
-    `<a href="#/${k}" class="tab${current.route === k ? ' active' : ''}">${icon(ROUTES[k].icon, 22)}<span>${esc(label(k))}</span></a>`).join('') +
-    `<button class="tab${inMore ? ' active' : ''}" id="more-btn">${icon(inMore ? ROUTES[current.route].icon : 'more', 22)}<span>${inMore ? esc(label(current.route)) : L('Więcej', 'More')}</span></button>`;
-  document.getElementById('more-btn').onclick = () => {
-    openModal(`<h2>${L('Więcej', 'More')}</h2><div class="more-grid">${routes.filter((k) => !main.includes(k))
-      .map((k) => `<a href="#/${k}" class="more-item" data-close>${icon(ROUTES[k].icon, 26)}<span>${esc(label(k))}</span></a>`).join('')}</div>`);
-  };
+  const keepScroll = bottom.scrollLeft;
+  bottom.innerHTML = routes.map((k) =>
+    `<a href="#/${k}" class="tab${current.route === k ? ' active' : ''}">${icon(ROUTES[k].icon, 22)}<span>${esc(label(k))}</span></a>`).join('');
+  bottom.scrollLeft = keepScroll;
+  // aktywna zakładka zawsze widoczna (np. po wejściu z innego miejsca)
+  const act = bottom.querySelector('.tab.active');
+  if (act && (act.offsetLeft < bottom.scrollLeft || act.offsetLeft + act.offsetWidth > bottom.scrollLeft + bottom.clientWidth)) {
+    bottom.scrollTo({ left: act.offsetLeft - bottom.clientWidth / 2 + act.offsetWidth / 2, behavior: 'smooth' });
+  }
   document.querySelectorAll('.sync-slot').forEach((el) => (el.innerHTML = syncBadge()));
 }
 

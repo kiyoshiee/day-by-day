@@ -50,7 +50,7 @@ function modulesCard() {
   const order = M.tabOrder(s);
   const desc = TAB_DESC();
   return `<section class="card"><div class="card-head"><h2>${L('Zakładki i moduły', 'Tabs and modules')}</h2></div>
-    <p class="muted small">${L('Kliknij nazwę, żeby ją zmienić (puste = domyślna). Strzałki zmieniają kolejność; na telefonie pierwsze 4 są na dolnym pasku. Wyłączony moduł znika, dane zostają.', 'Click a name to rename it (empty = default). Arrows change the order; on the phone the first 4 sit in the bottom bar. A module you turn off disappears, its data stays.')}</p>
+    <p class="muted small">${L('Kliknij nazwę, żeby ją zmienić (puste = domyślna). Strzałki zmieniają kolejność (też na dolnym pasku w telefonie). Wyłączony moduł znika, dane zostają.', 'Click a name to rename it (empty = default). Arrows change the order (also in the phone’s bottom bar). A module you turn off disappears, its data stays.')}</p>
     <ul class="habit-edit-list tabs-edit">${order.map((k, i) => { const m = M.MODULES[k]; const off = m && s.modules[k] === false; return `<li class="${off ? 'off' : ''}">
       <span class="he-name"><input class="name-input" data-action="tab-name" data-key="${k}" value="${esc(s.names?.[k] || '')}" placeholder="${esc(M.TABS[k])}" aria-label="${esc(M.TABS[k])}" maxlength="24"><small class="muted">${esc(m ? m.desc : desc[k] || '')}</small></span>
       <span class="he-actions">
@@ -151,6 +151,16 @@ function appCard() {
   </section>`;
 }
 
+// Poprzednie wersje ustawień (nazwy, kolejność zakładek, nawyki, limity) – zapisywane automatycznie raz dziennie
+function settingsHistoryHtml() {
+  const h = db.settingsHistory();
+  if (!h.length) return '';
+  return `<details class="settings-hist"><summary class="small"><b>${L('Poprzednie wersje ustawień', 'Previous settings versions')}</b> <span class="muted">(${h.length})</span></summary>
+    <p class="muted small">${L('Nazwy i kolejność zakładek, nawyki, cele i limity. Przywrócenie nie rusza wpisów.', 'Tab names and order, habits, goals and limits. Restoring doesn’t touch your entries.')}</p>
+    <div class="form-actions left"><select data-hist>${h.map((r) => `<option value="${r.id}">${fmtDateShort(r.id.slice(12))} · ${(r.data.habits || []).length} ${L('nawyków', 'habits')}</option>`).join('')}</select>
+    <button class="btn ghost sm" data-action="hist-restore">${L('Przywróć', 'Restore')}</button></div></details>`;
+}
+
 function backupInfo() {
   let last = null;
   try { last = localStorage.getItem('dpd.lastExport'); } catch { /* brak */ }
@@ -171,6 +181,7 @@ export function render() {
         ${backupInfo()}
         <div class="form-actions left"><button class="btn ghost sm" data-action="export">${icon('download', 16)} ${L('Pobierz', 'Download')}</button>
         <label class="btn ghost sm">${icon('upload', 16)} ${L('Wczytaj', 'Restore')}<input type="file" accept=".json,application/json" hidden data-action="import"></label></div>
+        ${settingsHistoryHtml()}
       </section>
       <section class="card"><h2>${L('Wygląd i język', 'Look and language')}</h2>
         ${pills('theme', { auto: `🖥️ ${L('Jak system', 'System')}`, light: `☀️ ${L('Jasny', 'Light')}`, dark: `🌙 ${L('Ciemny', 'Dark')}` }, s.theme, { toggleable: false })}
@@ -274,6 +285,12 @@ export function mount(el, p, ctx) {
       setTimeout(() => URL.revokeObjectURL(aEl.href), 2000);
       try { localStorage.setItem('dpd.lastExport', today()); } catch { /* brak */ }
       ctx.rerender();
+    } else if (a === 'hist-restore') {
+      const r = db.get(el.querySelector('[data-hist]').value);
+      if (r && confirm(L('Przywrócić ustawienia z tego dnia? Obecne trafią do historii.', 'Restore settings from that day? The current ones go to the history.'))) {
+        const { savedAt, ...data } = r.data;
+        await db.saveSettings(data); toast(L('Przywrócono ustawienia', 'Settings restored')); ctx.rerender();
+      }
     } else if (a === 'install') {
       if (installEvt) { installEvt.prompt(); installEvt.userChoice.finally(() => { installEvt = null; ctx.rerender(); }); }
     } else if (a === 'copy-url') {
