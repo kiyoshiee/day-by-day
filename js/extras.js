@@ -1,0 +1,160 @@
+// Dodatki do strony "Dziś": szybkie dodawanie, tydzień w skrócie, cele roczne,
+// przypomnienie o nawykach, automatyczna kopia zapasowa.
+
+import * as db from './db.js';
+import * as M from './model.js';
+import { icon, openModal, closeModal, toast } from './ui.js';
+import { today, addDays, weekStart, fmtDate, esc, num, sum, fmtNum, fmtMinutes, parseISO } from './util.js';
+import { L } from './i18n.js';
+
+// ---------- Szybkie dodawanie ----------
+const QUICK = () => [
+  ['bieganie', 'run', L('Bieg', 'Run'), '#/bieganie?add=1'],
+  ['rower', 'bike', L('Jazda', 'Ride'), '#/rower?add=1'],
+  ['aktywnosci', 'act', L('Aktywność', 'Activity'), '#/aktywnosci?add=1'],
+  ['zadania', 'tasks', L('Zadanie', 'Task'), 'task'],
+  ['kalendarz', 'calendar', L('Wydarzenie', 'Event'), '#/kalendarz?add=1'],
+  ['kuchnia', 'cook', L('Danie', 'Dish'), '#/kuchnia?add=1'],
+  ['jezyk', 'lang', L('Słówko', 'Word'), '#/jezyk?addword=1'],
+  ['magia', 'magic', L('Sesja magii', 'Magic session'), '#/magia?add=1'],
+  ['geo', 'geo', L('Wyjście geo', 'Geo outing'), '#/geo?add=1'],
+];
+export const quickAddButton = () => `<button class="btn quick-add-btn" data-action="quick-add" aria-label="${L('Szybkie dodawanie', 'Quick add')}">${icon('plus', 18)}<span>${L('Dodaj', 'Add')}</span></button>`;
+
+export function quickAddModal(ctx) {
+  const items = QUICK().filter(([mod]) => M.moduleOn(mod));
+  openModal(`<h2>${L('Szybkie dodawanie', 'Quick add')}</h2>
+    <form class="quick-task" data-qt ${M.moduleOn('zadania') ? '' : 'hidden'}><input name="t" placeholder="${L('Zadanie, np. zadzwonić do mamy jutro !', 'Task, e.g. call mom tomorrow !')}" autocomplete="off"><button class="btn sm">${icon('plus', 16)}</button></form>
+    <div class="quick-grid">${items.filter(([, , , href]) => href !== 'task').map(([, ic, label, href]) => `<a class="quick-item" href="${href}" data-close>${icon(ic, 24)}<span>${esc(label)}</span></a>`).join('')}</div>`, {
+    onMount(m) {
+      const f = m.querySelector('[data-qt]');
+      f.onsubmit = async (e) => {
+        e.preventDefault();
+        const text = f.elements.namedItem('t').value.trim();
+        if (!text) return;
+        const { parseQuick } = await import('./views/tasks.js');
+        const q = parseQuick(text);
+        await db.save('task', { title: q.title || text, due: q.due || null, done: false, prio: q.prio, list: q.list || null, created: today() });
+        closeModal(); ctx.rerender(); toast(L('Dodano zadanie', 'Task added'));
+      };
+    },
+  });
+}
+
+// ---------- Statystyki tygodnia (do podsumowania) ----------
+function weekStats(ws) {
+  const we = addDays(ws, 6);
+  const inW = (d) => d >= ws && d <= we;
+  const idx = M.buildIndex();
+  const sc = M.weekScore(we > today() ? today() : we, idx);
+  const runs = db.list('run').filter((r) => inW(r.data.date)), rides = db.list('ride').filter((r) => inW(r.data.date));
+  const geo = M.geoByDate();
+  const lang = db.list('lang').filter((r) => inW(r.data.date));
+  return {
+    habits: Math.round((sc.pct || 0) * 100),
+    runKm: sum(runs.map((r) => Number(r.data.km) || 0)), runs: runs.length,
+    rideKm: sum(rides.map((r) => Number(r.data.km) || 0)), rides: rides.length,
+    actMin: sum(db.list('act').filter((r) => inW(r.data.date)).map((r) => (Number(r.data.sec) || 0) / 60)),
+    finds: sum(Object.keys(geo).filter(inW).map((d) => Math.round(geo[d]))),
+    langMin: sum(lang.map((r) => Number(r.data.minutes) || 0)), anki: lang.filter((r) => r.data.anki).length,
+    tasks: db.list('task').filter((r) => r.data.done && r.data.doneAt && inW(r.data.doneAt)).length,
+    meals: db.list('meal').filter((r) => inW(r.data.date)).length,
+    magic: sum(db.list('magic').filter((r) => inW(r.data.date)).map((r) => Number(r.data.minutes) || 0)),
+  };
+}
+
+// Pokazuje się w niedzielę (bieżący tydzień) i w poniedziałek (miniony tydzień).
+export function weekSummaryHtml(d, force = false) {
+  if (d !== today() && !force) return '';
+  const dow = (parseISO(d).getDay() + 6) % 7;
+  if (dow !== 6 && dow !== 0 && !force) return '';
+  const ws = dow === 6 ? weekStart(d) : addDays(weekStart(d), -7);
+  const cur = weekStats(ws), prev = weekStats(addDays(ws, -7));
+  const delta = (a, b, fmt = (x) => fmtNum(x, 0)) => (a === b ? '' : `<small class="${a > b ? 'up' : 'down'}">${a > b ? '▲' : '▼'} ${fmt(Math.abs(a - b))}</small>`);
+  const rows = [
+    [L('Nawyki', 'Habits'), `${cur.habits}%`, delta(cur.habits, prev.habits, (x) => `${fmtNum(x, 0)} pp`)],
+    M.moduleOn('bieganie') && cur.runKm + prev.runKm ? [L('Bieganie', 'Running'), `${fmtNum(cur.runKm, 1)} km`, delta(cur.runKm, prev.runKm, (x) => `${fmtNum(x, 1)} km`)] : null,
+    M.moduleOn('rower') && cur.rideKm + prev.rideKm ? [L('Rower', 'Cycling'), `${fmtNum(cur.rideKm, 0)} km`, delta(cur.rideKm, prev.rideKm, (x) => `${fmtNum(x, 0)} km`)] : null,
+    M.moduleOn('aktywnosci') && cur.actMin + prev.actMin ? [L('Aktywności', 'Activities'), fmtMinutes(cur.actMin), delta(cur.actMin, prev.actMin, fmtMinutes)] : null,
+    M.moduleOn('jezyk') && cur.langMin + cur.anki + prev.langMin + prev.anki ? [L('Język', 'Language'), `${cur.anki}× Anki · ${fmtMinutes(cur.langMin)}`, delta(cur.langMin, prev.langMin, fmtMinutes)] : null,
+    M.moduleOn('geo') && cur.finds + prev.finds ? ['Geocaching', `${cur.finds}`, delta(cur.finds, prev.finds)] : null,
+    M.moduleOn('magia') && cur.magic + prev.magic ? [L('Magia', 'Magic'), fmtMinutes(cur.magic), delta(cur.magic, prev.magic, fmtMinutes)] : null,
+    M.moduleOn('kuchnia') && cur.meals + prev.meals ? [L('Ugotowane', 'Cooked'), `${cur.meals}`, delta(cur.meals, prev.meals)] : null,
+    M.moduleOn('zadania') && cur.tasks + prev.tasks ? [L('Zadania zrobione', 'Tasks done'), `${cur.tasks}`, delta(cur.tasks, prev.tasks)] : null,
+  ].filter(Boolean);
+  return `<section class="card week-sum"><div class="card-head"><h2>${L('Tydzień w skrócie', 'Week in review')}</h2><span class="muted small">${fmtDate(ws, false)} – ${fmtDate(addDays(ws, 6), false)}</span></div>
+    <div class="ws-grid">${rows.map(([l, v, dl]) => `<div class="ws-item"><small>${l}</small><b>${v}</b>${dl}</div>`).join('')}</div>
+    <p class="muted small">${L('▲▼ w porównaniu z poprzednim tygodniem.', '▲▼ compared with the week before.')}</p></section>`;
+}
+
+// ---------- Cele roczne (opcjonalne) ----------
+export const GOALS = () => ({
+  run_km: { label: L('Bieganie (km)', 'Running (km)'), mod: 'bieganie', val: (y) => sum(db.list('run').filter((r) => r.data.date?.startsWith(y)).map((r) => Number(r.data.km) || 0)) },
+  ride_km: { label: L('Rower (km)', 'Cycling (km)'), mod: 'rower', val: (y) => sum(db.list('ride').filter((r) => r.data.date?.startsWith(y)).map((r) => Number(r.data.km) || 0)) },
+  act_h: { label: L('Aktywności (godziny)', 'Activities (hours)'), mod: 'aktywnosci', val: (y) => sum(db.list('act').filter((r) => r.data.date?.startsWith(y)).map((r) => (Number(r.data.sec) || 0) / 3600)) },
+  geo_finds: { label: L('Geocaching (skrytki)', 'Geocaching (finds)'), mod: 'geo', val: (y) => { const g = M.geoByDate(); return sum(Object.keys(g).filter((d) => d.startsWith(y)).map((d) => Math.round(g[d]))); } },
+  lang_days: { label: L('Dni nauki języka', 'Language study days'), mod: 'jezyk', val: (y) => db.list('lang').filter((r) => r.data.date?.startsWith(y) && (r.data.anki || Number(r.data.minutes) > 0 || r.data.acts?.length)).length },
+  magic_h: { label: L('Magia (godziny)', 'Magic (hours)'), mod: 'magia', val: (y) => sum(db.list('magic').filter((r) => r.data.date?.startsWith(y)).map((r) => (Number(r.data.minutes) || 0) / 60)) },
+  meals: { label: L('Ugotowane dania', 'Dishes cooked'), mod: 'kuchnia', val: (y) => db.list('meal').filter((r) => r.data.date?.startsWith(y)).length },
+  tasks: { label: L('Zrobione zadania', 'Tasks done'), mod: 'zadania', val: (y) => db.list('task').filter((r) => r.data.done && r.data.doneAt?.startsWith(y)).length },
+});
+
+export function goalsHtml() {
+  const goals = M.settings().goals || {};
+  const defs = GOALS();
+  const y = today().slice(0, 4);
+  const start = parseISO(`${y}-01-01`), end = parseISO(`${Number(y) + 1}-01-01`);
+  const frac = (parseISO(today()) - start + 864e5) / (end - start);
+  const rows = Object.entries(goals).filter(([k, g]) => defs[k] && Number(g) > 0 && M.moduleOn(defs[k].mod)).map(([k, g]) => {
+    const v = defs[k].val(y), target = Number(g), plan = target * frac, diff = v - plan;
+    const pct = Math.min(100, Math.round((v / target) * 100));
+    return `<li><div class="row-between"><span>${esc(defs[k].label)}</span><b>${fmtNum(v, v < 100 ? 1 : 0)} / ${fmtNum(target, 0)}</b></div>
+      <span class="goal-track"><span style="width:${pct}%"></span><i style="left:${Math.min(100, frac * 100).toFixed(1)}%" title="${L('plan na dziś', 'plan for today')}"></i></span>
+      <small class="${diff >= 0 ? 'up' : 'muted'}">${v >= target ? L('cel osiągnięty 🎉', 'goal reached 🎉') : diff >= 0 ? L(`${fmtNum(diff, 0)} przed planem`, `${fmtNum(diff, 0)} ahead of plan`) : L(`${fmtNum(-diff, 0)} za planem`, `${fmtNum(-diff, 0)} behind plan`)}</small></li>`;
+  });
+  if (!rows.length) return '';
+  return `<section class="card goals-card"><div class="card-head"><h2>${L(`Cele na ${y}`, `Goals for ${y}`)}</h2><a class="link-btn small" href="#/ustawienia">${L('zmień', 'edit')}</a></div><ul class="goals">${rows.join('')}</ul></section>`;
+}
+
+// ---------- Przypomnienie o nawykach ----------
+// settings.reminder = { on: true, time: '21:00' }. Na stronie "Dziś" baner po tej godzinie,
+// a w zainstalowanej aplikacji (Chrome na Androidzie) także powiadomienie z service workera.
+export const undoneHabits = (d = today()) => {
+  const idx = M.buildIndex();
+  return M.activeHabits().filter((h) => !h.perWeek && h.type !== 'auto' && !M.isDone(h, M.habitValue(h, d, idx)));
+};
+export function reminderBanner(d) {
+  const r = M.settings().reminder;
+  if (!r?.on || d !== today()) return '';
+  const now = new Date(), [hh, mm] = (r.time || '21:00').split(':').map(Number);
+  if (now.getHours() * 60 + now.getMinutes() < hh * 60 + mm) return '';
+  const left = undoneHabits(d);
+  if (!left.length) return '';
+  return `<div class="reminder-banner">⏰ ${L('Jeszcze do odhaczenia', 'Still to tick off')}: <b>${left.map((h) => esc(h.name)).join(', ')}</b></div>`;
+}
+export async function setupReminderSync(on) {
+  try {
+    const reg = await navigator.serviceWorker?.ready;
+    if (!reg?.periodicSync) return false;
+    if (!on) { await reg.periodicSync.unregister('dpd-reminder'); return true; }
+    const st = await navigator.permissions.query({ name: 'periodic-background-sync' });
+    if (st.state !== 'granted') return false;
+    await reg.periodicSync.register('dpd-reminder', { minInterval: 60 * 60 * 1000 });
+    return true;
+  } catch { return false; }
+}
+
+// ---------- Automatyczna kopia zapasowa (na tym urządzeniu) ----------
+export function autoBackupCheck() {
+  try {
+    if (localStorage.getItem('dpd.autoBackup') !== '1' || !db.allRecords().length) return;
+    const last = localStorage.getItem('dpd.lastExport');
+    if (last && (parseISO(today()) - parseISO(last)) / 864e5 < 7) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([db.exportJSON()], { type: 'application/json' }));
+    a.download = `day-by-day-${today()}.json`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    localStorage.setItem('dpd.lastExport', today());
+    toast(L('Pobrano cotygodniową kopię zapasową', 'Weekly backup downloaded'), 3500);
+  } catch { /* brak dostępu do localStorage */ }
+}

@@ -14,6 +14,7 @@ import * as tasks from './views/tasks.js';
 import * as language from './views/language.js';
 import * as geo from './views/geo.js';
 import * as activities from './views/activities.js';
+import * as calendar from './views/calendar.js';
 import * as second from './views/second.js';
 import * as settingsView from './views/settings.js';
 
@@ -26,6 +27,7 @@ const ROUTES = {
   magia: { label: 'Magia', icon: 'magic', view: magic },
   kuchnia: { label: 'Kuchnia', icon: 'cook', view: cooking },
   zadania: { label: 'Zadania', icon: 'tasks', view: tasks },
+  kalendarz: { label: 'Kalendarz', icon: 'calendar', view: calendar },
   jezyk: { label: 'Język', icon: 'lang', view: language },
   geo: { label: 'Geocaching', icon: 'geo', view: geo },
   sekunda: { label: 'Sekunda', icon: 'film', view: second },
@@ -136,6 +138,7 @@ async function start() {
   });
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
   render();
+  setTimeout(() => import('./extras.js').then((x) => x.autoBackupCheck()), 4000); // cotygodniowa kopia (jeśli włączona)
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     // Gdy nowa wersja service workera przejmie stronę, przeładuj raz, żeby od razu załadować nowy kod.
     const hadController = !!navigator.serviceWorker.controller;

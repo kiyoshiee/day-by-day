@@ -1,12 +1,12 @@
 // Service worker: aplikacja działa offline i instaluje się jak aplikacja na telefonie.
 // Strategia "najpierw sieć, potem pamięć": z internetem zawsze najnowsza wersja,
 // bez internetu ostatnia zapamiętana. Przy instalacji od razu zapamiętujemy cały szkielet aplikacji.
-const CACHE = 'dpd-v3';
+const CACHE = 'dpd-v4';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/style.css',
   './icons/icon.svg', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png',
   './js/app.js', './js/db.js', './js/config.js', './js/model.js', './js/ui.js', './js/util.js', './js/charts.js', './js/i18n.js',
-  './js/recipes.js', './js/gpx.js', './js/data/es-words.js', './js/vendor/supabase.js',
+  './js/recipes.js', './js/gpx.js', './js/extras.js', './js/views/calendar.js', './js/data/es-words.js', './js/vendor/supabase.js',
   './js/views/today.js', './js/views/habits.js', './js/views/sport.js', './js/views/activities.js', './js/views/magic.js',
   './js/views/cooking.js', './js/views/tasks.js', './js/views/language.js', './js/views/geo.js', './js/views/second.js', './js/views/settings.js',
 ];
@@ -42,4 +42,39 @@ self.addEventListener('fetch', (e) => {
       })
       .catch(() => caches.match(req, { ignoreSearch: true }).then((r) => r || (req.mode === 'navigate' ? caches.match('./index.html') : undefined))),
   );
+});
+
+// ---------- Przypomnienie o nawykach (tło, zainstalowana aplikacja w Chrome/Edge na Androidzie) ----------
+// Przeglądarka sama decyduje, jak często budzi service workera (zwykle co kilka godzin),
+// więc powiadomienie przychodzi przy pierwszym wybudzeniu po ustawionej godzinie, nie co do minuty.
+const idbGet = (id) => new Promise((res) => {
+  const o = indexedDB.open('dzien-po-dniu', 1);
+  o.onerror = () => res(null);
+  o.onsuccess = () => { try { const r = o.result.transaction('records').objectStore('records').get(id); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); } catch { res(null); } };
+});
+const pad2 = (n) => String(n).padStart(2, '0');
+async function checkReminder() {
+  const s = (await idbGet('settings'))?.data;
+  const r = s?.reminder;
+  if (!r?.on) return;
+  const now = new Date(), d = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+  const [hh, mm] = (r.time || '21:00').split(':').map(Number);
+  if (now.getHours() * 60 + now.getMinutes() < hh * 60 + mm) return;
+  const cache = await caches.open('dpd-meta');
+  const last = await cache.match('reminder-day');
+  if (last && (await last.text()) === d) return; // raz dziennie
+  const day = (await idbGet(`day:${d}`))?.data?.h || {};
+  const left = (s.habits || []).filter((h) => h.active && !h.perWeek && (h.type === 'check' ? !day[h.id] : h.type === 'number' ? !(Number(day[h.id]) >= Number(h.goal || 1)) : false));
+  if (!left.length) return;
+  await cache.put('reminder-day', new Response(d));
+  await self.registration.showNotification(s.lang === 'pl' ? 'Dzień po dniu' : 'Day by day', {
+    body: (s.lang === 'pl' ? 'Jeszcze do odhaczenia: ' : 'Still to tick off: ') + left.map((h) => h.name).join(', '),
+    icon: './icons/icon-192.png', badge: './icons/icon-192.png', tag: 'dpd-reminder',
+  });
+}
+self.addEventListener('periodicsync', (e) => { if (e.tag === 'dpd-reminder') e.waitUntil(checkReminder()); });
+self.addEventListener('message', (e) => { if (e.data === 'check-reminder') e.waitUntil(checkReminder()); });
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then((cs) => (cs[0] ? cs[0].focus() : self.clients.openWindow('./#/dzis'))));
 });

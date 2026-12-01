@@ -6,6 +6,7 @@ import { donut } from '../charts.js';
 import { icon, toast } from '../ui.js';
 import { today, addDays, fmtDate, fmtDow, cap, esc, num, parseMinutes, weekStart, DOW_SHORT, parseISO, pad } from '../util.js';
 import { L } from '../i18n.js';
+import { quickAddButton, quickAddModal, weekSummaryHtml, goalsHtml, reminderBanner } from '../extras.js';
 
 const MOODS = ['😣', '🙁', '😐', '🙂', '😄'];
 
@@ -89,13 +90,16 @@ export function render(params) {
       <h1>${fmtDate(d, parseISO(d).getFullYear() !== new Date().getFullYear())}</h1>
     </div>
     <div class="date-nav">
+      ${quickAddButton()}
       <a class="icon-btn" href="#/dzis?d=${addDays(d, -1)}" aria-label="${L('Poprzedni dzień', 'Previous day')}">${icon('left')}</a>
       ${isToday ? '' : `<a class="btn ghost sm" href="#/dzis">${L('Dziś', 'Today')}</a>`}
       <label class="icon-btn date-pick" aria-label="${L('Wybierz datę', 'Pick a date')}">${icon('grid', 18)}<input type="date" value="${d}" data-action="pick-date"></label>
       <a class="icon-btn${d >= today() ? ' disabled' : ''}" href="#/dzis?d=${addDays(d, 1)}" aria-label="${L('Następny dzień', 'Next day')}">${icon('right')}</a>
     </div>
   </header>
+  ${reminderBanner(d)}
   <div class="grid-3" id="today-top">${topCards(d)}</div>
+  ${weekSummaryHtml(d)}${goalsHtml()}
   <div class="grid-2 today-main">
     <section class="card">
       <div class="row-between"><h2>${L('Nawyki', 'Habits')}</h2><a href="#/ustawienia" class="muted small">${L('edytuj listę', 'edit list')}</a></div>
@@ -133,6 +137,7 @@ export function mount(el, params, ctx) {
   el.addEventListener('click', async (e) => {
     const t = e.target.closest('[data-action]');
     if (!t) return;
+    if (t.dataset.action === 'quick-add') { quickAddModal(ctx); return; }
     const a = t.dataset.action;
     if (a === 'toggle') {
       const cur = !!db.getDay(d).h?.[t.dataset.id];

@@ -279,6 +279,7 @@ async function showMeme(el) {
 
 export function mount(el, p, ctx) {
   showMeme(el);
+  if (p.addword) { wordForm({}, ctx); history.replaceState(null, '', '#/jezyk'); }
   const f = el.querySelector('[data-form="log"]');
   const save = async () => {
     const fd = new FormData(f);
