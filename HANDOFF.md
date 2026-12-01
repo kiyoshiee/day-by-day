@@ -35,3 +35,9 @@ Extras (`js/extras.js`): quick add, week summary, optional yearly goals, reminde
 - Local data belongs to one account (`dpd.localOwner`). Guest data is adopted by the first account that signs in; another account's local data is wiped before sync. Sign-out syncs first, then wipes this device (data stays in the cloud).
 - Starting setup for new people: the owner publishes habits/modules/tab names+order/theme/lang to table `app_defaults` (Settings → About → "Publish my setup"). Anyone without their own `settings` record starts from it (`db.template()`, cached in localStorage). SQL: `supabase/schema.sql` section 4.
 - Google Calendar lasting access: Edge Function `supabase/functions/google-token` (exchange/refresh/disconnect) keeps Google refresh tokens in table `google_tokens` (schema.sql section 5, no client access). Secrets GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET live only in Supabase. Without the function the calendar falls back to the 1-hour browser token.
+
+## Later: native Android companion (agreed plan, not started)
+- PWA cannot block other apps or add home-screen widgets; needs a small native Android app (Kotlin).
+- Scope: app time limits (UsageStatsManager + AccessibilityService overlay, e.g. Instagram after 5 min), a widget (shopping + tasks, quick add task/event), and pushing daily screen time to Supabase so the "Screen time" habit fills itself.
+- Build on the owner's PC: Java and Git present; Android SDK command-line tools not installed (~3–5 GB). Ship as an APK installed from file; testing rounds on the owner's phone.
+- iPhone would need the Screen Time API (paid Apple account + entitlement + Mac) – out of scope.
