@@ -27,11 +27,48 @@ const catOf = (name) => (CATS().find(([, , , re]) => re.test(norm(name)) || re.t
 // Dzielenie podyktowanego/wklejonego tekstu na pozycje: przecinki, średniki, nowe linie, "i", "oraz", "a także", "and"
 export function splitItems(text) {
   let t = ` ${String(text || '').trim()} `;
+  // słowo "przecinek" z dyktowania = przecinek
+  t = t.replace(/\s+(przecinek|kropka|comma)\b/gi, ',');
   t = t.replace(/^\s*(wpisz|dodaj|dopisz|kup|kupić|add|put|buy)( mi)?( na listę| do listy| na liste| to the list| on the list)?( zakupów| zakupow)?[:,]?\s*/i, ' ');
-  return t.split(/\s*(?:,|;|\n|\.\s|\s+i\s+|\s+oraz\s+|\s+a także\s+|\s+a takze\s+|\s+and\s+|\s+plus\s+)\s*/i)
-    .map((s) => s.trim().replace(/\.$/, ''))
+  return t.split(/\s*(?:,|;|\n|\.\s|\s+i\s+|\s+oraz\s+|\s+a także\s+|\s+a takze\s+|\s+and\s+|\s+plus\s+|\s+potem\s+|\s+jeszcze\s+)\s*/i)
+    .flatMap(smartSplit)
+    .map((s) => s.trim().replace(/[.!?]$/, ''))
     .filter((s) => s.length > 0)
     .map((s) => s.charAt(0).toUpperCase() + s.slice(1));
+}
+
+// Dyktowanie bez przecinków ("ręcznik papierowy 2 sztuki chleb herbatę"): nowa pozycja zaczyna się
+// od rozpoznanego produktu albo liczby; przymiotniki i "2 sztuki" doklejamy do poprzedniej rzeczy.
+const FILLER = /^(dobra|dobrze|okej|ok|no|to|yyy|eee|więc|wiec|tak|tylko|jeszcze|potrzebuję|potrzebuje|kupić|kupic|weź|wez)$/i;
+const UNIT = /^(szt|sztuk[ia]?|sztukę|opak|opakowani[ae]|opakowań|paczk[aię]|paczek|kg|kilo|g|gram|gramów|dekagram|deko|l|litr[ayów]*|ml|butelk[aię]|butelek|puszk[aię]|puszek|słoik[ia]?|słoików|kostk[aię]|kostek|bochen\w*|pęcz\w*|pieces?|packs?|bottles?|cans?)$/i;
+const ADJ = /(owy|owa|owe|owej|owych|ny|na|ne|ni|nych|ski|ska|skie|ckie|cki|cka|ąś|aś|ą|ego|ej|ym)$/i;
+const isProduct = (w) => CATS().some(([, , , re]) => re.test(norm(w)) || re.test(w.toLowerCase()));
+function smartSplit(chunk) {
+  const words = chunk.trim().split(/\s+/).filter(Boolean);
+  while (words.length && FILLER.test(words[0])) words.shift();
+  if (words.length < 4) return [words.join(' ')];
+  const out = [];
+  let cur = [], hasProduct = false;
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    if (/^\d+([.,]\d+)?$/.test(w)) {
+      if (UNIT.test(words[i + 1] || '') && cur.length) { cur.push(w, words[i + 1]); i++; continue; } // "2 sztuki" do poprzedniej
+      if (cur.length) out.push(cur.join(' '));
+      cur = [w]; hasProduct = false; continue; // "2 mleka" = nowa pozycja
+    }
+    // "pudełko / karton / paczka …" zaczyna nową pozycję, a produkt po nim do niej dołącza ("pudełko jajek")
+    if (/^(pudełk\w*|pudelk\w*|karton\w*|paczk\w*|opakowani\w*|butelk\w*|słoik\w*|sloik\w*|puszk\w*|kostk\w*|worek|woreczek|siatk\w*|box|pack|bottle|jar|can|bag)$/i.test(w)) {
+      if (cur.length && hasProduct) out.push(cur.join(' ')), (cur = []);
+      cur.push(w); hasProduct = false;
+      if (isProduct(words[i + 1] || '')) { cur.push(words[++i]); hasProduct = true; }
+      continue;
+    }
+    if (isProduct(w) && !ADJ.test(w) && hasProduct) { out.push(cur.join(' ')); cur = [w]; continue; }
+    if (isProduct(w) && !ADJ.test(w)) hasProduct = true;
+    cur.push(w);
+  }
+  if (cur.length) out.push(cur.join(' '));
+  return out;
 }
 
 export async function addItems(names, from = '') {
@@ -69,7 +106,7 @@ export function render() {
     ${speech ? `<button type="button" class="icon-btn mic" data-action="mic" aria-label="${L('Dyktuj', 'Dictate')}" title="${L('Dyktuj', 'Dictate')}"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>` : ''}
     <button class="btn">${icon('plus', 18)}</button>
   </form>
-  <p class="muted small shop-hint" data-hint>${speech ? L('Możesz wpisać albo podyktować kilka rzeczy naraz – rozdzielę je na osobne pozycje.', 'Type or dictate several things at once – I’ll split them into separate items.') : L(`Możesz wpisać kilka rzeczy naraz, po przecinku.${isOpera ? ' Dyktowanie głosowe działa w Chrome i Edge (Opera go nie obsługuje).' : ''}`, `You can type several things at once, separated by commas.${isOpera ? ' Voice dictation works in Chrome and Edge (Opera doesn’t support it).' : ''}`)}</p>
+  <p class="muted small shop-hint" data-hint>${speech ? L('Możesz wpisać albo podyktować kilka rzeczy naraz – rozdzielę je na osobne pozycje.', 'Type or dictate several things at once – I’ll split them into separate items.') : L(`Możesz wpisać kilka rzeczy naraz, po przecinku.${isOpera ? ' Dyktowanie: Win + H na komputerze albo mikrofon na klawiaturze telefonu – nawet bez przecinków rozdzielę rzeczy.' : ''}`, `You can type several things at once, separated by commas.${isOpera ? ' To dictate: Win + H on a computer or the mic on your phone keyboard – I’ll split items even without commas.' : ''}`)}</p>
   <section class="card">${open.length ? groups.map(([label, list]) => `<h3 class="shop-cat">${label}</h3><ul class="shop-list">${list.map(row).join('')}</ul>`).join('')
     : emptyState(L('Lista jest pusta. Dopisz coś albo dodaj składniki z przepisu w Kuchni.', 'The list is empty. Add something or add ingredients from a recipe in Kitchen.'))}</section>
   ${done.length ? `<details class="card shop-done"><summary class="row-between"><h3>${L('Kupione', 'Bought')} <span class="muted">${done.length}</span></h3></summary>
