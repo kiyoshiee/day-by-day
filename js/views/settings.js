@@ -240,10 +240,11 @@ function habitForm(i, ctx) {
     <label>${L('Nazwa', 'Name')}<input name="name" value="${esc(h.name)}" placeholder="${L('np. Czytanie', 'e.g. Reading')}" required></label>
     <label>${L('Typ', 'Type')}</label>${pills('type', M.TYPES, h.type, { toggleable: false })}
     <div class="only-auto"><label>${L('Źródło', 'Source')}</label>${pills('source', M.SOURCES, h.source || 'run', { toggleable: false })}</div>
+    <label>${L('Jak często', 'How often')}</label>${pills('freq', { daily: L('Codziennie', 'Every day'), weekly: L('Kilka razy w tygodniu', 'Some days a week') }, h.perWeek ? 'weekly' : 'daily', { toggleable: false })}
+    <div class="only-weekly"><label>${L('Ile razy w tygodniu', 'Times per week')}<input name="perWeek" inputmode="numeric" value="${h.perWeek || ''}" placeholder="${L('np. 3', 'e.g. 3')}"></label>
+      <p class="muted small">${L('Liczy się cały tydzień (pon–nd): dni bez tego nawyku nie obniżają dziennego wyniku, a tydzień jest zaliczony, gdy uzbiera się tyle razy.', 'The whole week (Mon–Sun) counts: days without it don’t lower your daily score, and the week is met once you reach this many.')}</p></div>
     <div class="row2 only-num"><label>${L('Jednostka', 'Unit')}<input name="unit" value="${esc(h.unit || '')}" placeholder="${L('min, str., h, km', 'min, pages, h, km')}"></label>
     <label><span class="goal-label">${L('Cel', 'Goal')}</span><input name="goal" inputmode="decimal" value="${h.goal ?? ''}" placeholder="${L('np. 20', 'e.g. 20')}"></label></div>
-    <label>${L('Ile razy w tygodniu', 'Times per week')}<input name="perWeek" inputmode="numeric" value="${h.perWeek || ''}" placeholder="${L('puste = codziennie', 'empty = every day')}"></label>
-    <p class="muted small">${L('Nawyki „X razy w tygodniu” (np. bieganie 3×) nie obniżają dziennego procentu w dni wolne.', '“X times a week” habits (e.g. running 3×) don’t lower your daily % on rest days.')}</p>
     <label>${L('Kolor', 'Colour')}</label><div class="pills colors"><input type="hidden" name="color" value="${h.color}">${M.PALETTE.map((c) => `<button type="button" class="swatch${c === h.color ? ' on' : ''}" style="--c:${c}" data-pill="color" data-value="${c}" aria-label="${c}"></button>`).join('')}</div>
     <div class="form-actions">${i !== null ? `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button>` : ''}<button class="btn">${L('Zapisz', 'Save')}</button></div>
   </form>`, {
@@ -254,15 +255,16 @@ function habitForm(i, ctx) {
         const t = f.type.value;
         m.querySelector('.only-auto').hidden = t !== 'auto';
         m.querySelector('.only-num').hidden = !(t === 'number' || t === 'limit');
+        m.querySelector('.only-weekly').hidden = f.freq.value !== 'weekly';
         m.querySelector('.goal-label').textContent = t === 'limit' ? 'Limit (max)' : L('Cel dzienny', 'Daily goal');
       };
-      m.addEventListener('click', (e) => { if (e.target.closest('[data-pill="type"]')) vis(); });
+      m.addEventListener('click', (e) => { if (e.target.closest('[data-pill="type"], [data-pill="freq"]')) vis(); });
       vis();
       f.onsubmit = async (e) => {
         e.preventDefault();
         const d = formData(f);
         const habit = { ...h, name: d.name.trim(), type: d.type, color: d.color, unit: d.unit?.trim() || (d.type === 'auto' ? { run: 'km', ride: 'km', act: 'min', magic: 'min', meal: '', lang: 'min', geo: '' }[d.source] : ''),
-          goal: num(d.goal), perWeek: num(d.perWeek) || null, source: d.type === 'auto' ? d.source : undefined };
+          goal: num(d.goal), perWeek: d.freq === 'weekly' ? Math.min(7, num(d.perWeek) || 3) : null, source: d.type === 'auto' ? d.source : undefined };
         if (!habit.id) habit.id = d.name.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + Date.now().toString(36).slice(-4);
         const habits = [...s.habits];
         if (i === null) { habit.created = today(); habits.push(habit); } else habits[i] = habit;
