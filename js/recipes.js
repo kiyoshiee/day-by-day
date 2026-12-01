@@ -50,6 +50,11 @@ One or two sentences of description (optional).
 - amount + ingredient
 - amount + ingredient
 
+## Shopping list
+- pork neck – about 600 g
+- onions – 2
+- rapeseed oil
+
 ## Method
 ### Prep (10–15 min)
 1. Onion: peel and dice (about 1 cm).
@@ -69,6 +74,7 @@ Rules:
 - Each further recipe starts on a new line with "# Title". If we discussed variants, export each as a separate recipe.
 - Use the final version we agreed on (with all changes from the conversation), not the first draft.
 - Ingredients: one per line, amount and unit FIRST, then the ingredient name, e.g. "- 200 g spaghetti", "- 2 cloves garlic", "- salt to taste". Units in the language of the recipe: in Polish write "łyżka, łyżeczka, szklanka, szt., szczypta, ząbek, garść" (never tbsp, tsp, pcs or cup); in English g, kg, ml, l, tbsp, tsp, pcs. Mark optional ones with "(optional)" in the recipe’s language (Polish: "(opcjonalnie)").
+- Shopping list: a separate list of what to actually buy in a shop, not a copy of the ingredients. When the amount matters for buying, give it in a practical form (e.g. "- pork neck – about 600 g", "- onions – 2", "- buckwheat – 1 pack"). Spices and pantry items without amounts but with the kind (e.g. "- rapeseed oil", "- salt", "- sweet paprika"). Leave out water and anything you don’t buy. The same product used several times – once, with the total amount. Water in the ingredients only when its amount matters for the recipe.
 - Method: split into stages (milestones such as Prep, Browning, Stewing, Serving) – as many as the dish naturally has, no fixed number: a quick salad may need one or two, a slow stew more. Do not invent stages just to have them. Each stage is a "### Stage name (time)" line followed by its own numbered sub-steps starting from 1.
 - Each sub-step begins with what it is about and a colon (an ingredient or action: "Onion:", "Spices:", "Stewing:") and is concrete: amounts, heat level, time, how to tell it is done. Merge trivial micro-steps into one (e.g. "Buckwheat: rinse in a sieve and put in a separate pot" is one step, not two). Use as many sub-steps as the stage really needs – no fewer, no more.
 - Time is the total time, e.g. "45 min" or "1 h 15 min". Servings is a number.
@@ -95,6 +101,11 @@ Jedno-dwa zdania opisu (opcjonalnie).
 - ilość + składnik
 - ilość + składnik
 
+## Lista zakupów
+- karkówka wieprzowa – ok. 600 g
+- cebula – 2 szt.
+- olej rzepakowy
+
 ## Przygotowanie
 ### Przygotowanie składników (10–15 min)
 1. Cebula: obierz i pokrój w kostkę (ok. 1 cm).
@@ -113,6 +124,7 @@ Zasady:
 - Każdy kolejny przepis zaczyna się od nowej linii "# Nazwa". Jeśli były warianty, każdy wyeksportuj jako osobny przepis.
 - Użyj ostatecznej wersji, na którą się umówiliśmy (ze wszystkimi zmianami z rozmowy), nie pierwszego szkicu.
 - Składniki: jeden na linię, NAJPIERW ilość i jednostka, potem nazwa, np. "- 200 g spaghetti", "- 2 ząbki czosnku", "- sól do smaku". Jednostki po polsku: g, kg, ml, l, łyżka, łyżeczka, szklanka, szt., szczypta, ząbek, garść – nigdy angielskie skróty (tbsp, tsp, pcs, cup). Liczby po polsku (przecinek). Opcjonalne oznacz „(opcjonalnie)”.
+- Lista zakupów: osobna lista tego, co faktycznie kupić w sklepie, nie kopia składników. Gdy ilość ma znaczenie przy zakupie, podaj ją w wygodnej formie (np. "- karkówka wieprzowa – ok. 600 g", "- cebula – 2 szt.", "- kasza gryczana – 1 opakowanie"). Przyprawy i produkty z szafki podawaj bez ilości, za to z rodzajem (np. "- olej rzepakowy", "- sól", "- papryka słodka mielona"). Pomiń wodę i to, co się nie kupuje. Ten sam produkt użyty kilka razy – raz, z łączną ilością. Woda w składnikach tylko wtedy, gdy jej ilość jest ważna dla przepisu.
 - Przygotowanie: podziel na etapy (kamienie milowe, np. Przygotowanie składników, Obsmażanie, Duszenie, Podanie) – tyle, ile naturalnie ma danie, bez sztywnej liczby: szybka sałatka może mieć jeden czy dwa, długi gulasz więcej. Nie wymyślaj etapów na siłę. Każdy etap to linia "### Nazwa etapu (czas)", a pod nią jego własne numerowane podkroki od 1.
 - Każdy podkrok zaczyna się od tego, czego dotyczy, i dwukropka (składnik albo czynność: "Cebula:", "Przyprawy:", "Duszenie:") i jest konkretny: ilości, moc ognia, czas, po czym poznać, że gotowe. Drobne czynności łącz w jeden krok (np. "Kasza: przepłucz na sitku i wsyp do osobnego garnka" to jeden krok, nie dwa). Podkroków tyle, ile etap naprawdę potrzebuje – nie mniej i nie więcej.
 - Czas to czas całkowity, np. "45 min" albo "1 h 15 min". Porcje to liczba.
@@ -126,7 +138,8 @@ const strip = (s) => s.replace(/^\s*(?:[-*•–]|\d+[.)])\s+/, '').trim();
 const isItem = (s) => /^\s*(?:[-*•–]|\d+[.)])\s+/.test(s);
 
 const SECTION = [
-  ['ingredients', /^(składniki|skladniki|ingredients|potrzebne|lista zakupów|shopping list|you will need|you'll need)/i],
+  ['shop', /^(lista zakupów|lista zakupow|do kupienia|zakupy|shopping list|to buy|shopping)/i],
+  ['ingredients', /^(składniki|skladniki|ingredients|potrzebne|you will need|you'll need)/i],
   ['steps', /^(przygotowanie|sposób|sposob|kroki|instrukcj|wykonanie|steps|method|directions|instructions|preparation|how to make|przepis)/i],
   ['notes', /^(notatki|uwagi|wskazówki|wskazowki|tips|notes|porady|podanie|serwowanie|serving|to serve)/i],
 ];
@@ -160,6 +173,7 @@ function fromJSON(text) {
       intro: r.description || r.opis || r.intro || '',
       ingredients: ing, steps: (Array.isArray(steps) ? steps : String(steps).split('\n')).map((s) => strip(String(s))).filter(Boolean),
       notes: Array.isArray(r.notes || r.notatki) ? (r.notes || r.notatki).join('\n') : r.notes || r.notatki || '',
+      shop: [r.shopping, r.shop, r.lista_zakupow, r['lista zakupów']].find(Array.isArray) || [],
     });
   });
 }
@@ -167,7 +181,8 @@ function fromJSON(text) {
 function clean(r) {
   return { title: String(r.title).trim(), servings: String(r.servings ?? '').trim(), time: String(r.time ?? '').trim(), tags: String(r.tags || '').trim(),
     source: String(r.source || '').trim(), cat: r.cat || null, intro: String(r.intro || '').trim(),
-    ingredients: (r.ingredients || []).filter(Boolean), steps: (r.steps || []).filter(Boolean), notes: String(r.notes || '').trim() };
+    ingredients: (r.ingredients || []).filter(Boolean), steps: (r.steps || []).filter(Boolean),
+    shop: (r.shop || []).map((x) => String(x).trim()).filter((x) => x && !x.startsWith('# ')), notes: String(r.notes || '').trim() };
 }
 
 function fromMarkdown(text) {
@@ -180,7 +195,7 @@ function fromMarkdown(text) {
     else if (line.trim()) { cur = { title: line.replace(/^[#*_\s]+|[*_\s]+$/g, ''), body: [] }; chunks.push(cur); }
   }
   return chunks.map(({ title, body }) => {
-    const r = { title: title.replace(/^\*+|\*+$/g, ''), ingredients: [], steps: [], intro: [], notes: [] };
+    const r = { title: title.replace(/^\*+|\*+$/g, ''), ingredients: [], steps: [], shop: [], intro: [], notes: [] };
     let sec = 'intro';
     for (const raw of body) {
       const line = raw.trimEnd();
@@ -191,7 +206,7 @@ function fromMarkdown(text) {
         const name = h[1].replace(/[:*]/g, '').trim();
         // „###” w składnikach/krokach to zawsze grupa albo etap (np. „### Przygotowanie składników (10 min)”),
         // nawet gdy nazwa przypomina nagłówek sekcji; sekcje zmienia tylko „##”.
-        if (/^###/.test(t) && (sec === 'ingredients' || sec === 'steps')) { r[sec].push('# ' + name); continue; }
+        if (/^###/.test(t) && (sec === 'ingredients' || sec === 'steps' || sec === 'shop')) { r[sec].push('# ' + name); continue; }
         const found = SECTION.find(([, re]) => re.test(name));
         if (found) { sec = found[0]; continue; }
         if (sec === 'ingredients' && /^###/.test(t)) { r.ingredients.push('# ' + name); continue; }
@@ -209,6 +224,7 @@ function fromMarkdown(text) {
         if (!isItem(t) && t.endsWith(':')) r.ingredients.push('# ' + t.slice(0, -1));
         else r.ingredients.push(strip(t));
       } else if (sec === 'steps') r.steps.push(strip(t));
+      else if (sec === 'shop') r.shop.push(strip(t));
       else r.notes.push(line.trim());
     }
     return clean({ ...r, intro: r.intro.join('\n'), notes: r.notes.join('\n') });
@@ -233,6 +249,7 @@ export function toMarkdown(r) {
   if (r.source) out.push(L(`Źródło: ${r.source}`, `Source: ${r.source}`));
   if (r.intro) out.push('', r.intro);
   if (r.ingredients?.length) out.push('', L('## Składniki', '## Ingredients'), ...r.ingredients.map((x) => (x.startsWith('# ') ? `### ${x.slice(2)}` : `- ${x}`)));
+  if (r.shop?.length) out.push('', L('## Lista zakupów', '## Shopping list'), ...r.shop.map((x) => `- ${x}`));
   if (r.steps?.length) { let n = 0; out.push('', L('## Przygotowanie', '## Method'), ...r.steps.map((x) => (x.startsWith('# ') ? `### ${x.slice(2)}` : `${++n}. ${x}`))); }
   if (r.notes) out.push('', L('## Notatki', '## Notes'), r.notes);
   return out.join('\n') + '\n';
