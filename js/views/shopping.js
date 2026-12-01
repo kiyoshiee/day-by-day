@@ -56,7 +56,9 @@ export function render() {
   const groups = [...cats.map(([k, label, emoji]) => [k, `${emoji} ${label}`]), ['other', `🛒 ${L('Inne', 'Other')}`]]
     .map(([k, label]) => [label, open.filter((r) => (r.data.cat || catOf(r.data.name)) === k).sort((a, b) => a.data.name.localeCompare(b.data.name))])
     .filter(([, l]) => l.length);
-  const speech = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+  // Opera (i Opera GX) ma interfejs rozpoznawania mowy, ale bez usługi, która go obsługuje – tam nie pokazujemy mikrofonu.
+  const isOpera = /OPR\/|Opera|OPX/.test(navigator.userAgent);
+  const speech = !isOpera && !!(window.SpeechRecognition || window.webkitSpeechRecognition);
   const row = (r) => `<li class="shop-item${r.data.done ? ' done' : ''}">
       <button class="tick${r.data.done ? ' on' : ''}" data-action="toggle" data-id="${r.id}" aria-label="${L('Kupione', 'Bought')}">${icon('check', 18)}</button>
       <button class="shop-name" data-action="edit" data-id="${r.id}">${esc(r.data.name)}${r.data.from ? `<small>${esc(r.data.from)}</small>` : ''}</button></li>`;
@@ -67,7 +69,7 @@ export function render() {
     ${speech ? `<button type="button" class="icon-btn mic" data-action="mic" aria-label="${L('Dyktuj', 'Dictate')}" title="${L('Dyktuj', 'Dictate')}"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>` : ''}
     <button class="btn">${icon('plus', 18)}</button>
   </form>
-  <p class="muted small shop-hint" data-hint>${speech ? L('Możesz wpisać albo podyktować kilka rzeczy naraz – rozdzielę je na osobne pozycje.', 'Type or dictate several things at once – I’ll split them into separate items.') : L('Możesz wpisać kilka rzeczy naraz, po przecinku.', 'You can type several things at once, separated by commas.')}</p>
+  <p class="muted small shop-hint" data-hint>${speech ? L('Możesz wpisać albo podyktować kilka rzeczy naraz – rozdzielę je na osobne pozycje.', 'Type or dictate several things at once – I’ll split them into separate items.') : L(`Możesz wpisać kilka rzeczy naraz, po przecinku.${isOpera ? ' Dyktowanie głosowe działa w Chrome i Edge (Opera go nie obsługuje).' : ''}`, `You can type several things at once, separated by commas.${isOpera ? ' Voice dictation works in Chrome and Edge (Opera doesn’t support it).' : ''}`)}</p>
   <section class="card">${open.length ? groups.map(([label, list]) => `<h3 class="shop-cat">${label}</h3><ul class="shop-list">${list.map(row).join('')}</ul>`).join('')
     : emptyState(L('Lista jest pusta. Dopisz coś albo dodaj składniki z przepisu w Kuchni.', 'The list is empty. Add something or add ingredients from a recipe in Kitchen.'))}</section>
   ${done.length ? `<details class="card shop-done"><summary class="row-between"><h3>${L('Kupione', 'Bought')} <span class="muted">${done.length}</span></h3></summary>
@@ -104,16 +106,21 @@ function dictate(el, ctx) {
   rec.lang = getLang() === 'pl' ? 'pl-PL' : (M.settings().shopLang || 'pl-PL');
   rec.interimResults = true;
   rec.continuous = false;
-  let finalText = '';
+  let finalText = '', gotAny = false, err = '';
+  const noResult = setTimeout(() => { if (!gotAny && rec) { err = 'silent'; rec.abort(); } }, 9000); // przeglądarka nic nie zwraca
   btn.classList.add('rec');
   hint.textContent = L('Słucham… powiedz np. „mleko, jajka i chleb”', 'Listening… say e.g. “milk, eggs and bread”');
   rec.onresult = (e) => {
     let interim = '';
+    gotAny = true;
     for (let i = e.resultIndex; i < e.results.length; i++) { if (e.results[i].isFinal) finalText += e.results[i][0].transcript + ' '; else interim += e.results[i][0].transcript; }
     hint.textContent = `🎙 ${finalText}${interim}`;
   };
-  rec.onerror = (e) => { hint.textContent = e.error === 'not-allowed' ? L('Brak zgody na mikrofon.', 'Microphone permission denied.') : L('Nie usłyszałem – spróbuj jeszcze raz.', 'Didn’t catch that – try again.'); };
+  rec.onerror = (e) => { err = e.error; };
   rec.onend = async () => {
+    clearTimeout(noResult);
+    const msg = { 'not-allowed': L('Brak zgody na mikrofon – zezwól w ustawieniach strony.', 'Microphone permission denied – allow it in the site settings.'), 'service-not-allowed': L('Ta przeglądarka nie obsługuje dyktowania. Działa w Chrome i Edge.', 'This browser doesn’t support dictation. It works in Chrome and Edge.'), network: L('Dyktowanie potrzebuje internetu (rozpoznawanie mowy działa na serwerze przeglądarki).', 'Dictation needs the internet (speech is recognised by the browser’s server).'), 'audio-capture': L('Nie znaleziono mikrofonu.', 'No microphone found.'), 'no-speech': L('Nic nie usłyszałem – spróbuj jeszcze raz.', 'Didn’t hear anything – try again.'), silent: L('Przeglądarka nie zwraca rozpoznanego tekstu. Dyktowanie działa w Chrome i Edge.', 'The browser returns no recognised text. Dictation works in Chrome and Edge.') }[err];
+    if (msg) { btn.classList.remove('rec'); rec = null; hint.textContent = msg; return; }
     btn.classList.remove('rec'); rec = null;
     const items = splitItems(finalText);
     if (!items.length) return;
