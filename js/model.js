@@ -174,7 +174,8 @@ export function isDone(habit, v) {
   if (v === null || v === undefined || v === '' || v === false) return false;
   switch (habit.type) {
     case 'check': return !!v;
-    case 'number': return habit.goal ? Number(v) >= Number(habit.goal) : Number(v) > 0;
+    case 'number': if (v === true) return true; // odhaczone bez liczby (np. import z innej aplikacji)
+      return habit.goal ? Number(v) >= Number(habit.goal) : Number(v) > 0;
     case 'limit': return Number(v) <= Number(habit.goal);
     case 'auto': return Number(v) > 0;
     default: return !!v;
@@ -232,6 +233,7 @@ export function displayValue(habit, v) {
     if (habit.source === 'lang') return v >= 2 ? `${Math.round(v)} min` : '✓';
     if (habit.source === 'geo') { const n = Math.round(v); return n < 1 ? '✓' : L(`${n} ${n === 1 ? 'skrytka' : 'skrytek'}`, `${n} ${n === 1 ? 'find' : 'finds'}`); }
   }
+  if (v === true) return '✓';
   return `${isPL() ? String(v).replace('.', ',') : String(v)} ${habit.unit || ''}`.trim();
 }
 
