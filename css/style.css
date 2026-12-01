@@ -182,15 +182,15 @@ a.link-tag:hover { color: var(--text); }
 .hname { flex: 1; font-weight: 600; display: flex; flex-direction: column; min-width: 0; }
 .hname small { font-size: 12px; color: var(--muted); font-weight: 500; }
 .habit-row.done .hname { color: var(--text); }
-.hctl { display: flex; align-items: center; gap: 8px; }
+.hctl { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex: none; width: 128px; }
 .tick { width: 36px; height: 36px; border-radius: 11px; border: 2px solid var(--line); background: var(--card-2); display: grid; place-items: center; cursor: pointer; color: transparent; transition: all .15s; padding: 0; }
 .tick:hover { border-color: var(--c, var(--text)); }
 .tick.on { background: var(--c, var(--text)); border-color: var(--c, var(--text)); color: #fff; animation: pop .25s; }
 .tick.sm { width: 24px; height: 24px; border-radius: 7px; }
 @keyframes pop { 50% { transform: scale(1.15); } }
-.hinput { width: 84px !important; text-align: right; padding: 7px 10px !important; font-weight: 700; }
+.hinput { width: 76px !important; text-align: right; padding: 7px 10px !important; font-weight: 700; }
 .habit-row.done .hinput { border-color: var(--c) !important; background: color-mix(in srgb, var(--c) 10%, var(--card)) !important; }
-.unit { font-size: 12px; color: var(--muted); width: 28px; }
+.unit { font-size: 12px; color: var(--muted); width: 38px; flex: none; }
 .auto-val { font-weight: 700; font-size: 14px; color: var(--muted); }
 .habit-row.done .auto-val { color: var(--c); }
 .mood-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
@@ -757,3 +757,40 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 .otd-notes small { color: var(--muted); }
 .grat-line { margin: -4px 0 6px; }
 @media (max-width: 820px) { .cal-cell { min-height: 54px; padding: 3px; } .cal-ev { font-size: 0; height: 6px; padding: 0; } .cal-ev.g { background: #4285f4; } .cal-more { display: none; } }
+/* Ustawienia: opisane przełączniki (motyw, język, menu) */
+.opt-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.opt-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.opt-row > span { font-weight: 600; font-size: 14px; }
+.opt-row .pills { gap: 0; background: var(--card-2); border: 1px solid var(--line); border-radius: 99px; padding: 3px; flex-wrap: nowrap; }
+.opt-row .pill { border: 0; background: none; padding: 6px 12px; font-size: 13px; }
+.opt-row .pill.on { background: var(--text); color: var(--bg); }
+/* Menu wysuwane z boku (telefon) */
+.menu-btn { display: none; }
+.drawer-backdrop { display: none; }
+@media (max-width: 820px) {
+  body.nav-drawer .menu-btn { display: inline-grid; width: 40px; height: 40px; }
+  body.nav-drawer .mobile-top { gap: 10px; justify-content: flex-start; }
+  body.nav-drawer .mobile-top .sync-slot { margin-left: auto; }
+  body.nav-drawer .bottom-nav { display: none; }
+  body.nav-drawer .content { padding-bottom: calc(30px + env(safe-area-inset-bottom)); }
+  body.nav-drawer .sidebar { display: flex; width: min(280px, 82vw); z-index: 60; transform: translateX(-105%); transition: transform .22s ease; box-shadow: 0 0 40px rgba(0, 0, 0, .35); overflow-y: auto; padding-top: calc(20px + env(safe-area-inset-top)); }
+  body.nav-drawer.drawer-open .sidebar { transform: none; }
+  body.nav-drawer.drawer-open .drawer-backdrop { display: block; position: fixed; inset: 0; z-index: 55; background: rgba(0, 0, 0, .45); }
+  /* Dziś na telefonie: nagłówek z przyciskami w jednym rzędzie, dzień i tydzień obok siebie */
+  .view-dzis .page-head .date-nav { width: 100%; justify-content: space-between; }
+  #today-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 12px; }
+  #today-top > .history-card { grid-column: 1 / -1; }
+  #today-top .stat-card { flex-direction: column; justify-content: center; text-align: center; gap: 6px; padding: 14px 10px; }
+  #today-top .stat-card .donut { width: 96px; height: 96px; }
+  #today-top .stat-card p { display: none; }
+  #today-top .stat-card h3 { margin: 0; justify-content: center; }
+  #today-top .wbars { gap: 4px; }
+  .hctl { width: 118px; }
+}
+.head-btns { display: flex; gap: 6px; }
+.map-table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14px; }
+.map-table th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: 6px 4px; }
+.map-table td { padding: 8px 4px; border-top: 1px solid var(--line); vertical-align: middle; }
+.map-table td small { display: block; font-size: 11px; }
+.map-table select { padding: 6px 8px; font-size: 13px; }
+.hctl > .tick { margin-right: 44px; }

@@ -8,7 +8,7 @@ import { esc, num, today } from '../util.js';
 import { L, getLang, APP_NAME } from '../i18n.js';
 import { GITHUB_REPO, SUPABASE_URL, OWNER_EMAIL_SHA256 } from '../config.js';
 import { stravaImportModal } from './sport.js';
-import { rerender } from '../app.js';
+import { rerender, navMode } from '../app.js';
 import { GOALS, setupReminderSync } from '../extras.js';
 
 function syncCard() {
@@ -64,7 +64,7 @@ function modulesCard() {
 function habitsCard() {
   const s0 = M.settings();
   const hs = s0.habits;
-  return `<section class="card"><div class="card-head"><h2>${L('Nawyki', 'Habits')}</h2><button class="btn sm" data-action="habit-new">${icon('plus', 16)} ${L('Dodaj', 'Add')}</button></div>
+  return `<section class="card"><div class="card-head"><h2>${L('Nawyki', 'Habits')}</h2><span class="head-btns"><button class="btn ghost sm" data-action="habit-import">${icon('upload', 16)} CSV</button><button class="btn sm" data-action="habit-new">${icon('plus', 16)} ${L('Dodaj', 'Add')}</button></span></div>
     <p class="muted small">${L('Kolejność tutaj = kolejność w „Dziś” i w siatce. Wyłączony nawyk znika z widoków, ale jego historia zostaje.', 'Order here = order in “Today” and in the grid. A habit you turn off disappears from views, its history stays.')}</p>
     <ul class="habit-edit-list">${hs.map((h, i) => `<li class="${h.active ? '' : 'off'}">
       <span class="dot" style="--c:${h.color}"></span>
@@ -209,8 +209,7 @@ export function render() {
         ${settingsHistoryHtml()}
       </section>
       <section class="card"><h2>${L('Wygląd i język', 'Look and language')}</h2>
-        ${pills('theme', { auto: `🖥️ ${L('Jak system', 'System')}`, light: `☀️ ${L('Jasny', 'Light')}`, dark: `🌙 ${L('Ciemny', 'Dark')}` }, s.theme, { toggleable: false })}
-        <div class="lang-row">${langPills(s.lang || 'en')}</div>
+<div class="opt-row"><span>${L('Motyw', 'Theme')}</span>${pills('theme', { auto: L('Jak system', 'System'), light: L('Jasny', 'Light'), dark: L('Ciemny', 'Dark') }, s.theme, { toggleable: false })}</div>        <div class="opt-row"><span>${L('Język', 'Language')}</span>${langPills(s.lang || 'en')}</div>        <div class="opt-row"><span>${L('Menu w telefonie', 'Phone menu')}</span>${pills('nav', { bottom: L('Pasek na dole', 'Bottom bar'), drawer: L('Wysuwane z boku', 'Side drawer') }, navMode(), { toggleable: false })}</div>
       </section>
       ${goalsCard()}
     </div>
@@ -278,6 +277,8 @@ function habitForm(i, ctx) {
 export function mount(el, p, ctx) {
   bindPills(el);
   el.addEventListener('click', async (e) => {
+    const navPill = e.target.closest('[data-pill="nav"]');
+    if (navPill) { try { localStorage.setItem('dpd.nav', navPill.dataset.value); } catch { /* brak */ } rerender(); return; }
     const pill = e.target.closest('[data-pill="theme"], [data-pill="lang"]');
     if (pill) { await db.saveSettings({ ...M.settings(), [pill.dataset.pill]: pill.dataset.value }); ctx.rerender(); return; }
     const t = e.target.closest('[data-action]');
@@ -285,6 +286,7 @@ export function mount(el, p, ctx) {
     const a = t.dataset.action, i = t.dataset.i !== undefined ? Number(t.dataset.i) : null;
     const s = M.settings();
     if (a === 'strava') stravaImportModal(ctx);
+    else if (a === 'habit-import') import('../habitimport.js').then((x) => x.habitImportModal(ctx));
     else if (a === 'habit-new') habitForm(null, ctx);
     else if (a === 'habit-edit') habitForm(i, ctx);
     else if (a === 'habit-up' || a === 'habit-down') {
