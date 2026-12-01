@@ -121,7 +121,12 @@ export const setBusy = (b) => { current.busy = b; };
 async function start() {
   document.getElementById('view').innerHTML = '<p class="muted pad">…</p>';
   await db.open();
-  window.addEventListener('hashchange', () => { closeModal(); render(); window.scrollTo(0, 0); });
+  // Na górę przewijamy tylko przy zmianie zakładki; zmiana filtra / podzakładki zostawia stronę w miejscu.
+  window.addEventListener('hashchange', () => {
+    const prev = current.route, y = window.scrollY;
+    closeModal(); render();
+    window.scrollTo(0, current.route === prev ? y : 0);
+  });
   db.onChange((src) => {
     if (src === 'remote') rerenderSafely();
     else if (src === 'auth') render();
