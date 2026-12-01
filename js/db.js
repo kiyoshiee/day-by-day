@@ -239,7 +239,7 @@ async function wipeLocal() {
   for (const name of ['records', 'blobs', 'queue']) await req(store(name, 'readwrite').clear());
   mem.clear();
   blobUrls.forEach((u) => URL.revokeObjectURL(u)); blobUrls.clear();
-  Object.keys(localStorage).filter((k) => k.startsWith('dpd.pull.') || k === OWNER_KEY).forEach((k) => localStorage.removeItem(k));
+  Object.keys(localStorage).filter((k) => k.startsWith('dpd.pull.') || k.startsWith('dpd.gcal') || k === 'dpd.gtoken' || k === OWNER_KEY).forEach((k) => localStorage.removeItem(k));
   emit('local');
 }
 
