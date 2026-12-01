@@ -447,6 +447,7 @@ details[open] summary { margin-bottom: 8px; }
 .rv-ingr .ingr li { break-inside: avoid; }
 .rv-ingr h4 { margin: 14px 0 2px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
 .rv-ingr h4:first-child { margin-top: 0; }
+.ingr-actions { margin-top: 14px; display: flex; justify-content: flex-end; }
 .recipe-view .form-actions { margin-top: 4px; }
 .recipe-title { font-size: 30px; line-height: 1.15; margin: 0; }
 .recipe-meta { display: flex; flex-wrap: wrap; gap: 8px; }

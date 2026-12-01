@@ -209,7 +209,8 @@ function recipeView(rec, ctx) {
       ${r.intro ? `<p class="rv-intro">${esc(r.intro)}</p>` : ''}
     </header>
     <details class="rv-sec" open><summary><h3>${L('Składniki', 'Ingredients')}</h3>${r.ingredients?.length ? `<span class="rv-count">${r.ingredients.filter((x) => !x.startsWith('# ')).length}</span>` : ''}</summary>
-      <div class="rv-body rv-ingr">${r.ingredients?.length ? group(r.ingredients, false) : `<p class="muted">${L('brak', 'none')}</p>`}</div></details>
+      <div class="rv-body rv-ingr">${r.ingredients?.length ? group(r.ingredients, false) : `<p class="muted">${L('brak', 'none')}</p>`}
+        ${M.moduleOn('zakupy') && r.ingredients?.length ? `<div class="ingr-actions"><button type="button" class="btn ghost sm" data-shop>${icon('cart', 16)} ${L('Dodaj do listy zakupów', 'Add to shopping list')}</button></div>` : ''}</div></details>
     <details class="rv-sec" open><summary><h3>${L('Przygotowanie', 'Method')}</h3><span class="rv-hint">${L('kliknij krok, żeby go odhaczyć', 'click a step to tick it off')}</span></summary>
       <div class="rv-body">${r.steps?.length ? stepsHtml(r.steps) : `<p class="muted">${L('brak', 'none')}</p>`}</div></details>
     ${r.notes ? `<details class="rv-sec" open><summary><h3>${L('Notatki', 'Notes')}</h3></summary><div class="rv-body recipe-notes">${notesHtml(r.notes)}</div></details>` : ''}
@@ -219,7 +220,6 @@ function recipeView(rec, ctx) {
       <button type="button" class="btn ghost" data-copy>${icon('copy', 16)} ${L('Kopiuj', 'Copy')}</button>
       <button type="button" class="btn ghost" data-md>${icon('download', 16)} .md</button>
       <button type="button" class="btn ghost" data-edit>${icon('edit', 16)} ${L('Edytuj', 'Edit')}</button>
-      ${M.moduleOn('zakupy') ? `<button type="button" class="btn ghost" data-shop>🛒 ${L('Na listę zakupów', 'To shopping list')}</button>` : ''}
       <button type="button" class="btn" data-cooked>${icon('camera', 16)} ${L('Dodaj danie', 'Add dish')}</button>
     </div></div>`, {
     wide: true,
