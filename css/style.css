@@ -940,3 +940,17 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 @media (max-width: 820px) { .tv-wrap { padding: 10px 8px 8px; margin-left: -4px; margin-right: -4px; } .tv-facts-grid { gap: 10px 14px; } }
 .tv-fl { width: 1.35em; height: 1em; object-fit: cover; border-radius: 3px; vertical-align: -0.12em; box-shadow: 0 0 0 1px rgba(127, 127, 127, .25); }
 .tv-flag .tv-fl { width: 30px; height: 21px; vertical-align: middle; }
+.tv-mapbox { position: relative; }
+.tv-map { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.tv-map.dragging { cursor: grabbing; }
+.tv-map.dragging .tv-c { transition: none; }
+.tv-zoom { position: absolute; right: 6px; bottom: 6px; display: flex; flex-direction: column; gap: 6px; }
+.tv-zoom button { width: 34px; height: 34px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .18); background: rgba(20, 18, 34, .75); color: #fff; font: 700 18px/1 var(--body, system-ui); cursor: pointer; backdrop-filter: blur(4px); }
+.tv-zoom button:hover { background: rgba(124, 108, 242, .6); }
+.tv-conts { display: grid; gap: 14px; }
+.tv-cont { display: grid; grid-template-columns: minmax(96px, 128px) minmax(0, 1fr) 56px; align-items: center; gap: 14px; font-size: 14px; font-weight: 600; }
+.tv-cont b { text-align: right; font-variant-numeric: tabular-nums; }
+.tv-kpis .kpi { align-items: center; text-align: center; }
+.tv-kpis .kpi .pbar { align-self: stretch; }
+.tv-pick { max-height: min(52vh, 420px); overflow-y: auto; margin-top: 10px; border-top: 1px solid var(--line); }
+.tv-progress { display: grid; gap: 6px; margin: 10px 0; }

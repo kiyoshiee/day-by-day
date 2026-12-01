@@ -3,7 +3,7 @@
 
 // Typ z GPX -> klucz w aplikacji
 const TYPE_MAP = [
-  [/tradi/i, 'trad'], [/multi/i, 'multi'], [/unknown|mystery|puzzle/i, 'mystery'], [/letter/i, 'letter'], [/wherigo/i, 'wherigo'],
+  [/locationless|reverse/i, 'locationless'], [/tradi/i, 'trad'], [/multi/i, 'multi'], [/unknown|mystery|puzzle/i, 'mystery'], [/letter/i, 'letter'], [/wherigo/i, 'wherigo'],
   [/earth/i, 'earth'], [/virtual|webcam/i, 'virtual'], [/event|cito|trash/i, 'event'], [/lab/i, 'lab'],
 ];
 export const typeKey = (s) => (TYPE_MAP.find(([re]) => re.test(s || '')) || [null, 'other'])[1];

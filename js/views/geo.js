@@ -18,7 +18,7 @@ import { readGpxFiles, parseFinds, parseCaches } from '../gpx.js';
 const TYPES = () => ({
   trad: [L('Tradycyjna', 'Traditional'), '#16a34a'], multi: ['Multi', '#d97706'], mystery: [L('Zagadka (Mystery)', 'Mystery'), '#2563eb'],
   letter: ['Letterbox', '#0891b2'], wherigo: ['Wherigo', '#4f46e5'], earth: ['EarthCache', '#92400e'], virtual: [L('Wirtualna', 'Virtual'), '#a855f7'],
-  event: [L('Wydarzenie', 'Event'), '#e11d48'], lab: ['Adventure Lab', '#0ea5e9'], other: [L('Inna', 'Other'), '#64748b'],
+  event: [L('Wydarzenie', 'Event'), '#e11d48'], lab: ['Adventure Lab', '#0ea5e9'], locationless: ['Locationless', '#94a3b8'], other: [L('Inna', 'Other'), '#64748b'],
 });
 const MILESTONES = [10, 25, 50, 100, 150, 200, 250, 300, 400, 500, 600, 750, 1000, 1250, 1500, 2000, 2500, 3000, 4000, 5000, 7500, 10000];
 const cfg = () => ({ before: 0, ...(M.settings().geoCfg || {}) });

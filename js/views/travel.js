@@ -56,10 +56,14 @@ function ccFromName(name) {
   for (const [cc, c] of Object.entries(WORLD.countries)) if (c.en.toLowerCase() === n || c.pl.toLowerCase() === n) return cc;
   return null;
 }
+// Skrytki, które nie dowodzą pobytu w danym miejscu: wirtualne/webcam i locationless (oraz inne
+// nietypowe – „other”). Liczymy tylko te, przy których trzeba było fizycznie być.
+const NOT_THERE = new Set(['virtual', 'other', 'locationless']);
+const realFinds = () => db.list('find').map((r) => r.data).filter((f) => !NOT_THERE.has(f.type));
 function geoCountries() {
   const out = {};
   if (cfg().useGeo === false) return out;
-  for (const r of db.list('find')) {
+  for (const r of realFinds().map((data) => ({ data }))) {
     const cc = ccFromName(r.data.country);
     if (!cc || !r.data.date) continue;
     const o = (out[cc] ||= { first: r.data.date, n: 0 });
@@ -84,7 +88,85 @@ function mapSvg(vis, pl, view) {
   // małe państwa bez kształtu w tej skali (Malta, Singapur…) – kropka, jeśli odwiedzone
   const tiny = Object.keys(vis).filter((cc) => !hasShape.has(cc) && WORLD.countries[cc]?.ll).map((cc) => { const [x, y] = proj(WORLD.countries[cc].ll[1], WORLD.countries[cc].ll[0]); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.2" class="tv-tiny" data-cc="${cc}"><title>${esc(cName(cc))}</title></circle>`; }).join('');
   const dots = pl.map((p) => { const [x, y] = proj(p.lon, p.lat); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.6" class="tv-dot" data-place="${p.id}"><title>${esc(p.name)}</title></circle>`; }).join('');
-  return `<svg class="tv-map" viewBox="${view}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${L('Mapa odwiedzonych krajów', 'Map of visited countries')}">${paths}${tiny}<g class="tv-dots">${dots}</g></svg>`;
+  return `<div class="tv-mapbox"><svg class="tv-map" viewBox="${view}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${L('Mapa odwiedzonych krajów', 'Map of visited countries')}">${paths}${tiny}<g class="tv-dots">${dots}</g></svg>
+    <div class="tv-zoom"><button type="button" data-zoom="in" aria-label="${L('Przybliż', 'Zoom in')}">+</button><button type="button" data-zoom="out" aria-label="${L('Oddal', 'Zoom out')}">−</button></div></div>`;
+}
+
+// ---------- Przesuwanie i przybliżanie mapy (mysz, kółko, palce) ----------
+let savedView = null; // { z, vb } – widok zostaje po odświeżeniu strony modułu
+function setVB(svg, vb) {
+  const minW = 18, maxW = 1100;
+  const w = Math.min(maxW, Math.max(minW, vb[2])), h = (w * vb[3]) / vb[2];
+  const x = Math.min(1000 - w * 0.3, Math.max(-w * 0.7, vb[0])), y = Math.min(440 - h * 0.3, Math.max(-h * 0.7, vb[1]));
+  const v = [x, y, w, h];
+  svg.setAttribute('viewBox', v.map((n) => n.toFixed(2)).join(' '));
+  const k = Math.max(0.12, w / 1000); // kropki rosną razem z przybliżeniem, ale wolniej niż mapa
+  const rd = (2.6 * Math.pow(k, 0.75)).toFixed(2), rt = (3.2 * Math.pow(k, 0.75)).toFixed(2);
+  svg.querySelectorAll('.tv-dot').forEach((c) => c.setAttribute('r', rd));
+  svg.querySelectorAll('.tv-tiny').forEach((c) => c.setAttribute('r', rt));
+  if (savedView) savedView.vb = v;
+  return v;
+}
+function zoomAt(svg, factor, cx, cy) {
+  const vb = svg.getAttribute('viewBox').split(/\s+/).map(Number);
+  const r = svg.getBoundingClientRect();
+  // punkt pod kursorem/palcami zostaje w miejscu
+  const scale = Math.max(vb[2] / r.width, vb[3] / r.height);
+  const ox = (r.width - vb[2] / scale) / 2, oy = (r.height - vb[3] / scale) / 2;
+  const px = vb[0] + ((cx ?? r.left + r.width / 2) - r.left - ox) * scale, py = vb[1] + ((cy ?? r.top + r.height / 2) - r.top - oy) * scale;
+  const w = vb[2] / factor, h = vb[3] / factor;
+  setVB(svg, [px - (px - vb[0]) / factor, py - (py - vb[1]) / factor, w, h]);
+}
+function bindMap(el) {
+  const svg = el.querySelector('.tv-map');
+  if (!svg) return;
+  setVB(svg, svg.getAttribute('viewBox').split(/\s+/).map(Number));
+  const pts = new Map();
+  let start = null, moved = false, pinch = null;
+  const scaleOf = () => { const vb = svg.getAttribute('viewBox').split(/\s+/).map(Number), r = svg.getBoundingClientRect(); return Math.max(vb[2] / r.width, vb[3] / r.height); };
+  svg.addEventListener('pointerdown', (e) => {
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 1) { start = { x: e.clientX, y: e.clientY, vb: svg.getAttribute('viewBox').split(/\s+/).map(Number), s: scaleOf() }; moved = false; }
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) }; }
+  });
+  svg.addEventListener('pointermove', (e) => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 2 && pinch) {
+      const [a, b] = [...pts.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (d > 0 && pinch.d > 0) { zoomAt(svg, d / pinch.d, (a.x + b.x) / 2, (a.y + b.y) / 2); pinch.d = d; moved = true; }
+      return;
+    }
+    if (!start || pts.size !== 1) return;
+    const dx = e.clientX - start.x, dy = e.clientY - start.y;
+    if (!moved && Math.hypot(dx, dy) < 5) return;
+    if (!moved) { moved = true; try { svg.setPointerCapture(e.pointerId); } catch { /* brak */ } svg.classList.add('dragging'); }
+    setVB(svg, [start.vb[0] - dx * start.s, start.vb[1] - dy * start.s, start.vb[2], start.vb[3]]);
+  });
+  const end = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) { start = null; svg.classList.remove('dragging'); } else if (pts.size === 1) { const [p] = [...pts.values()]; start = { x: p.x, y: p.y, vb: svg.getAttribute('viewBox').split(/\s+/).map(Number), s: scaleOf() }; } };
+  svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
+  // po przeciągnięciu nie otwieramy kraju, w który akurat trafił palec
+  svg.addEventListener('click', (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+  svg.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(svg, e.deltaY < 0 ? 1.25 : 0.8, e.clientX, e.clientY); }, { passive: false });
+  svg.addEventListener('dblclick', (e) => { e.preventDefault(); zoomAt(svg, 2, e.clientX, e.clientY); });
+  el.querySelectorAll('[data-zoom]').forEach((b) => { b.onclick = () => zoomAt(svg, b.dataset.zoom === 'in' ? 1.6 : 1 / 1.6); });
+}
+// Przybliż mapę do kraju (z okna kraju)
+function zoomToCountry(cc) {
+  const svg = document.querySelector('.tv-map');
+  if (!svg) return;
+  const el = svg.querySelector(`path[data-cc="${cc}"]`);
+  let x, y, w, h;
+  if (el) { const b = el.getBBox(); [x, y, w, h] = [b.x, b.y, b.width, b.height]; }
+  else if (WORLD.countries[cc]?.ll) { const [px, py] = proj(WORLD.countries[cc].ll[1], WORLD.countries[cc].ll[0]); [x, y, w, h] = [px - 4, py - 3, 8, 6]; }
+  else return;
+  // przy dużych krajach z wyspami (np. Francja z Gujaną) bierzemy kraj „główny”: miasta z tego kraju, jeśli są
+  const own = places().filter((p) => p.cc === cc).map((p) => proj(p.lon, p.lat));
+  if (own.length && w > 120) { const xs = own.map((p) => p[0]), ys = own.map((p) => p[1]); x = Math.min(...xs); y = Math.min(...ys); w = Math.max(...xs) - x; h = Math.max(...ys) - y; }
+  const r = svg.getBoundingClientRect(), ratio = r.height / r.width || 0.44;
+  const W = Math.max(70, w * 2.4, (h * 2.4) / ratio), H = W * ratio; // kraj z sąsiadami wokół
+  setVB(svg, [x + w / 2 - W / 2, y + h / 2 - H / 2, W, H]);
+  svg.closest('.tv-wrap')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 const VIEW_WORLD = '0 0 1000 440';
 const VIEW_EUROPE = (() => { const a = proj(-12, 71), b = proj(42, 34); return `${a[0].toFixed(0)} ${a[1].toFixed(0)} ${(b[0] - a[0]).toFixed(0)} ${(b[1] - a[1]).toFixed(0)}`; })();
@@ -143,14 +225,14 @@ function statsHtml(vis, pl) {
   const byYear = {};
   for (const v of firsts) (byYear[v.first.slice(0, 4)] ||= []).push(v);
   return `<div class="grid-2">
-    <div class="card"><h3>${L('Kontynenty', 'Continents')}</h3><div class="rate-list">${conts.map((c) => `<div class="rate"><span>${CONT[c.k]}</span>${progressBar(c.total ? c.n / c.total : 0, c.n ? 'var(--accent)' : 'var(--track)')}<b>${c.n}/${c.total}</b></div>`).join('')}</div></div>
+    <div class="card"><h3>${L('Kontynenty', 'Continents')}</h3><div class="tv-conts">${conts.map((c) => `<div class="tv-cont"><span>${CONT[c.k]}</span>${progressBar(c.total ? c.n / c.total : 0, c.n ? '#7c6cf2' : 'var(--track)')}<b>${c.n}<small class="muted">/${c.total}</small></b></div>`).join('')}</div></div>
     ${factsHtml(vis, pl)}
   </div>
   ${firsts.length ? `<div class="card"><h3>${L('Pierwszy raz w…', 'First time in…')}</h3><div class="tv-timeline">${Object.entries(byYear).map(([y, list]) => `<div class="tv-year"><b>${y}</b><div class="tv-chips">${list.map((v) => `<button class="tv-chip" data-country="${v.cc}">${flag(v.cc)} ${esc(cName(v.cc))}</button>`).join('')}</div></div>`).join('')}</div></div>` : ''}`;
 }
 
 function citiesHtml(pl) {
-  if (!pl.length) return `<div class="card">${emptyState(L('Dodaj pierwsze miasto – wpisz nazwę, a współrzędne i kraj uzupełnią się same.', 'Add your first city – type its name and the coordinates and country fill in by themselves.'), `<button class="btn" data-action="add">${icon('plus', 16)} ${L('Dodaj miasto', 'Add city')}</button>`)}</div>`;
+  if (!pl.length) return `<div class="card">${emptyState(L('Dodaj pierwsze miasto – wpisz nazwę, a współrzędne i kraj uzupełnią się same.', 'Add your first city – type its name and the coordinates and country fill in by themselves.'), `<button class="btn" data-action="add">${icon('plus', 16)} ${L('Dodaj miasto', 'Add city')}</button>${db.list('find').length ? ` <button class="btn ghost" data-action="geo-cities">${icon('geo', 16)} ${L('Ze skrytek', 'From caches')}</button>` : ''}`)}</div>`;
   const rows = [...pl].sort((a, b) => (b.visits.at(-1) || '').localeCompare(a.visits.at(-1) || '') || a.name.localeCompare(b.name, locale()));
   return `<div class="card"><ul class="tv-list">${rows.map((p) => `<li><button data-place="${p.id}"><span class="tv-flag">${flag(p.cc)}</span><span class="tv-main"><b>${esc(p.name)}</b><small class="muted">${esc(cName(p.cc))}${p.region ? ` · ${esc(p.region)}` : ''}</small></span><span class="tv-side">${p.visits.length ? `${fmtDate(p.visits.at(-1))}${p.visits.length > 1 ? `<small class="muted">${p.visits.length}×</small>` : ''}` : ''}</span></button></li>`).join('')}</ul></div>`;
 }
@@ -176,11 +258,14 @@ export function render(p) {
   const y = today().slice(0, 4);
   const newYear = Object.values(vis).filter((v) => v.first?.startsWith(y));
   const zoom = p.z || (ccs.length ? 'fit' : 'world');
-  const view = zoom === 'europe' ? VIEW_EUROPE : zoom === 'world' ? VIEW_WORLD : fitView(vis, pl);
+  let view = zoom === 'europe' ? VIEW_EUROPE : zoom === 'world' ? VIEW_WORLD : fitView(vis, pl);
+  // przesunięty/przybliżony widok zostaje przy odświeżeniu (np. po dodaniu miasta)
+  if (savedView?.z === zoom && savedView.vb) view = savedView.vb.map((n) => n.toFixed(2)).join(' ');
+  else savedView = { z: zoom, vb: null };
   const tab = ['miasta', 'kraje'].includes(p.tab) ? p.tab : 'staty';
   const q = (o) => `#/podroze?${new URLSearchParams({ ...(p.tab ? { tab: p.tab } : {}), ...(p.z ? { z: p.z } : {}), ...o })}`;
   return `${head}
-  <div class="grid-4 kpis">
+  <div class="grid-4 kpis tv-kpis">
     <div class="card kpi"><small>${L('Kraje', 'Countries')}</small><strong>${ccs.length}</strong><span class="muted small">${L(`${fmtNum((unVisited / unCount) * 100, 1)}% z ${unCount} państw ONZ`, `${fmtNum((unVisited / unCount) * 100, 1)}% of ${unCount} UN members`)}</span>${progressBar(unVisited / unCount)}</div>
     <div class="card kpi"><small>${L('Miasta', 'Cities')}</small><strong>${pl.length}</strong><span class="muted small">${pl.reduce((s, x) => s + (x.visits.length || 1), 0)} ${L('pobytów', 'stays')}</span></div>
     <div class="card kpi"><small>${L('Kontynenty', 'Continents')}</small><strong>${conts.size}<span class="unit-s">/6</span></strong><span class="muted small">${[...conts].map((k) => CONT[k]).join(', ') || '–'}</span></div>
@@ -193,7 +278,7 @@ export function render(p) {
   </section>
   <div class="seg tv-tabs"><a href="#/podroze${p.z ? `?z=${p.z}` : ''}" class="${tab === 'staty' ? 'on' : ''}">${L('Statystyki', 'Stats')}</a><a href="${q({ tab: 'miasta' })}" class="${tab === 'miasta' ? 'on' : ''}">${L('Miasta', 'Cities')} <small>${pl.length}</small></a><a href="${q({ tab: 'kraje' })}" class="${tab === 'kraje' ? 'on' : ''}">${L('Kraje', 'Countries')} <small>${ccs.length}</small></a></div>
   ${tab === 'miasta' ? citiesHtml(pl) : tab === 'kraje' ? countriesHtml(vis) : statsHtml(vis, pl)}
-  <p class="muted small tv-note">${cfg().useGeo === false ? L('Kraje z geocachingu są wyłączone.', 'Countries from geocaching are off.') : L('Kraje uzupełniają się też ze znalezionych skrytek geocachingowych.', 'Countries also fill in from your geocaching finds.')} <button class="link-btn" data-action="settings">${L('ustawienia', 'settings')}</button></p>`;
+  <p class="muted small tv-note">${cfg().useGeo === false ? L('Kraje z geocachingu są wyłączone.', 'Countries from geocaching are off.') : L('Kraje uzupełniają się też ze znalezionych skrytek geocachingowych.', 'Countries also fill in from your geocaching finds.')} <button class="link-btn" data-action="settings">${L('ustawienia', 'settings')}</button>${db.list('find').length ? ` · <button class="link-btn" data-action="geo-cities">${L('dodaj miasta ze skrytek', 'add cities from caches')}</button>` : ''}</p>`;
 }
 
 // ---------- Okna ----------
@@ -301,6 +386,7 @@ function countryModal(cc, ctx) {
     <div class="form-actions">
       ${manual ? `<button class="btn ghost danger" data-unmark>${L('Usuń zaznaczenie', 'Unmark')}</button>` : ''}
       ${!vis ? `<button class="btn" data-mark>${icon('flag', 16)} ${L('Zaznacz jako odwiedzony', 'Mark as visited')}</button>` : ''}
+      <button class="btn ghost" data-zoomto>${icon('map', 16)} ${L('Przybliż na mapie', 'Zoom in on the map')}</button>
       <button class="btn ghost" data-addcity>${icon('plus', 16)} ${L('Dodaj miasto', 'Add city')}</button></div>`);
   m.addEventListener('click', async (e) => {
     const pb = e.target.closest('[data-place]'); if (pb) { placeModal(pb.dataset.place, ctx); return; }
@@ -311,22 +397,27 @@ function countryModal(cc, ctx) {
     }
     if (e.target.closest('[data-unmark]')) { await db.remove(`country:${cc}`); closeModal(); ctx.rerender(); }
     if (e.target.closest('[data-addcity]')) addCity(ctx);
+    if (e.target.closest('[data-zoomto]')) { closeModal(); setTimeout(() => zoomToCountry(cc), 50); }
   });
 }
 
 function markCountry(ctx) {
   const all = Object.entries(WORLD.countries).filter(([, c]) => c.un || c.pop > 1e5).sort((a, b) => cName(a[0]).localeCompare(cName(b[0]), locale()));
+  const vis = visited();
+  const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l');
   const m = openModal(`<h2>${L('Zaznacz kraj', 'Mark a country')}</h2>
-    <form class="form"><label>${L('Kraj', 'Country')}<input name="q" list="tv-cc" placeholder="${L('zacznij pisać…', 'start typing…')}" autocomplete="off" required></label>
-    <datalist id="tv-cc">${all.map(([cc]) => `<option value="${esc(cName(cc))}">`).join('')}</datalist>
-    <div class="form-actions"><button class="btn">${L('Dalej', 'Next')}</button></div></form>`);
-  m.querySelector('form').onsubmit = (e) => {
-    e.preventDefault();
-    const v = e.target.q.value.trim().toLowerCase();
-    const hit = all.find(([cc]) => cName(cc).toLowerCase() === v) || all.find(([cc]) => cName(cc).toLowerCase().startsWith(v));
-    if (!hit) { toast(L('Nie znam takiego kraju', 'Unknown country')); return; }
-    countryModal(hit[0], ctx);
+    <div class="form"><label>${L('Kraj', 'Country')}<input data-q placeholder="${L('zacznij pisać, np. Łotwa', 'start typing, e.g. Latvia')}" autocomplete="off"></label></div>
+    <ul class="tv-list tv-pick" data-list></ul>`);
+  const list = m.querySelector('[data-list]'), inp = m.querySelector('[data-q]');
+  const draw = () => {
+    const q = norm(inp.value.trim());
+    const hits = all.filter(([cc, c]) => !q || norm(cName(cc)).includes(q) || norm(c.en).includes(q) || norm(c.pl).includes(q)).sort((a, b) => (q ? norm(cName(b[0])).startsWith(q) - norm(cName(a[0])).startsWith(q) : 0));
+    list.innerHTML = hits.slice(0, 60).map(([cc]) => `<li><button type="button" data-pick="${cc}"><span class="tv-flag">${flag(cc)}</span><span class="tv-main"><b>${esc(cName(cc))}</b></span>${vis[cc] ? `<span class="tv-side muted">✓</span>` : ''}</button></li>`).join('') || `<li class="muted small">${L('Nic nie pasuje', 'No match')}</li>`;
   };
+  inp.addEventListener('input', draw);
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { const b = list.querySelector('[data-pick]'); if (b) countryModal(b.dataset.pick, ctx); } });
+  list.addEventListener('click', (e) => { const b = e.target.closest('[data-pick]'); if (b) countryModal(b.dataset.pick, ctx); });
+  draw(); setTimeout(() => inp.focus(), 50);
 }
 
 function settingsModal(ctx) {
@@ -336,7 +427,13 @@ function settingsModal(ctx) {
     <label class="inline"><input type="checkbox" name="useGeo" ${c.useGeo === false ? '' : 'checked'}> ${L('Dodawaj kraje ze znalezionych skrytek geocachingowych', 'Add countries from geocaching finds')}</label>
     <label>${L('Dom (do odległości i sąsiadów)', 'Home (for distances and neighbours)')}<select name="home"><option value="">${L('– nie ustawiono –', '– not set –')}</option>${pl.map((p) => `<option value="${p.id}" ${c.home && c.home.name === p.name && c.home.cc === p.cc ? 'selected' : ''}>${esc(p.name)}, ${esc(cName(p.cc))}</option>`).join('')}</select></label>
     ${pl.length ? '' : `<p class="muted small">${L('Dom wybierzesz spośród dodanych miast.', 'Pick home from the cities you add.')}</p>`}
-    <div class="form-actions"><button class="btn">${L('Zapisz', 'Save')}</button></div></form>`);
+    <div class="form-actions">${pl.some((p) => p.src === 'geo') ? `<button type="button" class="btn ghost danger" data-rm-geo>${L(`Usuń miasta ze skrytek (${pl.filter((p) => p.src === 'geo').length})`, `Remove cities from caches (${pl.filter((p) => p.src === 'geo').length})`)}</button>` : ''}<button class="btn">${L('Zapisz', 'Save')}</button></div></form>`);
+  m.querySelector('[data-rm-geo]')?.addEventListener('click', async () => {
+    const list = pl.filter((p) => p.src === 'geo');
+    if (!confirm(L(`Usunąć ${list.length} ${plural(list.length, 'miasto dodane', 'miasta dodane', 'miast dodanych')} ze skrytek? Miasta dodane ręcznie zostają.`, `Remove ${list.length} cities added from caches? Cities you added yourself stay.`))) return;
+    for (const p of list) await db.remove(p.id);
+    closeModal(); ctx.rerender();
+  });
   m.querySelector('form').onsubmit = async (e) => {
     e.preventDefault();
     const hp = pl.find((p) => p.id === e.target.home.value);
@@ -347,12 +444,99 @@ function settingsModal(ctx) {
 
 export function mount(el, p, ctx) {
   if (!WORLD) { loadWorld().then(() => ctx.rerender()).catch(() => toast(L('Nie udało się wczytać mapy', 'Could not load the map'))); return; }
+  bindMap(el);
   el.addEventListener('click', (e) => {
+    if (e.target.closest('.tv-bar a')) { savedView = null; return; } // „Moje / Europa / Świat” = świeży widok
     const a = e.target.closest('[data-action]')?.dataset.action;
     if (a === 'add') return addCity(ctx);
     if (a === 'mark') return markCountry(ctx);
     if (a === 'settings') return settingsModal(ctx);
+    if (a === 'geo-cities') return geoCitiesModal(ctx);
     const pl = e.target.closest('[data-place]'); if (pl) return placeModal(pl.dataset.place, ctx);
     const cc = e.target.closest('[data-cc], [data-country]'); if (cc) return countryModal(cc.dataset.cc || cc.dataset.country, ctx);
   });
+}
+
+// ---------- Miasta ze skrytek geocachingowych ----------
+// Skrytki grupujemy w kratki ~10 km i dla każdej kratki raz pytamy OpenStreetMap, w jakiej
+// miejscowości leży (limit usługi: 1 zapytanie na sekundę). Wyniki zapamiętujemy (dpd.revgeo),
+// więc przerwany import można dokończyć, a ponowny działa od razu.
+const RG_KEY = 'dpd.revgeo';
+const rgCache = () => { try { return JSON.parse(localStorage.getItem(RG_KEY)) || {}; } catch { return {}; } };
+async function reverse(lat, lon) {
+  const u = new URLSearchParams({ lat, lon, format: 'jsonv2', zoom: '10', addressdetails: '1', 'accept-language': isPL() ? 'pl' : 'en' });
+  const r = await fetch(`https://nominatim.openstreetmap.org/reverse?${u}`);
+  if (!r.ok) throw new Error(String(r.status));
+  const j = await r.json();
+  const a = j.address || {};
+  const name = a.city || a.town || a.village || a.municipality || a.hamlet || a.county || '';
+  return name ? { name, cc: (a.country_code || '').toUpperCase(), region: a.state || a.region || '', lat: Number(j.lat), lon: Number(j.lon) } : null;
+}
+function geoCells() {
+  const cells = {};
+  for (const f of realFinds()) {
+    if (!Number.isFinite(f.lat) || !Number.isFinite(f.lon) || !f.date) continue;
+    const key = `${(Math.round(f.lat * 10) / 10).toFixed(1)},${(Math.round(f.lon * 10) / 10).toFixed(1)}`;
+    const c = (cells[key] ||= { key, lat: 0, lon: 0, n: 0, dates: new Set() });
+    c.lat += f.lat; c.lon += f.lon; c.n++; c.dates.add(f.date);
+  }
+  return Object.values(cells).map((c) => ({ ...c, lat: c.lat / c.n, lon: c.lon / c.n }));
+}
+async function applyGeoCities() {
+  const cache = rgCache();
+  const byCity = {};
+  for (const c of geoCells()) {
+    const hit = cache[c.key];
+    if (!hit || !hit.cc) continue;
+    const k = `${hit.name.toLowerCase()}|${hit.cc}`;
+    const o = (byCity[k] ||= { ...hit, visits: new Set() });
+    c.dates.forEach((d) => o.visits.add(d));
+  }
+  const existing = places();
+  const items = [];
+  let added = 0, updated = 0;
+  for (const city of Object.values(byCity)) {
+    const same = existing.find((p) => p.cc === city.cc && (p.name.toLowerCase() === city.name.toLowerCase() || km(p, city) < 3));
+    if (same) {
+      const visits = [...new Set([...same.visits, ...city.visits])].sort();
+      if (visits.length !== same.visits.length) { items.push({ kind: 'place', id: same.id, data: { ...db.get(same.id).data, visits } }); updated++; }
+    } else {
+      items.push({ kind: 'place', id: `place:g-${city.cc}-${city.name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-')}`, data: { name: city.name, cc: city.cc, lat: city.lat, lon: city.lon, region: city.region, visits: [...city.visits].sort(), note: '', src: 'geo' } });
+      added++;
+    }
+  }
+  for (let i = 0; i < items.length; i += 300) await db.saveMany(items.slice(i, i + 300));
+  return { added, updated };
+}
+function geoCitiesModal(ctx) {
+  const cells = geoCells();
+  const cache = rgCache();
+  const todo = cells.filter((c) => !(c.key in cache));
+  const mins = Math.ceil((todo.length * 1.1) / 60);
+  const m = openModal(`<h2>${L('Miasta ze skrytek', 'Cities from caches')}</h2>
+    <p class="muted small">${L(`Skrytki (bez wirtualnych i locationless) leżą w <b>${cells.length}</b> miejscach. Dla każdego sprawdzę w OpenStreetMap, jaka to miejscowość, i dodam ją z datami znalezień.`, `Your caches (without virtual and locationless) lie in <b>${cells.length}</b> spots. For each I’ll look up the town in OpenStreetMap and add it with your find dates.`)}
+      ${todo.length ? L(` Zostało do sprawdzenia: <b>${todo.length}</b> (ok. ${mins} min – usługa pozwala na 1 zapytanie na sekundę; okno może zostać otwarte w tle).`, ` Left to look up: <b>${todo.length}</b> (about ${mins} min – the service allows 1 request per second; keep this window open).`) : L(' Wszystko już sprawdzone – zapis zajmie chwilę.', ' Everything is looked up already – saving takes a moment.')}</p>
+    <div class="tv-progress" hidden>${progressBar(0)}<span class="muted small" data-st></span></div>
+    <p class="muted small">${L('Do OpenStreetMap trafiają tylko współrzędne skrytek. Ponowne uruchomienie dopisuje nowe daty, bez duplikatów.', 'Only cache coordinates are sent to OpenStreetMap. Running it again adds new dates without duplicates.')}</p>
+    <div class="form-actions"><button class="btn" data-go>${L('Start', 'Start')}</button></div>`);
+  m.querySelector('[data-go]').onclick = async (e) => {
+    e.target.disabled = true;
+    const prog = m.querySelector('.tv-progress'), st = m.querySelector('[data-st]'), bar = prog.querySelector('.pbar span, span');
+    prog.hidden = false;
+    const c = rgCache();
+    let done = 0, errors = 0;
+    for (const cell of todo) {
+      if (!document.body.contains(m)) return; // zamknięte – dokończymy następnym razem
+      try { c[cell.key] = await reverse(cell.lat, cell.lon); } catch { errors++; if (errors > 5) break; }
+      done++;
+      try { localStorage.setItem(RG_KEY, JSON.stringify(c)); } catch { /* brak miejsca */ }
+      st.textContent = `${done} / ${todo.length}${c[cell.key]?.name ? ` · ${c[cell.key].name}` : ''}`;
+      if (bar) bar.style.width = `${Math.round((done / todo.length) * 100)}%`;
+      await new Promise((r) => setTimeout(r, 1100));
+    }
+    const { added, updated } = await applyGeoCities();
+    closeModal(); ctx.rerender();
+    toast(errors > 5 ? L('OpenStreetMap przestał odpowiadać – uruchom jeszcze raz później, zacznie od miejsca przerwania.', 'OpenStreetMap stopped answering – run it again later, it resumes where it stopped.')
+      : L(`Dodano ${added} ${plural(added, 'miasto', 'miasta', 'miast')}, zaktualizowano ${updated}`, `Added ${added} ${added === 1 ? 'city' : 'cities'}, updated ${updated}`), 6000);
+  };
 }
