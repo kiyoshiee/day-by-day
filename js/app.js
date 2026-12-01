@@ -173,7 +173,9 @@ function setupDrawerSwipe() {
     if (!document.body.classList.contains('nav-drawer') || window.innerWidth > 820) return;
     const t = e.touches[0];
     open0 = document.body.classList.contains('drawer-open');
-    if (!open0 && t.clientX > 28) return; // zamknięte: tylko od samej krawędzi
+    // zamknięte: start w pasie 0–90 px od lewej (nie od samej krawędzi – tam Android ma gest „wstecz”),
+    // ale nie na elementach przewijanych w poziomie i polach tekstowych
+    if (!open0 && (t.clientX > 90 || e.target.closest('.mgrid-wrap, .chips, .year-chips, .heat-wrap, .nav-scroll, input, textarea, select, [data-hscroll]'))) return;
     x0 = t.clientX; y0 = t.clientY; dx = 0; horiz = null;
   }, { passive: true });
   document.addEventListener('touchmove', (e) => {
