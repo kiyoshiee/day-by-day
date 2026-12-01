@@ -2,6 +2,7 @@
 
 import * as db from './db.js';
 import { esc } from './util.js';
+import { L } from './i18n.js';
 
 const P = {
   today: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
@@ -30,6 +31,10 @@ const P = {
   book: '<path d="M4 19.5V4.5A2.5 2.5 0 0 1 6.5 2H20v15H6.5A2.5 2.5 0 0 0 4 19.5 2.5 2.5 0 0 0 6.5 22H20v-5"/><path d="M8 7h8M8 11h6"/>',
   copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
   flag: '<path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5z" fill="currentColor"/>',
+  lang: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
+  geo: '<path d="M12 22s7-6.4 7-12a7 7 0 0 0-14 0c0 5.6 7 12 7 12z"/><rect x="9" y="7" width="6" height="5" rx="1"/>',
+  map: '<path d="M9 4l-6 2v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/>',
+  star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
   repeat: '<path d="M17 1l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3"/>',
 };
 export const icon = (name, size = 20) => `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || ''}</svg>`;
@@ -51,7 +56,7 @@ export function openModal(html, { onMount, wide = false } = {}) {
   const wrap = document.createElement('div');
   wrap.className = 'modal-wrap';
   wrap.innerHTML = `<div class="modal${wide ? ' wide' : ''}" role="dialog" aria-modal="true">
-    <button class="icon-btn modal-x" data-close aria-label="Zamknij">${icon('close')}</button>${html}</div>`;
+    <button class="icon-btn modal-x" data-close aria-label="${L('Zamknij', 'Close')}">${icon('close')}</button>${html}</div>`;
   document.body.appendChild(wrap);
   document.body.classList.add('no-scroll');
   const onKey = (e) => { if (e.key === 'Escape') closeModal(); };
@@ -129,7 +134,7 @@ export function hydrateImages(root) {
 export async function compressImage(file, maxSide = 1600, quality = 0.82) {
   let bmp;
   try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
-  catch { bmp = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Nie da się odczytać zdjęcia (format HEIC?)')); i.src = URL.createObjectURL(file); }); }
+  catch { bmp = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error(L('Nie da się odczytać zdjęcia (format HEIC?)', 'Cannot read this photo (HEIC format?)'))); i.src = URL.createObjectURL(file); }); }
   const w = bmp.width, h = bmp.height, s = Math.min(1, maxSide / Math.max(w, h));
   const c = document.createElement('canvas');
   c.width = Math.round(w * s); c.height = Math.round(h * s);

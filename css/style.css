@@ -377,7 +377,7 @@ details summary h3 { margin: 0; }
 details[open] summary { margin-bottom: 8px; }
 
 /* ---------- Ustawienia: górny pasek, zakładki ---------- */
-.settings-top { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.settings-top { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 .about-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 8px; }
 .about-cols h4 { margin: 0 0 6px; }
 .about-link { display: flex; flex-direction: column; padding: 7px 10px; margin: 0 -10px; border-radius: 10px; text-decoration: none; }
@@ -390,6 +390,14 @@ details[open] summary { margin-bottom: 8px; }
 .tabs-edit .name-input::placeholder { color: var(--text); opacity: 1; }
 .tabs-edit .he-name small { padding-left: 11px; }
 .switch-ph { width: 40px; flex: none; }
+.card-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; }
+.card-head h2 { margin: 0; }
+.lang-row { margin-top: 10px; }
+.side-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.side-pair .card { padding: 16px; }
+.side-pair .pill { padding: 6px 11px; }
+.side-pair .form-actions { gap: 6px; }
+.settings > .card { align-self: start; }
 
 /* ---------- Gwiazdki: połówki ---------- */
 .star.half { background: linear-gradient(90deg, #f5a524 50%, var(--muted-2) 50%); -webkit-background-clip: text; background-clip: text; color: transparent !important; }
@@ -468,6 +476,46 @@ details[open] summary { margin-bottom: 8px; }
 .task:hover .later, .task .later:focus { opacity: 1; }
 .mini-kpis { gap: 14px; }
 
+/* ---------- Język ---------- */
+.lang-top { align-items: start; }
+.date-sm { width: auto !important; padding: 6px 10px !important; font-size: 13px !important; }
+.anki-toggle { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--card-2); cursor: pointer; margin-bottom: 14px; transition: border-color .15s, background .15s; }
+.anki-toggle .tick { width: 44px; height: 44px; border-radius: 13px; }
+.anki-toggle b { display: block; font: 800 17px var(--display); }
+.anki-toggle small { font-size: 12px; }
+.anki-toggle.on { border-color: #e879f9; background: color-mix(in srgb, #e879f9 10%, var(--card)); }
+.goal-bar { height: 8px; border-radius: 99px; background: var(--track); overflow: hidden; margin-top: 14px; }
+.goal-bar span { display: block; height: 100%; background: #e879f9; border-radius: 99px; }
+.wod { padding: 22px; }
+.wod .eyebrow { color: #f0abfc; }
+.wod-word { font: 900 clamp(28px, 4vw, 38px)/1.1 var(--display); margin: 4px 0 6px; letter-spacing: -.01em; }
+.wod-tr { color: var(--panel-muted); font-size: 16px; margin-bottom: 14px; }
+.wod .btn.ghost { color: var(--panel-text); border-color: #333a66; }
+.wod .muted { color: var(--panel-muted); }
+.search.sm { max-width: 180px; padding: 6px 12px !important; border-radius: 99px !important; font-size: 13px !important; }
+.word-list { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow-y: auto; }
+.word-list button { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto; gap: 10px; align-items: center; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 9px 2px; text-align: left; cursor: pointer; font-size: 14px; }
+.word-list button:hover { background: var(--card-2); }
+.word-list .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.box { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--track); color: var(--muted); white-space: nowrap; }
+.box.b1, .box.b2 { background: color-mix(in srgb, #f5a524 18%, transparent); color: #b45309; }
+.box.b3, .box.b4 { background: color-mix(in srgb, #4f8ff7 18%, transparent); color: #2563eb; }
+.box.b5 { background: color-mix(in srgb, #16a34a 18%, transparent); color: #16a34a; }
+.rv { display: flex; flex-direction: column; gap: 10px; min-height: 220px; justify-content: center; }
+.rv-word { font: 900 34px/1.15 var(--display); text-align: center; margin: 10px 0; }
+.rv-tr { font-size: 20px; text-align: center; font-weight: 600; margin: 0; }
+.rv-actions { justify-content: center; }
+
+/* ---------- Geocaching ---------- */
+.row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.out-thumb { width: 52px; height: 52px; border-radius: 10px; overflow: hidden; flex: none; background: var(--track); }
+.out-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cache .meal-img { border-bottom: 4px solid var(--c); }
+.cache-ph { color: var(--c) !important; background: color-mix(in srgb, var(--c) 10%, transparent); }
+.type-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--c); margin-right: 5px; vertical-align: 1px; }
+.v-fav { background: #f5a524; }
+.cache .verdict + .verdict { left: auto; right: 10px; }
+
 /* ---------- Telefon / tablet ---------- */
 @media (max-width: 1100px) {
   .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -500,7 +548,7 @@ details[open] summary { margin-bottom: 8px; }
   .qa-row { flex-wrap: wrap; }
   .quick-add.big input[name=title] { flex-basis: 100%; }
   .quick-add.big input[type=date] { flex: 1; width: auto; }
-  .settings-top, .about-cols, .recipe-cols { grid-template-columns: minmax(0, 1fr); }
+  .settings-top, .about-cols, .recipe-cols, .side-pair { grid-template-columns: minmax(0, 1fr); }
   .about-cols { gap: 8px; }
   .week-strip { gap: 2px; padding: 6px; }
   .wday { padding: 8px 0; }
@@ -513,6 +561,9 @@ details[open] summary { margin-bottom: 8px; }
   .stat-card { gap: 12px; }
   .mood { width: 38px; height: 38px; }
   .row2 { grid-template-columns: 1fr; }
+  .row3 { grid-template-columns: 1fr 1fr; }
+  .word-list button { grid-template-columns: minmax(0, 1fr) auto; }
+  .word-list button .muted { grid-column: 1; grid-row: 2; }
   .hist-row { grid-template-columns: 1fr auto; }
   .hist-row small { grid-column: 1 / -1; }
   .meal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }

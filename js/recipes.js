@@ -23,9 +23,45 @@
 //   ## Notatki
 //   Dowolny tekst.
 
-export const RECIPE_CATS = { breakfast: 'Śniadanie', lunch: 'Obiad', dinner: 'Kolacja', dessert: 'Deser', snack: 'Przekąska', other: 'Inne' };
+import { L } from './i18n.js';
 
-export const CHAT_PROMPT = `Wyeksportuj przepis(y) z tej rozmowy jako jeden plik Markdown (.md) w DOKŁADNIE takim formacie, bez żadnego tekstu przed ani po:
+export const RECIPE_CATS = {
+  get breakfast() { return L('Śniadanie', 'Breakfast'); },
+  get lunch() { return L('Obiad', 'Lunch'); },
+  get dinner() { return L('Kolacja', 'Dinner'); },
+  get dessert() { return L('Deser', 'Dessert'); },
+  get snack() { return L('Przekąska', 'Snack'); },
+  get other() { return L('Inne', 'Other'); },
+};
+
+const CHAT_PROMPT_EN = `Export the recipe(s) from this conversation as a single Markdown (.md) file in EXACTLY this format, with no text before or after:
+
+# Recipe title
+Servings: 2
+Time: 30 min
+Tags: tag1, tag2
+Category: dinner
+Source: chat
+
+One or two sentences of description (optional).
+
+## Ingredients
+### Group name (only if there are groups, e.g. Sauce)
+- amount + ingredient
+- amount + ingredient
+
+## Method
+1. First step.
+2. Second step.
+
+## Notes
+Tips, substitutions, things to watch out for.
+
+Rules: each further recipe starts on a new line with "# Title". One ingredient per line, one step per number. Category is one of: breakfast, lunch, dinner, dessert, snack, other. Units: g, kg, ml, l, tbsp, tsp, pcs.`;
+
+export const chatPrompt = () => L(CHAT_PROMPT_PL, CHAT_PROMPT_EN);
+
+const CHAT_PROMPT_PL = `Wyeksportuj przepis(y) z tej rozmowy jako jeden plik Markdown (.md) w DOKŁADNIE takim formacie, bez żadnego tekstu przed ani po:
 
 # Nazwa przepisu
 Porcje: 2
@@ -55,18 +91,18 @@ const strip = (s) => s.replace(/^\s*(?:[-*•–]|\d+[.)])\s+/, '').trim();
 const isItem = (s) => /^\s*(?:[-*•–]|\d+[.)])\s+/.test(s);
 
 const SECTION = [
-  ['ingredients', /^(składniki|skladniki|ingredients|potrzebne|lista zakupów)/i],
-  ['steps', /^(przygotowanie|sposób|sposob|kroki|instrukcj|wykonanie|steps|method|directions|instructions|przepis)/i],
-  ['notes', /^(notatki|uwagi|wskazówki|wskazowki|tips|notes|porady|podanie|serwowanie)/i],
+  ['ingredients', /^(składniki|skladniki|ingredients|potrzebne|lista zakupów|shopping list|you will need|you'll need)/i],
+  ['steps', /^(przygotowanie|sposób|sposob|kroki|instrukcj|wykonanie|steps|method|directions|instructions|preparation|how to make|przepis)/i],
+  ['notes', /^(notatki|uwagi|wskazówki|wskazowki|tips|notes|porady|podanie|serwowanie|serving|to serve)/i],
 ];
 const META = [
-  ['servings', /^(porcje|porcji|ilość porcji|servings|serves|yield)\s*[:：]\s*(.+)$/i],
-  ['time', /^(czas|czas przygotowania|time|total time)\s*[:：]\s*(.+)$/i],
-  ['tags', /^(tagi|tags|etykiety)\s*[:：]\s*(.+)$/i],
+  ['servings', /^(porcje|porcji|ilość porcji|servings|serves|yield|portions)\s*[:：]\s*(.+)$/i],
+  ['time', /^(czas|czas przygotowania|time|total time|prep time|cook time|cooking time)\s*[:：]\s*(.+)$/i],
+  ['tags', /^(tagi|tags|etykiety|labels)\s*[:：]\s*(.+)$/i],
   ['source', /^(źródło|zrodlo|source|link)\s*[:：]\s*(.+)$/i],
-  ['cat', /^(kategoria|rodzaj|category)\s*[:：]\s*(.+)$/i],
+  ['cat', /^(kategoria|rodzaj|category|type)\s*[:：]\s*(.+)$/i],
 ];
-const CAT_WORDS = { breakfast: /śniad|sniad|breakfast/i, lunch: /obiad|lunch/i, dinner: /kolac|dinner|supper/i, dessert: /deser|ciast|dessert/i, snack: /przek|snack/i, other: /inne|other/i };
+const CAT_WORDS = { breakfast: /śniad|sniad|breakfast/i, lunch: /obiad|lunch/i, dinner: /kolac|dinner|supper/i, dessert: /deser|ciast|dessert|cake/i, snack: /przek|snack|appetizer|starter/i, other: /inne|other/i };
 const catOf = (s) => Object.keys(CAT_WORDS).find((k) => CAT_WORDS[k].test(s || '')) || null;
 
 function fromJSON(text) {
@@ -82,7 +118,7 @@ function fromJSON(text) {
     pushIng(r.ingredients || r.skladniki || r['składniki']);
     const steps = (r.steps || r.instructions || r.kroki || r.przygotowanie || []);
     return clean({
-      title: r.title || r.name || r.nazwa || 'Bez nazwy',
+      title: r.title || r.name || r.nazwa || L('Bez nazwy', 'Untitled'),
       servings: r.servings ?? r.porcje ?? '', time: r.time ?? r.czas ?? '',
       tags: Array.isArray(r.tags || r.tagi) ? (r.tags || r.tagi).join(', ') : r.tags || r.tagi || '',
       source: r.source || r.zrodlo || r['źródło'] || '', cat: catOf(r.category || r.kategoria || r.cat),
@@ -151,15 +187,15 @@ export function parseRecipes(text) {
 
 export function toMarkdown(r) {
   const out = [`# ${r.title}`];
-  if (r.servings) out.push(`Porcje: ${r.servings}`);
-  if (r.time) out.push(`Czas: ${r.time}`);
-  if (r.tags) out.push(`Tagi: ${r.tags}`);
-  if (r.cat && RECIPE_CATS[r.cat]) out.push(`Kategoria: ${RECIPE_CATS[r.cat].toLowerCase()}`);
-  if (r.source) out.push(`Źródło: ${r.source}`);
+  if (r.servings) out.push(L(`Porcje: ${r.servings}`, `Servings: ${r.servings}`));
+  if (r.time) out.push(L(`Czas: ${r.time}`, `Time: ${r.time}`));
+  if (r.tags) out.push(L(`Tagi: ${r.tags}`, `Tags: ${r.tags}`));
+  if (r.cat && RECIPE_CATS[r.cat]) out.push(L(`Kategoria: ${RECIPE_CATS[r.cat].toLowerCase()}`, `Category: ${RECIPE_CATS[r.cat].toLowerCase()}`));
+  if (r.source) out.push(L(`Źródło: ${r.source}`, `Source: ${r.source}`));
   if (r.intro) out.push('', r.intro);
-  if (r.ingredients?.length) out.push('', '## Składniki', ...r.ingredients.map((x) => (x.startsWith('# ') ? `### ${x.slice(2)}` : `- ${x}`)));
-  if (r.steps?.length) { let n = 0; out.push('', '## Przygotowanie', ...r.steps.map((x) => (x.startsWith('# ') ? `### ${x.slice(2)}` : `${++n}. ${x}`))); }
-  if (r.notes) out.push('', '## Notatki', r.notes);
+  if (r.ingredients?.length) out.push('', L('## Składniki', '## Ingredients'), ...r.ingredients.map((x) => (x.startsWith('# ') ? `### ${x.slice(2)}` : `- ${x}`)));
+  if (r.steps?.length) { let n = 0; out.push('', L('## Przygotowanie', '## Method'), ...r.steps.map((x) => (x.startsWith('# ') ? `### ${x.slice(2)}` : `${++n}. ${x}`))); }
+  if (r.notes) out.push('', L('## Notatki', '## Notes'), r.notes);
   return out.join('\n') + '\n';
 }
 

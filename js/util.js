@@ -17,11 +17,13 @@ export const MONTHS_SHORT = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 's
 export const DOW_SHORT = ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So', 'Nd'];
 export const DOW_FULL = ['poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota', 'niedziela'];
 
+// Uwaga: tablice wyżej są podmieniane w miejscu na angielskie/polskie przez i18n.js (setLang).
 export const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 export const fmtDate = (s, withYear = true) => {
   const d = parseISO(s);
   return `${d.getDate()} ${MONTHS_GEN[d.getMonth()]}${withYear ? ' ' + d.getFullYear() : ''}`;
 };
+const numLocale = () => (document.documentElement.lang === 'pl' ? 'pl-PL' : 'en-GB');
 export const fmtDow = (s) => DOW_FULL[dowMon(parseISO(s))];
 
 export const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
@@ -36,7 +38,7 @@ export const num = (v) => {
 
 export const fmtNum = (n, digits = 1) => {
   if (n === null || n === undefined || !Number.isFinite(n)) return '–';
-  return n.toLocaleString('pl-PL', { maximumFractionDigits: digits });
+  return n.toLocaleString(numLocale(), { maximumFractionDigits: digits });
 };
 
 // Sekundy -> "1:02:03" albo "25:13"

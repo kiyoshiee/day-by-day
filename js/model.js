@@ -2,26 +2,42 @@
 
 import * as db from './db.js';
 import { addDays, parseISO, dowMon, weekStart, today, sum } from './util.js';
+import { L, locale, isPL } from './i18n.js';
 
 export const PALETTE = ['#7c6cf2', '#4f8ff7', '#2ec4b6', '#22c55e', '#f5a524', '#fb7a3c', '#ef4444', '#ec4899', '#a855f7', '#14b8a6', '#38bdf8', '#e11d48'];
 
 // type: check (ptaszek) | number (więcej = lepiej, cel) | limit (mniej = lepiej, limit) | auto (liczone z modułu)
 // perWeek: puste = codziennie; liczba = cel X razy w tygodniu (nie obniża dziennego %)
 // Moduły (zakładki), które można wyłączyć w ustawieniach.
+// Teksty są dwujęzyczne (gettery wołają L() przy każdym odczycie, więc zmiana języka działa od razu).
+const mod = (plL, enL, plD, enD) => ({ get label() { return L(plL, enL); }, get desc() { return L(plD, enD); } });
 export const MODULES = {
-  bieganie: { label: 'Bieganie', desc: 'dziennik biegów, rekordy, import ze Stravy' },
-  rower: { label: 'Rower', desc: 'dziennik jazd, prędkość, przewyższenia, import ze Stravy' },
-  magia: { label: 'Magia karciana', desc: 'sesje ćwiczeń, biblioteka: tricks, sleights, flourishes' },
-  kuchnia: { label: 'Kuchnia', desc: 'dania ze zdjęciami i ocenami, książka przepisów' },
-  zadania: { label: 'Zadania', desc: 'lista zadań z terminami' },
-  sekunda: { label: 'Sekunda dziennie', desc: 'klatki z rocznych filmów, „ten dzień w historii”' },
+  bieganie: mod('Bieganie', 'Running', 'dziennik biegów, rekordy, import ze Stravy', 'run log, records, Strava import'),
+  rower: mod('Rower', 'Cycling', 'dziennik jazd, prędkość, przewyższenia, import ze Stravy', 'ride log, speed, elevation, Strava import'),
+  magia: mod('Magia karciana', 'Card magic', 'sesje ćwiczeń, biblioteka: tricks, sleights, flourishes', 'practice sessions, library: tricks, sleights, flourishes'),
+  kuchnia: mod('Kuchnia', 'Kitchen', 'dania ze zdjęciami i ocenami, książka przepisów', 'dishes with photos and ratings, recipe book'),
+  zadania: mod('Zadania', 'Tasks', 'lista zadań z terminami', 'to-do list with due dates'),
+  jezyk: mod('Język', 'Language', 'Anki i nauka każdego dnia, słówka, powtórki, słówko dnia', 'daily Anki and study log, word bank, reviews, word of the day'),
+  geo: mod('Geocaching', 'Geocaching', 'wyjścia, znalezione skrytki, ulubione (FP), zdjęcia, kamienie milowe', 'outings, finds, favourites (FP), photos, milestones'),
+  sekunda: mod('Sekunda dziennie', 'Second a day', 'klatki z rocznych filmów, „ten dzień w historii”', 'frames from yearly videos, “this day in history”'),
 };
-const SOURCE_MODULE = { run: 'bieganie', ride: 'rower', magic: 'magia', meal: 'kuchnia' };
+const SOURCE_MODULE = { run: 'bieganie', ride: 'rower', magic: 'magia', meal: 'kuchnia', lang: 'jezyk', geo: 'geo' };
 export const habitModule = (h) => h.module || (h.type === 'auto' ? SOURCE_MODULE[h.source] : null);
 
+// Domyślne nazwy nawyków w obu językach – jeśli nazwa nie była zmieniana, wyświetla się w bieżącym języku.
+const HABIT_NAMES = {
+  medytacja: ['Medytacja', 'Meditation'], czytanie: ['Czytanie', 'Reading'], witaminy: ['Witaminy', 'Vitamins'],
+  telefon: ['Czas ekranowy', 'Screen time'], 'bez-telefonu-w-lozku': ['Bez telefonu w łóżku', 'No phone in bed'], sen: ['Sen', 'Sleep'],
+  rozciaganie: ['Rozciąganie', 'Stretching'], sekunda: ['Sekunda dnia nagrana', 'Second of the day recorded'], bieganie: ['Bieganie', 'Running'],
+  rower: ['Rower', 'Cycling'], magia: ['Magia karciana', 'Card magic'], gotowanie: ['Gotowanie', 'Cooking'], woda: ['Woda', 'Water'],
+  jezyk: ['Nauka języka', 'Language study'], geo: ['Geocaching', 'Geocaching'],
+};
+const HABIT_UNITS = { 'str.': 'pages' };
+
 export const DEFAULT_SETTINGS = {
-  v: 2,
+  v: 3,
   theme: 'auto',
+  lang: 'en',
   modules: Object.fromEntries(Object.keys(MODULES).map((k) => [k, true])),
   habits: [
     { id: 'medytacja', name: 'Medytacja', type: 'number', unit: 'min', goal: 10, color: '#4f8ff7', active: true },
@@ -35,15 +51,24 @@ export const DEFAULT_SETTINGS = {
     { id: 'bieganie', name: 'Bieganie', type: 'auto', source: 'run', unit: 'km', perWeek: 3, color: '#22c55e', active: true },
     { id: 'rower', name: 'Rower', type: 'auto', source: 'ride', unit: 'km', perWeek: 2, color: '#0ea5e9', active: true },
     { id: 'magia', name: 'Magia karciana', type: 'auto', source: 'magic', unit: 'min', color: '#f5a524', active: true },
+    { id: 'jezyk', name: 'Nauka języka', type: 'auto', source: 'lang', unit: 'min', color: '#e879f9', active: true },
     { id: 'gotowanie', name: 'Gotowanie', type: 'auto', source: 'meal', perWeek: 3, color: '#fb7a3c', active: true },
+    { id: 'geo', name: 'Geocaching', type: 'auto', source: 'geo', perWeek: 1, color: '#84cc16', active: false },
     { id: 'woda', name: 'Woda', type: 'check', color: '#38bdf8', active: false },
   ],
 };
 
-export const SOURCES = { run: 'Bieganie (z modułu)', ride: 'Rower (z modułu)', magic: 'Magia (z sesji)', meal: 'Gotowanie (z kuchni)' };
-export const TYPES = { check: 'Ptaszek', number: 'Liczba z celem', limit: 'Limit (mniej = lepiej)', auto: 'Automatycznie z modułu' };
+export const SOURCES = {
+  get run() { return L('Bieganie (z modułu)', 'Running (from module)'); }, get ride() { return L('Rower (z modułu)', 'Cycling (from module)'); },
+  get magic() { return L('Magia (z sesji)', 'Magic (from sessions)'); }, get meal() { return L('Gotowanie (z kuchni)', 'Cooking (from kitchen)'); },
+  get lang() { return L('Język (z dziennika nauki)', 'Language (from study log)'); }, get geo() { return L('Geocaching (znalezione)', 'Geocaching (finds)'); },
+};
+export const TYPES = {
+  get check() { return L('Ptaszek', 'Checkbox'); }, get number() { return L('Liczba z celem', 'Number with goal'); },
+  get limit() { return L('Limit (mniej = lepiej)', 'Limit (less is better)'); }, get auto() { return L('Automatycznie z modułu', 'Automatic from module'); },
+};
 
-// Ustawienia + migracja starszych zapisów (np. nowy moduł Rower).
+// Ustawienia + migracje starszych zapisów (v2: Rower, v3: Język i Geocaching).
 export function settings() {
   const s = db.getSettings(DEFAULT_SETTINGS);
   s.modules = { ...DEFAULT_SETTINGS.modules, ...(s.modules || {}) };
@@ -57,12 +82,36 @@ export function settings() {
     }
     s.habits = habits; s.v = 2;
   }
+  if (raw && (s.v || 1) < 3) {
+    let habits = [...s.habits];
+    const def = (id) => DEFAULT_SETTINGS.habits.find((h) => h.id === id);
+    // Jeśli był już ręczny nawyk "Anki", automatyczny dodajemy wyłączony, żeby się nie dublował.
+    if (!habits.some((h) => h.source === 'lang')) {
+      const hasAnki = habits.some((h) => /anki|hiszp|spanish|język|jezyk/i.test(h.name));
+      const i = habits.findIndex((h) => h.source === 'magic');
+      const hj = { ...def('jezyk'), active: !hasAnki };
+      habits = i >= 0 ? [...habits.slice(0, i + 1), hj, ...habits.slice(i + 1)] : [...habits, hj];
+    }
+    if (!habits.some((h) => h.source === 'geo')) habits.push(def('geo'));
+    s.habits = habits; s.v = 3;
+  }
+  // Nazwy domyślnych nawyków w bieżącym języku (tylko jeśli nie były zmieniane).
+  s.habits = s.habits.map((h) => {
+    const n = HABIT_NAMES[h.id];
+    const unit = h.unit === 'str.' || h.unit === 'pages' ? L('str.', 'pages') : h.unit;
+    return n && (h.name === n[0] || h.name === n[1]) ? { ...h, name: L(n[0], n[1]), unit } : { ...h, unit };
+  });
   return s;
 }
 export const moduleOn = (key, s = settings()) => !key || s.modules[key] !== false;
 
 // Zakładki: domyślne nazwy (można je zmienić w ustawieniach) i kolejność.
-export const TABS = { dzis: 'Dziś', nawyki: 'Nawyki', bieganie: 'Bieganie', rower: 'Rower', magia: 'Magia', kuchnia: 'Kuchnia', zadania: 'Zadania', sekunda: 'Sekunda' };
+export const TABS = {
+  get dzis() { return L('Dziś', 'Today'); }, get nawyki() { return L('Nawyki', 'Habits'); }, get bieganie() { return L('Bieganie', 'Running'); },
+  get rower() { return L('Rower', 'Cycling'); }, get magia() { return L('Magia', 'Magic'); }, get kuchnia() { return L('Kuchnia', 'Kitchen'); },
+  get zadania() { return L('Zadania', 'Tasks'); }, get jezyk() { return L('Język', 'Language'); }, get geo() { return 'Geocaching'; },
+  get sekunda() { return L('Sekunda', 'Second'); },
+};
 export const tabName = (k, s = settings()) => (s.names?.[k] || '').trim() || TABS[k] || k;
 // Tytuł strony: własna nazwa, jeśli ustawiona, inaczej domyślny (dłuższy) tytuł widoku.
 export const pageTitle = (k, fallback, s = settings()) => (s.names?.[k] || '').trim() || fallback;
@@ -84,11 +133,14 @@ export function buildIndex() {
     ride: byDate('ride', (d) => Number(d.km) || 0.0001),
     magic: byDate('magic', (d) => Number(d.minutes) || 1),
     meal: byDate('meal', () => 1),
+    // Język: minuty nauki; samo Anki bez minut liczy się jako 1
+    lang: byDate('lang', (d) => (Number(d.minutes) || 0) + (d.anki && !Number(d.minutes) ? 1 : 0)),
+    geo: byDate('geo', (d) => Number(d.finds) || 0.0001),
   };
 }
 
-// Pół-gwiazdki: 3.5 -> "3,5"
-export const fmtRating = (r) => (r ? String(r).replace('.', ',') : '');
+// Pół-gwiazdki: 3.5 -> "3,5" (po polsku) / "3.5"
+export const fmtRating = (r) => (r ? (isPL() ? String(r).replace('.', ',') : String(r)) : '');
 
 export function habitValue(habit, date, idx) {
   if (habit.type === 'auto') return idx[habit.source]?.[date] ?? null;
@@ -152,11 +204,13 @@ export function displayValue(habit, v) {
   if (v === null || v === undefined || v === '') return '';
   if (habit.type === 'check') return v ? '✓' : '';
   if (habit.type === 'auto') {
-    if (habit.source === 'run' || habit.source === 'ride') return `${Number(v).toLocaleString('pl-PL', { maximumFractionDigits: 1 })} km`;
+    if (habit.source === 'run' || habit.source === 'ride') return `${Number(v).toLocaleString(locale(), { maximumFractionDigits: 1 })} km`;
     if (habit.source === 'magic') return `${Math.round(v)} min`;
-    if (habit.source === 'meal') return v > 1 ? `${v} dania` : '1 danie';
+    if (habit.source === 'meal') return v > 1 ? L(`${v} dania`, `${v} dishes`) : L('1 danie', '1 dish');
+    if (habit.source === 'lang') return v >= 2 ? `${Math.round(v)} min` : '✓';
+    if (habit.source === 'geo') { const n = Math.round(v); return n < 1 ? '✓' : L(`${n} ${n === 1 ? 'skrytka' : 'skrytek'}`, `${n} ${n === 1 ? 'find' : 'finds'}`); }
   }
-  return `${String(v).replace('.', ',')} ${habit.unit || ''}`.trim();
+  return `${isPL() ? String(v).replace('.', ',') : String(v)} ${habit.unit || ''}`.trim();
 }
 
 export const firstDataDate = () => {
