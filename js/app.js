@@ -133,6 +133,8 @@ async function start() {
   // Na górę przewijamy tylko przy zmianie zakładki; zmiana filtra / podzakładki zostawia stronę w miejscu.
   document.getElementById('menu-btn')?.addEventListener('click', () => setDrawer(!document.body.classList.contains('drawer-open')));
   document.getElementById('drawer-bg')?.addEventListener('click', () => setDrawer(false));
+  document.getElementById('drawer-handle')?.addEventListener('click', () => setDrawer(true));
+  setupDrawerSwipe();
   window.addEventListener('hashchange', () => {
     setDrawer(false);
     const prev = current.route, y = window.scrollY;
@@ -159,3 +161,34 @@ async function start() {
 start().catch((e) => {
   document.getElementById('view').innerHTML = `<div class="card pad"><h2>${L('Nie udało się uruchomić', 'Could not start')}</h2><p>${e.message}</p></div>`;
 });
+
+// Menu boczne: przeciągnięcie od lewej krawędzi otwiera, przeciągnięcie w lewo zamyka.
+function setupDrawerSwipe() {
+  const side = document.querySelector('.sidebar');
+  let x0 = null, y0 = 0, open0 = false, dx = 0, horiz = null;
+  const w = () => side.getBoundingClientRect().width || 280;
+  document.addEventListener('touchstart', (e) => {
+    if (!document.body.classList.contains('nav-drawer') || window.innerWidth > 820) return;
+    const t = e.touches[0];
+    open0 = document.body.classList.contains('drawer-open');
+    if (!open0 && t.clientX > 28) return; // zamknięte: tylko od samej krawędzi
+    x0 = t.clientX; y0 = t.clientY; dx = 0; horiz = null;
+  }, { passive: true });
+  document.addEventListener('touchmove', (e) => {
+    if (x0 === null) return;
+    const t = e.touches[0];
+    dx = t.clientX - x0;
+    if (horiz === null && (Math.abs(dx) > 8 || Math.abs(t.clientY - y0) > 8)) horiz = Math.abs(dx) > Math.abs(t.clientY - y0);
+    if (!horiz) return;
+    const pos = open0 ? Math.min(0, dx) : Math.min(0, -w() + Math.max(0, dx));
+    side.classList.add('dragging');
+    side.style.transform = `translateX(${pos}px)`;
+  }, { passive: true });
+  document.addEventListener('touchend', () => {
+    if (x0 === null) return;
+    side.classList.remove('dragging');
+    side.style.transform = '';
+    if (horiz) setDrawer(open0 ? dx > -60 : dx > 60);
+    x0 = null;
+  });
+}
