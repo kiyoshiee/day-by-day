@@ -515,6 +515,25 @@ details[open] summary { margin-bottom: 8px; }
 .type-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--c); margin-right: 5px; vertical-align: 1px; }
 .v-fav { background: #f5a524; }
 .cache .verdict + .verdict { left: auto; right: 10px; }
+.hbars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.hbars li { display: grid; grid-template-columns: minmax(90px, 38%) 1fr auto; gap: 10px; align-items: center; font-size: 13px; }
+.hbars li > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hbar { height: 10px; background: var(--track); border-radius: 99px; overflow: hidden; }
+.hbar span { display: block; height: 100%; border-radius: 99px; }
+.dt-grid { display: grid; grid-template-columns: 34px repeat(9, minmax(0, 1fr)); gap: 3px; font-size: 11px; }
+.dt-h { color: var(--muted); font-weight: 700; display: grid; place-items: center; }
+.dt-c { aspect-ratio: 1; border-radius: 5px; background: var(--track); display: grid; place-items: center; font-weight: 700; font-size: 10px; color: transparent; }
+.dt-c.on { background: color-mix(in srgb, #84cc16 calc(var(--o) * 100%), var(--track)); color: #1a2e05; }
+.ms-list { list-style: none; margin: 0; padding: 0; max-height: 360px; overflow-y: auto; }
+.ms-list li { display: grid; grid-template-columns: 64px 1fr auto; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 14px; align-items: baseline; }
+.ms-list b { font: 900 15px var(--display); color: #65a30d; }
+.ms-list a { text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.map-card { padding: 10px; }
+#geo-map { height: min(70vh, 560px); border-radius: 14px; z-index: 0; }
+.steps-list { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; color: var(--text); font-weight: 400; }
+.import-sum { background: var(--card-2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
+.wod-ex { color: var(--panel-text); opacity: .8; font-style: italic; font-size: 14px; margin: -6px 0 14px; }
+.meme-body img { width: 100%; max-height: 460px; object-fit: contain; border-radius: 12px; background: #000; display: block; margin-bottom: 8px; }
 
 /* ---------- Telefon / tablet ---------- */
 @media (max-width: 1100px) {
