@@ -294,6 +294,7 @@ function setupModal(ctx) {
 }
 
 export function mount(el, p, ctx) {
+  if (clientId() && !connected()) loadGis().catch(() => {}); // okienko Google ma się otworzyć od razu po „Połącz”
   if (p.add) { eventForm({ date: p.d || today() }, ctx); history.replaceState(null, '', '#/kalendarz'); }
   if (connected() && !fresh) fetchGoogle(ctx);
   // Brak ważnego dostępu: najpierw po cichu z serwera (działa też na nowym urządzeniu po zalogowaniu)
@@ -312,7 +313,7 @@ export function mount(el, p, ctx) {
     if (a === 'add') eventForm({}, ctx);
     else if (a === 'add-on') eventForm({ date: t.dataset.date }, ctx);
     else if (a === 'setup') setupModal(ctx);
-    else if (a === 'connect') connect(ctx);
+    else if (a === 'connect') { if (ls.get('dpd.gcal.hint') || connected() || wasOn()) connect(ctx); else connectHelp(ctx); }
     else if (a === 'refresh') fetchGoogle(ctx);
     else if (a === 'disconnect') {
       if (ls.get('dpd.gcal.on') === 'server') db.callFunction('google-token', { action: 'disconnect' }).catch(() => {});
@@ -322,4 +323,19 @@ export function mount(el, p, ctx) {
       if (ev) eventForm(ev, ctx);
     }
   });
+}
+
+// Przed pierwszym połączeniem: co pokaże Google (aplikacja prywatna, bez weryfikacji Google).
+function connectHelp(ctx) {
+  loadGis().catch(() => {}); // wczytane zawczasu, żeby okienko Google otworzyło się od razu po kliknięciu (inaczej telefon je blokuje)
+  const m = openModal(`<h2>${L('Łączenie z Kalendarzem Google', 'Connecting Google Calendar')}</h2>
+    <p class="muted small">${L('„Day by day” to prywatna aplikacja, której Google nie weryfikował, więc po drodze pokaże ostrzeżenie. To normalne i trzeba je przeklikać tylko raz.', '“Day by day” is a private app that Google hasn’t verified, so it will show a warning along the way. That’s normal and you only go through it once.')}</p>
+    <ol class="steps-list small">
+      <li>${L('Wybierz swoje konto Google.', 'Choose your Google account.')}</li>
+      <li>${L('Na ekranie <b>„Google nie zweryfikował tej aplikacji”</b> kliknij <b>Zaawansowane</b>, a potem <b>Przejdź do Day by day (niebezpieczne)</b>.', 'On the <b>“Google hasn’t verified this app”</b> screen tap <b>Advanced</b>, then <b>Go to Day by day (unsafe)</b>.')}</li>
+      <li>${L('<b>Zaznacz</b> pole z dostępem do kalendarza (inaczej nic się nie pokaże) i kliknij <b>Dalej</b>.', '<b>Tick</b> the calendar access box (otherwise nothing shows up) and tap <b>Continue</b>.')}</li>
+    </ol>
+    <p class="muted small">${L('Aplikacja widzi tylko Twój główny kalendarz i tylko na Twoim koncie. Dostęp cofniesz przyciskiem „rozłącz” albo na myaccount.google.com/permissions.', 'The app only sees your main calendar, only on your account. Revoke access with “disconnect” or at myaccount.google.com/permissions.')}</p>
+    <div class="form-actions"><button class="btn" data-go>${icon('calendar', 16)} ${L('Połącz', 'Connect')}</button></div>`);
+  m.querySelector('[data-go]').onclick = () => { ls.set('dpd.gcal.hint', '1'); closeModal(); connect(ctx); };
 }
