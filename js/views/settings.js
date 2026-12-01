@@ -6,7 +6,7 @@ import * as M from '../model.js';
 import { icon, openModal, closeModal, formData, toast, pills, bindPills } from '../ui.js';
 import { esc, num, today } from '../util.js';
 import { L, getLang, APP_NAME } from '../i18n.js';
-import { GITHUB_REPO, SUPABASE_URL } from '../config.js';
+import { GITHUB_REPO, SUPABASE_URL, OWNER_EMAIL_SHA256 } from '../config.js';
 import { stravaImportModal } from './sport.js';
 import { rerender } from '../app.js';
 
@@ -76,7 +76,24 @@ function habitsCard() {
       </span></li>`).join('')}</ul></section>`;
 }
 
+// Czy zalogowany użytkownik to właściciel (porównanie skrótu SHA-256 e-maila)
+let ownerFor = null, isOwner = false;
+async function checkOwner() {
+  const email = (db.sync.user?.email || '').trim().toLowerCase();
+  if (email === ownerFor) return;
+  ownerFor = email;
+  let ok = false;
+  if (email && crypto.subtle) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(email));
+    ok = [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('') === OWNER_EMAIL_SHA256;
+  }
+  if (ok !== isOwner) { isOwner = ok; if (location.hash.startsWith('#/ustawienia')) rerender(); }
+}
+
 function aboutCard() {
+  checkOwner();
+  if (!isOwner) return `<section class="card about"><h2>${L('O aplikacji', 'About')}</h2>
+    <p class="muted small">${L(`„${APP_NAME()}”: prywatny tracker nawyków, sportu i codziennych drobiazgów. Działa offline, dane synchronizują się po zalogowaniu.`, `“${APP_NAME()}”: a private tracker for habits, sport and everyday bits. Works offline; data syncs once you sign in.`)} ${L('Wpisów', 'Entries')}: <b>${db.allRecords().length}</b>.</p></section>`;
   const gh = `https://github.com/${GITHUB_REPO}`;
   const sbRef = (SUPABASE_URL.match(/https:\/\/([^.]+)\./) || [])[1];
   const sb = sbRef ? `https://supabase.com/dashboard/project/${sbRef}` : 'https://supabase.com/dashboard';
@@ -148,14 +165,6 @@ export function render() {
   return `<header class="page-head"><div><p class="eyebrow">${L('Konfiguracja', 'Configuration')}</p><h1>${L('Ustawienia', 'Settings')}</h1></div></header>
   <div class="settings-top">
     <div class="stack">
-      ${aboutCard()}
-      <section class="card strava-tile"><h2><span class="strava-mark">S</span> Strava</h2>
-        <p class="muted small">${L('Import z pliku activities.csv (z archiwum konta Strava): biegi → Bieganie, jazdy → Rower, reszta → Aktywności. Ponowny import niczego nie dubluje.', 'Import activities.csv (from your Strava account archive): runs → Running, rides → Cycling, the rest → Activities. Re-importing never duplicates.')}</p>
-        <div class="form-actions left"><button class="btn sm" data-action="strava">${icon('upload', 16)} ${L('Importuj ze Stravy', 'Import from Strava')}</button></div>
-      </section>
-      ${appCard()}
-    </div>
-    <div class="stack">
       ${syncCard()}
       <section class="card"><h2>${icon('download', 20)} ${L('Kopia zapasowa', 'Backup')}</h2>
         <p class="muted small">${L('Plik JSON ze wszystkimi wpisami (bez zdjęć). Dane są też w chmurze i na każdym urządzeniu, ale własna kopia raz w miesiącu to dobry pomysł.', 'A JSON file with all entries (no photos). Your data also lives in the cloud and on each device, but a copy of your own once a month is a good idea.')}</p>
@@ -168,7 +177,16 @@ export function render() {
         <div class="lang-row">${langPills(s.lang || 'en')}</div>
       </section>
     </div>
-  </div>  <div class="grid-2 settings">
+    <div class="stack">
+      ${aboutCard()}
+      <section class="card strava-tile"><h2><span class="strava-mark">S</span> Strava</h2>
+        <p class="muted small">${L('Import z pliku activities.csv (z archiwum konta Strava): biegi → Bieganie, jazdy → Rower, reszta → Aktywności. Ponowny import niczego nie dubluje.', 'Import activities.csv (from your Strava account archive): runs → Running, rides → Cycling, the rest → Activities. Re-importing never duplicates.')}</p>
+        <div class="form-actions left"><button class="btn sm" data-action="strava">${icon('upload', 16)} ${L('Importuj ze Stravy', 'Import from Strava')}</button></div>
+      </section>
+      ${appCard()}
+    </div>
+  </div>
+  <div class="grid-2 settings">
     ${modulesCard()}
     ${habitsCard()}
   </div>`;
