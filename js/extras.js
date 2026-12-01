@@ -14,6 +14,7 @@ const QUICK = () => [
   ['aktywnosci', 'act', L('Aktywność', 'Activity'), '#/aktywnosci?add=1'],
   ['zadania', 'tasks', L('Zadanie', 'Task'), 'task'],
   ['kalendarz', 'calendar', L('Wydarzenie', 'Event'), '#/kalendarz?add=1'],
+  ['zakupy', 'cart', L('Zakupy', 'Shopping'), '#/zakupy?add=1'],
   ['kuchnia', 'cook', L('Danie', 'Dish'), '#/kuchnia?add=1'],
   ['jezyk', 'lang', L('Słówko', 'Word'), '#/jezyk?addword=1'],
   ['magia', 'magic', L('Sesja magii', 'Magic session'), '#/magia?add=1'],

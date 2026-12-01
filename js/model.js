@@ -18,6 +18,7 @@ export const MODULES = {
   magia: mod('Magia karciana', 'Card magic', 'sesje ćwiczeń, biblioteka: tricks, sleights, flourishes', 'practice sessions, library: tricks, sleights, flourishes'),
   kuchnia: mod('Kuchnia', 'Kitchen', 'dania ze zdjęciami i ocenami, książka przepisów', 'dishes with photos and ratings, recipe book'),
   zadania: mod('Zadania', 'Tasks', 'lista zadań z terminami', 'to-do list with due dates'),
+  zakupy: mod('Zakupy', 'Shopping', 'lista zakupów, dyktowanie, składniki z przepisów', 'shopping list, dictation, ingredients from recipes'),
   kalendarz: mod('Kalendarz', 'Calendar', 'wydarzenia, połączenie z Kalendarzem Google albo pliki .ics', 'events, Google Calendar connection or .ics files'),
   jezyk: mod('Język', 'Language', 'Anki i nauka każdego dnia, słówka, powtórki, słówko dnia', 'daily Anki and study log, word bank, reviews, word of the day'),
   geo: mod('Geocaching', 'Geocaching', 'wyjścia, znalezione skrytki, ulubione (FP), zdjęcia, kamienie milowe', 'outings, finds, favourites (FP), photos, milestones'),
@@ -111,7 +112,7 @@ export const moduleOn = (key, s = settings()) => !key || s.modules[key] !== fals
 export const TABS = {
   get dzis() { return L('Dziś', 'Today'); }, get nawyki() { return L('Nawyki', 'Habits'); }, get bieganie() { return L('Bieganie', 'Running'); },
   get rower() { return L('Rower', 'Cycling'); }, get aktywnosci() { return L('Aktywności', 'Activities'); }, get magia() { return L('Magia', 'Magic'); }, get kuchnia() { return L('Kuchnia', 'Kitchen'); },
-  get zadania() { return L('Zadania', 'Tasks'); }, get kalendarz() { return L('Kalendarz', 'Calendar'); }, get jezyk() { return L('Język', 'Language'); }, get geo() { return 'Geocaching'; },
+  get zadania() { return L('Zadania', 'Tasks'); }, get kalendarz() { return L('Kalendarz', 'Calendar'); }, get zakupy() { return L('Zakupy', 'Shopping'); }, get jezyk() { return L('Język', 'Language'); }, get geo() { return 'Geocaching'; },
   get sekunda() { return L('Sekunda', 'Second'); },
 };
 export const tabName = (k, s = settings()) => (s.names?.[k] || '').trim() || TABS[k] || k;

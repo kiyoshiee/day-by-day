@@ -1,12 +1,12 @@
 // Service worker: aplikacja działa offline i instaluje się jak aplikacja na telefonie.
 // Strategia "najpierw sieć, potem pamięć": z internetem zawsze najnowsza wersja,
 // bez internetu ostatnia zapamiętana. Przy instalacji od razu zapamiętujemy cały szkielet aplikacji.
-const CACHE = 'dpd-v5';
+const CACHE = 'dpd-v6';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/style.css',
   './icons/icon.svg', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png',
   './js/app.js', './js/db.js', './js/config.js', './js/model.js', './js/ui.js', './js/util.js', './js/charts.js', './js/i18n.js',
-  './js/recipes.js', './js/gpx.js', './js/extras.js', './js/habitimport.js', './js/views/calendar.js', './js/data/es-words.js', './js/vendor/supabase.js',
+  './js/recipes.js', './js/gpx.js', './js/extras.js', './js/habitimport.js', './js/views/calendar.js', './js/views/shopping.js', './js/data/es-words.js', './js/vendor/supabase.js',
   './js/views/today.js', './js/views/habits.js', './js/views/sport.js', './js/views/activities.js', './js/views/magic.js',
   './js/views/cooking.js', './js/views/tasks.js', './js/views/language.js', './js/views/geo.js', './js/views/second.js', './js/views/settings.js',
 ];
