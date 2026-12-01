@@ -458,7 +458,9 @@ details[open] summary { margin-bottom: 8px; }
 .recipe-meta .link-tag { font-size: 13px; padding: 5px 11px; }
 .recipe-cols { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 1.9fr); gap: 32px; margin: 8px 0 14px; align-items: start; }
 .recipe-cols > section:first-child { position: sticky; top: 0; }
-.stages { display: grid; gap: 12px; }
+.stages { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.stage { min-width: 0; }
+.stage-h > span:nth-child(2) { flex: 1; min-width: 0; }
 .stage { background: var(--card-2); border-radius: 14px; padding: 14px 16px 8px; }
 .stage-h { display: flex; align-items: center; gap: 10px; margin: 0 0 12px !important; font: 800 15px var(--display); text-transform: none !important; letter-spacing: 0 !important; color: var(--text) !important; }
 .stage-n { width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 13px; flex: none; }
