@@ -377,7 +377,9 @@ details summary h3 { margin: 0; }
 details[open] summary { margin-bottom: 8px; }
 
 /* ---------- Ustawienia: górny pasek, zakładki ---------- */
-.settings-top { display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+/* Ustawienia: obie sekcje w tej samej siatce kolumn, dolne krawędzie kolumn wyrównane */
+.settings-top, .grid-2.settings { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 18px; align-items: stretch; }
+.settings-top > .stack > .card:last-child { flex: 1; }
 .about-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 8px; }
 .about-cols h4 { margin: 0 0 6px; }
 .about-link { display: flex; flex-direction: column; padding: 7px 10px; margin: 0 -10px; border-radius: 10px; text-decoration: none; }

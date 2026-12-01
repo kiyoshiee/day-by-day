@@ -113,7 +113,13 @@ export function render() {
   const s = M.settings();
   return `<header class="page-head"><div><p class="eyebrow">${L('Konfiguracja', 'Configuration')}</p><h1>${L('Ustawienia', 'Settings')}</h1></div></header>
   <div class="settings-top">
-    ${aboutCard()}
+    <div class="stack">
+      ${aboutCard()}
+      <section class="card strava-tile"><h2><span class="strava-mark">S</span> Strava</h2>
+        <p class="muted small">${L('Import z pliku activities.csv (z archiwum konta Strava): biegi → Bieganie, jazdy → Rower, reszta → Aktywności. Ponowny import niczego nie dubluje.', 'Import activities.csv (from your Strava account archive): runs → Running, rides → Cycling, the rest → Activities. Re-importing never duplicates.')}</p>
+        <div class="form-actions left"><button class="btn sm" data-action="strava">${icon('upload', 16)} ${L('Importuj ze Stravy', 'Import from Strava')}</button></div>
+      </section>
+    </div>
     <div class="stack">
       ${syncCard()}
       <section class="card"><h2>${icon('download', 20)} ${L('Kopia zapasowa', 'Backup')}</h2>
@@ -121,19 +127,12 @@ export function render() {
         <div class="form-actions left"><button class="btn ghost sm" data-action="export">${icon('download', 16)} ${L('Pobierz', 'Download')}</button>
         <label class="btn ghost sm">${icon('upload', 16)} ${L('Wczytaj', 'Restore')}<input type="file" accept=".json,application/json" hidden data-action="import"></label></div>
       </section>
+      <section class="card"><h2>${L('Wygląd i język', 'Look and language')}</h2>
+        ${pills('theme', { auto: `🖥️ ${L('Jak system', 'System')}`, light: `☀️ ${L('Jasny', 'Light')}`, dark: `🌙 ${L('Ciemny', 'Dark')}` }, s.theme, { toggleable: false })}
+        <div class="lang-row">${langPills(s.lang || 'en')}</div>
+      </section>
     </div>
-  </div>
-  <div class="grid-2 settings-row">
-    <section class="card"><h2>${L('Wygląd i język', 'Look and language')}</h2>
-      <div class="look-row">${pills('theme', { auto: `🖥️ ${L('Jak system', 'System')}`, light: `☀️ ${L('Jasny', 'Light')}`, dark: `🌙 ${L('Ciemny', 'Dark')}` }, s.theme, { toggleable: false })}
-      ${langPills(s.lang || 'en')}</div>
-    </section>
-    <section class="card strava-tile"><h2><span class="strava-mark">S</span> Strava</h2>
-      <p class="muted small">${L('Import z pliku activities.csv (z archiwum konta Strava): biegi → Bieganie, jazdy → Rower, reszta → Aktywności. Ponowny import niczego nie dubluje.', 'Import activities.csv (from your Strava account archive): runs → Running, rides → Cycling, the rest → Activities. Re-importing never duplicates.')}</p>
-      <div class="form-actions left"><button class="btn sm" data-action="strava">${icon('upload', 16)} ${L('Importuj ze Stravy', 'Import from Strava')}</button></div>
-    </section>
-  </div>
-  <div class="grid-2 settings">
+  </div>  <div class="grid-2 settings">
     ${modulesCard()}
     ${habitsCard()}
   </div>`;
