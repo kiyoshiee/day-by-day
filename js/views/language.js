@@ -76,7 +76,9 @@ const ES_WORDS = (() => { const seen = new Set(); return [...ES_MORE, ...ES_BASE
 // (Reddit od 2023 blokuje bezpośrednie zapytania z przeglądarki). Wynik trzymamy w localStorage na cały dzień.
 const MEME_SUBS = { es: 'yo_elvr, SpanishMeme', fr: 'rance', de: 'ich_iel' };
 const memeSubs = (c = cfg()) => (c.memeSubs ?? MEME_SUBS[c.code] ?? '').split(/[\s,]+/).map((s) => s.replace(/^r\//, '')).filter(Boolean);
-async function memeOfDay(shift = 0) {
+const memeSeen = new Set();
+let refetched = false;
+async function memeOfDay() {
   const subs = memeSubs();
   if (!subs.length) return null;
   const key = `dpd.meme.v2.${today()}.${subs.join('+')}`;
@@ -95,7 +97,14 @@ async function memeOfDay(shift = 0) {
     list = all.sort((a, b) => b.ups - a.ups);
     try { Object.keys(localStorage).filter((k) => k.startsWith('dpd.meme.')).forEach((k) => localStorage.removeItem(k)); localStorage.setItem(key, JSON.stringify(list)); } catch { /* pełny storage */ }
   }
-  return list.length ? list[shift % list.length] : null;
+  if (!list.length) return null;
+  // Losowo, bez powtórek w tej sesji; gdy wszystkie obejrzane – pobieramy świeżą porcję
+  let fresh = list.filter((m) => !memeSeen.has(m.url));
+  if (!fresh.length && !refetched) { refetched = true; try { localStorage.removeItem(key); } catch { /* brak */ } return memeOfDay(); }
+  if (!fresh.length) { memeSeen.clear(); fresh = list; }
+  const pick = fresh[Math.floor(Math.random() * fresh.length)];
+  memeSeen.add(pick.url);
+  return pick;
 }
 
 const dayNum = (d) => Math.floor(parseISO(d).getTime() / 864e5);
@@ -157,7 +166,7 @@ export function render(p) {
         <label>${L('Ile minut nauki łącznie', 'Total minutes studied')}<input name="minutes" inputmode="numeric" value="${rec.minutes ?? ''}" placeholder="${c.goal ? L(`cel: ${c.goal}`, `goal: ${c.goal}`) : '20'}"></label>
         <label>${L('Co robiłem', 'What I did')}</label>
         <div class="check-pills">${Object.entries(acts).filter(([k]) => k !== 'anki').map(([k, l]) => `<label class="pill${rec.acts?.includes(k) ? ' on' : ''}"><input type="checkbox" name="acts" value="${k}" ${rec.acts?.includes(k) ? 'checked' : ''} hidden>${esc(l)}</label>`).join('')}</div>
-        <label>${L('Notatka', 'Note')}<input name="note" value="${esc(rec.note || '')}" placeholder="${L('np. nowy czas: pretérito pluscuamperfecto', 'e.g. new tense: pretérito pluscuamperfecto')}"></label>
+        <label>${L('Notatka', 'Note')}<input name="note" value="${esc(rec.note || '')}" ></label>
       </div>
       ${c.goal ? `<div class="goal-bar"><span style="width:${Math.min(100, Math.round(((Number(rec.minutes) || 0) / c.goal) * 100))}%"></span></div>` : ''}
     </form>
@@ -265,11 +274,11 @@ function cfgModal(ctx) {
   });
 }
 
-let memeShift = 0;
+
 async function showMeme(el) {
   const box = el.querySelector('[data-meme] .meme-body');
   if (!box) return;
-  const m = await memeOfDay(memeShift);
+  const m = await memeOfDay();
   if (!box.isConnected) return;
   box.innerHTML = m
     ? `<a href="${esc(m.link)}" target="_blank" rel="noopener" class="meme-link"><img src="${esc(m.img)}" alt="${esc(m.title)}" loading="lazy" referrerpolicy="no-referrer"></a>
@@ -304,7 +313,7 @@ export function mount(el, p, ctx) {
     else if (a === 'review') reviewModal(ctx);
     else if (a === 'cfg') cfgModal(ctx);
     else if (a === 'day') ctx.go('jezyk', { d: t.dataset.date });
-    else if (a === 'meme-next') { memeShift++; showMeme(el); }
+    else if (a === 'meme-next') showMeme(el);
     else if (a === 'wod-add') {
       await db.save('word', { word: t.dataset.w, tr: t.dataset.tr, note: t.dataset.ex || '', box: 0, due: today(), added: today(), lang: cfg().code });
       toast(L('Dodano do Twoich słówek', 'Added to your words')); ctx.rerender();

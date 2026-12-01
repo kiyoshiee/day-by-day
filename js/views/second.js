@@ -42,9 +42,13 @@ function daySummary(date, idx) {
   if (meals.length) bits.push(`🍳 ${meals.map((m) => esc(m.data.name)).join(', ')}`);
   const magic = db.list('magic').filter((r) => r.data.date === date);
   if (magic.length) bits.push(`🃏 ${fmtMinutes(sum(magic.map((m) => Number(m.data.minutes))))}`);
+  const acts = db.list('act').filter((r) => r.data.date === date);
+  if (acts.length) bits.push(`✨ ${acts.map((a) => esc(a.data.name || a.data.sport || '')).filter(Boolean).join(', ')}`);
+  const geoN = Math.round(M.geoByDate()[date] || 0);
+  if (geoN) bits.push(`📍 ${geoN}`);
   const sc = M.dayScore(date, idx);
   if (sc.done) bits.push(L(`✓ ${sc.done}/${sc.total} nawyków`, `✓ ${sc.done}/${sc.total} habits`));
-  return `${day.note ? `<p class="quote">${L('„', '“')}${esc(day.note)}”</p>` : ''}${bits.length ? `<p class="muted small">${bits.join(' · ')}</p>` : ''}`;
+  return `${day.note ? `<p class="quote">${L('„', '“')}${esc(day.note)}”</p>` : ''}${day.gratitude ? `<p class="small grat-line">🙏 ${esc(day.gratitude)}</p>` : ''}${bits.length ? `<p class="muted small">${bits.join(' · ')}</p>` : ''}`;
 }
 
 function dayTab(md) {

@@ -100,7 +100,7 @@ export function render(p) {
     <div class="stack">
       <form class="card quick-add big" data-form="add">
         <div class="qa-row">
-          <input name="title" placeholder="${L('Co jest do zrobienia? np. zadzwonić do mamy jutro #dom !', 'What needs doing? e.g. call mum tomorrow #home !')}" autocomplete="off" required>
+          <input name="title" placeholder="${L('Nowe zadanie…', 'New task…')}" autocomplete="off" required>
           <input name="due" type="date" value="" aria-label="${L('Termin', 'Due date')}">
           <button class="btn">${icon('plus', 18)} ${L('Dodaj', 'Add')}</button>
         </div>

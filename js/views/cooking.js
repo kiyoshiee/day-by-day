@@ -128,7 +128,7 @@ function mealForm(m = {}, ctx) {
     <label>${L('Rodzaj', 'Type')}</label>${pills('cat', CATS, m.cat)}
     ${recipes.length ? `<label>${L('Przepis z książki', 'Recipe from your book')}<select name="recipeId"><option value="">${L('— bez przepisu —', '— no recipe —')}</option>${recipes.map((r) => `<option value="${r.id}"${r.id === recipeId ? ' selected' : ''}>${esc(r.data.title)}</option>`).join('')}</select></label>` : ''}
     <label>${L('Przepis (link)', 'Recipe (link)')}<input name="link" type="url" value="${esc(m.link || '')}" placeholder="https://…"></label>
-    <label>${L('Notatki: co zmienić następnym razem', 'Notes: what to change next time')}<textarea name="notes" rows="3" placeholder="${L('np. mniej soli, dłużej dusić, dodać limonkę', 'e.g. less salt, simmer longer, add lime')}">${esc(m.notes || '')}</textarea></label>
+    <label>${L('Na następny raz', 'Next time')}<textarea name="notes" rows="3" placeholder="${L('np. mniej soli, dłużej dusić, dodać limonkę', 'e.g. less salt, simmer longer, add lime')}">${esc(m.notes || '')}</textarea></label>
     <label>${L('Tagi', 'Tags')}<input name="tags" value="${esc(m.tags || '')}" placeholder="${L('np. azjatyckie, szybkie, na imprezę', 'e.g. asian, quick, party')}"></label>
     ${m.link ? `<a class="link-tag" href="${esc(m.link)}" target="_blank" rel="noopener">${icon('link', 12)} ${L('otwórz przepis', 'open recipe')}</a>` : ''}
     ${history.length ? `<div class="history"><h4>${L('Gotowane wcześniej', 'Cooked before')} (${history.length})</h4>${history.slice(0, 6).map((h) => `<div class="hist-row"><span>${fmtDate(h.data.date)}</span>${stars(h.data.rating || 0)}<small class="muted">${esc((h.data.notes || '').slice(0, 80))}</small></div>`).join('')}</div>` : ''}
@@ -242,7 +242,7 @@ function recipeForm(rec, ctx) {
     <label>${L('Rodzaj', 'Type')}</label>${pills('cat', CATS, r.cat)}
     <div class="row2"><label>${L('Tagi', 'Tags')}<input name="tags" value="${esc(r.tags || '')}" placeholder="${L('np. wege, szybkie', 'e.g. veggie, quick')}"></label>
     <label>${L('Źródło', 'Source')}<input name="source" value="${esc(r.source || '')}" placeholder="${L('czat, książka albo https://…', 'chat, book or https://…')}"></label></div>
-    <label>${L('Opis (opcjonalnie)', 'Description (optional)')}<textarea name="intro" rows="2">${esc(r.intro || '')}</textarea></label>
+    <label>${L('Opis', 'Description')}<textarea name="intro" rows="2">${esc(r.intro || '')}</textarea></label>
     <div class="row2 top">
       <label>${L('Składniki: jeden na linię', 'Ingredients: one per line')}<textarea name="ingredients" rows="10" placeholder="${L('200 g makaronu&#10;2 jajka&#10;# Sos&#10;3 łyżki sosu sojowego', '200 g pasta&#10;2 eggs&#10;# Sauce&#10;3 tbsp soy sauce')}">${esc(listToLines(r.ingredients))}</textarea></label>
       <label>${L('Kroki: jeden na linię', 'Steps: one per line')}<textarea name="steps" rows="10" placeholder="${L('Zagotuj wodę.&#10;Ugotuj makaron al dente.', 'Boil the water.&#10;Cook the pasta al dente.')}">${esc(listToLines(r.steps))}</textarea></label>

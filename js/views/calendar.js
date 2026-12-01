@@ -10,7 +10,7 @@
 import * as db from '../db.js';
 import * as M from '../model.js';
 import { icon, openModal, closeModal, formData, toast, emptyState } from '../ui.js';
-import { today, addDays, fmtDate, fmtDow, esc, cap, parseISO, pad } from '../util.js';
+import { today, addDays, fmtDate, fmtDow, esc, cap, parseISO, pad, MONTHS, MONTHS_SHORT, DOW_SHORT } from '../util.js';
 import { L } from '../i18n.js';
 import { GOOGLE_CLIENT_ID } from '../config.js';
 
@@ -68,10 +68,10 @@ async function fetchGoogle(ctx) {
   loading = true;
   try {
     await pushLocal();
-    const q = new URLSearchParams({ timeMin: new Date(Date.now() - 86400000).toISOString(), timeMax: new Date(Date.now() + 60 * 86400000).toISOString(), singleEvents: 'true', orderBy: 'startTime', maxResults: '250' });
+    const q = new URLSearchParams({ timeMin: new Date(Date.now() - 62 * 86400000).toISOString(), timeMax: new Date(Date.now() + 186 * 86400000).toISOString(), singleEvents: 'true', orderBy: 'startTime', maxResults: '250' });
     const j = await gapi(`${API}?${q}`);
     gEvents = (j.items || []).filter((e) => e.status !== 'cancelled').map((e) => ({
-      gid: e.id, title: e.summary || L('(bez tytułu)', '(no title)'), location: e.location || '', notes: e.description || '', link: e.htmlLink,
+      gid: e.id, kind: e.eventType || '', title: e.summary || L('(bez tytułu)', '(no title)'), location: e.location || '', notes: e.description || '', link: e.htmlLink,
       allDay: !!e.start?.date, date: (e.start?.date || e.start?.dateTime || '').slice(0, 10),
       time: e.start?.dateTime ? e.start.dateTime.slice(11, 16) : '', end: e.end?.dateTime ? e.end.dateTime.slice(11, 16) : '',
     }));
@@ -97,32 +97,58 @@ function downloadIcs(e) {
 }
 const addHour = (t) => { const [h, m] = t.split(':').map(Number); return `${pad(Math.min(23, h + 1))}:${pad(m)}`; };
 
+const hidden = () => new Set(M.settings().calendar?.hidden || []);
+const evSort = (a, b) => (a.date + (a.allDay ? '' : a.time || '99')).localeCompare(b.date + (b.allDay ? '' : b.time || '99'));
+
 export function render(p) {
   const t = today();
+  const view = p.v === 'month' ? 'month' : 'list';
   const local = db.list('event').map((r) => ({ id: r.id, ...r.data }));
-  // Wydarzenia z Google + lokalne, które nie zostały jeszcze wysłane do Google
-  const all = [...(gEvents || []), ...local.filter((e) => !e.gid || !gEvents)].filter((e) => e.date >= addDays(t, -1))
-    .sort((a, b) => (a.date + (a.allDay ? '' : a.time || '99')).localeCompare(b.date + (b.allDay ? '' : b.time || '99')));
-  const tasks = M.moduleOn('zadania') ? db.list('task').filter((r) => !r.data.done && r.data.due && r.data.due >= t && r.data.due <= addDays(t, 30)) : [];
-  const days = [...new Set([...all.map((e) => e.date), ...tasks.map((r) => r.data.due)])].sort().filter((d) => d >= t).slice(0, 45);
+  const hid = hidden();
+  // Wydarzenia z Google + lokalne, które nie zostały jeszcze wysłane do Google (ukryte urodziny itp. pomijamy)
+  const all = [...(gEvents || []), ...local.filter((e) => !e.gid || !gEvents)].filter((e) => !hid.has(e.gid)).sort(evSort);
+  const tasks = M.moduleOn('zadania') ? db.list('task').filter((r) => !r.data.done && r.data.due) : [];
   const hasClient = !!clientId();
+  const expired = gError === 'auth';
 
   const status = !hasClient
-    ? `<p class="muted small">${L('Wydarzenia zapisują się w aplikacji; przy każdym możesz kliknąć „Do kalendarza telefonu” (plik .ics otwiera Twój kalendarz). Połączenie z Kalendarzem Google wymaga jednorazowej konfiguracji: ', 'Events are saved in the app; each one has an “Add to phone calendar” button (an .ics file opens your calendar). Connecting Google Calendar needs a one-time setup: ')}<button class="link-btn" data-action="setup">${L('jak to zrobić', 'how to set it up')}</button></p>`
-    : connected() ? `<p class="small ok-line">✓ ${L('Połączono z Kalendarzem Google – nowe wydarzenia od razu pojawią się w telefonie.', 'Connected to Google Calendar – new events show up on your phone right away.')} <button class="link-btn" data-action="refresh">${L('odśwież', 'refresh')}</button> · <button class="link-btn" data-action="disconnect">${L('rozłącz', 'disconnect')}</button></p>`
-      : `<div class="form-actions left"><button class="btn sm" data-action="connect">${icon('calendar', 16)} ${L('Połącz z Kalendarzem Google', 'Connect Google Calendar')}</button><button class="link-btn small" data-action="setup">${L('ustawienia połączenia', 'connection settings')}</button></div>${gError ? `<p class="small late">${L('Nie udało się połączyć', 'Could not connect')} (${esc(gError)}).</p>` : ''}`;
+    ? `<p class="muted small">${L('Wydarzenia zapisują się w aplikacji; przy każdym możesz kliknąć „Do kalendarza telefonu”. Połączenie z Kalendarzem Google wymaga jednorazowej konfiguracji: ', 'Events are saved in the app; each one has an “Add to phone calendar” button. Connecting Google Calendar needs a one-time setup: ')}<button class="link-btn" data-action="setup">${L('jak to zrobić', 'how to set it up')}</button></p>`
+    : connected() ? `<span class="small ok-line">● ${L('Kalendarz Google', 'Google Calendar')}</span><span class="cal-links"><button class="link-btn small" data-action="refresh">${L('odśwież', 'refresh')}</button><button class="link-btn small" data-action="disconnect">${L('rozłącz', 'disconnect')}</button></span>`
+      : `<span class="small ${expired ? 'warn-line' : 'muted'}">${expired ? L('Połączenie z Google wygasło (trzyma się ok. godzinę).', 'The Google connection expired (it lasts about an hour).') : gError ? `${L('Nie udało się połączyć', 'Could not connect')} (${esc(gError)})` : L('Kalendarz Google nie jest połączony.', 'Google Calendar is not connected.')}</span>
+        <span class="cal-links"><button class="btn sm" data-action="connect">${icon('calendar', 16)} ${expired ? L('Połącz ponownie', 'Reconnect') : L('Połącz', 'Connect')}</button><button class="link-btn small" data-action="setup">${L('ustawienia', 'settings')}</button></span>`;
 
-  const item = (e) => `<li class="ev${e.gid ? ' g' : ''}"><button data-action="open" data-id="${esc(e.id || '')}" data-gid="${esc(e.gid || '')}">
-      <span class="ev-time">${e.allDay || !e.time ? L('cały dzień', 'all day') : `${e.time}${e.end ? `–${e.end}` : ''}`}</span>
-      <span class="ev-main"><b>${esc(e.title)}</b>${e.location ? `<small class="muted">📍 ${esc(e.location)}</small>` : ''}</span>
-      ${e.gid ? '<span class="ev-src" title="Google">G</span>' : ''}</button></li>`;
-  const agenda = days.map((d) => `<section class="ev-day"><h3>${d === t ? L('Dziś', 'Today') : d === addDays(t, 1) ? L('Jutro', 'Tomorrow') : cap(fmtDow(d))} <span class="muted">${fmtDate(d, false)}</span></h3>
-      <ul class="ev-list">${all.filter((e) => e.date === d).map(item).join('')}${tasks.filter((r) => r.data.due === d).map((r) => `<li class="ev task"><a href="#/zadania"><span class="ev-time">✓</span><span class="ev-main">${esc(r.data.title)}</span></a></li>`).join('')}</ul></section>`).join('');
+  const item = (e) => `<li class="ev${e.gid ? ' g' : ''}${e.kind === 'birthday' ? ' bday' : ''}"><button data-action="open" data-id="${esc(e.id || '')}" data-gid="${esc(e.gid || '')}">
+      <span class="ev-time">${e.allDay || !e.time ? (e.kind === 'birthday' ? '🎂' : L('cały dzień', 'all day')) : `${e.time}${e.end ? `<small>${e.end}</small>` : ''}`}</span>
+      <span class="ev-main"><b>${esc(e.title)}</b>${e.location ? `<small class="muted">📍 ${esc(e.location)}</small>` : ''}</span></button></li>`;
+  const taskItem = (r) => `<li class="ev task"><a href="#/zadania"><span class="ev-time">✓</span><span class="ev-main">${esc(r.data.title)}</span></a></li>`;
+
+  let body;
+  if (view === 'list') {
+    const up = all.filter((e) => e.date >= t);
+    const days = [...new Set([...up.map((e) => e.date), ...tasks.filter((r) => r.data.due >= t && r.data.due <= addDays(t, 30)).map((r) => r.data.due)])].sort().slice(0, 45);
+    body = days.length ? days.map((d) => `<section class="ev-day${d === t ? ' is-today' : ''}"><div class="ev-date"><b>${Number(d.slice(8))}</b><small>${esc(MONTHS_SHORT[Number(d.slice(5, 7)) - 1])}</small></div>
+      <div class="ev-col"><h3>${d === t ? L('Dziś', 'Today') : d === addDays(t, 1) ? L('Jutro', 'Tomorrow') : cap(fmtDow(d))}</h3>
+      <ul class="ev-list">${up.filter((e) => e.date === d).map(item).join('')}${tasks.filter((r) => r.data.due === d).map(taskItem).join('')}</ul></div></section>`).join('')
+      : emptyState(L('Nic zaplanowanego na najbliższe tygodnie.', 'Nothing planned for the coming weeks.'));
+  } else {
+    const m = /^\d{4}-\d{2}$/.test(p.m || '') ? p.m : t.slice(0, 7);
+    const first = `${m}-01`, start = addDays(first, -((parseISO(first).getDay() + 6) % 7));
+    const prevM = addDays(first, -1).slice(0, 7), nextM = addDays(first, 32).slice(0, 7);
+    const cells = [...Array(42)].map((_, i) => addDays(start, i));
+    const sel = /^\d{4}-\d{2}-\d{2}$/.test(p.d || '') ? p.d : (t.startsWith(m) ? t : first);
+    body = `<div class="toolbar cal-nav"><a class="icon-btn" href="#/kalendarz?v=month&m=${prevM}">${icon('left')}</a><h2 class="month-title">${cap(MONTHS[Number(m.slice(5)) - 1])} ${m.slice(0, 4)}</h2><a class="icon-btn" href="#/kalendarz?v=month&m=${nextM}">${icon('right')}</a>${m !== t.slice(0, 7) ? `<a class="btn ghost sm" href="#/kalendarz?v=month">${L('Dziś', 'Today')}</a>` : ''}</div>
+      <div class="cal-grid">${DOW_SHORT.map((w) => `<span class="cal-h">${w}</span>`).join('')}${cells.map((d) => {
+        const evs = all.filter((e) => e.date === d), tk = tasks.filter((r) => r.data.due === d);
+        return `<a class="cal-cell${d.startsWith(m) ? '' : ' out'}${d === t ? ' today' : ''}${d === sel ? ' sel' : ''}" href="#/kalendarz?v=month&m=${m}&d=${d}"><span class="cal-n">${Number(d.slice(8))}</span>${evs.slice(0, 3).map((e) => `<span class="cal-ev${e.gid ? ' g' : ''}">${e.kind === 'birthday' ? '🎂 ' : ''}${esc(e.title)}</span>`).join('')}${evs.length > 3 ? `<span class="cal-more">+${evs.length - 3}</span>` : ''}${tk.length ? '<i class="cal-dot"></i>' : ''}</a>`;
+      }).join('')}</div>
+      <section class="ev-day sel-day"><div class="ev-col"><h3>${cap(fmtDow(sel))} <span class="muted">${fmtDate(sel)}</span> <button class="link-btn small" data-action="add-on" data-date="${sel}">+ ${L('dodaj', 'add')}</button></h3>
+        <ul class="ev-list">${all.filter((e) => e.date === sel).map(item).join('')}${tasks.filter((r) => r.data.due === sel).map(taskItem).join('')}</ul>${!all.some((e) => e.date === sel) && !tasks.some((r) => r.data.due === sel) ? `<p class="muted small">${L('Nic tego dnia.', 'Nothing on this day.')}</p>` : ''}</div></section>`;
+  }
 
   return `<header class="page-head"><div><p class="eyebrow">${L('Plan', 'Plan')}</p><h1>${esc(M.pageTitle('kalendarz', L('Kalendarz', 'Calendar')))}</h1></div>
-    <div class="head-actions"><button class="btn" data-action="add">${icon('plus', 18)} ${L('Wydarzenie', 'Event')}</button></div></header>
-  <div class="card cal-status">${status}</div>
-  <div class="card">${days.length ? agenda : emptyState(L('Nic zaplanowanego na najbliższe tygodnie.', 'Nothing planned for the coming weeks.'))}</div>`;
+    <div class="head-actions"><div class="seg"><a href="#/kalendarz" class="${view === 'list' ? 'on' : ''}">${L('Lista', 'List')}</a><a href="#/kalendarz?v=month" class="${view === 'month' ? 'on' : ''}">${L('Miesiąc', 'Month')}</a></div><button class="btn" data-action="add">${icon('plus', 18)} ${L('Wydarzenie', 'Event')}</button></div></header>
+  <div class="cal-status">${status}</div>
+  <div class="card cal-body">${body}</div>`;
 }
 
 function eventForm(e = {}, ctx) {
@@ -162,7 +188,12 @@ function eventForm(e = {}, ctx) {
       };
       m.querySelector('[data-del]')?.addEventListener('click', async () => {
         if (!confirm(L('Usunąć wydarzenie?', 'Delete this event?'))) return;
-        if (e.gid && google) { try { await gapi(`${API}/${encodeURIComponent(e.gid)}`, { method: 'DELETE' }); } catch { /* już usunięte */ } }
+        // Urodziny z Kontaktów Google (i inne wydarzenia, których Google nie pozwala usunąć) ukrywamy w aplikacji.
+        const hide = async () => { const s = M.settings(); await db.saveSettings({ ...s, calendar: { ...(s.calendar || {}), hidden: [...new Set([...(s.calendar?.hidden || []), e.gid])] } }); };
+        if (e.gid) {
+          if (e.kind === 'birthday' || !google) { await hide(); toast(L('Ukryto w aplikacji (urodzin z Kontaktów Google nie da się tu usunąć)', 'Hidden in the app (birthdays from Google Contacts can’t be deleted here)'), 4000); }
+          else { try { await gapi(`${API}/${encodeURIComponent(e.gid)}`, { method: 'DELETE' }); } catch { await hide(); toast(L('Google nie pozwolił usunąć – ukryto w aplikacji', 'Google refused to delete it – hidden in the app')); } }
+        }
         if (e.id) await db.remove(e.id);
         closeModal(); if (e.gid) fetchGoogle(ctx); else ctx.rerender();
       });
@@ -204,6 +235,7 @@ export function mount(el, p, ctx) {
     if (!t) return;
     const a = t.dataset.action;
     if (a === 'add') eventForm({}, ctx);
+    else if (a === 'add-on') eventForm({ date: t.dataset.date }, ctx);
     else if (a === 'setup') setupModal(ctx);
     else if (a === 'connect') connect(ctx);
     else if (a === 'refresh') fetchGoogle(ctx);
