@@ -51,8 +51,12 @@ One or two sentences of description (optional).
 - amount + ingredient
 
 ## Method
-1. First step.
-2. Second step.
+### Prep (10–15 min)
+1. Onion: peel and dice (about 1 cm).
+2. Garlic: peel and chop finely.
+### Cooking (40 min)
+1. Meat: brown in two batches over high heat, 3–4 min per side.
+2. Stew: add the stock, cover and simmer gently for 40 min, until the meat is soft.
 
 ## Notes
 - Frying: short tip.
@@ -64,7 +68,8 @@ Rules:
 - Each further recipe starts on a new line with "# Title". If we discussed variants, export each as a separate recipe.
 - Use the final version we agreed on (with all changes from the conversation), not the first draft.
 - Ingredients: one per line, amount and unit FIRST, then the ingredient name, e.g. "- 200 g spaghetti", "- 2 cloves garlic", "- salt to taste". Units: g, kg, ml, l, tbsp, tsp, pcs. Mark optional ones with "(optional)".
-- Method: one step per number, short and concrete (temperature, time, how to tell it is done). No sub-bullets.
+- Method: split into 2–6 stages (milestones such as Prep, Browning, Stewing, Serving). Each stage is a "### Stage name (time)" line followed by its own numbered sub-steps starting from 1.
+- Each sub-step begins with what it is about and a colon (an ingredient or action: "Onion:", "Spices:", "Stewing:") and is concrete: amounts, heat level, time, how to tell it is done. Merge trivial micro-steps into one (e.g. "Buckwheat: rinse in a sieve and put in a separate pot" is one step, not two). Aim for 3–8 sub-steps per stage.
 - Time is the total time, e.g. "45 min" or "1 h 15 min". Servings is a number.
 - Category is exactly one of: breakfast, lunch, dinner, dessert, snack, other. Tags: 2–5 short words (cuisine, main ingredient, e.g. vegetarian).
 - Do not invent anything that was not in the conversation; if something is unknown (e.g. time), leave that line out.
@@ -90,8 +95,12 @@ Jedno-dwa zdania opisu (opcjonalnie).
 - ilość + składnik
 
 ## Przygotowanie
-1. Krok pierwszy.
-2. Krok drugi.
+### Przygotowanie składników (10–15 min)
+1. Cebula: obierz i pokrój w kostkę (ok. 1 cm).
+2. Czosnek: obierz i drobno posiekaj.
+### Gotowanie (40 min)
+1. Mięso: obsmaż w dwóch partiach na dużym ogniu, 3–4 min z każdej strony.
+2. Duszenie: wlej bulion, przykryj i duś na małym ogniu 40 min, aż mięso będzie miękkie.
 
 ## Notatki
 - Smażenie: krótka wskazówka.
@@ -103,7 +112,8 @@ Zasady:
 - Każdy kolejny przepis zaczyna się od nowej linii "# Nazwa". Jeśli były warianty, każdy wyeksportuj jako osobny przepis.
 - Użyj ostatecznej wersji, na którą się umówiliśmy (ze wszystkimi zmianami z rozmowy), nie pierwszego szkicu.
 - Składniki: jeden na linię, NAJPIERW ilość i jednostka, potem nazwa, np. "- 200 g spaghetti", "- 2 ząbki czosnku", "- sól do smaku". Jednostki: g, kg, ml, l, łyżka, łyżeczka, szt. Liczby po polsku (przecinek). Opcjonalne oznacz „(opcjonalnie)”.
-- Przygotowanie: jeden krok na numer, krótko i konkretnie (temperatura, czas, po czym poznać, że gotowe). Bez podpunktów.
+- Przygotowanie: podziel na 2–6 etapów (kamieni milowych, np. Przygotowanie składników, Obsmażanie, Duszenie, Podanie). Każdy etap to linia "### Nazwa etapu (czas)", a pod nią jego własne numerowane podkroki od 1.
+- Każdy podkrok zaczyna się od tego, czego dotyczy, i dwukropka (składnik albo czynność: "Cebula:", "Przyprawy:", "Duszenie:") i jest konkretny: ilości, moc ognia, czas, po czym poznać, że gotowe. Drobne czynności łącz w jeden krok (np. "Kasza: przepłucz na sitku i wsyp do osobnego garnka" to jeden krok, nie dwa). Celuj w 3–8 podkroków na etap.
 - Czas to czas całkowity, np. "45 min" albo "1 h 15 min". Porcje to liczba.
 - Kategoria to dokładnie jedno z: śniadanie, obiad, kolacja, deser, przekąska, inne. Tagi: 2–5 krótkich słów (kuchnia, główny składnik, np. wege).
 - Nie dopisuj niczego, czego nie było w rozmowie; jeśli czegoś nie wiadomo (np. czasu), pomiń tę linię.
@@ -178,6 +188,9 @@ function fromMarkdown(text) {
       const h = t.match(/^#{2,}\s*(.+)$/);
       if (h) {
         const name = h[1].replace(/[:*]/g, '').trim();
+        // „###” w składnikach/krokach to zawsze grupa albo etap (np. „### Przygotowanie składników (10 min)”),
+        // nawet gdy nazwa przypomina nagłówek sekcji; sekcje zmienia tylko „##”.
+        if (/^###/.test(t) && (sec === 'ingredients' || sec === 'steps')) { r[sec].push('# ' + name); continue; }
         const found = SECTION.find(([, re]) => re.test(name));
         if (found) { sec = found[0]; continue; }
         if (sec === 'ingredients' && /^###/.test(t)) { r.ingredients.push('# ' + name); continue; }

@@ -208,7 +208,7 @@ function recipeView(rec, ctx) {
     ${r.intro ? `<p class="muted">${esc(r.intro)}</p>` : ''}
     <div class="recipe-cols">
       <section><h3>${L('Składniki', 'Ingredients')}</h3>${r.ingredients?.length ? group(r.ingredients, false) : `<p class="muted">${L('brak', 'none')}</p>`}</section>
-      <section><h3>${L('Przygotowanie', 'Method')}</h3>${r.steps?.length ? group(r.steps, true) : `<p class="muted">${L('brak', 'none')}</p>`}<p class="muted small">${L('Kliknij krok, żeby go odhaczyć.', 'Click a step to tick it off.')}</p></section>
+      <section><h3>${L('Przygotowanie', 'Method')}</h3>${r.steps?.length ? stepsHtml(r.steps) : `<p class="muted">${L('brak', 'none')}</p>`}<p class="muted small">${L('Kliknij krok, żeby go odhaczyć.', 'Click a step to tick it off.')}</p></section>
     </div>
     ${r.notes ? `<section class="recipe-notes"><h3>${L('Notatki', 'Notes')}</h3>${notesHtml(r.notes)}</section>` : ''}
     ${ms.length ? `<div class="history"><h4>${L('Gotowane', 'Cooked')} (${ms.length})</h4>${ms.slice(0, 8).map((h) => `<div class="hist-row"><span>${fmtDate(h.data.date)}</span>${stars(h.data.rating || 0)}<small class="muted">${esc((h.data.notes || '').slice(0, 80))}</small></div>`).join('')}</div>` : ''}
@@ -222,6 +222,7 @@ function recipeView(rec, ctx) {
     </div></div>`, {
     wide: true,
     onMount(m) {
+      m.classList.add('xwide');
       m.addEventListener('click', (e) => { const li = e.target.closest('[data-step]'); if (li) li.classList.toggle('done'); });
       m.addEventListener('change', (e) => { if (e.target.type === 'checkbox') e.target.closest('li').classList.toggle('done', e.target.checked); });
       m.querySelector('[data-edit]').onclick = () => recipeForm(rec, ctx);
@@ -389,4 +390,29 @@ function notesHtml(text) {
     const m = l.match(/^([^:]{2,30}):\s+(.+)$/);
     return `<li>${m ? `<b>${esc(m[1])}:</b> ${esc(m[2])}` : esc(l)}</li>`;
   }).join('')}</ul>`;
+}
+
+// Kroki przepisu. Z etapami („# Przygotowanie składników (10–15 min)”) każdy etap to osobny blok
+// z numerem, czasem i własną listą podkroków; bez etapów – zwykła numerowana lista.
+// „Cebula: obierz…” – to, czego dotyczy krok, jest pogrubione.
+function stepsHtml(list) {
+  const label = (s) => { const m = s.match(/^([^:]{2,28}):\s+(.+)$/); return m ? `<b>${esc(m[1])}:</b> ${esc(m[2])}` : esc(s); };
+  const stages = [];
+  for (const x of list) {
+    if (x.startsWith('# ')) { stages.push({ title: x.slice(2), steps: [] }); continue; }
+    if (!stages.length) stages.push({ title: null, steps: [] });
+    stages[stages.length - 1].steps.push(x);
+  }
+  let n = 0;
+  const li = (s) => `<li data-step data-n="${++n}">${label(s)}</li>`;
+  if (stages.length === 1 && !stages[0].title) return `<ol class="steps">${stages[0].steps.map(li).join('')}</ol>`;
+  let k = 0;
+  return `<div class="stages">${stages.map((st) => {
+    // czas w nawiasie albo po myślniku na końcu nazwy etapu: „Duszenie (40 min)”, „Duszenie – 40 min”
+    const t = st.title?.match(/\s*(?:\(([^)]*\d[^)]*)\)|[–—-]\s*(\d[^–—-]*(?:min|h|godz)[^–—-]*))\s*$/i);
+    const name = (t ? st.title.slice(0, t.index) : st.title || '').replace(/^\d+[.)]\s*/, '');
+    n = 0;
+    return `<section class="stage">${st.title ? `<h4 class="stage-h"><span class="stage-n">${++k}</span><span>${esc(name)}</span>${t ? `<span class="stage-t">⏱ ${esc((t[1] || t[2]).trim())}</span>` : ''}</h4>` : ''}
+      <ol class="steps">${st.steps.map(li).join('')}</ol></section>`;
+  }).join('')}</div>`;
 }
