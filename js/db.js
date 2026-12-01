@@ -180,6 +180,16 @@ function remoteConfig() {
 }
 export const hasRemoteConfig = () => !!remoteConfig();
 
+// Wywołanie funkcji serwerowej Supabase (np. google-token). Zwraca { data, status }.
+export async function callFunction(name, body) {
+  if (!sb || !sync.user) return { data: null, status: 0 };
+  const { data: s } = await sb.auth.getSession();
+  const cfg = remoteConfig();
+  const r = await fetch(`${cfg.url}/functions/v1/${name}`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: cfg.key, Authorization: `Bearer ${s.session?.access_token}` }, body: JSON.stringify(body) });
+  let data = null; try { data = await r.json(); } catch { /* brak treści */ }
+  return { data, status: r.status };
+}
+
 export async function initRemote() {
   const cfg = remoteConfig();
   if (!cfg) { sync.mode = 'local'; return; }
