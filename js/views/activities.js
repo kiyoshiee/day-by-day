@@ -29,11 +29,12 @@ const SPORTS = {
   boxing: ['🥊', 'Boks', 'Boxing', '#dc2626'], martialarts: ['🥋', 'Sztuki walki', 'Martial arts', '#dc2626'], other: ['✨', 'Inne', 'Other', '#64748b'],
 };
 // Polskie nazwy z eksportu Stravy -> klucz
-const PL_ALIASES = { 'jazda na rolkach': 'inlineskate', kanadyjka: 'canoeing', 'jazda na nartach': 'alpineski', 'narciarstwo biegowe': 'nordicski', 'deska z wiosłem': 'standuppaddling', kajakarstwo: 'kayaking', spacer: 'walk', wędrówka: 'hike', wedrowka: 'hike', pływanie: 'swim', plywanie: 'swim', trening: 'workout', 'trening siłowy': 'weighttraining', joga: 'yoga', narciarstwo: 'alpineski', wioślarstwo: 'rowing', łyżwiarstwo: 'iceskate', wspinaczka: 'rockclimbing', tenis: 'tennis', siatkówka: 'volleyball', koszykówka: 'basketball', 'piłka nożna': 'soccer', żeglarstwo: 'sail' };
+const PL_ALIASES = { 'jazda na rolkach': 'inlineskate', kanadyjka: 'kayaking', 'jazda na nartach': 'alpineski', 'narciarstwo biegowe': 'nordicski', 'deska z wiosłem': 'standuppaddling', kajakarstwo: 'kayaking', spacer: 'walk', wędrówka: 'hike', wedrowka: 'hike', pływanie: 'swim', plywanie: 'swim', trening: 'workout', 'trening siłowy': 'weighttraining', joga: 'yoga', narciarstwo: 'alpineski', wioślarstwo: 'rowing', łyżwiarstwo: 'iceskate', wspinaczka: 'rockclimbing', tenis: 'tennis', siatkówka: 'volleyball', koszykówka: 'basketball', 'piłka nożna': 'soccer', żeglarstwo: 'sail' };
 function keyOf(s) {
   const raw = (s || '').trim().toLowerCase();
   if (PL_ALIASES[raw]) return PL_ALIASES[raw];
   const k = raw.replace(/[\s_-]+/g, '');
+  if (k === 'canoeing' || k === 'canoe') return 'kayaking'; // kanadyjka = kajak (bez rozróżniania)
   if (SPORTS[k]) return k;
   if (SPORTS[k.replace(/ing$/, '')]) return k.replace(/ing$/, '');
   return k || 'other';
