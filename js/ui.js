@@ -164,4 +164,16 @@ document.addEventListener('mouseover', (e) => {
 });
 document.addEventListener('scroll', () => tip.remove(), true);
 
+// Wybór roku: "Wszystkie" + lata z danymi (najnowsze pierwsze). sel: 'all' albo 'RRRR'.
+export function pickYear(p, dates) {
+  const cur = new Date().getFullYear().toString();
+  const years = [...new Set([cur, ...dates.map((d) => d.slice(0, 4))])].sort().reverse();
+  const sel = p.y === 'all' ? 'all' : years.includes(p.y) ? p.y : cur;
+  return { years, sel, inSel: (d) => sel === 'all' || (d || '').startsWith(sel) };
+}
+export const yearChips = (route, years, sel, extra = {}) => {
+  const href = (y) => `#/${route}?${new URLSearchParams(Object.entries({ ...extra, y }).filter(([, v]) => v))}`;
+  return `<div class="chips year-sel"><a class="chip${sel === 'all' ? ' on' : ''}" href="${href('all')}">${L('Wszystkie lata', 'All years')}</a>${years.map((y) => `<a class="chip${sel === y ? ' on' : ''}" href="${href(y)}">${y}</a>`).join('')}</div>`;
+};
+
 export const emptyState = (text, action = '') => `<div class="empty"><p>${text}</p>${action}</div>`;
