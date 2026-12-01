@@ -200,17 +200,19 @@ function recipeView(rec, ctx) {
   };
   const isUrl = /^https?:\/\//.test(r.source || '');
   openModal(`<div class="recipe-view">
-    <p class="eyebrow">${esc(CATS[r.cat] || L('Przepis', 'Recipe'))}</p><h2 class="recipe-title">${esc(r.title)}</h2>
-    <div class="recipe-meta">${r.time ? `<span class="link-tag">⏱ ${esc(r.time)}</span>` : ''}${r.servings ? `<span class="link-tag">🍽 ${esc(r.servings)} ${plural(Number(r.servings) || 2, 'porcja', 'porcje', 'porcji', ['serving', 'servings'])}</span>` : ''}
+    <header class="rv-head">
+      <p class="eyebrow">${esc(CATS[r.cat] || L('Przepis', 'Recipe'))}</p><h2 class="recipe-title">${esc(r.title)}</h2>
+      <div class="recipe-meta">${r.time ? `<span class="link-tag">⏱ ${esc(r.time)}</span>` : ''}${r.servings ? `<span class="link-tag">🍽 ${esc(r.servings)} ${plural(Number(r.servings) || 2, 'porcja', 'porcje', 'porcji', ['serving', 'servings'])}</span>` : ''}
       ${(r.tags || '').split(',').map((x) => x.trim()).filter(Boolean).map((x) => `<span class="link-tag">${esc(x)}</span>`).join('')}
       ${r.source ? (isUrl ? `<a class="link-tag" href="${esc(r.source)}" target="_blank" rel="noopener">${icon('link', 12)} ${L('źródło', 'source')}</a>` : `<span class="link-tag">${L('źródło', 'source')}: ${esc(r.source)}</span>`) : ''}
       ${ms.length ? `<span class="link-tag">${L(`ugotowane ${ms.length}×`, `cooked ${ms.length}×`)}${a ? ` · ★ ${fmtR(a)}` : ''}</span>` : ''}</div>
-    ${r.intro ? `<p class="muted">${esc(r.intro)}</p>` : ''}
-    <div class="recipe-cols">
-      <section><h3>${L('Składniki', 'Ingredients')}</h3>${r.ingredients?.length ? group(r.ingredients, false) : `<p class="muted">${L('brak', 'none')}</p>`}</section>
-      <section><h3>${L('Przygotowanie', 'Method')}</h3>${r.steps?.length ? stepsHtml(r.steps) : `<p class="muted">${L('brak', 'none')}</p>`}<p class="muted small">${L('Kliknij krok, żeby go odhaczyć.', 'Click a step to tick it off.')}</p></section>
-    </div>
-    ${r.notes ? `<section class="recipe-notes"><h3>${L('Notatki', 'Notes')}</h3>${notesHtml(r.notes)}</section>` : ''}
+      ${r.intro ? `<p class="rv-intro">${esc(r.intro)}</p>` : ''}
+    </header>
+    <details class="rv-sec" open><summary><h3>${L('Składniki', 'Ingredients')}</h3>${r.ingredients?.length ? `<span class="rv-count">${r.ingredients.filter((x) => !x.startsWith('# ')).length}</span>` : ''}</summary>
+      <div class="rv-body rv-ingr">${r.ingredients?.length ? group(r.ingredients, false) : `<p class="muted">${L('brak', 'none')}</p>`}</div></details>
+    <details class="rv-sec" open><summary><h3>${L('Przygotowanie', 'Method')}</h3><span class="rv-hint">${L('kliknij krok, żeby go odhaczyć', 'click a step to tick it off')}</span></summary>
+      <div class="rv-body">${r.steps?.length ? stepsHtml(r.steps) : `<p class="muted">${L('brak', 'none')}</p>`}</div></details>
+    ${r.notes ? `<details class="rv-sec" open><summary><h3>${L('Notatki', 'Notes')}</h3></summary><div class="rv-body recipe-notes">${notesHtml(r.notes)}</div></details>` : ''}
     ${ms.length ? `<div class="history"><h4>${L('Gotowane', 'Cooked')} (${ms.length})</h4>${ms.slice(0, 8).map((h) => `<div class="hist-row"><span>${fmtDate(h.data.date)}</span>${stars(h.data.rating || 0)}<small class="muted">${esc((h.data.notes || '').slice(0, 80))}</small></div>`).join('')}</div>` : ''}
     <div class="form-actions">
       <button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button>
