@@ -884,4 +884,8 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 .dd-habit.on { opacity: 1; color: var(--text); background: color-mix(in srgb, var(--c) 22%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 55%, transparent); }
 .dd-events { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
 .dd-time { display: inline-block; min-width: 54px; font-weight: 700; font-size: 12.5px; color: var(--muted); }
-.day-details:not(:has(.dd-sec:not([hidden]), p)) { display: none; } /* nic do pokazania – bez pustej ramki */
+.day-details:not(:has(.dd-sec:not([hidden]), p, .dd-place)) { display: none; } /* nic do pokazania – bez pustej ramki */
+.dd-place { display: flex; align-items: center; gap: 6px; font-size: 13px; opacity: .8; }
+.dd-place:focus-within { opacity: 1; }
+.dd-place input { flex: 1; min-width: 0; background: transparent; border: 0; border-bottom: 1px dashed var(--line); border-radius: 0; padding: 4px 2px; color: var(--text); font: inherit; }
+.dd-place input:focus { outline: none; border-bottom-color: var(--accent); }
