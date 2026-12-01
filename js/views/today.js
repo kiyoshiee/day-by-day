@@ -25,7 +25,7 @@ const inputValue = (h, v) => {
 function habitControl(h, v, d) {
   if (h.type === 'check') return `<button class="tick${v ? ' on' : ''}" data-action="toggle" data-id="${h.id}" aria-label="${esc(h.name)}">${icon('check', 18)}</button>`;
   if (h.type === 'auto') {
-    const route = { run: 'bieganie', ride: 'rower', magic: 'magia', meal: 'kuchnia', lang: 'jezyk', geo: 'geo' }[h.source];
+    const route = { run: 'bieganie', ride: 'rower', act: 'aktywnosci', magic: 'magia', meal: 'kuchnia', lang: 'jezyk', geo: 'geo' }[h.source];
     return `<span class="auto-val">${v ? esc(M.displayValue(h, v)) : '—'}</span><a class="icon-btn sm" href="#/${route}?add=1&d=${d}" title="${L('Dodaj', 'Add')}">${icon('plus', 16)}</a>`;
   }
   return `<input class="hinput" data-habit="${h.id}" inputmode="${h.unit === 'min' && h.type === 'limit' ? 'text' : 'decimal'}" value="${esc(inputValue(h, v))}" placeholder="${h.type === 'limit' && h.unit === 'min' ? L('np. 2h15', 'e.g. 2h15') : '0'}" aria-label="${esc(h.name)}"><span class="unit">${esc(h.unit || '')}</span>`;

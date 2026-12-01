@@ -13,6 +13,7 @@ import * as cooking from './views/cooking.js';
 import * as tasks from './views/tasks.js';
 import * as language from './views/language.js';
 import * as geo from './views/geo.js';
+import * as activities from './views/activities.js';
 import * as second from './views/second.js';
 import * as settingsView from './views/settings.js';
 
@@ -21,6 +22,7 @@ const ROUTES = {
   nawyki: { label: 'Nawyki', icon: 'grid', view: habits },
   bieganie: { label: 'Bieganie', icon: 'run', view: makeSport(SPORTS.run) },
   rower: { label: 'Rower', icon: 'bike', view: makeSport(SPORTS.ride) },
+  aktywnosci: { label: 'Aktywności', icon: 'act', view: activities },
   magia: { label: 'Magia', icon: 'magic', view: magic },
   kuchnia: { label: 'Kuchnia', icon: 'cook', view: cooking },
   zadania: { label: 'Zadania', icon: 'tasks', view: tasks },
