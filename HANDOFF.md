@@ -1,0 +1,32 @@
+# Day by day – notes for continuing work
+
+Private habit and life tracker. Owner-facing UI: English by default, Polish via switch. Code comments are in Polish.
+Live: https://kiyoshiee.github.io/dzien-po-dniu (GitHub Pages from `main`), installed as a PWA on the phone.
+
+## Stack
+- Vanilla JS ES modules, no build step. Hash routing in `js/app.js` (`ROUTES`); each view in `js/views/*.js` exports `render(p)` and `mount(el, p, ctx)`.
+- Data: IndexedDB local-first (`js/db.js`), synced to Supabase table `records` (last-write-wins). The first sync on a new device takes the server's data. Settings snapshots are kept as `settingsbak:YYYY-MM-DD` (restore in Settings → Backup).
+- Supabase client is vendored (`js/vendor/supabase.js`). `.github/workflows/keepalive.yml` pings Supabase every 3 days and makes a monthly commit, so **always `git fetch && git merge origin/main` before pushing**.
+- Service worker `sw.js`: bump `CACHE = 'dpd-vN'` on each deploy (currently v7). It fetches with no-cache and reloads the page on update.
+- i18n: `L(pl, en)` from `js/i18n.js`.
+- Config (`js/config.js`): Supabase URL + anon key, Google Client ID (Calendar), the owner email stored only as a SHA-256 hash (owner-only About links). Never put secret or service_role keys in the client.
+
+## Modules (`js/model.js` MODULES / TABS)
+Today, Habits (month/year), Running, Cycling, Activities (other Strava sports), Card magic, Cooking (meals, half-star ratings, recipe book with Markdown import/export + chat prompt in `js/recipes.js`, ingredients → shopping), Tasks, Shopping (voice dictation, smart splitting; dictation is unavailable in Opera), Calendar (Google Calendar + .ics fallback), Language (Anki, word bank, word of the day, meme), Geocaching (GPX/ZIP import, stats, map, owned caches, FP), Second of the day.
+Extras (`js/extras.js`): quick add, week summary, optional yearly goals, reminders, auto backup. Settings has a phone menu mode (bottom bar or side drawer).
+
+## Habit logic worth knowing
+- Habit types: `check`, `number` (goal), `limit` (max), `auto` (from a module: run, ride, act, magic, meal, lang, geo, sekunda).
+- A number habit may hold `true` = ticked without a number (Loop import). It counts as done but is excluded from sums/trends.
+- Percentages and day score count a habit only from its **first entry** (or the `created` date set when the habit is added), via `M.habitStart` / `M.started`.
+- Loop Habit Tracker import: `js/habitimport.js` (ZIP or CSV, root `Checkmarks.csv`, YES_MANUAL = done).
+
+## Workflow used so far
+1. Edit, test locally (`serve.ps1` static server on port 5173, or open the live site).
+2. Bump SW cache version, commit (`Co-Authored-By` trailer), fetch + merge, push, poll the live file with curl until the change shows up.
+3. The owner signs in themselves; never type passwords or secrets.
+
+## Open ideas / follow-ups
+- Feedback on the phone install and side drawer.
+- Optional dictation alternative for Opera (e.g. a cloud speech API) – not chosen yet.
+- Habit names imported from Loop can be renamed in Settings → Habits.
