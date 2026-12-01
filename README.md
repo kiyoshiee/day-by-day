@@ -14,11 +14,11 @@ Działa w przeglądarce na komputerze i telefonie (można dodać do ekranu głó
 | **Dziś** | odhaczanie nawyków, nastrój i energia, zdanie dnia, wdzięczność, zadania na dziś, „tego dnia kiedyś” |
 | **Nawyki** | siatka miesiąca (kolorowe kratki), % dzienny/tygodniowy, nastrój, trendy (sen, telefon, czytanie…), mapa całego roku |
 | **Bieganie** | dziennik biegów (data, godzina, dystans, czas, tempo, trasa, rodzaj, samopoczucie, link do Stravy), rekordy, wykresy, import historii ze Stravy |
-| **Magia** | sesje ćwiczeń (czas, co ćwiczyłem, czego się nauczyłem) + biblioteka trików i ruchów ze statusem, linkami, notatkami i licznikiem pokazów |
-| **Kuchnia** | dania ze zdjęciami, ocena ★, werdykt „wracam / może / nigdy więcej”, notatki co poprawić, historia gotowania tego samego dania |
-| **Zadania** | lista z terminami i priorytetem, % tygodnia |
+| **Magia** | sesje ćwiczeń (czas, co ćwiczyłem, czego się nauczyłem) + biblioteka (Trick / Sleight / Flourish / Routine / Theory) ze statusem, linkami, notatkami i licznikiem pokazów |
+| **Kuchnia** | dania ze zdjęciami, ocena ★ co pół gwiazdki, werdykt „wracam / może / nigdy więcej”, notatki co poprawić, historia gotowania tego samego dania; książka przepisów z importem/eksportem Markdown (.md) - format i gotowe polecenie dla czatu są w oknie Import, parser w js/recipes.js |
+| **Zadania** | pasek tygodnia, listy (#dom, #praca), szybkie dodawanie: "jutro", "pt", "!" = ważne; przekładanie na jutro, % tygodnia, wykres zrobionych |
 | **Sekunda** | klatka z każdego dnia z rocznych filmów; widok „ten dzień w innych latach” i cały rok w miniaturach |
-| **Ustawienia** | lista nawyków (dodawanie, kolejność, cele, kolory), synchronizacja, motyw, kopia zapasowa |
+| **Ustawienia** | linki do GitHuba i Supabase, nazwy i kolejność zakładek, włączanie modułów, lista nawyków (dodawanie, kolejność, cele, kolory), synchronizacja, motyw, kopia zapasowa |
 
 Nawyki „Bieganie”, „Magia karciana” i „Gotowanie” odhaczają się same, kiedy dodasz bieg, sesję albo danie.
 Nawyki z celem „X razy w tygodniu” nie psują dziennego procentu w dni wolne.

@@ -140,7 +140,7 @@ export function render(p) {
   const view = p.v === 'rok' ? 'rok' : 'miesiac';
   const m = /^\d{4}-\d{2}$/.test(p.m || '') ? p.m : today().slice(0, 7);
   const y = Number(p.y) || Number(m.slice(0, 4));
-  return `<header class="page-head"><div><p class="eyebrow">Postęp</p><h1>Nawyki</h1></div>${tabs(view, m, y)}</header>
+  return `<header class="page-head"><div><p class="eyebrow">Postęp</p><h1>${esc(M.pageTitle('nawyki', 'Nawyki'))}</h1></div>${tabs(view, m, y)}</header>
     ${view === 'rok' ? yearView(y, p.h) : monthView(m)}`;
 }
 

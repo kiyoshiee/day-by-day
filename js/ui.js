@@ -27,6 +27,9 @@ const P = {
   trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
   sync: '<path d="M21 12a9 9 0 0 1-15.5 6.3L3 16M3 12a9 9 0 0 1 15.5-6.3L21 8M21 3v5h-5M3 21v-5h5"/>',
   check: '<path d="M5 12l5 5L20 7"/>',
+  book: '<path d="M4 19.5V4.5A2.5 2.5 0 0 1 6.5 2H20v15H6.5A2.5 2.5 0 0 0 4 19.5 2.5 2.5 0 0 0 6.5 22H20v-5"/><path d="M8 7h8M8 11h6"/>',
+  copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  flag: '<path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5z" fill="currentColor"/>',
   repeat: '<path d="M17 1l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3"/>',
 };
 export const icon = (name, size = 20) => `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || ''}</svg>`;
@@ -72,11 +75,20 @@ export function bindStars(root) {
   root.addEventListener('click', (e) => {
     const b = e.target.closest('[data-action="set-stars"]');
     if (!b) return;
-    const name = b.dataset.name, v = Number(b.dataset.value);
+    const name = b.dataset.name;
+    const r = b.getBoundingClientRect();
+    const leftHalf = e.clientX && e.clientX - r.left < r.width / 2;
+    const v = Number(b.dataset.value) - (leftHalf ? 0.5 : 0);
     const input = root.querySelector(`input[name="${name}"]`);
-    const nv = input.value == v ? 0 : v;
+    const nv = Number(input.value) === v ? 0 : v;
     input.value = nv;
-    root.querySelectorAll(`[data-action="set-stars"][data-name="${name}"]`).forEach((s) => s.classList.toggle('on', Number(s.dataset.value) <= nv));
+    root.querySelectorAll(`[data-action="set-stars"][data-name="${name}"]`).forEach((s) => {
+      const i = Number(s.dataset.value);
+      s.classList.toggle('on', nv >= i);
+      s.classList.toggle('half', nv < i && nv >= i - 0.5);
+    });
+    const numEl = root.querySelector(`[data-stars-num="${name}"]`);
+    if (numEl) numEl.textContent = nv ? String(nv).replace('.', ',') : '';
   });
 }
 
@@ -123,6 +135,13 @@ export async function compressImage(file, maxSide = 1600, quality = 0.82) {
   c.width = Math.round(w * s); c.height = Math.round(h * s);
   c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
   return new Promise((res) => c.toBlob(res, 'image/jpeg', quality));
+}
+
+export function downloadText(filename, text, type = 'text/markdown') {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: `${type};charset=utf-8` }));
+  a.download = filename; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
 export const emptyState = (text, action = '') => `<div class="empty"><p>${text}</p>${action}</div>`;

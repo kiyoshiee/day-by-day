@@ -11,8 +11,8 @@ export const PALETTE = ['#7c6cf2', '#4f8ff7', '#2ec4b6', '#22c55e', '#f5a524', '
 export const MODULES = {
   bieganie: { label: 'Bieganie', desc: 'dziennik biegów, rekordy, import ze Stravy' },
   rower: { label: 'Rower', desc: 'dziennik jazd, prędkość, przewyższenia, import ze Stravy' },
-  magia: { label: 'Magia karciana', desc: 'sesje ćwiczeń i biblioteka trików' },
-  kuchnia: { label: 'Kuchnia', desc: 'dania ze zdjęciami i ocenami' },
+  magia: { label: 'Magia karciana', desc: 'sesje ćwiczeń, biblioteka: tricks, sleights, flourishes' },
+  kuchnia: { label: 'Kuchnia', desc: 'dania ze zdjęciami i ocenami, książka przepisów' },
   zadania: { label: 'Zadania', desc: 'lista zadań z terminami' },
   sekunda: { label: 'Sekunda dziennie', desc: 'klatki z rocznych filmów, „ten dzień w historii”' },
 };
@@ -60,6 +60,16 @@ export function settings() {
   return s;
 }
 export const moduleOn = (key, s = settings()) => !key || s.modules[key] !== false;
+
+// Zakładki: domyślne nazwy (można je zmienić w ustawieniach) i kolejność.
+export const TABS = { dzis: 'Dziś', nawyki: 'Nawyki', bieganie: 'Bieganie', rower: 'Rower', magia: 'Magia', kuchnia: 'Kuchnia', zadania: 'Zadania', sekunda: 'Sekunda' };
+export const tabName = (k, s = settings()) => (s.names?.[k] || '').trim() || TABS[k] || k;
+// Tytuł strony: własna nazwa, jeśli ustawiona, inaczej domyślny (dłuższy) tytuł widoku.
+export const pageTitle = (k, fallback, s = settings()) => (s.names?.[k] || '').trim() || fallback;
+export const tabOrder = (s = settings()) => {
+  const o = (s.order || []).filter((k) => TABS[k]);
+  return [...o, ...Object.keys(TABS).filter((k) => !o.includes(k))];
+};
 export const activeHabits = () => { const s = settings(); return s.habits.filter((h) => h.active && moduleOn(habitModule(h), s)); };
 
 // Indeksy modułów po dacie (budowane raz na render).
@@ -76,6 +86,9 @@ export function buildIndex() {
     meal: byDate('meal', () => 1),
   };
 }
+
+// Pół-gwiazdki: 3.5 -> "3,5"
+export const fmtRating = (r) => (r ? String(r).replace('.', ',') : '');
 
 export function habitValue(habit, date, idx) {
   if (habit.type === 'auto') return idx[habit.source]?.[date] ?? null;

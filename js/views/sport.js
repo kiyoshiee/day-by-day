@@ -2,6 +2,7 @@
 // Dziennik treningów, rekordy, wykresy, import ze Stravy (activities.csv – biegi i jazdy naraz).
 
 import * as db from '../db.js';
+import { pageTitle } from '../model.js';
 import { barChart, lineChart } from '../charts.js';
 import { icon, openModal, closeModal, toast, pills, bindPills, emptyState, formData } from '../ui.js';
 import { today, addDays, weekStart, fmtDate, esc, num, fmtNum, fmtDuration, parseDuration, fmtPace, fmtMinutes, sum, parseCSV, iso, pad, MONTHS_SHORT } from '../util.js';
@@ -65,7 +66,7 @@ export function makeSport(cfg) {
     const recs = records(cfg, items);
     const speedVals = recent.map((r) => (cfg.speed === 'pace' ? Math.round(pace(r)) : Math.round(kmh(r) * 10) / 10));
 
-    return `<header class="page-head"><div><p class="eyebrow">Aktywność</p><h1>${cfg.title}</h1></div>
+    return `<header class="page-head"><div><p class="eyebrow">Aktywność</p><h1>${esc(pageTitle(cfg.route, cfg.title))}</h1></div>
       <div class="head-actions"><button class="btn ghost" data-action="import" title="Import z pliku activities.csv">${icon('upload', 18)} Import ze Stravy</button><button class="btn" data-action="add">${icon('plus', 18)} ${cfg.addLabel}</button></div></header>
     <div class="grid-4 kpis">
       <div class="card kpi"><small>${year}</small><strong>${fmtNum(yrKm, 0)} <span class="unit-s">km</span></strong><span class="muted small">${yr.length} ${cfg.nounPl}</span></div>

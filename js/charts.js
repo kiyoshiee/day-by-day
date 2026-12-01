@@ -99,13 +99,17 @@ export function yearHeatmap(year, valueFn, { color = 'var(--accent)', onClickAtt
   return out + '</svg>';
 }
 
-export function stars(n, { interactive = false, name = 'rating' } = {}) {
-  let s = `<span class="stars${interactive ? ' interactive' : ''}">`;
+// Ocena 0–5 co pół gwiazdki. W trybie interaktywnym kliknięcie w lewą połowę gwiazdki daje .5
+export const starCls = (i, n) => (n >= i ? ' on' : n >= i - 0.5 ? ' half' : '');
+export function stars(n, { interactive = false, name = 'rating', showNum = false } = {}) {
+  n = Math.round((Number(n) || 0) * 2) / 2;
+  let s = `<span class="stars${interactive ? ' interactive' : ''}"${!interactive && n ? ` title="${String(n).replace('.', ',')} / 5"` : ''}>`;
   for (let i = 1; i <= 5; i++) {
     s += interactive
-      ? `<button type="button" class="star${i <= n ? ' on' : ''}" data-action="set-stars" data-name="${name}" data-value="${i}" aria-label="${i} z 5">★</button>`
-      : `<span class="star${i <= n ? ' on' : ''}">★</span>`;
+      ? `<button type="button" class="star${starCls(i, n)}" data-action="set-stars" data-name="${name}" data-value="${i}" aria-label="${i} z 5 (lewa połowa: ${i - 0.5})">★</button>`
+      : `<span class="star${starCls(i, n)}">★</span>`;
   }
+  if (interactive || showNum) s += `<span class="stars-num" data-stars-num="${name}">${n ? String(n).replace('.', ',') : ''}</span>`;
   return s + '</span>';
 }
 
