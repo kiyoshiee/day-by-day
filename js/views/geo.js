@@ -65,7 +65,8 @@ export function render(p) {
   const items = [...caches.map((c) => ({ id: c.id, ...c.data })), ...imported.filter((x) => x.fav && !cacheGc.has(x.gc)).map((x) => ({ ...x, imp: true }))];
   const shown = items.filter((c) => !f || (f === 'fav' ? c.fav : c.type === f));
   const usedTypes = Object.keys(types).filter((k) => items.some((c) => c.type === k));
-  const cachesHtml = `<div class="chips"><a class="chip${!f ? ' on' : ''}" href="#/geo?tab=skrytki">${L('Wszystkie', 'All')} <b>${items.length}</b></a>
+  const cachesHtml = `<div class="form-actions left"><button class="btn ghost sm" data-action="fav-paste">★ ${L('Oznacz FP z listy kodów lub linków', 'Mark FPs from a list of codes or links')}</button></div>
+    <div class="chips"><a class="chip${!f ? ' on' : ''}" href="#/geo?tab=skrytki">${L('Wszystkie', 'All')} <b>${items.length}</b></a>
       <a class="chip${f === 'fav' ? ' on' : ''}" href="#/geo?tab=skrytki&f=fav">★ FP <b>${items.filter((c) => c.fav).length}</b></a>
       ${usedTypes.map((k) => `<a class="chip${f === k ? ' on' : ''}" style="--c:${types[k][1]}" href="#/geo?tab=skrytki&f=${k}"><span class="dot"></span>${types[k][0]}</a>`).join('')}</div>
     ${shown.length ? `<div class="meal-grid">${shown.map((c) => { const ty = types[c.type] || types.other; return `<button class="meal cache" ${c.imp ? `data-action="remember" data-gc="${esc(c.gc)}"` : `data-action="cache" data-id="${c.id}"`} style="--c:${ty[1]}">
@@ -192,28 +193,15 @@ function funFacts(imported, days, dayN) {
     out.push([L('Najdalej na północ', 'Northernmost'), n.name, where(n), n.gc], [L('Najdalej na południe', 'Southernmost'), s.name, where(s), s.gc],
       [L('Najdalej na wschód', 'Easternmost'), e.name, where(e), e.gc], [L('Najdalej na zachód', 'Westernmost'), w.name, where(w), w.gc]);
     out.push([L('Rozpiętość północ–południe', 'North–south span'), fmtKm(km(n, s)), L('między skrajnymi skrytkami', 'between the extreme caches')]);
-    // "Dom" = mediana współrzędnych wszystkich znalezisk
-    const med = (arr) => { const v = arr.slice().sort((a, b) => a - b); return v[Math.floor(v.length / 2)]; };
-    const home = { lat: med(ext.map((x) => x.lat)), lon: med(ext.map((x) => x.lon)) };
-    const far = ext.reduce((b, x) => (!b || km(home, x) > km(home, b) ? x : b), null);
-    out.push([L('Najdalej od domu', 'Farthest from home'), far.name, `${fmtKm(km(home, far))} · ${where(far)}`, far.gc]);
-    const near = ext.filter((x) => km(home, x) < 10).length;
-    out.push([L('W promieniu 10 km od domu', 'Within 10 km of home'), `${near}`, `${Math.round((near / ext.length) * 100)}% ${L('wszystkich', 'of all')}`]);
   }
   const oldest = imported.filter((x) => x.placed).sort((a, b) => a.placed.localeCompare(b.placed))[0];
   if (oldest) out.push([L('Najstarsza skrytka', 'Oldest cache'), oldest.name, `${L('założona', 'placed')} ${fmtDate(oldest.placed)}`, oldest.gc]);
-  const youngest = imported.filter((x) => x.placed).map((x) => ({ x, lag: (parseISO(x.date) - parseISO(x.placed)) / 864e5 })).filter((o) => o.lag >= 0).sort((a, b) => a.lag - b.lag)[0];
-  if (youngest) out.push([L('Najszybciej po założeniu', 'Fastest after publishing'), youngest.x.name, youngest.lag < 1 ? L('tego samego dnia', 'the same day') : `${Math.round(youngest.lag)} ${plural(Math.round(youngest.lag), 'dzień', 'dni', 'dni', ['day', 'days'])} ${L('po założeniu', 'after placement')}`, youngest.x.gc]);
   // Najlepszy miesiąc w historii
   const ym = {};
   for (const d of days) ym[d.slice(0, 7)] = (ym[d.slice(0, 7)] || 0) + dayN(d);
   const bestYm = Object.entries(ym).sort((a, b) => b[1] - a[1])[0];
   if (bestYm) out.push([L('Najlepszy miesiąc', 'Best month ever'), `${bestYm[1]} ${plural(bestYm[1], 'skrytka', 'skrytki', 'skrytek', ['cache', 'caches'])}`, `${MONTHS_SHORT[Number(bestYm[0].slice(5)) - 1]} ${bestYm[0].slice(0, 4)}`]);
-  // Najdłuższa przerwa
   const fd = days.filter(dayN);
-  let gap = 0, gapFrom = null;
-  for (let i = 1; i < fd.length; i++) { const g = (parseISO(fd[i]) - parseISO(fd[i - 1])) / 864e5; if (g > gap) { gap = g; gapFrom = fd[i - 1]; } }
-  if (gap > 1) out.push([L('Najdłuższa przerwa', 'Longest break'), `${Math.round(gap)} ${plural(Math.round(gap), 'dzień', 'dni', 'dni', ['day', 'days'])}`, `${fmtDate(gapFrom)} → ${fmtDate(addDays(gapFrom, Math.round(gap)))}`]);
   const since = fd.length ? Math.round((parseISO(today()) - parseISO(fd[fd.length - 1])) / 864e5) : null;
   if (since !== null) out.push([L('Od ostatniego znaleziska', 'Since your last find'), `${since} ${plural(since, 'dzień', 'dni', 'dni', ['day', 'days'])}`, fmtDate(fd[fd.length - 1])]);
   // Weekend
@@ -406,6 +394,19 @@ function cacheForm(c = {}, ctx) {
     onMount(m) {
       bindPills(m); pb.bind(m);
       const f = m.querySelector('form');
+      // Wklejony link (coord.info/GC…, geocaching.com/geocache/GC…) -> sam kod; dane z importu, jeśli są
+      f.gc.addEventListener('change', () => {
+        const code = (f.gc.value.match(/GC[0-9A-Z]{2,7}/i) || [''])[0].toUpperCase();
+        if (!code) return;
+        f.gc.value = code;
+        const x = db.get(`find:${code}`)?.data;
+        if (x) {
+          if (!f.elements.namedItem('name').value) f.elements.namedItem('name').value = x.name;
+          if (x.date) f.date.value = x.date;
+          if (x.d) f.d.value = String(x.d); if (x.t) f.t.value = String(x.t);
+          f.elements.namedItem('type').value = x.type; m.querySelectorAll('[data-pill="type"]').forEach((b) => b.classList.toggle('on', b.dataset.value === x.type));
+        }
+      });
       f.onsubmit = async (e) => {
         e.preventDefault();
         const d = formData(f);
@@ -436,6 +437,39 @@ function cfgModal(ctx) {
         const d = formData(e.target);
         await db.saveSettings({ ...M.settings(), geoCfg: { ...cfg(), before: num(d.before) || 0, labs: num(d.labs) || 0 } });
         closeModal(); ctx.rerender();
+      };
+    },
+  });
+}
+
+// Oznaczanie FP: wklej kody GC albo linki (np. skopiowaną stronę ulubionych z geocaching.com)
+function favPasteModal(ctx) {
+  openModal(`<h2>${L('Oznacz ulubione (FP)', 'Mark favourites (FP)')}</h2><div class="form">
+    <p class="muted small">${L('Wklej kody GC albo linki do skrytek, w dowolnej formie: po przecinku, w kolumnie, razem z innym tekstem. Możesz też zaznaczyć i skopiować całą listę z geocaching.com: kody wyłowię sam.', 'Paste GC codes or cache links in any form: comma-separated, one per line, mixed with other text. You can also select and copy a whole list page from geocaching.com: I’ll pick out the codes.')}</p>
+    <textarea rows="8" data-text placeholder="GC12AB3, https://coord.info/GC4XYZ1 …"></textarea>
+    <div data-preview class="small"></div>
+    <label class="inline"><input type="checkbox" data-replace> ${L('To pełna lista: zdejmij FP ze skrytek spoza niej', 'This is the full list: remove FP from caches not in it')}</label>
+    <div class="form-actions"><button class="btn" data-go disabled>${L('Oznacz', 'Mark')}</button></div></div>`, {
+    onMount(m) {
+      const ta = m.querySelector('[data-text]');
+      let codes = [];
+      ta.addEventListener('input', () => {
+        codes = [...new Set((ta.value.toUpperCase().match(/GC[0-9A-Z]{2,7}/g) || []))];
+        const known = codes.filter((c) => db.get(`find:${c}`)).length;
+        m.querySelector('[data-preview]').innerHTML = codes.length ? L(`Kodów: <b>${codes.length}</b>, w Twoich znaleziskach: <b>${known}</b>${codes.length - known ? `, nieznanych: ${codes.length - known} (zostaną dodane jako zapamiętane skrytki)` : ''}`, `Codes: <b>${codes.length}</b>, in your finds: <b>${known}</b>${codes.length - known ? `, unknown: ${codes.length - known} (added as remembered caches)` : ''}`) : '';
+        m.querySelector('[data-go]').disabled = !codes.length;
+      });
+      m.querySelector('[data-go]').onclick = async () => {
+        const set = new Set(codes);
+        const items = [];
+        for (const r of db.list('find')) {
+          const fav = set.has(r.data.gc) || (!m.querySelector('[data-replace]').checked && !!r.data.fav);
+          if (fav !== !!r.data.fav) items.push({ kind: 'find', id: r.id, data: { ...r.data, fav } });
+        }
+        const remembered = new Set(db.list('cache').map((r) => (r.data.gc || '').toUpperCase()));
+        for (const c of codes) if (!db.get(`find:${c}`) && !remembered.has(c)) items.push({ kind: 'cache', id: null, data: { gc: c, name: c, type: 'other', fav: true, date: null, photos: [] } });
+        if (items.length) await db.saveMany(items);
+        closeModal(); ctx.go('geo', { tab: 'skrytki', f: 'fav' }); toast(L(`Zaktualizowano ${items.length}`, `Updated ${items.length}`));
       };
     },
   });
@@ -613,6 +647,7 @@ export function mount(el, p, ctx) {
     else if (a === 'geo-day') { if (t.dataset.date <= today()) dayModal(t.dataset.date, ctx); }
     else if (a === 'import') importModal(ctx);
     else if (a === 'own-new') ownedForm({}, ctx);
+    else if (a === 'fav-paste') favPasteModal(ctx);
     else if (a === 'own-edit') { const r = db.get(t.dataset.id); ownedForm({ id: r.id, ...r.data }, ctx); }
     else if (a === 'own-update') ownedUpdate(db.get(t.dataset.id), ctx);
     else if (a === 'own-maint') { const r = db.get(t.dataset.id); db.save('owned', { ...r.data, lastMaint: today() }, r.id).then(() => { ctx.rerender(); toast(L('Zapisano serwis', 'Maintenance logged')); }); }
