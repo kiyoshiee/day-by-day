@@ -143,8 +143,8 @@ export function buildIndex() {
     ride: byDate('ride', (d) => Number(d.km) || 0.0001),
     magic: byDate('magic', (d) => Number(d.minutes) || 1),
     meal: byDate('meal', () => 1),
-    // Język: minuty nauki; samo Anki bez minut liczy się jako 1
-    lang: byDate('lang', (d) => (Number(d.minutes) || 0) + (d.anki && !Number(d.minutes) ? 1 : 0)),
+    // dzień nauki: minuty, a gdy ich brak – 1 za Anki albo dowolną zaznaczoną aktywność (np. import z Loop)
+    lang: byDate('lang', (d) => Number(d.minutes) || (d.anki || d.acts?.length ? 1 : 0)),
     act: byDate('act', (d) => (Number(d.sec) || 0) / 60 || 1),
     geo: geoByDate(),
   };
