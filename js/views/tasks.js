@@ -129,11 +129,11 @@ function editModal(t, ctx) {
   const x = t.data;
   const lists = [...new Set(db.list('task').map((r) => r.data.list).filter(Boolean))];
   openModal(`<h2>${L('Zadanie', 'Task')}</h2><form class="form" data-form="edit">
-    <label>${L('Treść', 'Task')}<input name="title" value="${esc(x.title)}" required></label>
+    <label>${L('Treść', 'Task')}<input name="title" value="${esc(x.title)}" placeholder="${L('Co trzeba zrobić?', 'What needs doing?')}" required></label>
     <div class="row2"><label>${L('Termin', 'Due date')}<input type="date" name="due" value="${x.due || ''}"></label>
     <label>${L('Priorytet', 'Priority')}<select name="prio">${Object.entries(PRIOS).map(([v, l]) => `<option value="${v}"${(x.prio || 0) == v ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>
     <label>${L('Lista', 'List')}<input name="list" value="${esc(x.list || '')}" list="task-lists" placeholder="${L('np. dom, praca, zakupy', 'e.g. home, work, shopping')}"><datalist id="task-lists">${lists.map((l) => `<option value="${esc(l)}">`).join('')}</datalist></label>
-    <label>${L('Notatka', 'Note')}<textarea name="note" rows="3">${esc(x.note || '')}</textarea></label>
+    <label>${L('Notatka', 'Note')}<textarea name="note" rows="3" placeholder="${L('Szczegóły, linki, kolejne kroki…', 'Details, links, next steps…')}">${esc(x.note || '')}</textarea></label>
     <div class="form-actions"><button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button><button class="btn">${L('Zapisz', 'Save')}</button></div>
   </form>`, {
     onMount(m) {

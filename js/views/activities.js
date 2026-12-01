@@ -101,9 +101,9 @@ function form(a = {}, ctx) {
   openModal(`<h2>${a.id ? `${infoA(a).emoji} ${esc(cur)}` : L('Nowa aktywność', 'New activity')}</h2><form class="form">
     <label>${L('Dyscyplina', 'Sport')}<input name="sport" value="${esc(cur)}" list="act-sports" required placeholder="${L('np. Kajak, Squash', 'e.g. Kayaking, Squash')}"><datalist id="act-sports">${known.map((k) => `<option value="${esc(k)}">`).join('')}</datalist></label>
     <div class="row2"><label>${L('Data', 'Date')}<input type="date" name="date" value="${a.date || today()}" required></label><label>${L('Godzina', 'Time')}<input type="time" name="time" value="${a.time || ''}"></label></div>
-    <div class="row2"><label>${L('Czas trwania', 'Duration')}<input name="dur" value="${a.sec ? fmtDuration(a.sec) : ''}" placeholder="${L('np. 1:15:00 albo 45', 'e.g. 1:15:00 or 45')}"></label><label>${L('Dystans (km, opcjonalnie)', 'Distance (km, optional)')}<input name="km" inputmode="decimal" value="${a.km || ''}"></label></div>
+    <div class="row2"><label>${L('Czas trwania', 'Duration')}<input name="dur" value="${a.sec ? fmtDuration(a.sec) : ''}" placeholder="${L('np. 1:15:00 albo 45', 'e.g. 1:15:00 or 45')}"></label><label>${L('Dystans (km, opcjonalnie)', 'Distance (km, optional)')}<input name="km" inputmode="decimal" value="${a.km || ''}" placeholder="${L('np. 5,2', 'e.g. 5.2')}"></label></div>
     <label>${L('Nazwa', 'Name')}<input name="name" value="${esc(a.name || '')}" placeholder="${L('np. Spływ Krutynią', 'e.g. River trip')}"></label>
-    <label>${L('Notatka', 'Note')}<textarea name="note" rows="3">${esc(a.note || '')}</textarea></label>
+    <label>${L('Notatka', 'Note')}<textarea name="note" rows="3" placeholder="${L('Jak poszło, z kim, wynik…', 'How it went, with whom, score…')}">${esc(a.note || '')}</textarea></label>
     ${a.link ? `<a class="link-tag" href="${esc(a.link)}" target="_blank" rel="noopener">${icon('link', 12)} Strava</a>` : ''}
     <div class="form-actions">${a.id ? `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)}</button>` : ''}<button class="btn">${L('Zapisz', 'Save')}</button></div>
   </form>`, {

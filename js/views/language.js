@@ -166,7 +166,7 @@ export function render(p) {
         <label>${L('Ile minut nauki łącznie', 'Total minutes studied')}<input name="minutes" inputmode="numeric" value="${rec.minutes ?? ''}" placeholder="${c.goal ? L(`cel: ${c.goal}`, `goal: ${c.goal}`) : '20'}"></label>
         <label>${L('Co robiłem', 'What I did')}</label>
         <div class="check-pills">${Object.entries(acts).filter(([k]) => k !== 'anki').map(([k, l]) => `<label class="pill${rec.acts?.includes(k) ? ' on' : ''}"><input type="checkbox" name="acts" value="${k}" ${rec.acts?.includes(k) ? 'checked' : ''} hidden>${esc(l)}</label>`).join('')}</div>
-        <label>${L('Notatka', 'Note')}<input name="note" value="${esc(rec.note || '')}" ></label>
+        <label>${L('Notatka', 'Note')}<input name="note" value="${esc(rec.note || '')}" placeholder="${L('Co nowego dzisiaj?', 'What did you learn?')}"></label>
       </div>
       ${c.goal ? `<div class="goal-bar"><span style="width:${Math.min(100, Math.round(((Number(rec.minutes) || 0) / c.goal) * 100))}%"></span></div>` : ''}
     </form>
@@ -198,8 +198,8 @@ export function render(p) {
 function wordForm(w = {}, ctx) {
   openModal(`<h2>${w.id ? esc(w.word) : L('Nowe słówko', 'New word')}</h2><form class="form">
     <label>${esc(langName())}<input name="word" value="${esc(w.word || '')}" required placeholder="${L('słowo albo zwrot', 'word or phrase')}" autocomplete="off"></label>
-    <label>${L('Znaczenie', 'Meaning')}<input name="tr" value="${esc(w.tr || '')}" autocomplete="off"></label>
-    <label>${L('Przykład / notatka', 'Example / note')}<textarea name="note" rows="3" placeholder="${L('zdanie, w którym je spotkałeś', 'the sentence where you found it')}">${esc(w.note || '')}</textarea></label>
+    <label>${L('Znaczenie', 'Meaning')}<input name="tr" value="${esc(w.tr || '')}" autocomplete="off" placeholder="${L('Tłumaczenie', 'Translation')}"></label>
+    <label>${L('Przykład / notatka', 'Example / note')}<textarea name="note" rows="3" placeholder="${L('zdanie, w którym się pojawiło', 'the sentence where you found it')}">${esc(w.note || '')}</textarea></label>
     ${w.id ? `<p class="muted small">${L('Poziom', 'Level')}: ${BOX_LABEL()[w.box || 0]} · ${L('dodane', 'added')} ${w.added ? fmtDate(w.added) : '–'}</p>` : ''}
     <div class="form-actions">${w.id ? `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)}</button>` : ''}<button class="btn">${L('Zapisz', 'Save')}</button></div>
   </form>`, {
@@ -257,8 +257,8 @@ function cfgModal(ctx) {
   openModal(`<h2>${L('Język i cel', 'Language & goal')}</h2><form class="form">
     <label>${L('Którego języka się uczysz', 'Which language are you learning')}</label>
     ${pills('code', Object.fromEntries(Object.entries(LANGS).map(([k, v]) => [k, `${v[2]} ${L(v[0], v[1])}`])), c.code, { toggleable: false })}
-    <label>${L('Nazwa (dla „Inny”)', 'Name (for “Other”)')}<input name="name" value="${esc(c.name || '')}"></label>
-    <label>${L('Dzienny cel w minutach', 'Daily goal in minutes')}<input name="goal" inputmode="numeric" value="${c.goal || ''}"></label>
+    <label>${L('Nazwa (dla „Inny”)', 'Name (for “Other”)')}<input name="name" value="${esc(c.name || '')}" placeholder="${L('np. włoski', 'e.g. Italian')}"></label>
+    <label>${L('Dzienny cel w minutach', 'Daily goal in minutes')}<input name="goal" inputmode="numeric" value="${c.goal || ''}" placeholder="${L('np. 15', 'e.g. 15')}"></label>
     <label>${L('Mem dnia: subreddity (po przecinku, puste = wyłączone)', 'Meme of the day: subreddits (comma-separated, empty = off)')}<input name="memeSubs" value="${esc(c.memeSubs ?? MEME_SUBS[c.code] ?? '')}" placeholder="yo_elvr, SpanishMeme"></label>
     <p class="muted small">${L('Słówko dnia z wbudowanej listy jest na razie dla hiszpańskiego; dla innych języków losuję z Twoich słówek. Nazwę zakładki zmienisz w Ustawieniach.', 'The built-in word of the day is Spanish for now; for other languages it comes from your own words. Rename the tab in Settings.')}</p>
     <div class="form-actions"><button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {

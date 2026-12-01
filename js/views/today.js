@@ -124,7 +124,7 @@ export function render(params) {
       <section class="card">
         <h2>${L('Zdanie dnia', 'Line of the day')}</h2>
         <textarea class="note" data-action="note" rows="2" placeholder="${L('Jak minął dzień?', 'How was the day?')}">${esc(day.note || '')}</textarea>
-        <label class="muted small grat"><span>${L('Wdzięczny za', 'Grateful for')}</span><input data-action="gratitude" value="${esc(day.gratitude || '')}"></label>
+        <label class="muted small grat"><span>${L('Wdzięczność', 'Grateful for')}</span><input data-action="gratitude" value="${esc(day.gratitude || '')}" placeholder="${L('Jedna dobra rzecz z dzisiaj', 'One good thing from today')}"></label>
       </section>
       ${M.moduleOn('zadania') ? `<section class="card">
         <div class="row-between"><h2>${L('Zadania', 'Tasks')}</h2><a href="#/zadania" class="muted small">${L('wszystkie', 'all')}</a></div>

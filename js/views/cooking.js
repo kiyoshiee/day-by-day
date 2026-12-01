@@ -120,11 +120,11 @@ function mealForm(m = {}, ctx) {
   const photosHtml = () => photos.map((ph) => `<span class="ph"><img ${newBlobs.has(ph) ? `src="${URL.createObjectURL(newBlobs.get(ph))}"` : `data-blob="${esc(ph)}"`} alt=""><button type="button" class="ph-x" data-rm="${esc(ph)}" aria-label="${L('Usuń zdjęcie', 'Remove photo')}">${icon('close', 14)}</button></span>`).join('')
     + `<label class="ph add">${icon('camera', 26)}<span>${L('Dodaj zdjęcie', 'Add photo')}</span><input type="file" accept="image/*" multiple hidden></label>`;
 
-  openModal(`<h2>${m.id ? esc(m.name) : L('Co ugotowałeś?', 'What did you cook?')}</h2><form class="form">
+  openModal(`<h2>${m.id ? esc(m.name) : L('Co dziś ugotowane?', 'What did you cook?')}</h2><form class="form">
     <div class="photos">${photosHtml()}</div>
     <label>${L('Danie', 'Dish')}<input name="name" value="${esc(m.name || '')}" required list="meal-names" placeholder="${L('np. Ramen z boczkiem', 'e.g. Pork belly ramen')}"><datalist id="meal-names">${[...new Set([...names, ...recipes.map((r) => r.data.title)])].map((n) => `<option value="${esc(n)}">`).join('')}</datalist></label>
     <div class="row2"><label>${L('Data', 'Date')}<input type="date" name="date" value="${m.date || today()}" required></label>
-    <label>${L('Czas przygotowania (min)', 'Cooking time (min)')}<input name="minutes" inputmode="numeric" value="${m.minutes || ''}"></label></div>
+    <label>${L('Czas przygotowania (min)', 'Cooking time (min)')}<input name="minutes" inputmode="numeric" value="${m.minutes || ''}" placeholder="${L('np. 40', 'e.g. 40')}"></label></div>
     <label>${L('Ocena', 'Rating')} <small class="muted">${L('(kliknij lewą połowę gwiazdki, żeby dać pół)', '(click the left half of a star for a half)')}</small></label><input type="hidden" name="rating" value="${m.rating || 0}">${stars(m.rating || 0, { interactive: true })}
     <label>${L('Werdykt', 'Verdict')}</label>${pills('verdict', VERDICT, m.verdict)}
     <label>${L('Rodzaj', 'Type')}</label>${pills('cat', CATS, m.cat)}
@@ -246,13 +246,13 @@ function recipeForm(rec, ctx) {
     <label>${L('Rodzaj', 'Type')}</label>${pills('cat', CATS, r.cat)}
     <div class="row2"><label>${L('Tagi', 'Tags')}<input name="tags" value="${esc(r.tags || '')}" placeholder="${L('np. wege, szybkie', 'e.g. veggie, quick')}"></label>
     <label>${L('Źródło', 'Source')}<input name="source" value="${esc(r.source || '')}" placeholder="${L('czat, książka albo https://…', 'chat, book or https://…')}"></label></div>
-    <label>${L('Opis', 'Description')}<textarea name="intro" rows="2">${esc(r.intro || '')}</textarea></label>
+    <label>${L('Opis', 'Description')}<textarea name="intro" rows="2" placeholder="${L('Jedno-dwa zdania o daniu', 'A sentence or two about the dish')}">${esc(r.intro || '')}</textarea></label>
     <div class="row2 top">
       <label>${L('Składniki: jeden na linię', 'Ingredients: one per line')}<textarea name="ingredients" rows="10" placeholder="${L('200 g makaronu&#10;2 jajka&#10;# Sos&#10;3 łyżki sosu sojowego', '200 g pasta&#10;2 eggs&#10;# Sauce&#10;3 tbsp soy sauce')}">${esc(listToLines(r.ingredients))}</textarea></label>
       <label>${L('Kroki: jeden na linię', 'Steps: one per line')}<textarea name="steps" rows="10" placeholder="${L('Zagotuj wodę.&#10;Ugotuj makaron al dente.', 'Boil the water.&#10;Cook the pasta al dente.')}">${esc(listToLines(r.steps))}</textarea></label>
     </div>
     <p class="muted small">${L('Linia zaczynająca się od <code>#</code> to nagłówek grupy (np. <code># Sos</code>).', 'A line starting with <code>#</code> is a group heading (e.g. <code># Sauce</code>).')}</p>
-    <label>${L('Notatki', 'Notes')}<textarea name="notes" rows="3">${esc(r.notes || '')}</textarea></label>
+    <label>${L('Notatki', 'Notes')}<textarea name="notes" rows="3" placeholder="${L('Wskazówki, zamienniki, na co uważać', 'Tips, swaps, what to watch out for')}">${esc(r.notes || '')}</textarea></label>
     <div class="form-actions"><button class="btn">${L('Zapisz', 'Save')}</button></div>
   </form>`, {
     wide: true,

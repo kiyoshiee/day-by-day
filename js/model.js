@@ -73,7 +73,8 @@ export const TYPES = {
 
 // Ustawienia + migracje starszych zapisów (v2: Rower, v3: Język i Geocaching).
 export function settings() {
-  const s = db.getSettings(DEFAULT_SETTINGS);
+  // Brak własnych ustawień = start od układu opublikowanego przez właściciela (jeśli jest).
+  const s = db.getSettings({ ...DEFAULT_SETTINGS, ...(db.template() || {}) });
   s.modules = { ...DEFAULT_SETTINGS.modules, ...(s.modules || {}) };
   const raw = db.get('settings')?.data;
   if (raw && (raw.v || 1) < 2) {
