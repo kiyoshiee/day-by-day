@@ -11,6 +11,7 @@ import { barChart, yearHeatmap } from '../charts.js';
 import { icon, openModal, closeModal, formData, toast, pills, bindPills, emptyState } from '../ui.js';
 import { today, addDays, weekStart, fmtDate, esc, num, sum, fmtMinutes, parseISO } from '../util.js';
 import { L, plural, locale } from '../i18n.js';
+import { ES_WORDS as ES_MORE } from '../data/es-words.js';
 
 const LANGS = {
   es: ['Hiszpański', 'Spanish', '🇪🇸'], fr: ['Francuski', 'French', '🇫🇷'], de: ['Niemiecki', 'German', '🇩🇪'], it: ['Włoski', 'Italian', '🇮🇹'],
@@ -28,7 +29,7 @@ const studied = (x) => !!(x && (x.anki || Number(x.minutes) > 0 || x.acts?.lengt
 
 // Słówko dnia: z wbudowanej listy (hiszpański) albo z Twojej bazy.
 // [hiszpański, angielski, polski]
-const ES_WORDS = [
+const ES_BASE = [
   ['aprovechar', 'to make the most of', 'wykorzystać'], ['desarrollar', 'to develop', 'rozwijać'], ['lograr', 'to achieve', 'osiągnąć'],
   ['conseguir', 'to get; to manage to', 'zdobyć; zdołać'], ['soler', 'to usually (do)', 'mieć zwyczaj'], ['acostumbrarse a', 'to get used to', 'przyzwyczaić się do'],
   ['darse cuenta de', 'to realise', 'zdać sobie sprawę z'], ['echar de menos', 'to miss (someone)', 'tęsknić za'], ['hacer falta', 'to be needed', 'być potrzebnym'],
@@ -68,11 +69,40 @@ const ES_WORDS = [
   ['sostener', 'to hold; to support', 'trzymać; podtrzymywać'], ['averiguar', 'to find out', 'dowiedzieć się, ustalić'], ['aguantar', 'to put up with, endure', 'wytrzymać'],
   ['el olvido', 'oblivion; forgetting', 'zapomnienie'], ['la ilusión', 'excitement, hope', 'nadzieja, radosne oczekiwanie'], ['el estreno', 'premiere, debut', 'premiera'],
 ];
+// Lista bazowa + duża lista z js/data/es-words.js (bez duplikatów)
+const ES_WORDS = (() => { const seen = new Set(); return [...ES_MORE, ...ES_BASE].filter((w) => { const k = w[0].toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }); })();
+
+// Mem dnia: posty obrazkowe z subredditów przez publiczne API meme-api.com
+// (Reddit od 2023 blokuje bezpośrednie zapytania z przeglądarki). Wynik trzymamy w localStorage na cały dzień.
+const MEME_SUBS = { es: 'yo_elvr, SpanishMeme', fr: 'rance', de: 'ich_iel' };
+const memeSubs = (c = cfg()) => (c.memeSubs ?? MEME_SUBS[c.code] ?? '').split(/[\s,]+/).map((s) => s.replace(/^r\//, '')).filter(Boolean);
+async function memeOfDay(shift = 0) {
+  const subs = memeSubs();
+  if (!subs.length) return null;
+  const key = `dpd.meme.${today()}.${subs.join('+')}`;
+  let list = null;
+  try { list = JSON.parse(localStorage.getItem(key) || 'null'); } catch { /* brak */ }
+  if (!list) {
+    const all = [];
+    for (const s of subs) {
+      try {
+        const r = await fetch(`https://meme-api.com/gimme/${encodeURIComponent(s)}/30`);
+        if (!r.ok) continue;
+        const j = await r.json();
+        for (const m of j.memes || []) if (!m.nsfw && !m.spoiler && /\.(jpe?g|png|gif|webp)$/i.test(m.url)) all.push({ title: m.title, url: m.url, img: m.preview?.[Math.min(3, m.preview.length - 1)] || m.url, link: m.postLink, sub: m.subreddit, ups: m.ups });
+      } catch { /* offline albo serwis nie działa */ }
+    }
+    list = all.sort((a, b) => b.ups - a.ups);
+    try { Object.keys(localStorage).filter((k) => k.startsWith('dpd.meme.')).forEach((k) => localStorage.removeItem(k)); localStorage.setItem(key, JSON.stringify(list)); } catch { /* pełny storage */ }
+  }
+  return list.length ? list[shift % list.length] : null;
+}
+
 const dayNum = (d) => Math.floor(parseISO(d).getTime() / 864e5);
 function wordOfDay(d, shift = 0) {
   const c = cfg();
   const mine = db.list('word').sort((a, b) => a.id.localeCompare(b.id));
-  if (c.code === 'es') { const w = ES_WORDS[(dayNum(d) * 7 + shift) % ES_WORDS.length]; return { word: w[0], tr: L(w[2], w[1]), builtin: true }; }
+  if (c.code === 'es') { const w = ES_WORDS[(dayNum(d) * 7 + shift) % ES_WORDS.length]; return { word: w[0], tr: L(w[2], w[1]), ex: w[3] || '', builtin: true }; }
   if (!mine.length) return null;
   const w = mine[(dayNum(d) + shift) % mine.length].data;
   return { word: w.word, tr: w.tr, builtin: false };
@@ -133,8 +163,8 @@ export function render(p) {
     <div class="stack">
       <section class="panel-dark wod">
         <p class="eyebrow">${L('Słówko dnia', 'Word of the day')}</p>
-        ${wod ? `<p class="wod-word">${esc(wod.word)}</p><p class="wod-tr">${esc(wod.tr)}</p>
-          <div class="form-actions left">${inBank ? `<span class="muted small">✓ ${L('jest w Twoich słówkach', 'in your words')}</span>` : `<button class="btn sm" data-action="wod-add" data-w="${esc(wod.word)}" data-tr="${esc(wod.tr)}">${icon('plus', 14)} ${L('Do moich słówek', 'Add to my words')}</button>`}
+        ${wod ? `<p class="wod-word">${esc(wod.word)}</p><p class="wod-tr">${esc(wod.tr)}</p>${wod.ex ? `<p class="wod-ex">„${esc(wod.ex)}”</p>` : ''}
+          <div class="form-actions left">${inBank ? `<span class="muted small">✓ ${L('jest w Twoich słówkach', 'in your words')}</span>` : `<button class="btn sm" data-action="wod-add" data-w="${esc(wod.word)}" data-tr="${esc(wod.tr)}" data-ex="${esc(wod.ex || '')}">${icon('plus', 14)} ${L('Do moich słówek', 'Add to my words')}</button>`}
           <a class="btn ghost sm" href="#/jezyk?w=${(Number(p.w) || 0) + 1}">${L('Inne', 'Another')}</a></div>`
         : `<p class="wod-tr">${L('Dodaj kilka słówek do bazy, a tu codziennie pokażę jedno z nich do przypomnienia.', 'Add a few words to your bank and one will show up here every day as a reminder.')}</p>`}
       </section>
@@ -142,6 +172,7 @@ export function render(p) {
         <div class="card-head"><h2>${L('Powtórka', 'Review')}</h2><button class="btn sm" data-action="review" ${due.length ? '' : 'disabled'}>${L('Zacznij', 'Start')} (${due.length})</button></div>
         <p class="muted small">${due.length ? L(`${due.length} ${plural(due.length, 'słówko czeka', 'słówka czekają', 'słówek czeka')} na powtórkę. Znane wracają coraz rzadziej (1, 2, 4, 8, 16 dni).`, `${due.length} ${due.length === 1 ? 'word is' : 'words are'} due. Known words come back less and less often (1, 2, 4, 8, 16 days).`) : L('Nic na dziś. Dodawaj trudniejsze słówka, na które trafisz; Anki zostaje do reszty.', 'Nothing due today. Add the tricky words you come across; Anki handles the rest.')}</p>
       </section>
+      ${memeSubs(c).length ? `<section class="card meme" data-meme><div class="card-head"><h2>${L('Mem dnia', 'Meme of the day')}</h2><button class="btn ghost sm" data-action="meme-next">${L('Inny', 'Another')}</button></div><div class="meme-body"><p class="muted small">${L('Ładuję…', 'Loading…')}</p></div></section>` : ''}
     </div>
   </div>
   <div class="panel-dark"><h3>${L('Dni nauki', 'Study days')} ${year}</h3><div class="heat-wrap">${yearHeatmap(year, (x) => { const r = dayRec(x); return studied(r) ? (r.anki && Number(r.minutes) >= (c.goal || 1) ? 1 : 0.55) : null; }, { color: '#e879f9', onClickAttr: 'day' })}</div></div>
@@ -218,6 +249,7 @@ function cfgModal(ctx) {
     ${pills('code', Object.fromEntries(Object.entries(LANGS).map(([k, v]) => [k, `${v[2]} ${L(v[0], v[1])}`])), c.code, { toggleable: false })}
     <label>${L('Nazwa (dla „Inny”)', 'Name (for “Other”)')}<input name="name" value="${esc(c.name || '')}"></label>
     <label>${L('Dzienny cel w minutach', 'Daily goal in minutes')}<input name="goal" inputmode="numeric" value="${c.goal || ''}"></label>
+    <label>${L('Mem dnia: subreddity (po przecinku, puste = wyłączone)', 'Meme of the day: subreddits (comma-separated, empty = off)')}<input name="memeSubs" value="${esc(c.memeSubs ?? MEME_SUBS[c.code] ?? '')}" placeholder="yo_elvr, SpanishMeme"></label>
     <p class="muted small">${L('Słówko dnia z wbudowanej listy jest na razie dla hiszpańskiego; dla innych języków losuję z Twoich słówek. Nazwę zakładki zmienisz w Ustawieniach.', 'The built-in word of the day is Spanish for now; for other languages it comes from your own words. Rename the tab in Settings.')}</p>
     <div class="form-actions"><button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {
     onMount(m) {
@@ -225,14 +257,27 @@ function cfgModal(ctx) {
       m.querySelector('form').onsubmit = async (e) => {
         e.preventDefault();
         const d = formData(e.target);
-        await db.saveSettings({ ...M.settings(), langCfg: { code: d.code, name: d.name.trim(), goal: num(d.goal) || 0 } });
+        await db.saveSettings({ ...M.settings(), langCfg: { code: d.code, name: d.name.trim(), goal: num(d.goal) || 0, memeSubs: d.memeSubs.trim() } });
         closeModal(); ctx.rerender();
       };
     },
   });
 }
 
+let memeShift = 0;
+async function showMeme(el) {
+  const box = el.querySelector('[data-meme] .meme-body');
+  if (!box) return;
+  const m = await memeOfDay(memeShift);
+  if (!box.isConnected) return;
+  box.innerHTML = m
+    ? `<a href="${esc(m.link)}" target="_blank" rel="noopener" class="meme-link"><img src="${esc(m.img)}" alt="${esc(m.title)}" loading="lazy" referrerpolicy="no-referrer"></a>
+       <p class="small"><b>${esc(m.title)}</b> <span class="muted">· r/${esc(m.sub)}</span></p>`
+    : `<p class="muted small">${L('Nie udało się pobrać memów (brak internetu albo serwis nie działa).', 'Couldn’t load memes (offline or the service is down).')}</p>`;
+}
+
 export function mount(el, p, ctx) {
+  showMeme(el);
   const f = el.querySelector('[data-form="log"]');
   const save = async () => {
     const fd = new FormData(f);
@@ -257,8 +302,9 @@ export function mount(el, p, ctx) {
     else if (a === 'review') reviewModal(ctx);
     else if (a === 'cfg') cfgModal(ctx);
     else if (a === 'day') ctx.go('jezyk', { d: t.dataset.date });
+    else if (a === 'meme-next') { memeShift++; showMeme(el); }
     else if (a === 'wod-add') {
-      await db.save('word', { word: t.dataset.w, tr: t.dataset.tr, note: '', box: 0, due: today(), added: today(), lang: cfg().code });
+      await db.save('word', { word: t.dataset.w, tr: t.dataset.tr, note: t.dataset.ex || '', box: 0, due: today(), added: today(), lang: cfg().code });
       toast(L('Dodano do Twoich słówek', 'Added to your words')); ctx.rerender();
     }
   });

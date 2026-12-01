@@ -1,16 +1,19 @@
 // Widok "Geocaching": wyjścia (ile znalezionych / DNF, gdzie, zdjęcia), zapamiętane skrytki
-// (ulubione z FP, linki do geocaching.com, D/T, zdjęcia), kamienie milowe, wykresy.
+// (ulubione z FP, linki do geocaching.com, D/T, zdjęcia), import całej historii z GPX (Pocket Query
+// "My Finds"), statystyki (typy, D/T, regiony, kamienie milowe) i mapa znalezionych.
 //
-// Rekordy:  geo:<id>   -> { date, finds, dnf, place, km, note, photos[] }
-//           cache:<id> -> { gc, name, type, d, t, date, fav, note, photos[] }
+// Rekordy:  geo:<id>     -> { date, finds, dnf, place, km, note, photos[] }      (ręczne wyjścia)
+//           cache:<id>   -> { gc, name, type, d, t, date, fav, note, photos[] }  (skrytki do zapamiętania)
+//           find:GCxxxx  -> { gc, name, type, d, t, size, date, lat, lon, country, state, owner, fav } (import)
 // Ustawienia: settings.geoCfg = { before: liczba znalezień sprzed zapisywania tutaj }
 
 import * as db from '../db.js';
 import * as M from '../model.js';
 import { barChart, yearHeatmap } from '../charts.js';
 import { icon, openModal, closeModal, formData, toast, pills, bindPills, compressImage, hydrateImages, emptyState } from '../ui.js';
-import { today, addDays, fmtDate, esc, num, uid, sum, MONTHS_SHORT } from '../util.js';
-import { L, plural } from '../i18n.js';
+import { today, addDays, fmtDate, esc, num, uid, sum, MONTHS_SHORT, parseISO } from '../util.js';
+import { L, plural, locale } from '../i18n.js';
+import { readGpxFiles, parseFinds } from '../gpx.js';
 
 const TYPES = () => ({
   trad: [L('Tradycyjna', 'Traditional'), '#16a34a'], multi: ['Multi', '#d97706'], mystery: [L('Zagadka (Mystery)', 'Mystery'), '#2563eb'],
@@ -21,22 +24,27 @@ const MILESTONES = [10, 25, 50, 100, 150, 200, 250, 300, 400, 500, 600, 750, 100
 const cfg = () => ({ before: 0, ...(M.settings().geoCfg || {}) });
 const gcUrl = (gc) => (/^GC[0-9A-Z]+$/i.test(gc || '') ? `https://coord.info/${gc.toUpperCase()}` : null);
 const finds = (x) => Number(x.finds) || 0;
+const TABS = ['wyjscia', 'skrytki', 'statystyki', 'mapa'];
 
 export function render(p) {
-  const tab = p.tab === 'skrytki' ? 'skrytki' : 'wyjscia';
+  const tab = TABS.includes(p.tab) ? p.tab : 'wyjscia';
   const t = today();
   const outs = db.list('geo').sort((a, b) => b.data.date.localeCompare(a.data.date));
   const caches = db.list('cache').sort((a, b) => (b.data.date || '').localeCompare(a.data.date || ''));
-  const total = cfg().before + sum(outs.map((o) => finds(o.data)));
+  const imported = db.list('find').map((r) => r.data).sort((a, b) => a.date.localeCompare(b.date));
+  const byDate = M.geoByDate();
+  const dayN = (d) => Math.round(byDate[d] || 0);
+  const total = cfg().before + sum(Object.keys(byDate).map(dayN));
   const yr = t.slice(0, 4);
-  const yearOuts = outs.filter((o) => o.data.date.startsWith(yr));
-  const yearFinds = sum(yearOuts.map((o) => finds(o.data)));
-  const favs = caches.filter((c) => c.data.fav);
+  const yearDays = Object.keys(byDate).filter((d) => d.startsWith(yr));
+  const yearFinds = sum(yearDays.map(dayN));
+  // Ulubione: zapamiętane skrytki z FP + zaimportowane oznaczone jako ulubione (bez duplikatów)
+  const favGc = new Set([...caches.filter((c) => c.data.fav).map((c) => (c.data.gc || c.id).toUpperCase()), ...imported.filter((x) => x.fav).map((x) => x.gc)]);
   const next = MILESTONES.find((m) => m > total) || Math.ceil((total + 1) / 1000) * 1000;
   const prev = [...MILESTONES].reverse().find((m) => m <= total) || 0;
   const months = [...Array(12)].map((_, i) => { const d = new Date(Number(yr), Number(t.slice(5, 7)) - 1 - (11 - i), 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; });
-  const perMonth = months.map((m) => sum(outs.filter((o) => o.data.date.startsWith(m)).map((o) => finds(o.data))));
-  const best = outs.reduce((b, o) => (finds(o.data) > (b ? finds(b.data) : 0) ? o : b), null);
+  const perMonth = months.map((m) => sum(Object.keys(byDate).filter((d) => d.startsWith(m)).map(dayN)));
+  const bestDay = Object.keys(byDate).sort((a, b) => dayN(b) - dayN(a) || a.localeCompare(b))[0];
   const types = TYPES();
   const f = p.f || '';
 
@@ -45,35 +53,177 @@ export function render(p) {
       <span class="run-main"><span><b>${finds(o.data)}</b> ${plural(finds(o.data), 'znaleziona', 'znalezione', 'znalezionych', ['find', 'finds'])}${o.data.dnf ? ` · ${o.data.dnf} DNF` : ''}${o.data.place ? ` · ${esc(o.data.place)}` : ''}${o.data.km ? ` · ${o.data.km} km` : ''}</span>
       <small class="muted">${esc((o.data.note || '').slice(0, 140))}</small></span>
       ${o.data.photos?.length ? `<span class="out-thumb"><img data-blob="${esc(o.data.photos[0])}" alt=""></span>` : ''}</button></li>`).join('')}</ul>`
-    : emptyState(L('Zapisz pierwsze wyjście: ile skrytek, gdzie, kilka zdjęć.', 'Log your first outing: how many caches, where, a few photos.'));
+    : emptyState(imported.length
+      ? L(`Historia z importu (${imported.length} skrytek) jest w statystykach i na mapie. Tu zapisuj nowe wyjścia: ile, gdzie, zdjęcia.`, `Your imported history (${imported.length} caches) is in Stats and on the Map. Log new outings here: how many, where, photos.`)
+      : L('Zapisz pierwsze wyjście: ile skrytek, gdzie, kilka zdjęć. Albo zaimportuj całą historię z geocaching.com (przycisk Import).', 'Log your first outing: how many caches, where, a few photos. Or import your whole history from geocaching.com (Import button).'));
 
-  const shown = caches.filter((c) => !f || (f === 'fav' ? c.data.fav : c.data.type === f));
-  const usedTypes = Object.keys(types).filter((k) => caches.some((c) => c.data.type === k));
-  const cachesHtml = `<div class="chips"><a class="chip${!f ? ' on' : ''}" href="#/geo?tab=skrytki">${L('Wszystkie', 'All')} <b>${caches.length}</b></a>
-      <a class="chip${f === 'fav' ? ' on' : ''}" href="#/geo?tab=skrytki&f=fav">★ FP <b>${favs.length}</b></a>
+  // Skrytki: zapamiętane + zaimportowane ulubione, których jeszcze nie zapamiętałeś
+  const cacheGc = new Set(caches.map((c) => (c.data.gc || '').toUpperCase()).filter(Boolean));
+  const items = [...caches.map((c) => ({ id: c.id, ...c.data })), ...imported.filter((x) => x.fav && !cacheGc.has(x.gc)).map((x) => ({ ...x, imp: true }))];
+  const shown = items.filter((c) => !f || (f === 'fav' ? c.fav : c.type === f));
+  const usedTypes = Object.keys(types).filter((k) => items.some((c) => c.type === k));
+  const cachesHtml = `<div class="chips"><a class="chip${!f ? ' on' : ''}" href="#/geo?tab=skrytki">${L('Wszystkie', 'All')} <b>${items.length}</b></a>
+      <a class="chip${f === 'fav' ? ' on' : ''}" href="#/geo?tab=skrytki&f=fav">★ FP <b>${items.filter((c) => c.fav).length}</b></a>
       ${usedTypes.map((k) => `<a class="chip${f === k ? ' on' : ''}" style="--c:${types[k][1]}" href="#/geo?tab=skrytki&f=${k}"><span class="dot"></span>${types[k][0]}</a>`).join('')}</div>
-    ${shown.length ? `<div class="meal-grid">${shown.map((c) => { const ty = types[c.data.type] || types.other; return `<button class="meal cache" data-action="cache" data-id="${c.id}" style="--c:${ty[1]}">
-      <span class="meal-img">${c.data.photos?.length ? `<img data-blob="${esc(c.data.photos[0])}" alt="">` : `<span class="no-img cache-ph">${icon('geo', 34)}</span>`}
-        ${c.data.fav ? '<span class="verdict v-fav">★ FP</span>' : ''}${c.data.dnf ? '<span class="verdict v-never">DNF</span>' : ''}</span>
-      <span class="meal-body"><b>${esc(c.data.name || c.data.gc || '?')}</b>
-        <small class="muted"><span class="type-dot"></span>${esc(ty[0])}${c.data.gc ? ` · ${esc(c.data.gc.toUpperCase())}` : ''}${c.data.d ? ` · D${c.data.d}/T${c.data.t || '?'}` : ''}</small>
-        <small class="muted">${c.data.date ? fmtDate(c.data.date) : ''}</small></span></button>`; }).join('')}</div>`
-      : `<div class="card">${emptyState(caches.length ? L('Nic nie pasuje do filtra.', 'Nothing matches the filter.') : L('Tu zapisuj skrytki, które warto zapamiętać: ulubione (FP), najładniejsze miejsca, sprytne pojemniki. Ze zdjęciem i linkiem.', 'Save the caches worth remembering here: favourites (FP), beautiful spots, clever containers. With a photo and a link.'))}</div>`}`;
+    ${shown.length ? `<div class="meal-grid">${shown.map((c) => { const ty = types[c.type] || types.other; return `<button class="meal cache" ${c.imp ? `data-action="remember" data-gc="${esc(c.gc)}"` : `data-action="cache" data-id="${c.id}"`} style="--c:${ty[1]}">
+      <span class="meal-img">${c.photos?.length ? `<img data-blob="${esc(c.photos[0])}" alt="">` : `<span class="no-img cache-ph">${icon('geo', 34)}</span>`}
+        ${c.fav ? '<span class="verdict v-fav">★ FP</span>' : ''}${c.dnf ? '<span class="verdict v-never">DNF</span>' : ''}</span>
+      <span class="meal-body"><b>${esc(c.name || c.gc || '?')}</b>
+        <small class="muted"><span class="type-dot"></span>${esc(ty[0])}${c.gc ? ` · ${esc(c.gc.toUpperCase())}` : ''}${c.d ? ` · D${c.d}/T${c.t || '?'}` : ''}</small>
+        <small class="muted">${c.date ? fmtDate(c.date) : ''}</small></span></button>`; }).join('')}</div>`
+      : `<div class="card">${emptyState(items.length ? L('Nic nie pasuje do filtra.', 'Nothing matches the filter.') : L('Tu zapisuj skrytki, które warto zapamiętać: ulubione (FP), najładniejsze miejsca, sprytne pojemniki. Ze zdjęciem i linkiem.', 'Save the caches worth remembering here: favourites (FP), beautiful spots, clever containers. With a photo and a link.'))}</div>`}`;
+
+  const tabLink = (k, l) => `<a href="#/geo${k === 'wyjscia' ? '' : '?tab=' + k}" class="${tab === k ? 'on' : ''}">${l}</a>`;
+  let body;
+  if (tab === 'wyjscia') body = `<section class="card">${outsHtml}</section>`;
+  else if (tab === 'skrytki') body = cachesHtml;
+  else if (tab === 'statystyki') body = statsHtml(imported, byDate);
+  else body = imported.length ? `<div class="card map-card"><div id="geo-map"></div><p class="muted small">${L('Kolor = typ skrytki. Kliknij punkt, żeby zobaczyć nazwę i link.', 'Colour = cache type. Click a point for the name and link.')}</p></div>`
+    : `<div class="card">${emptyState(L('Mapa pokazuje skrytki z importu. Zaimportuj historię z geocaching.com.', 'The map shows imported caches. Import your history from geocaching.com.'), `<button class="btn" data-action="import">${icon('upload', 16)} Import</button>`)}</div>`;
 
   return `<header class="page-head"><div><p class="eyebrow">${L('Skarby w terenie', 'Treasure in the wild')}</p><h1>${esc(M.pageTitle('geo', 'Geocaching'))}</h1></div>
-    <div class="head-actions"><button class="btn ghost" data-action="new-cache">${icon('star', 18)} ${L('Skrytka', 'Cache')}</button><button class="btn" data-action="new-out">${icon('plus', 18)} ${L('Wyjście', 'Outing')}</button></div></header>
+    <div class="head-actions"><button class="btn ghost" data-action="import">${icon('upload', 18)} Import</button><button class="btn ghost" data-action="new-cache">${icon('star', 18)} ${L('Skrytka', 'Cache')}</button><button class="btn" data-action="new-out">${icon('plus', 18)} ${L('Wyjście', 'Outing')}</button></div></header>
   <div class="grid-4 kpis">
-    <div class="card kpi"><small>${L('Wszystkie znalezione', 'Total finds')}</small><strong>${total}</strong><span class="muted small"><a href="#" data-action="cfg" class="link-btn">${cfg().before ? L(`w tym ${cfg().before} sprzed aplikacji`, `incl. ${cfg().before} before the app`) : L('ustaw stan początkowy', 'set starting count')}</a></span></div>
-    <div class="card kpi"><small>${L('W tym roku', 'This year')}</small><strong>${yearFinds}</strong><span class="muted small">${yearOuts.length} ${plural(yearOuts.length, 'wyjście', 'wyjścia', 'wyjść', ['outing', 'outings'])}</span></div>
-    <div class="card kpi"><small>${L('Ulubione (FP)', 'Favourites (FP)')}</small><strong>${favs.length}</strong>${best ? `<span class="muted small">${L('rekord dnia', 'best day')}: ${finds(best.data)}</span>` : ''}</div>
+    <div class="card kpi"><small>${L('Wszystkie znalezione', 'Total finds')}</small><strong>${total}</strong><span class="muted small"><a href="#" data-action="cfg" class="link-btn">${cfg().before ? L(`w tym ${cfg().before} sprzed aplikacji`, `incl. ${cfg().before} before the app`) : imported.length ? L(`${imported.length} z importu`, `${imported.length} imported`) : L('ustaw stan początkowy', 'set starting count')}</a></span></div>
+    <div class="card kpi"><small>${L('W tym roku', 'This year')}</small><strong>${yearFinds}</strong><span class="muted small">${yearDays.length} ${plural(yearDays.length, 'dzień', 'dni', 'dni', ['day', 'days'])} ${L('w terenie', 'out caching')}</span></div>
+    <div class="card kpi"><small>${L('Ulubione (FP)', 'Favourites (FP)')}</small><strong>${favGc.size}</strong>${bestDay ? `<span class="muted small">${L('rekord dnia', 'best day')}: ${dayN(bestDay)}</span>` : ''}</div>
     <div class="card kpi"><small>${L('Do', 'Next:')} ${next}</small><strong>${next - total}</strong><span class="pbar"><span style="width:${Math.round(((total - prev) / Math.max(1, next - prev)) * 100)}%;background:#84cc16"></span></span><span class="muted small">${L('zostało', 'to go')}</span></div>
   </div>
   <div class="stack">
     <div class="card"><h3>${L('Znalezione miesięcznie', 'Finds per month')}</h3>${barChart({ values: perMonth, labels: months.map((m) => MONTHS_SHORT[Number(m.slice(5)) - 1]), color: '#84cc16', height: 150, highlightLast: true })}</div>
-    <div class="panel-dark"><h3>${L('Dni z geocachingiem', 'Caching days')} ${yr}</h3><div class="heat-wrap">${yearHeatmap(Number(yr), (d) => { const n = sum(outs.filter((o) => o.data.date === d).map((o) => finds(o.data) || 0.5)); return n ? Math.min(1, 0.35 + n / 10) : null; }, { color: '#84cc16' })}</div></div>
+    <div class="panel-dark"><h3>${L('Dni z geocachingiem', 'Caching days')} ${yr}</h3><div class="heat-wrap">${yearHeatmap(Number(yr), (d) => { const n = byDate[d]; return n ? Math.min(1, 0.35 + n / 10) : null; }, { color: '#84cc16' })}</div></div>
   </div>
-  <div class="seg block"><a href="#/geo" class="${tab === 'wyjscia' ? 'on' : ''}">${L('Wyjścia', 'Outings')}</a><a href="#/geo?tab=skrytki" class="${tab === 'skrytki' ? 'on' : ''}">${L('Skrytki', 'Caches')}</a></div>
-  ${tab === 'wyjscia' ? `<section class="card">${outsHtml}</section>` : cachesHtml}`;
+  <div class="seg block">${tabLink('wyjscia', L('Wyjścia', 'Outings'))}${tabLink('skrytki', L('Skrytki', 'Caches'))}${tabLink('statystyki', L('Statystyki', 'Stats'))}${tabLink('mapa', L('Mapa', 'Map'))}</div>
+  ${body}`;
+}
+
+// ---------- Statystyki ----------
+function statsHtml(imported, byDate) {
+  const types = TYPES();
+  const days = Object.keys(byDate).sort();
+  if (!imported.length && !days.length) return `<div class="card">${emptyState(L('Statystyki pojawią się po imporcie historii albo kilku wyjściach.', 'Stats appear after importing your history or logging a few outings.'), `<button class="btn" data-action="import">${icon('upload', 16)} Import</button>`)}</div>`;
+  const dayN = (d) => Math.round(byDate[d] || 0);
+  const years = days.length ? [...Array(Number(today().slice(0, 4)) - Number(days[0].slice(0, 4)) + 1)].map((_, i) => String(Number(days[0].slice(0, 4)) + i)) : [];
+  const perYear = years.map((y) => sum(days.filter((d) => d.startsWith(y)).map(dayN)));
+  // seria dni z rzędu
+  let best = 0, cur = 0, prevD = null;
+  for (const d of days) { if (!dayN(d)) continue; cur = prevD && addDays(prevD, 1) === d ? cur + 1 : 1; best = Math.max(best, cur); prevD = d; }
+  const totalDays = days.filter(dayN).length;
+  const totalFinds = sum(days.map(dayN));
+  const bestDay = days.slice().sort((a, b) => dayN(b) - dayN(a))[0];
+  const byType = Object.entries(imported.reduce((m, x) => { m[x.type] = (m[x.type] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]);
+  const byRegion = Object.entries(imported.reduce((m, x) => { const k = [x.state, x.country].filter(Boolean).join(', ') || '?'; m[k] = (m[k] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  const countries = new Set(imported.map((x) => x.country).filter(Boolean)).size;
+  const dt = {};
+  for (const x of imported) if (x.d && x.t) dt[`${x.d}|${x.t}`] = (dt[`${x.d}|${x.t}`] || 0) + 1;
+  const steps = [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];
+  const dtDone = Object.keys(dt).length;
+  const maxDt = Math.max(1, ...Object.values(dt));
+  const ms = cfg().before ? [] : [1, ...MILESTONES.filter((m) => m <= imported.length)].map((n) => ({ n, x: imported[n - 1] })).filter((m) => m.x);
+  const maxType = byType[0]?.[1] || 1;
+
+  return `<div class="grid-4 kpis">
+    <div class="card kpi"><small>${L('Dni w terenie', 'Caching days')}</small><strong>${totalDays}</strong><span class="muted small">${L('średnio', 'avg')} ${(totalFinds / Math.max(1, totalDays)).toFixed(1)} / ${L('dzień', 'day')}</span></div>
+    <div class="card kpi"><small>${L('Najlepszy dzień', 'Best day')}</small><strong>${bestDay ? dayN(bestDay) : '–'}</strong><span class="muted small">${bestDay ? fmtDate(bestDay) : ''}</span></div>
+    <div class="card kpi"><small>${L('Najdłuższa seria', 'Longest streak')}</small><strong>${best}</strong><span class="muted small">${plural(best, 'dzień z rzędu', 'dni z rzędu', 'dni z rzędu', ['day in a row', 'days in a row'])}</span></div>
+    <div class="card kpi"><small>${L('Siatka D/T', 'D/T grid')}</small><strong>${dtDone}<small class="muted">/81</small></strong><span class="muted small">${countries ? `${countries} ${plural(countries, 'kraj', 'kraje', 'krajów', ['country', 'countries'])}` : ''}</span></div>
+  </div>
+  ${years.length > 1 ? `<div class="card"><h3>${L('Znalezione rocznie', 'Finds per year')}</h3>${barChart({ values: perYear, labels: years, color: '#84cc16', height: 160, highlightLast: true })}</div>` : ''}
+  <div class="grid-2">
+    ${byType.length ? `<div class="card"><h3>${L('Typy skrytek', 'Cache types')}</h3><ul class="hbars">${byType.map(([k, n]) => `<li><span>${esc((types[k] || types.other)[0])}</span><span class="hbar"><span style="width:${Math.max(2, (n / maxType) * 100)}%;background:${(types[k] || types.other)[1]}"></span></span><b>${n}</b></li>`).join('')}</ul></div>` : ''}
+    ${byRegion.length ? `<div class="card"><h3>${L('Regiony', 'Regions')}</h3><ul class="hbars">${byRegion.map(([k, n]) => `<li><span>${esc(k)}</span><span class="hbar"><span style="width:${Math.max(2, (n / byRegion[0][1]) * 100)}%;background:#84cc16"></span></span><b>${n}</b></li>`).join('')}</ul></div>` : ''}
+  </div>
+  ${imported.length ? `<div class="grid-2">
+    <div class="card"><h3>${L('Siatka trudność / teren', 'Difficulty / terrain grid')}</h3>
+      <div class="dt-grid"><span></span>${steps.map((s) => `<span class="dt-h">T${s}</span>`).join('')}
+      ${steps.map((d) => `<span class="dt-h">D${d}</span>${steps.map((t) => { const n = dt[`${d}|${t}`] || 0; return `<span class="dt-c${n ? ' on' : ''}" style="${n ? `--o:${(0.3 + 0.7 * (n / maxDt)).toFixed(2)}` : ''}" title="D${d} T${t}: ${n}">${n || ''}</span>`; }).join('')}`).join('')}</div></div>
+    ${ms.length ? `<div class="card"><h3>${L('Kamienie milowe', 'Milestones')}</h3><ul class="ms-list">${ms.map((m) => `<li><b>#${m.n}</b><a href="${gcUrl(m.x.gc)}" target="_blank" rel="noopener">${esc(m.x.name)}</a><small class="muted">${fmtDate(m.x.date)}</small></li>`).join('')}</ul></div>` : ''}
+  </div>` : ''}`;
+}
+
+// ---------- Mapa (Leaflet ładowany dopiero przy otwarciu zakładki) ----------
+let leafletP = null;
+function loadLeaflet() {
+  if (window.L?.map) return Promise.resolve(window.L);
+  if (!leafletP) {
+    leafletP = new Promise((res, rej) => {
+      const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'; document.head.appendChild(css);
+      const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'; s.onload = () => res(window.L); s.onerror = rej; document.head.appendChild(s);
+    });
+  }
+  return leafletP;
+}
+async function drawMap(el) {
+  const box = el.querySelector('#geo-map');
+  if (!box) return;
+  let Lf;
+  try { Lf = await loadLeaflet(); } catch { box.innerHTML = `<p class="muted pad">${L('Nie udało się wczytać mapy (brak internetu?).', 'Could not load the map (offline?).')}</p>`; return; }
+  if (!box.isConnected) return;
+  const types = TYPES();
+  const pts = db.list('find').map((r) => r.data).filter((x) => Number.isFinite(x.lat) && Number.isFinite(x.lon) && (x.lat || x.lon));
+  const map = Lf.map(box, { preferCanvas: true });
+  Lf.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
+  const layer = Lf.featureGroup();
+  for (const x of pts) {
+    const c = (types[x.type] || types.other)[1];
+    Lf.circleMarker([x.lat, x.lon], { radius: 5, color: '#fff', weight: 1, fillColor: c, fillOpacity: 0.9 })
+      .bindPopup(`<b>${esc(x.name)}</b><br>${esc((types[x.type] || types.other)[0])} · D${x.d || '?'}/T${x.t || '?'}<br>${fmtDate(x.date)}<br><a href="${gcUrl(x.gc)}" target="_blank" rel="noopener">${esc(x.gc)}</a>`)
+      .addTo(layer);
+  }
+  layer.addTo(map);
+  if (pts.length) map.fitBounds(layer.getBounds(), { padding: [20, 20] }); else map.setView([52, 19], 6);
+}
+
+// ---------- Import historii ----------
+function importModal(ctx) {
+  let parsed = null;
+  openModal(`<h2>${L('Import historii z geocaching.com', 'Import history from geocaching.com')}</h2>
+  <div class="form">
+    <ol class="steps-list small">
+      <li>${L('Wejdź na', 'Go to')} <a href="https://www.geocaching.com/pocket/default.aspx" target="_blank" rel="noopener">geocaching.com → Pocket Queries</a> (Premium).</li>
+      <li>${L('W sekcji <b>My Finds</b> kliknij <b>Add to Queue</b> (można raz na 3 dni).', 'In the <b>My Finds</b> section click <b>Add to Queue</b> (once every 3 days).')}</li>
+      <li>${L('Po kilku–kilkunastu minutach w zakładce <b>Pocket Queries Ready for Download</b> pobierz plik <b>.zip</b>.', 'After a few minutes, download the <b>.zip</b> from <b>Pocket Queries Ready for Download</b>.')}</li>
+      <li>${L('Wybierz ten plik tutaj (nie trzeba rozpakowywać).', 'Choose that file here (no need to unzip).')}</li>
+    </ol>
+    <label class="btn ghost">${icon('upload', 16)} ${L('Wybierz plik .zip / .gpx', 'Choose .zip / .gpx file')}<input type="file" accept=".zip,.gpx,application/zip,application/gpx+xml" multiple hidden data-file></label>
+    <div data-preview></div>
+    <label class="inline"><input type="checkbox" data-reset ${cfg().before ? 'checked' : ''}> ${L('To cała moja historia: wyzeruj stan początkowy', 'This is my whole history: reset the starting count')}</label>
+    <label class="inline"><input type="checkbox" data-fav> ${L('To lista moich ulubionych (oznacz wszystkie jako FP)', 'This is a list of my favourites (mark all as FP)')}</label>
+    <p class="muted small">${L('Ponowny import tego samego pliku niczego nie dubluje, tylko aktualizuje. Dni, które masz też jako ręczne wyjście, liczą się raz (większa liczba).', 'Re-importing the same file never duplicates, it only updates. Days you also logged as an outing count once (the higher number).')}</p>
+    <div class="form-actions"><button type="button" class="btn" data-go disabled>${L('Importuj', 'Import')}</button></div>
+  </div>`, {
+    wide: true,
+    onMount(m) {
+      const prev = m.querySelector('[data-preview]');
+      m.querySelector('[data-file]').addEventListener('change', async (e) => {
+        prev.innerHTML = `<p class="muted small">${L('Czytam plik…', 'Reading file…')}</p>`;
+        try {
+          parsed = parseFinds(await readGpxFiles(e.target.files));
+        } catch (err) {
+          parsed = null;
+          prev.innerHTML = `<p class="small late">${L('Nie udało się odczytać pliku. Upewnij się, że to plik .zip lub .gpx z Pocket Query.', 'Could not read the file. Make sure it is a .zip or .gpx from a Pocket Query.')}</p>`;
+          return;
+        }
+        const { finds: fs, me, noDate } = parsed;
+        const have = new Set(db.list('find').map((r) => r.data.gc));
+        const fresh = fs.filter((x) => !have.has(x.gc)).length;
+        prev.innerHTML = fs.length ? `<div class="import-sum"><b>${fs.length}</b> ${plural(fs.length, 'skrytka', 'skrytki', 'skrytek', ['cache', 'caches'])}${fs.length ? ` · ${fmtDate(fs[0].date)} – ${fmtDate(fs[fs.length - 1].date)}` : ''}${me ? ` · ${L('logi', 'logs by')} <b>${esc(me)}</b>` : ''}
+          <br><span class="muted small">${L(`nowych: ${fresh}, do aktualizacji: ${fs.length - fresh}`, `new: ${fresh}, to update: ${fs.length - fresh}`)}${noDate ? L(` · pominięte bez daty znalezienia: ${noDate}`, ` · skipped without a find date: ${noDate}`) : ''}</span></div>`
+          : `<p class="small late">${L('Nie znalazłem skrytek z wpisem „Found it”.', 'No caches with a “Found it” log found.')}</p>`;
+        m.querySelector('[data-go]').disabled = !fs.length;
+      });
+      m.querySelector('[data-go]').onclick = async () => {
+        if (!parsed?.finds.length) return;
+        const fav = m.querySelector('[data-fav]').checked;
+        const btn = m.querySelector('[data-go]'); btn.disabled = true; btn.textContent = L('Importuję…', 'Importing…');
+        const items = parsed.finds.map((x) => { const old = db.get(`find:${x.gc}`)?.data; return { kind: 'find', id: `find:${x.gc}`, data: { ...(old || {}), ...x, fav: fav || !!old?.fav } }; });
+        for (let i = 0; i < items.length; i += 500) await db.saveMany(items.slice(i, i + 500));
+        if (m.querySelector('[data-reset]').checked) await db.saveSettings({ ...M.settings(), geoCfg: { ...cfg(), before: 0 } });
+        closeModal(); ctx.go('geo', { tab: 'statystyki' });
+        toast(L(`Zaimportowano ${items.length} skrytek`, `Imported ${items.length} caches`), 3500);
+      };
+    },
+  });
 }
 
 // Wspólny wybór zdjęć (jak w kuchni): nowe trzymamy w pamięci do zapisu.
@@ -198,6 +348,7 @@ function cfgModal(ctx) {
 }
 
 export function mount(el, p, ctx) {
+  if (p.tab === 'mapa') drawMap(el);
   if (p.add) { outForm({ date: p.d || today() }, ctx); history.replaceState(null, '', '#/geo'); }
   el.addEventListener('click', (e) => {
     const t = e.target.closest('[data-action]');
@@ -209,5 +360,7 @@ export function mount(el, p, ctx) {
     else if (a === 'out') { const r = db.get(t.dataset.id); outForm({ id: r.id, ...r.data }, ctx); }
     else if (a === 'cache') { const r = db.get(t.dataset.id); cacheForm({ id: r.id, ...r.data }, ctx); }
     else if (a === 'cfg') cfgModal(ctx);
+    else if (a === 'import') importModal(ctx);
+    else if (a === 'remember') { const x = db.get(`find:${t.dataset.gc}`)?.data; if (x) cacheForm({ gc: x.gc, name: x.name, type: x.type, d: x.d, t: x.t, date: x.date, fav: !!x.fav }, ctx); }
   });
 }

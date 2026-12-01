@@ -195,6 +195,36 @@ export async function signOut() { await sb.auth.signOut(); sync.user = null; emi
 
 const scheduleSync = debounce(() => syncNow(), 1500);
 
+async function pull(userId) {
+  let pulled = 0;
+  const pullKey = `dpd.pull.${userId}`;
+  let since = localStorage.getItem(pullKey) || '1970-01-01T00:00:00Z';
+  for (;;) {
+    const { data, error } = await sb.from('records').select('id,kind,date,data,updated_at,deleted,server_ts')
+      .gt('server_ts', since).order('server_ts', { ascending: true }).limit(1000);
+    if (error) throw error;
+    if (!data.length) break;
+    const tx = idb.transaction('records', 'readwrite');
+    for (const row of data) {
+      const local = mem.get(row.id);
+      // Serwer jest źródłem prawdy (kolejność wg server_ts). Lokalną wersję chronimy tylko,
+      // gdy ma niewysłane zmiany i jest nowsza.
+      const newer = !local || !local.dirty || Number(row.updated_at) > local.updated_at;
+      if (newer) {
+        const rec = { id: row.id, kind: row.kind, date: row.date, data: row.data, updated_at: Number(row.updated_at), deleted: row.deleted, dirty: 0 };
+        if (!local || local.updated_at !== rec.updated_at) pulled++;
+        mem.set(rec.id, rec);
+        tx.objectStore('records').put(rec);
+      }
+    }
+    await new Promise((res) => { tx.oncomplete = res; tx.onerror = res; });
+    since = data[data.length - 1].server_ts;
+    localStorage.setItem(pullKey, since);
+    if (data.length < 1000) break;
+  }
+  return pulled;
+}
+
 export async function syncNow() {
   if (!sb || !sync.user) return;
   if (syncing) { syncAgain = true; return; }
@@ -203,6 +233,8 @@ export async function syncNow() {
   const userId = sync.user.id;
   let pulled = 0;
   try {
+    // 0. Najpierw pobranie: nowsza wersja z serwera wygrywa ze starszą niewysłaną lokalną
+    pulled += await pull(userId);
     // 1. Wysyłka zmienionych rekordów
     const dirty = [...mem.values()].filter((r) => r.dirty);
     for (let i = 0; i < dirty.length; i += 300) {
@@ -239,30 +271,8 @@ export async function syncNow() {
       if (sync.pending % 10 === 0) emit('sync');
     }
 
-    // 3. Pobranie zmian z innych urządzeń
-    const pullKey = `dpd.pull.${userId}`;
-    let since = localStorage.getItem(pullKey) || '1970-01-01T00:00:00Z';
-    for (;;) {
-      const { data, error } = await sb.from('records').select('id,kind,date,data,updated_at,deleted,server_ts')
-        .gt('server_ts', since).order('server_ts', { ascending: true }).limit(1000);
-      if (error) throw error;
-      if (!data.length) break;
-      const tx = idb.transaction('records', 'readwrite');
-      for (const row of data) {
-        const local = mem.get(row.id);
-        const newer = !local || (local.dirty ? row.updated_at > local.updated_at : row.updated_at >= local.updated_at);
-        if (newer) {
-          const rec = { id: row.id, kind: row.kind, date: row.date, data: row.data, updated_at: Number(row.updated_at), deleted: row.deleted, dirty: 0 };
-          if (!local || local.updated_at !== rec.updated_at) pulled++;
-          mem.set(rec.id, rec);
-          tx.objectStore('records').put(rec);
-        }
-      }
-      await new Promise((res) => { tx.oncomplete = res; tx.onerror = res; });
-      since = data[data.length - 1].server_ts;
-      localStorage.setItem(pullKey, since);
-      if (data.length < 1000) break;
-    }
+    // 3. Jeszcze raz pobranie (rekordy wysłane przed chwilą przez inne urządzenia)
+    pulled += await pull(userId);
     sync.status = 'ok';
     sync.lastSync = Date.now();
   } catch (e) {
@@ -271,12 +281,27 @@ export async function syncNow() {
   } finally {
     syncing = false;
     emit(pulled ? 'remote' : 'sync');
+    if (pulled) notifyTabs();
     if (syncAgain) { syncAgain = false; scheduleSync(); }
   }
 }
 
+// Kilka kart tej samej przeglądarki dzieli bazę IndexedDB, ale każda ma własną kopię w pamięci.
+// Po zapisie powiadamiamy inne karty, a one wczytują zmienione rekordy.
+const channel = 'BroadcastChannel' in window ? new BroadcastChannel('dpd-db') : null;
+const notifyTabs = debounce(() => channel?.postMessage('changed'), 300);
+async function reloadLocal() {
+  if (!idb) return;
+  const all = await req(store('records').getAll());
+  let changed = 0;
+  for (const r of all) { const cur = mem.get(r.id); if (!cur || cur.updated_at !== r.updated_at || cur.dirty !== r.dirty) { mem.set(r.id, r); changed++; } }
+  if (changed) emit('remote');
+}
+if (channel) channel.onmessage = () => reloadLocal();
+listeners.add((src) => { if (src === 'local') notifyTabs(); });
+
 window.addEventListener('online', () => syncNow());
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reloadLocal().then(() => syncNow()); });
 setInterval(() => syncNow(), 60_000);
 
 // ---------- Kopia zapasowa ----------

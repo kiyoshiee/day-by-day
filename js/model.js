@@ -135,8 +135,19 @@ export function buildIndex() {
     meal: byDate('meal', () => 1),
     // Język: minuty nauki; samo Anki bez minut liczy się jako 1
     lang: byDate('lang', (d) => (Number(d.minutes) || 0) + (d.anki && !Number(d.minutes) ? 1 : 0)),
-    geo: byDate('geo', (d) => Number(d.finds) || 0.0001),
+    geo: geoByDate(),
   };
+}
+
+// Geocaching: znalezione na dzień. Łączy ręczne wyjścia i zaimportowane znaleziska (GPX);
+// gdy ten sam dzień jest w obu, bierze większą liczbę (żeby nie liczyć podwójnie).
+export function geoByDate() {
+  const out = {}, imported = {};
+  for (const r of db.list('geo')) { const d = r.data.date; if (d) out[d] = (out[d] || 0) + (Number(r.data.finds) || 0); }
+  for (const r of db.list('find')) { const d = r.data.date; if (d) imported[d] = (imported[d] || 0) + 1; }
+  for (const [d, n] of Object.entries(imported)) out[d] = Math.max(out[d] || 0, n);
+  for (const d of Object.keys(out)) if (!out[d]) out[d] = 0.0001; // wyjście bez znalezienia też się liczy jako dzień
+  return out;
 }
 
 // Pół-gwiazdki: 3.5 -> "3,5" (po polsku) / "3.5"
