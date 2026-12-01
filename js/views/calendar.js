@@ -47,10 +47,27 @@ async function gapi(url, opts = {}) {
   if (!r.ok) throw new Error(`${r.status}`);
   return r.status === 204 ? null : r.json();
 }
+// Treść wydarzenia w formacie Google Calendar API
+const gBody = (x) => ({ summary: x.title, location: x.location || '', description: x.notes || '',
+  start: x.allDay || !x.time ? { date: x.date } : { dateTime: `${x.date}T${x.time}:00`, timeZone: tz() },
+  end: x.allDay || !x.time ? { date: addDays(x.date, 1) } : { dateTime: `${x.date}T${x.end || addHour(x.time)}:00`, timeZone: tz() } });
+
+// Wydarzenia dodane w aplikacji bez połączenia z Google (od dziś w przód) wysyłamy do Google,
+// a lokalną kopię usuwamy – od teraz żyją w Kalendarzu Google (i na telefonie).
+async function pushLocal() {
+  const pending = db.list('event').filter((r) => !r.data.gid && r.data.date >= today());
+  let n = 0;
+  for (const r of pending) {
+    try { await gapi(API, { method: 'POST', body: JSON.stringify(gBody(r.data)) }); await db.remove(r.id); n++; } catch { /* spróbujemy następnym razem */ }
+  }
+  if (n) toast(L(`Przeniesiono do Kalendarza Google: ${n}`, `Moved to Google Calendar: ${n}`));
+}
+
 async function fetchGoogle(ctx) {
   if (!connected() || loading) return;
   loading = true;
   try {
+    await pushLocal();
     const q = new URLSearchParams({ timeMin: new Date(Date.now() - 86400000).toISOString(), timeMax: new Date(Date.now() + 60 * 86400000).toISOString(), singleEvents: 'true', orderBy: 'startTime', maxResults: '250' });
     const j = await gapi(`${API}?${q}`);
     gEvents = (j.items || []).filter((e) => e.status !== 'cancelled').map((e) => ({
@@ -119,7 +136,7 @@ function eventForm(e = {}, ctx) {
     <label>${L('Notatka', 'Note')}<textarea name="notes" rows="2">${esc(e.notes || '')}</textarea></label>
     <p class="small ${google ? 'ok-line' : 'muted'}">${google ? L('Zapisze się w Twoim Kalendarzu Google.', 'Will be saved to your Google Calendar.') : L('Zapisze się w aplikacji. Potem „Do kalendarza telefonu”, żeby dodać je też tam.', 'Saved in the app. Then use “Add to phone calendar” to put it there too.')}</p>
     <div class="form-actions">${e.id || e.gid ? `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)}</button>` : ''}
-      ${e.date ? `<button type="button" class="btn ghost" data-ics>${icon('download', 16)} ${L('Do kalendarza telefonu', 'Add to phone calendar')}</button>` : ''}
+      ${e.date && !google ? `<button type="button" class="btn ghost" data-ics>${icon('download', 16)} ${L('Do kalendarza telefonu', 'Add to phone calendar')}</button>` : ''}
       ${e.link ? `<a class="btn ghost" href="${esc(e.link)}" target="_blank" rel="noopener">Google</a>` : ''}
       <button class="btn">${L('Zapisz', 'Save')}</button></div>
   </form>`, {
@@ -131,9 +148,7 @@ function eventForm(e = {}, ctx) {
         ev.preventDefault();
         const x = read();
         if (google) {
-          const body = { summary: x.title, location: x.location, description: x.notes,
-            start: x.allDay ? { date: x.date } : { dateTime: `${x.date}T${x.time}:00`, timeZone: tz() },
-            end: x.allDay ? { date: addDays(x.date, 1) } : { dateTime: `${x.date}T${x.end || addHour(x.time)}:00`, timeZone: tz() } };
+          const body = gBody(x);
           try {
             await gapi(e.gid ? `${API}/${encodeURIComponent(e.gid)}` : API, { method: e.gid ? 'PATCH' : 'POST', body: JSON.stringify(body) });
             if (e.id) await db.remove(e.id);
