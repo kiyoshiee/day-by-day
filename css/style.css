@@ -536,6 +536,13 @@ details[open] summary { margin-bottom: 8px; }
 .cal-c.on { background: #84cc16; }
 .cal-c.x { background: transparent; }
 .cache-tools { flex-wrap: wrap; }
+.sort-bar { display: flex; align-items: center; gap: 6px; padding: 0 4px 8px 26px; border-bottom: 1px solid var(--line); }
+.sort-card { padding: 10px 14px 2px; }
+.sort-card .sort-bar { border: 0; padding-left: 4px; }
+.sb-name { flex: 1; }
+.sort-h { background: none; border: 0; padding: 4px 6px; border-radius: 8px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); cursor: pointer; }
+.sort-h:hover { background: var(--card-2); color: var(--text); }
+.sort-h.on { color: var(--text); }
 .cache-list { list-style: none; margin: 0; padding: 0; }
 .cache-list li { border-bottom: 1px solid var(--line); }
 .cache-list li:last-child { border-bottom: 0; }

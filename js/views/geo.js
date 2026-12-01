@@ -63,7 +63,16 @@ export function render(p) {
   // Skrytki: zapamiętane + zaimportowane ulubione, których jeszcze nie zapamiętałeś
   const cacheGc = new Set(caches.map((c) => (c.data.gc || '').toUpperCase()).filter(Boolean));
   const items = [...caches.map((c) => ({ id: c.id, ...c.data })), ...imported.filter((x) => x.fav && !cacheGc.has(x.gc)).map((x) => ({ ...x, imp: true }))]
-    .sort((a, b) => (b.date || '').localeCompare(a.date || '')); // od najnowszych
+    ;
+  // Sortowanie (zapamiętane): kliknięcie w nagłówek kolumny zmienia pole, ponowne – kierunek
+  let sort = 'date-desc';
+  try { sort = localStorage.getItem('dpd.geoSort') || 'date-desc'; } catch { /* brak */ }
+  const [sKey, sDir] = sort.split('-');
+  const cmp = { date: (a, b) => (a.date || '').localeCompare(b.date || ''), name: (a, b) => (a.name || a.gc || '').localeCompare(b.name || b.gc || '', locale()),
+    type: (a, b) => (types[a.type] || types.other)[0].localeCompare((types[b.type] || types.other)[0], locale()), dt: (a, b) => ((a.d || 0) + (a.t || 0)) - ((b.d || 0) + (b.t || 0)) }[sKey] || ((a, b) => 0);
+  items.sort((a, b) => (sDir === 'asc' ? 1 : -1) * cmp(a, b));
+  const sortBtn = (k, l) => `<button class="sort-h${sKey === k ? ' on' : ''}" data-action="sort" data-k="${k}">${l}${sKey === k ? (sDir === 'asc' ? ' ↑' : ' ↓') : ''}</button>`;
+  const sortBar = `<div class="sort-bar"><span class="sb-name">${sortBtn('name', L('Nazwa', 'Name'))}</span>${sortBtn('type', L('Typ', 'Type'))}${sortBtn('dt', 'D/T')}<span class="sb-date">${sortBtn('date', L('Data', 'Date'))}</span></div>`;
   // Filtry: kilka typów naraz (f=trad,multi) + osobno tylko ulubione (fav=1)
   const selTypes = new Set((p.f || '').split(',').filter((k) => types[k]));
   const onlyFav = p.fav === '1' || p.f === 'fav';
@@ -81,7 +90,7 @@ export function render(p) {
       <span class="meal-body"><b>${esc(c.name || c.gc || '?')}</b>
         <small class="muted"><span class="type-dot"></span>${meta(c, ty)}</small>
         <small class="muted">${c.date ? fmtDate(c.date) : ''}</small></span></button>`; }).join('')}</div>`;
-  const list = `<section class="card"><ul class="cache-list">${shown.map((c) => { const ty = types[c.type] || types.other; return `<li style="--c:${ty[1]}"><button ${open(c)}>
+  const list = `<section class="card">${sortBar}<ul class="cache-list">${shown.map((c) => { const ty = types[c.type] || types.other; return `<li style="--c:${ty[1]}"><button ${open(c)}>
       <span class="type-dot"></span><span class="cl-main"><b>${esc(c.name || c.gc || '?')}</b><small class="muted">${meta(c, ty)}</small></span>
       ${c.fav ? '<span class="cl-fav">★</span>' : ''}${c.dnf ? '<span class="cl-dnf">DNF</span>' : ''}<small class="muted cl-date">${c.date ? fmtDate(c.date) : ''}</small></button></li>`; }).join('')}</ul></section>`;
   const cachesHtml = `<div class="row-between cache-tools"><button class="btn ghost sm" data-action="fav-paste">★ ${L('Oznacz FP z listy kodów lub linków', 'Mark FPs from a list of codes or links')}</button>
@@ -89,7 +98,7 @@ export function render(p) {
     <div class="chips"><a class="chip${!selTypes.size && !onlyFav ? ' on' : ''}" href="${fHref([], false)}">${L('Wszystkie', 'All')} <b>${items.length}</b></a>
       <a class="chip${onlyFav ? ' on' : ''}" href="${fHref(selTypes, !onlyFav)}">★ FP <b>${items.filter((c) => c.fav).length}</b></a>
       ${usedTypes.map((k) => `<a class="chip${selTypes.has(k) ? ' on' : ''}" style="--c:${types[k][1]}" href="${fHref(toggle(k), onlyFav)}"><span class="dot"></span>${types[k][0]} <b>${items.filter((c) => c.type === k).length}</b></a>`).join('')}</div>
-    ${shown.length ? (view === 'grid' ? grid : list)
+    ${shown.length ? (view === 'grid' ? `<div class="card sort-card">${sortBar}</div>${grid}` : list)
       : `<div class="card">${emptyState(items.length ? L('Nic nie pasuje do filtra.', 'Nothing matches the filter.') : L('Tu zapisuj skrytki, które warto zapamiętać: ulubione (FP), najładniejsze miejsca, sprytne pojemniki. Ze zdjęciem i linkiem.', 'Save the caches worth remembering here: favourites (FP), beautiful spots, clever containers. With a photo and a link.'))}</div>`}`;
 
   const tabLink = (k, l) => `<a href="#/geo${k === 'wyjscia' ? '' : '?tab=' + k}" class="${tab === k ? 'on' : ''}">${l}</a>`;
@@ -688,6 +697,7 @@ export function mount(el, p, ctx) {
     else if (a === 'own-edit') { const r = db.get(t.dataset.id); ownedForm({ id: r.id, ...r.data }, ctx); }
     else if (a === 'own-update') ownedUpdate(db.get(t.dataset.id), ctx);
     else if (a === 'own-maint') maintModal(db.get(t.dataset.id), ctx);
+    else if (a === 'sort') { let s = 'date-desc'; try { s = localStorage.getItem('dpd.geoSort') || s; } catch { /* brak */ } const [k, d] = s.split('-'); const ns = k === t.dataset.k ? `${k}-${d === 'asc' ? 'desc' : 'asc'}` : `${t.dataset.k}-${t.dataset.k === 'date' ? 'desc' : 'asc'}`; try { localStorage.setItem('dpd.geoSort', ns); } catch { /* brak */ } ctx.rerender(); }
     else if (a === 'view') { try { localStorage.setItem('dpd.geoView', t.dataset.v); } catch { /* brak */ } ctx.rerender(); }
     else if (a === 'remember') { const x = db.get(`find:${t.dataset.gc}`)?.data; if (x) cacheForm({ gc: x.gc, name: x.name, type: x.type, d: x.d, t: x.t, date: x.date, fav: !!x.fav }, ctx); }
   });
