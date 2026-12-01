@@ -7,6 +7,7 @@ import { icon, openModal, closeModal, formData, toast, pills, bindPills } from '
 import { esc, num, today } from '../util.js';
 import { L, getLang, APP_NAME } from '../i18n.js';
 import { GITHUB_REPO, SUPABASE_URL } from '../config.js';
+import { stravaImportModal } from './sport.js';
 
 function syncCard() {
   const s = db.sync;
@@ -104,22 +105,22 @@ function aboutCard() {
 export function render() {
   const s = M.settings();
   return `<header class="page-head"><div><p class="eyebrow">${L('Konfiguracja', 'Configuration')}</p><h1>${L('Ustawienia', 'Settings')}</h1></div></header>
-  <div class="settings-top">
-    ${aboutCard()}
-    <div class="stack">
-      ${syncCard()}
-      <div class="side-pair">
-      <section class="card"><h2>${L('Wygląd i język', 'Look and language')}</h2>
-        ${pills('theme', { auto: L('Jak system', 'System'), light: L('Jasny', 'Light'), dark: L('Ciemny', 'Dark') }, s.theme, { toggleable: false })}
-        <div class="lang-row">${pills('lang', { en: 'English', pl: 'Polski' }, s.lang || 'en', { toggleable: false })}</div>
-      </section>
-      <section class="card"><h2>${L('Kopia zapasowa', 'Backup')}</h2>
-        <p class="muted small">${L('Plik JSON ze wszystkimi wpisami (bez zdjęć).', 'A JSON file with all entries (no photos).')}</p>
-        <div class="form-actions left"><button class="btn ghost sm" data-action="export">${icon('download', 16)} ${L('Pobierz', 'Download')}</button>
-        <label class="btn ghost sm">${icon('upload', 16)} ${L('Wczytaj', 'Restore')}<input type="file" accept=".json,application/json" hidden data-action="import"></label></div>
-      </section>
-      </div>
-    </div>
+  ${aboutCard()}
+  <div class="settings-tiles">
+    ${syncCard()}
+    <section class="card"><h2>${L('Wygląd i język', 'Look and language')}</h2>
+      ${pills('theme', { auto: L('Jak system', 'System'), light: L('Jasny', 'Light'), dark: L('Ciemny', 'Dark') }, s.theme, { toggleable: false })}
+      <div class="lang-row">${pills('lang', { en: 'English', pl: 'Polski' }, s.lang || 'en', { toggleable: false })}</div>
+    </section>
+    <section class="card"><h2>${icon('download', 20)} ${L('Kopia zapasowa', 'Backup')}</h2>
+      <p class="muted small">${L('Plik JSON ze wszystkimi wpisami (bez zdjęć).', 'A JSON file with all entries (no photos).')}</p>
+      <div class="form-actions left"><button class="btn ghost sm" data-action="export">${icon('download', 16)} ${L('Pobierz', 'Download')}</button>
+      <label class="btn ghost sm">${icon('upload', 16)} ${L('Wczytaj', 'Restore')}<input type="file" accept=".json,application/json" hidden data-action="import"></label></div>
+    </section>
+    <section class="card strava-tile"><h2><span class="strava-mark">S</span> Strava</h2>
+      <p class="muted small">${L('Import z pliku activities.csv: biegi → Bieganie, jazdy → Rower, reszta → Aktywności.', 'Import activities.csv: runs → Running, rides → Cycling, the rest → Activities.')}</p>
+      <div class="form-actions left"><button class="btn sm" data-action="strava">${icon('upload', 16)} ${L('Importuj ze Stravy', 'Import from Strava')}</button></div>
+    </section>
   </div>
   <div class="grid-2 settings">
     ${modulesCard()}
@@ -155,7 +156,7 @@ function habitForm(i, ctx) {
       f.onsubmit = async (e) => {
         e.preventDefault();
         const d = formData(f);
-        const habit = { ...h, name: d.name.trim(), type: d.type, color: d.color, unit: d.unit?.trim() || (d.type === 'auto' ? { run: 'km', ride: 'km', magic: 'min', meal: '', lang: 'min', geo: '' }[d.source] : ''),
+        const habit = { ...h, name: d.name.trim(), type: d.type, color: d.color, unit: d.unit?.trim() || (d.type === 'auto' ? { run: 'km', ride: 'km', act: 'min', magic: 'min', meal: '', lang: 'min', geo: '' }[d.source] : ''),
           goal: num(d.goal), perWeek: num(d.perWeek) || null, source: d.type === 'auto' ? d.source : undefined };
         if (!habit.id) habit.id = d.name.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + Date.now().toString(36).slice(-4);
         const habits = [...s.habits];
@@ -181,7 +182,8 @@ export function mount(el, p, ctx) {
     if (!t) return;
     const a = t.dataset.action, i = t.dataset.i !== undefined ? Number(t.dataset.i) : null;
     const s = M.settings();
-    if (a === 'habit-new') habitForm(null, ctx);
+    if (a === 'strava') stravaImportModal(ctx);
+    else if (a === 'habit-new') habitForm(null, ctx);
     else if (a === 'habit-edit') habitForm(i, ctx);
     else if (a === 'habit-up' || a === 'habit-down') {
       const habits = [...s.habits]; const j = a === 'habit-up' ? i - 1 : i + 1;

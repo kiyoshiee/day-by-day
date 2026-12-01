@@ -158,7 +158,7 @@ export function makeSport(cfg) {
       const t = e.target.closest('[data-action]');
       if (!t) return;
       if (t.dataset.action === 'add') form({}, ctx);
-      else if (t.dataset.action === 'import') importModal(ctx);
+      else if (t.dataset.action === 'import') stravaImportModal(ctx);
       else if (t.dataset.action === 'open') { const r = db.get(t.dataset.id); form({ id: r.id, ...r.data }, ctx); }
     });
   }
@@ -197,15 +197,23 @@ export function importStravaCSV(text) {
     iDist = col('Distance'), iMove = col('Moving Time'), iEl = col('Elapsed Time'), iDesc = col('Activity Description'), iElev = col('Elevation Gain');
   if (iDate < 0 || iDist < 0) throw new Error(L('To nie wygląda na activities.csv ze Stravy', 'This doesn\'t look like a Strava activities.csv'));
   const items = [];
-  const counts = { run: 0, ride: 0, skipped: 0 };
+  const counts = { run: 0, ride: 0, act: 0, skipped: 0 };
   for (const r of rows) {
-    const cls = classifyStrava(r[iType]);
-    if (!cls) { counts.skipped++; continue; }
     const dt = parseStravaDate(r[iDate] || '');
     let km = num(r[iDist]);
-    if (!dt || !km) { counts.skipped++; continue; }
     if (km > 1000) km = km / 1000; // metry
     const sec = num(r[iMove]) || num(r[iEl]);
+    const cls = classifyStrava(r[iType]);
+    // Wszystko, co nie jest biegiem ani rowerem (kajak, squash, siłownia…) -> moduł Aktywności
+    if (!cls || !km) {
+      if (!dt) { counts.skipped++; continue; }
+      const id = r[iId] ? `act:strava-${r[iId]}` : null;
+      const existing = id && db.get(id);
+      items.push({ kind: 'act', id, data: { ...(existing?.data || {}), date: iso(dt), time: `${pad(dt.getHours())}:${pad(dt.getMinutes())}`, sport: r[iType] || '', km: km ? Math.round(km * 100) / 100 : null, sec: Math.round(sec || 0),
+        elev: iElev >= 0 && num(r[iElev]) ? Math.round(num(r[iElev])) : null, name: r[iName] || existing?.data?.name || '', note: existing?.data?.note || r[iDesc] || '', link: r[iId] ? `https://www.strava.com/activities/${r[iId]}` : '', source: 'strava' } });
+      counts.act++;
+      continue;
+    }
     const id = r[iId] ? `${cls.kind}:strava-${r[iId]}` : null;
     const existing = id && db.get(id);
     items.push({
@@ -219,14 +227,14 @@ export function importStravaCSV(text) {
   return { items, counts };
 }
 
-function importModal(ctx) {
+export function stravaImportModal(ctx) {
   openModal(`<h2>${L('Import ze Stravy', 'Import from Strava')}</h2>
   <ol class="steps">
     ${L('<li>Na komputerze wejdź na strava.com → <b>Ustawienia</b> → <b>Moje konto</b> → <b>Pobierz lub usuń konto</b> → <b>Poproś o archiwum</b>.</li>', '<li>On a computer, go to strava.com → <b>Settings</b> → <b>My Account</b> → <b>Download or Delete Your Account</b> → <b>Request Your Archive</b>.</li>')}
     <li>${L('Strava wyśle maila z linkiem do pliku ZIP (zwykle w kilka minut).', 'Strava will email you a link to a ZIP file (usually within a few minutes).')}</li>
     <li>${L('Rozpakuj go i wybierz tutaj plik', 'Unzip it and pick the')} <code>activities.csv</code>${L('.', ' file here.')}</li>
   </ol>
-  <p class="muted small">${L('Importuję biegi i jazdy rowerem naraz (inne aktywności pomijam). Ponowny import niczego nie dubluje, tylko aktualizuje.', 'Runs and rides are imported together (other activities are skipped). Importing again won\'t create duplicates, it just updates.')}</p>
+  <p class="muted small">${L('Z jednego pliku rozdzielam: biegi → Bieganie, jazdy → Rower, cała reszta (kajak, squash, siłownia…) → Aktywności. Ponowny import niczego nie dubluje, tylko aktualizuje.', 'One file is split automatically: runs → Running, rides → Cycling, everything else (kayak, squash, gym…) → Activities. Importing again won\'t create duplicates, it just updates.')}</p>
   <label class="btn file-btn">${icon('upload', 18)} ${L('Wybierz activities.csv', 'Choose activities.csv')}<input type="file" accept=".csv,text/csv" hidden></label>
   <p class="import-result"></p>`, {
     onMount(m) {
@@ -236,8 +244,8 @@ function importModal(ctx) {
           const { items, counts } = importStravaCSV(await file.text());
           await db.saveMany(items);
           m.querySelector('.import-result').innerHTML = L(
-            `<b>Zaimportowano: ${counts.run} biegów i ${counts.ride} jazd rowerem.</b> <span class="muted">(pominięto ${counts.skipped} innych aktywności)</span>`,
-            `<b>Imported ${counts.run} ${plural(counts.run, '', '', '', ['run', 'runs'])} and ${counts.ride} ${plural(counts.ride, '', '', '', ['ride', 'rides'])}.</b> <span class="muted">(skipped ${counts.skipped} other ${plural(counts.skipped, '', '', '', ['activity', 'activities'])})</span>`);
+            `<b>Zaimportowano: ${counts.run} biegów, ${counts.ride} jazd rowerem i ${counts.act} innych aktywności.</b>${counts.skipped ? ` <span class="muted">(pominięto ${counts.skipped} bez daty)</span>` : ''}`,
+            `<b>Imported ${counts.run} ${counts.run === 1 ? 'run' : 'runs'}, ${counts.ride} ${counts.ride === 1 ? 'ride' : 'rides'} and ${counts.act} other ${counts.act === 1 ? 'activity' : 'activities'}.</b>${counts.skipped ? ` <span class="muted">(skipped ${counts.skipped} without a date)</span>` : ''}`);
           ctx.rerender();
         } catch (err) { m.querySelector('.import-result').textContent = err.message; }
       };

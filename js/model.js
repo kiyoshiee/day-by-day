@@ -14,6 +14,7 @@ const mod = (plL, enL, plD, enD) => ({ get label() { return L(plL, enL); }, get 
 export const MODULES = {
   bieganie: mod('Bieganie', 'Running', 'dziennik biegów, rekordy, import ze Stravy', 'run log, records, Strava import'),
   rower: mod('Rower', 'Cycling', 'dziennik jazd, prędkość, przewyższenia, import ze Stravy', 'ride log, speed, elevation, Strava import'),
+  aktywnosci: mod('Aktywności', 'Activities', 'kajak, squash, siłownia i wszystko inne ze Stravy', 'kayak, squash, gym and everything else from Strava'),
   magia: mod('Magia karciana', 'Card magic', 'sesje ćwiczeń, biblioteka: tricks, sleights, flourishes', 'practice sessions, library: tricks, sleights, flourishes'),
   kuchnia: mod('Kuchnia', 'Kitchen', 'dania ze zdjęciami i ocenami, książka przepisów', 'dishes with photos and ratings, recipe book'),
   zadania: mod('Zadania', 'Tasks', 'lista zadań z terminami', 'to-do list with due dates'),
@@ -21,7 +22,7 @@ export const MODULES = {
   geo: mod('Geocaching', 'Geocaching', 'wyjścia, znalezione skrytki, ulubione (FP), zdjęcia, kamienie milowe', 'outings, finds, favourites (FP), photos, milestones'),
   sekunda: mod('Sekunda dziennie', 'Second a day', 'klatki z rocznych filmów, „ten dzień w historii”', 'frames from yearly videos, “this day in history”'),
 };
-const SOURCE_MODULE = { run: 'bieganie', ride: 'rower', magic: 'magia', meal: 'kuchnia', lang: 'jezyk', geo: 'geo' };
+const SOURCE_MODULE = { run: 'bieganie', ride: 'rower', act: 'aktywnosci', magic: 'magia', meal: 'kuchnia', lang: 'jezyk', geo: 'geo' };
 export const habitModule = (h) => h.module || (h.type === 'auto' ? SOURCE_MODULE[h.source] : null);
 
 // Domyślne nazwy nawyków w obu językach – jeśli nazwa nie była zmieniana, wyświetla się w bieżącym języku.
@@ -61,7 +62,7 @@ export const DEFAULT_SETTINGS = {
 export const SOURCES = {
   get run() { return L('Bieganie (z modułu)', 'Running (from module)'); }, get ride() { return L('Rower (z modułu)', 'Cycling (from module)'); },
   get magic() { return L('Magia (z sesji)', 'Magic (from sessions)'); }, get meal() { return L('Gotowanie (z kuchni)', 'Cooking (from kitchen)'); },
-  get lang() { return L('Język (z dziennika nauki)', 'Language (from study log)'); }, get geo() { return L('Geocaching (znalezione)', 'Geocaching (finds)'); },
+  get lang() { return L('Język (z dziennika nauki)', 'Language (from study log)'); }, get act() { return L('Aktywności (minuty)', 'Activities (minutes)'); }, get geo() { return L('Geocaching (znalezione)', 'Geocaching (finds)'); },
 };
 export const TYPES = {
   get check() { return L('Ptaszek', 'Checkbox'); }, get number() { return L('Liczba z celem', 'Number with goal'); },
@@ -108,7 +109,7 @@ export const moduleOn = (key, s = settings()) => !key || s.modules[key] !== fals
 // Zakładki: domyślne nazwy (można je zmienić w ustawieniach) i kolejność.
 export const TABS = {
   get dzis() { return L('Dziś', 'Today'); }, get nawyki() { return L('Nawyki', 'Habits'); }, get bieganie() { return L('Bieganie', 'Running'); },
-  get rower() { return L('Rower', 'Cycling'); }, get magia() { return L('Magia', 'Magic'); }, get kuchnia() { return L('Kuchnia', 'Kitchen'); },
+  get rower() { return L('Rower', 'Cycling'); }, get aktywnosci() { return L('Aktywności', 'Activities'); }, get magia() { return L('Magia', 'Magic'); }, get kuchnia() { return L('Kuchnia', 'Kitchen'); },
   get zadania() { return L('Zadania', 'Tasks'); }, get jezyk() { return L('Język', 'Language'); }, get geo() { return 'Geocaching'; },
   get sekunda() { return L('Sekunda', 'Second'); },
 };
@@ -117,7 +118,14 @@ export const tabName = (k, s = settings()) => (s.names?.[k] || '').trim() || TAB
 export const pageTitle = (k, fallback, s = settings()) => (s.names?.[k] || '').trim() || fallback;
 export const tabOrder = (s = settings()) => {
   const o = (s.order || []).filter((k) => TABS[k]);
-  return [...o, ...Object.keys(TABS).filter((k) => !o.includes(k))];
+  // Nowe zakładki (których nie ma w zapisanej kolejności) wstawiamy za ich domyślnym poprzednikiem
+  const def = Object.keys(TABS);
+  for (const k of def) {
+    if (o.includes(k)) continue;
+    const prev = def.slice(0, def.indexOf(k)).reverse().find((x) => o.includes(x));
+    o.splice(prev ? o.indexOf(prev) + 1 : o.length, 0, k);
+  }
+  return o;
 };
 export const activeHabits = () => { const s = settings(); return s.habits.filter((h) => h.active && moduleOn(habitModule(h), s)); };
 
@@ -135,6 +143,7 @@ export function buildIndex() {
     meal: byDate('meal', () => 1),
     // Język: minuty nauki; samo Anki bez minut liczy się jako 1
     lang: byDate('lang', (d) => (Number(d.minutes) || 0) + (d.anki && !Number(d.minutes) ? 1 : 0)),
+    act: byDate('act', (d) => (Number(d.sec) || 0) / 60 || 1),
     geo: geoByDate(),
   };
 }
@@ -216,7 +225,7 @@ export function displayValue(habit, v) {
   if (habit.type === 'check') return v ? '✓' : '';
   if (habit.type === 'auto') {
     if (habit.source === 'run' || habit.source === 'ride') return `${Number(v).toLocaleString(locale(), { maximumFractionDigits: 1 })} km`;
-    if (habit.source === 'magic') return `${Math.round(v)} min`;
+    if (habit.source === 'magic' || habit.source === 'act') return `${Math.round(v)} min`;
     if (habit.source === 'meal') return v > 1 ? L(`${v} dania`, `${v} dishes`) : L('1 danie', '1 dish');
     if (habit.source === 'lang') return v >= 2 ? `${Math.round(v)} min` : '✓';
     if (habit.source === 'geo') { const n = Math.round(v); return n < 1 ? '✓' : L(`${n} ${n === 1 ? 'skrytka' : 'skrytek'}`, `${n} ${n === 1 ? 'find' : 'finds'}`); }
