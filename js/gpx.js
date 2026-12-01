@@ -10,7 +10,7 @@ export const typeKey = (s) => (TYPE_MAP.find(([re]) => re.test(s || '')) || [nul
 const FOUND = /^(found it|attended|webcam photo taken)$/i;
 
 // Minimalny czytnik ZIP (tylko to, co jest w paczkach z geocaching.com: deflate albo bez kompresji).
-async function unzip(buf) {
+export async function unzip(buf, want = /\.gpx$/i) {
   const v = new DataView(buf);
   let eocd = -1;
   for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 70000); i--) if (v.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
@@ -24,7 +24,7 @@ async function unzip(buf) {
     const local = v.getUint32(p + 42, true);
     const name = new TextDecoder().decode(new Uint8Array(buf, p + 46, nameLen));
     p += 46 + nameLen + extraLen + commLen;
-    if (!/\.gpx$/i.test(name)) continue;
+    if (!want.test(name)) continue;
     const start = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true);
     const data = new Uint8Array(buf, start, csize);
     let text;

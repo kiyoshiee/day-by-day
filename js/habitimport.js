@@ -29,9 +29,13 @@ export function parseDate(s) {
 // Wartość komórki -> true/false/liczba/null
 const YES = /^(y|yes|tak|t|true|x|✓|✔|done|completed|zrobione|ok)$/i;
 const NO = /^(n|no|nie|false|-|skip|skipped|fail|failed|missed)$/i;
+// Loop Habit Tracker: YES_MANUAL = zrobione; YES_AUTO (zaliczone przez częstotliwość), NO, SKIP, UNKNOWN = nie;
+// nawyki liczbowe zapisuje jako wartość × 1000 (30000 = 30 minut).
 function cell(v, loop) {
   const s = String(v ?? '').trim();
   if (!s) return null;
+  if (/^YES_MANUAL$/i.test(s)) return true;
+  if (/^(YES_AUTO|NO|SKIP|UNKNOWN)$/i.test(s)) return null;
   if (loop) { const n = Number(s); return n === 2 ? true : n === 0 || n === 3 || n === -1 || n === 1 ? null : n >= 1000 ? n / 1000 : null; }
   if (YES.test(s)) return true;
   if (NO.test(s)) return false;
@@ -55,7 +59,9 @@ export function analyse(text) {
   } else { // układ szeroki
     const cols = head.map((h, i) => ({ h, i })).filter(({ i }) => i !== iDate && head[i]);
     const vals = data.flatMap((r) => cols.map(({ i }) => String(r[i] ?? '').trim())).filter(Boolean);
-    const loop = vals.length > 0 && vals.every((v) => /^-?\d+$/.test(v)) && vals.some((v) => v === '2'); // Loop Habit Tracker: 2 = zrobione
+    // Loop Habit Tracker: starsze wersje liczbami (2 = zrobione), nowsze tekstem (YES_MANUAL…) – wtedy liczby to wartości ×1000
+    const loopText = vals.some((v) => /^(YES_MANUAL|YES_AUTO|UNKNOWN)$/.test(v));
+    const loop = loopText || (vals.length > 0 && vals.every((v) => /^-?\d+$/.test(v)) && vals.some((v) => v === '2'));
     for (const r of data) for (const { h, i } of cols) { const v = cell(r[i], loop); if (v !== null && v !== false) entries.push({ habit: h, date: parseDate(r[iDate]), value: v }); }
   }
   const habits = {};
@@ -68,28 +74,49 @@ export function analyse(text) {
 }
 
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l').replace(/[^a-z0-9]+/g, ' ').trim();
+// Dopasowanie po nazwie albo po identyfikatorze nawyku (np. "Witaminki" ~ witaminy, "Medytacja" ~ Meditation/medytacja)
 function guess(name, habits) {
   const n = norm(name);
-  return habits.find((h) => norm(h.name) === n)?.id || habits.find((h) => n && (norm(h.name).includes(n) || n.includes(norm(h.name))))?.id || '';
+  if (!n) return '';
+  const keys = (h) => [norm(h.name), norm(h.id).replace(/-[a-z0-9]{4}$/, '').replace(/-/g, ' ')];
+  const pre = (a, b) => a.length >= 5 && b.length >= 5 && a.slice(0, 5) === b.slice(0, 5);
+  return habits.find((h) => keys(h).includes(n))?.id
+    || habits.find((h) => keys(h).some((k) => k.length >= 5 && n.length >= 5 && (k.includes(n) || n.includes(k) || pre(k, n))))?.id || '';
 }
+// Specjalne cele: dane z nawyku trafiają do modułu zamiast do siatki nawyków
+const SPECIAL = () => [
+  M.moduleOn('magia') && ['__magic', L('→ Magia: sesje (minuty)', '→ Magic: sessions (minutes)'), /magi/],
+  M.moduleOn('jezyk') && ['__lang', L('→ Język: dni nauki', '→ Language: study days'), /espa|hiszp|spani|jezyk|język|angiel|english|french|franc|niem|german|anki|duolingo/],
+].filter(Boolean);
 
 export function habitImportModal(ctx) {
   let parsed = null;
   openModal(`<h2>${L('Import nawyków z CSV', 'Import habits from CSV')}</h2>
     <p class="muted small">${L('Plik z innej aplikacji do nawyków (np. Loop Habit Tracker, HabitNow) albo arkusza. Każdy nawyk z pliku przypiszesz do nawyku tutaj, utworzysz nowy albo pominiesz. To, co już masz wpisane, nie zostanie nadpisane.', 'A file from another habit app (e.g. Loop Habit Tracker, HabitNow) or a spreadsheet. Map each habit from the file to one here, create a new one or skip it. Anything you already entered stays untouched.')}</p>
-    <label class="btn ghost">${icon('upload', 16)} ${L('Wybierz plik CSV', 'Choose a CSV file')}<input type="file" accept=".csv,text/csv" hidden data-file></label>
+    <label class="btn ghost">${icon('upload', 16)} ${L('Wybierz plik CSV albo ZIP', 'Choose a CSV or ZIP file')}<input type="file" accept=".csv,.zip,text/csv,application/zip" hidden data-file></label>
     <div data-map></div>`, {
     wide: true,
     onMount(m) {
       const box = m.querySelector('[data-map]');
       m.querySelector('[data-file]').addEventListener('change', async (e) => {
-        try { parsed = analyse(await e.target.files[0].text()); } catch { box.innerHTML = `<p class="late small">${L('Nie udało się odczytać pliku.', 'Could not read the file.')}</p>`; return; }
+        try {
+          const file = e.target.files[0];
+          let text;
+          if (/\.zip$/i.test(file.name)) { // eksport Loop: zip z Checkmarks.csv w środku
+            const { unzip } = await import('./gpx.js');
+            // główny Checkmarks.csv (w podfolderach są pliki pojedynczych nawyków)
+            const files = (await unzip(await file.arrayBuffer(), /(^|\/)checkmarks\.csv$/i)).sort((a, b) => a.name.length - b.name.length);
+            if (!files.length) throw new Error('nocsv');
+            text = files[0].text;
+          } else text = await file.text();
+          parsed = analyse(text);
+        } catch { box.innerHTML = `<p class="late small">${L('Nie udało się odczytać pliku.', 'Could not read the file.')}</p>`; return; }
         if (!parsed.habits.length) { box.innerHTML = `<p class="late small">${L('Nie znalazłem w pliku dat z zaznaczonymi nawykami.', 'No dates with ticked habits found in the file.')}</p>`; return; }
         const mine = M.settings().habits.filter((h) => h.type !== 'auto');
         const first = parsed.habits.reduce((a, h) => (h.first < a ? h.first : a), '9999');
         box.innerHTML = `<table class="map-table"><thead><tr><th>${L('W pliku', 'In the file')}</th><th>${L('Dni', 'Days')}</th><th>${L('Do nawyku', 'Into habit')}</th></tr></thead><tbody>
           ${parsed.habits.map((h, i) => `<tr><td><b>${esc(h.name)}</b><small class="muted">${h.first} → ${h.last}</small></td><td>${h.n}</td>
-            <td><select data-i="${i}"><option value="">${L('— pomiń —', '— skip —')}</option><option value="__new">${L('+ nowy nawyk', '+ new habit')}</option>${mine.map((x) => `<option value="${x.id}"${guess(h.name, mine) === x.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table>
+            <td><select data-i="${i}">${(() => { const sp = SPECIAL().find(([, , re]) => re.test(norm(h.name))); const g = sp ? sp[0] : guess(h.name, mine); return `<option value="">${L('— pomiń —', '— skip —')}</option><option value="__new">${L('+ nowy nawyk', '+ new habit')}</option>${SPECIAL().map(([v, l]) => `<option value="${v}"${g === v ? ' selected' : ''}>${l}</option>`).join('')}${mine.map((x) => `<option value="${x.id}"${g === x.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}`; })()}</select></td></tr>`).join('')}</tbody></table>
           <label class="inline small">${L('Importuj od dnia', 'Import from')} <input type="date" data-from value="${first}" class="date-sm"></label>
           <p class="muted small">${L('Długa historia z importu liczy się w statystykach jak każda inna. Jeśli wolisz zacząć „na świeżo”, ustaw późniejszą datę.', 'Long imported history counts in stats like any other. Prefer a fresh start? Pick a later date.')}</p>
           <div class="form-actions"><button class="btn" data-go>${L('Importuj', 'Import')}</button></div>`;
@@ -109,10 +136,12 @@ export function habitImportModal(ctx) {
           if (habits.length !== s.habits.length) await db.saveSettings({ ...s, habits });
           const byId = Object.fromEntries(habits.map((h) => [h.id, h]));
           // Łączymy wpisy w dni; istniejących wartości nie ruszamy
-          const days = {};
+          const days = {}, magic = [], lang = [];
           for (const e of parsed.entries) {
             const id = target[e.habit];
             if (!id || e.date < from) continue;
+            if (id === '__magic') { if (!db.list('magic').some((r) => r.data.date === e.date)) magic.push({ kind: 'magic', id: `magic:loop-${e.date}`, data: { date: e.date, minutes: typeof e.value === 'number' ? Math.round(e.value) : 15, tricks: [], learned: '', links: '', source: 'import' } }); continue; }
+            if (id === '__lang') { if (!db.get(`lang:${e.date}`)) lang.push({ kind: 'lang', id: `lang:${e.date}`, data: { date: e.date, anki: false, minutes: typeof e.value === 'number' && e.value > 1 ? Math.round(e.value) : null, acts: ['import'], note: '' } }); continue; }
             const h = byId[id];
             const v = h.type === 'check' ? true : typeof e.value === 'number' ? e.value : (h.goal || 1);
             (days[e.date] ||= {})[id] = v;
@@ -127,6 +156,9 @@ export function habitImportModal(ctx) {
             if (changed) items.push({ kind: 'day', id: `day:${date}`, data: { ...cur, date, h } });
           }
           for (let i = 0; i < items.length; i += 500) await db.saveMany(items.slice(i, i + 500));
+          if (magic.length) await db.saveMany(magic);
+          if (lang.length) await db.saveMany(lang);
+          n += magic.length + lang.length;
           closeModal(); ctx.rerender();
           toast(L(`Zaimportowano ${n} wpisów z ${items.length} dni`, `Imported ${n} entries over ${items.length} days`), 4000);
         };
