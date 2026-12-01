@@ -53,11 +53,21 @@ function topCards(d) {
       <div class="row-between"><h3>${L('Tydzień', 'Week')}</h3><strong class="big-num">${Math.round(wk.pct * 100)}%</strong></div>
       <div class="wbars">${bars}</div>
     </div>
-    ${!M.moduleOn('sekunda') ? '' : `<a class="card history-card" href="#/sekunda?d=${mmdd}">
-      <div class="row-between"><h3>${L('Tego dnia kiedyś', 'On this day')}</h3>${icon('film', 18)}</div>
-      ${frames.length ? `<div class="mini-frames">${frames.map((f) => `<figure><img data-blob="${esc(f.data.path)}" alt=""><figcaption>${f.date.slice(0, 4)}</figcaption></figure>`).join('')}</div>`
-        : `<p class="muted">${L('Wgraj filmy „1 sekunda dziennie”, a tu zobaczysz, co robiłeś tego dnia w poprzednich latach.', 'Upload your “1 second a day” clips to see what you were doing on this day in past years.')}</p>`}
-    </a>`}`;
+    ${onThisDay(d, mmdd, frames)}`;
+}
+
+// "Tego dnia kiedyś": klatki z filmów + zdanie dnia i wdzięczność z poprzednich lat.
+// Pokazuje tylko to, co faktycznie jest; bez niczego (i bez modułu Sekunda) karta znika.
+function onThisDay(d, mmdd, frames) {
+  const sec = M.moduleOn('sekunda');
+  const notes = db.list('day').filter((r) => r.data.date?.slice(5) === mmdd && r.data.date < d && (r.data.note || r.data.gratitude))
+    .sort((a, b) => b.data.date.localeCompare(a.data.date)).slice(0, 4);
+  if (!sec && !notes.length) return '';
+  const head = `<div class="row-between"><h3>${L('Tego dnia kiedyś', 'On this day')}</h3>${sec ? icon('film', 18) : ''}</div>`;
+  const pics = frames.length ? `<div class="mini-frames">${frames.map((f) => `<figure><img data-blob="${esc(f.data.path)}" alt=""><figcaption>${f.date.slice(0, 4)}</figcaption></figure>`).join('')}</div>` : '';
+  const lines = notes.length ? `<ul class="otd-notes">${notes.map((r) => `<li><b>${r.data.date.slice(0, 4)}</b><span>${r.data.note ? esc(r.data.note) : ''}${r.data.gratitude ? `<small>🙏 ${esc(r.data.gratitude)}</small>` : ''}</span></li>`).join('')}</ul>` : '';
+  const empty = !pics && !lines ? `<p class="muted small">${L('Tu pojawią się klatki z filmów i Twoje zdania dnia z poprzednich lat.', 'Frames from your videos and your lines of the day from past years will show up here.')}</p>` : '';
+  return sec ? `<a class="card history-card" href="#/sekunda?d=${mmdd}">${head}${pics}${lines}${empty}</a>` : `<div class="card history-card">${head}${lines}</div>`;
 }
 
 function tasksHtml(d) {
@@ -113,8 +123,8 @@ export function render(params) {
       </section>
       <section class="card">
         <h2>${L('Zdanie dnia', 'Line of the day')}</h2>
-        <textarea class="note" data-action="note" rows="2" placeholder="${L('Jedno zdanie o tym dniu. Za rok będzie bezcenne.', 'One sentence about this day. In a year it will be priceless.')}">${esc(day.note || '')}</textarea>
-        <label class="muted small grat"><span>${L('Za co jestem wdzięczny', 'Grateful for')}</span><input data-action="gratitude" value="${esc(day.gratitude || '')}" placeholder="${L('opcjonalnie', 'optional')}"></label>
+        <textarea class="note" data-action="note" rows="2" placeholder="${L('Jak minął dzień?', 'How was the day?')}">${esc(day.note || '')}</textarea>
+        <label class="muted small grat"><span>🙏</span><input data-action="gratitude" value="${esc(day.gratitude || '')}" placeholder="${L('Za co jestem wdzięczny', 'Grateful for')}"></label>
       </section>
       ${M.moduleOn('zadania') ? `<section class="card">
         <div class="row-between"><h2>${L('Zadania', 'Tasks')}</h2><a href="#/zadania" class="muted small">${L('wszystkie', 'all')}</a></div>

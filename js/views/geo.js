@@ -621,7 +621,7 @@ function maintModal(r, ctx) {
   const o = r.data;
   openModal(`<h2>${L('Serwis skrytki', 'Cache maintenance')}</h2><form class="form">
     <label>${L('Kiedy', 'When')}<input type="date" name="date" value="${today()}" max="${today()}" required></label>
-    <label>${L('Co zrobione (opcjonalnie)', 'What was done (optional)')}<input name="what" placeholder="${L('np. nowy logbook, wymiana pojemnika', 'e.g. new logbook, replaced container')}"></label>
+    <label>${L('Co zrobione', 'What was done')}<input name="what" placeholder="${L('np. nowy logbook, wymiana pojemnika', 'e.g. new logbook, replaced container')}"></label>
     ${o.maints?.length ? `<div class="history"><h4>${L('Poprzednie serwisy', 'Previous maintenance')}</h4>${o.maints.slice().reverse().map((x) => `<div class="hist-row"><span>${fmtDate(x.date)}</span><span></span><small class="muted">${esc(x.what || '')}</small></div>`).join('')}</div>` : ''}
     <div class="form-actions"><button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {
     onMount(m) {

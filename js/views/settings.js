@@ -169,14 +169,20 @@ function extrasCard() {
   const goals = s.goals || {};
   const defs = Object.entries(GOALS()).filter(([, g]) => M.moduleOn(g.mod));
   const notif = 'Notification' in window ? Notification.permission : 'unsupported';
-  return `<section class="card"><h2>⏰ ${L('Przypomnienie i cele', 'Reminder and goals')}</h2>
+  return `<section class="card"><h2>⏰ ${L('Przypomnienie', 'Reminder')}</h2>
     <label class="inline"><input type="checkbox" data-action="rem-on" ${r.on ? 'checked' : ''}> ${L('Przypomnij o nieodhaczonych nawykach po', 'Remind me about unticked habits after')} <input type="time" class="time-sm" data-action="rem-time" value="${r.time || '21:00'}"></label>
     <p class="muted small">${L('Na stronie „Dziś” pojawi się baner. W zainstalowanej aplikacji (Chrome na Androidzie) także powiadomienie; telefon budzi aplikację co kilka godzin, więc przychodzi przy pierwszej okazji po tej godzinie.', 'A banner shows on “Today”. In the installed app (Chrome on Android) also a notification; the phone wakes the app every few hours, so it arrives at the first chance after that time.')}
       ${r.on && notif === 'default' ? `<button class="link-btn" data-action="rem-perm">${L('Zezwól na powiadomienia', 'Allow notifications')}</button>` : ''}${r.on && notif === 'denied' ? L(' Powiadomienia są zablokowane w przeglądarce.', ' Notifications are blocked in the browser.') : ''}</p>
-    <details class="goals-edit"${Object.keys(goals).some((k) => goals[k]) ? ' open' : ''}><summary class="small"><b>${L('Cele roczne (opcjonalne)', 'Yearly goals (optional)')}</b></summary>
-      <p class="muted small">${L('Wpisz tylko te, które chcesz. Puste = brak celu. Postęp pokaże się na stronie „Dziś”.', 'Fill in only the ones you want. Empty = no goal. Progress shows on “Today”.')}</p>
-      <div class="goal-inputs">${defs.map(([k, g]) => `<label>${esc(g.label)}<input inputmode="numeric" data-goal="${k}" value="${goals[k] || ''}" placeholder="–"></label>`).join('')}</div>
-    </details></section>`;
+  </section>`;
+}
+
+// Cele roczne – wszystkie opcjonalne; puste pole = brak celu
+function goalsCard() {
+  const goals = M.settings().goals || {};
+  const defs = Object.entries(GOALS()).filter(([, g]) => M.moduleOn(g.mod));
+  return `<section class="card"><h2>🎯 ${L(`Cele na ${today().slice(0, 4)}`, `Goals for ${today().slice(0, 4)}`)}</h2>
+    <p class="muted small">${L('Wpisz tylko te, które chcesz – postęp pokaże się na stronie „Dziś”.', 'Fill in only the ones you want – progress shows on “Today”.')}</p>
+    <div class="goal-inputs">${defs.map(([k, g]) => `<label>${esc(g.label)}<input inputmode="numeric" data-goal="${k}" value="${goals[k] || ''}" placeholder="–"></label>`).join('')}</div></section>`;
 }
 
 function backupInfo() {
@@ -206,6 +212,7 @@ export function render() {
         ${pills('theme', { auto: `🖥️ ${L('Jak system', 'System')}`, light: `☀️ ${L('Jasny', 'Light')}`, dark: `🌙 ${L('Ciemny', 'Dark')}` }, s.theme, { toggleable: false })}
         <div class="lang-row">${langPills(s.lang || 'en')}</div>
       </section>
+      ${goalsCard()}
     </div>
     <div class="stack">
       ${aboutCard()}
