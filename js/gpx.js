@@ -83,3 +83,28 @@ export function parseFinds(texts) {
   finds.sort((a, b) => a.date.localeCompare(b.date));
   return { finds, me, noDate };
 }
+
+// Dane skrytek bez filtrowania po logach (np. Pocket Query "I own" z Twoimi skrytkami).
+// Zwraca też podsumowanie logów z pliku (PQ zawiera tylko kilka ostatnich wpisów).
+export function parseCaches(texts) {
+  const out = [];
+  for (const { text } of texts) {
+    const doc = new DOMParser().parseFromString(text, 'application/xml');
+    if (doc.querySelector('parsererror')) throw new Error('gpx');
+    for (const w of doc.getElementsByTagName('wpt')) {
+      const gc = q(w, 'name').toUpperCase();
+      if (!/^GC[0-9A-Z]+$/.test(gc)) continue;
+      const cache = w.getElementsByTagNameNS('*', 'cache')[0];
+      const logs = [...w.getElementsByTagNameNS('*', 'log')].map((l) => ({ type: q(l, 'type'), date: q(l, 'date').slice(0, 10) }));
+      const found = logs.filter((l) => FOUND.test(l.type)).map((l) => l.date).sort();
+      const maint = logs.filter((l) => /owner maintenance/i.test(l.type)).map((l) => l.date).sort();
+      out.push({
+        gc, name: q(w, 'urlname') || q(w, 'name'), type: typeKey(q(w, 'type')), d: Number(q(w, 'difficulty')) || null, t: Number(q(w, 'terrain')) || null,
+        size: q(w, 'container'), place: [q(w, 'state'), q(w, 'country')].filter(Boolean).join(', '), lat: Number(w.getAttribute('lat')), lon: Number(w.getAttribute('lon')),
+        placed: q(w, 'time').slice(0, 10), status: cache?.getAttribute('archived') === 'True' ? 'archived' : cache?.getAttribute('available') === 'False' ? 'disabled' : 'active',
+        lastFound: found[found.length - 1] || null, lastMaint: maint[maint.length - 1] || null,
+      });
+    }
+  }
+  return out;
+}
