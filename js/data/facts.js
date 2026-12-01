@@ -25,7 +25,7 @@ export const FACTS = {
   LI: ['Liechtenstein jest podwójnie śródlądowy – graniczy tylko z państwami bez dostępu do morza; poza nim taki jest jedynie Uzbekistan.', 'Liechtenstein is doubly landlocked – surrounded only by landlocked countries; the only other such country is Uzbekistan.'],
   LT: ['Wileńska dzielnica Zarzecze (Užupis) ogłosiła się „republiką” z własną konstytucją, a swoje święto obchodzi 1 kwietnia.', 'Vilnius’s Užupis district declared itself a “republic” with its own constitution and celebrates its holiday on 1 April.'],
   LU: ['W 2020 roku Luksemburg jako pierwszy kraj na świecie wprowadził darmową komunikację publiczną w całym państwie.', 'In 2020 Luxembourg became the first country to make public transport free nationwide.'],
-  LV: ['W Rydze stoi najwyższa wieża telewizyjna w Unii Europejskiej (368 m).', 'Riga has the tallest TV tower in the European Union (368 m).'],
+  LV: ['W Kuldydze na Łotwie leży Ventas rumba – najszerszy wodospad Europy, mierzący ok. 250 m szerokości przy wysokości niecałych 2 m.', 'Kuldīga in Latvia has the Venta Rapid – Europe’s widest waterfall, about 250 m wide but less than 2 m high.'],
   MC: ['Monako, o powierzchni około 2 km², jest mniejsze od nowojorskiego Central Parku.', 'Monaco, at about 2 km², is smaller than New York’s Central Park.'],
   MD: ['Mołdawska piwnica Mileștii Mici ma ponad 200 km tuneli i rekord Guinnessa za największą kolekcję win na świecie.', 'Moldova’s Mileștii Mici cellar has over 200 km of tunnels and holds the Guinness record for the world’s largest wine collection.'],
   MK: ['Jezioro Ochrydzkie ma ponad milion lat i należy do najstarszych jezior w Europie.', 'Lake Ohrid is over a million years old, making it one of the oldest lakes in Europe.'],
