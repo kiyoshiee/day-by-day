@@ -63,7 +63,7 @@ export function parseFinds(texts) {
         gc, name: q(w, 'urlname') || q(w, 'name'), type: typeKey(q(w, 'type')), typeRaw: q(w, 'type'),
         d: Number(q(w, 'difficulty')) || null, t: Number(q(w, 'terrain')) || null, size: q(w, 'container'),
         country: q(w, 'country'), state: q(w, 'state'), owner: q(w, 'placed_by'),
-        lat: Number(w.getAttribute('lat')), lon: Number(w.getAttribute('lon')), logs,
+        lat: Number(w.getAttribute('lat')), lon: Number(w.getAttribute('lon')), placed: q(w, 'time').slice(0, 10), logs,
       });
     }
   }

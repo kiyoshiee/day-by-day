@@ -149,4 +149,18 @@ export function downloadText(filename, text, type = 'text/markdown') {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
+// Szybka podpowiedź dla elementów z atrybutem data-tip (np. kratki mapy roku).
+const tip = document.createElement('div');
+tip.className = 'tip';
+document.addEventListener('mouseover', (e) => {
+  const t = e.target.closest?.('[data-tip]');
+  if (!t) { tip.remove(); return; }
+  tip.textContent = t.dataset.tip;
+  if (!tip.isConnected) document.body.appendChild(tip);
+  const r = t.getBoundingClientRect();
+  tip.style.left = `${Math.min(window.innerWidth - tip.offsetWidth - 8, Math.max(8, r.left + r.width / 2 - tip.offsetWidth / 2))}px`;
+  tip.style.top = `${r.top - tip.offsetHeight - 6}px`;
+});
+document.addEventListener('scroll', () => tip.remove(), true);
+
 export const emptyState = (text, action = '') => `<div class="empty"><p>${text}</p>${action}</div>`;
