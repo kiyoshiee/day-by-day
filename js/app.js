@@ -13,6 +13,7 @@ import * as cooking from './views/cooking.js';
 import * as tasks from './views/tasks.js';
 import * as language from './views/language.js';
 import * as geo from './views/geo.js';
+import * as travel from './views/travel.js';
 import * as activities from './views/activities.js';
 import * as calendar from './views/calendar.js';
 import * as shopping from './views/shopping.js';
@@ -32,6 +33,7 @@ const ROUTES = {
   zakupy: { label: 'Zakupy', icon: 'cart', view: shopping },
   jezyk: { label: 'Język', icon: 'lang', view: language },
   geo: { label: 'Geocaching', icon: 'geo', view: geo },
+  podroze: { label: 'Podróże', icon: 'globe', view: travel },
   sekunda: { label: 'Sekunda', icon: 'film', view: second },
   ustawienia: { label: 'Ustawienia', icon: 'settings', view: settingsView },
 };
