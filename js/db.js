@@ -6,7 +6,18 @@
 import { uid, debounce } from './util.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
-const SUPABASE_CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
+// Biblioteka Supabase leży w repozytorium (js/vendor), więc aplikacja nie zależy od zewnętrznego CDN.
+// Wersja: @supabase/supabase-js 2.45.4 (plik UMD, ustawia window.supabase).
+function loadSupabase() {
+  if (window.supabase?.createClient) return Promise.resolve(window.supabase);
+  return new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = new URL('./vendor/supabase.js', import.meta.url).href;
+    s.onload = () => (window.supabase?.createClient ? res(window.supabase) : rej(new Error('supabase')));
+    s.onerror = rej;
+    document.head.appendChild(s);
+  });
+}
 const DB_NAME = 'dzien-po-dniu';
 const BUCKET = 'media';
 
@@ -163,7 +174,7 @@ export async function initRemote() {
   const cfg = remoteConfig();
   if (!cfg) { sync.mode = 'local'; return; }
   try {
-    const { createClient } = await import(SUPABASE_CDN);
+    const { createClient } = await loadSupabase();
     sb = createClient(cfg.url, cfg.key, { auth: { persistSession: true, autoRefreshToken: true } });
     sync.mode = 'remote';
     const { data } = await sb.auth.getSession();

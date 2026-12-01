@@ -1,0 +1,38 @@
+# Podtrzymanie przy życiu darmowych usług:
+# 1) Supabase (darmowy plan) usypia projekt po 7 dniach bez ruchu -> co 3 dni wysyłamy małe zapytanie.
+# 2) GitHub wyłącza zaplanowane zadania w repozytoriach bez commitów przez 60 dni
+#    -> raz w miesiącu zapisujemy datę do pliku .github/last-keepalive.txt.
+# Klucz poniżej to klucz "publishable" (publiczny, ten sam co w js/config.js) – nie daje dostępu do danych.
+name: keepalive
+
+on:
+  schedule:
+    - cron: '17 6 */3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase
+        env:
+          URL: https://ohklhptbjupwjgiaozps.supabase.co
+          KEY: sb_publishable_TyawaL5iwj7pEPjI690Kig_IBALLRls
+        run: |
+          echo "auth: $(curl -s -o /dev/null -w '%{http_code}' "$URL/auth/v1/health" -H "apikey: $KEY")"
+          echo "rest: $(curl -s -o /dev/null -w '%{http_code}' "$URL/rest/v1/records?select=id&limit=1" -H "apikey: $KEY")"
+
+      - uses: actions/checkout@v4
+
+      - name: Monthly commit (keeps the schedule enabled)
+        run: |
+          if [ "$(date -u +%d)" -le 3 ]; then
+            date -u +"%Y-%m-%d %H:%M UTC" > .github/last-keepalive.txt
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add .github/last-keepalive.txt
+            git commit -m "keepalive" && git push || echo "nothing to commit"
+          fi
