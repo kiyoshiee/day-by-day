@@ -52,13 +52,14 @@ function monthView(m) {
       return `<td class="${wk(d, i)}"><button class="cell${lv ? ' on' : ''}${d === t ? ' today' : ''}" style="--o:${lv}" data-action="cell" data-h="${h.id}" data-d="${d}" title="${esc(title)}"></button></td>`;
     }).join('');
     const r = habitRate(h, past, idx);
-    return `<tr style="--c:${h.color}"><th class="hn"><span class="dot"></span>${esc(h.name)}</th>${cells}<td class="pc">${h.perWeek ? `${r.done}×` : Math.round(r.rate * 100) + '%'}</td></tr>`;
+    return `<tr style="--c:${h.color}"><th class="hn"><span class="dot"></span>${esc(h.name)}</th>${cells}<td class="pc">${!M.hasEntries(h, idx) ? '–' : h.perWeek ? `${r.done}×` : Math.round(r.rate * 100) + '%'}</td></tr>`;
   }).join('');
   const dayPcts = days.map((d) => (d > t ? null : M.dayScore(d, idx, habits).pct));
   const sumRow = `<tr class="sumrow"><th class="hn">${L('Dzień', 'Day')}</th>${dayPcts.map((p, i) => `<td class="${wk(days[i], i)}">${p === null ? '' : Math.round(p * 100)}</td>`).join('')}<td></td></tr>`;
 
   const avg = past.length ? sum(dayPcts.filter((p) => p !== null)) / past.length : 0;
   const rates = habits.map((h) => ({ h, ...habitRate(h, past, idx) })).sort((a, b) => b.rate - a.rate);
+  const top = rates[0]?.rate > 0 ? rates[0] : null; // „najmocniejszy” tylko, gdy coś jest zrobione
   const streakTop = habits.filter((h) => !h.perWeek).map((h) => ({ h, ...M.streaks(h, idx, days[0], past[past.length - 1] || days[0]) })).sort((a, b) => b.best - a.best)[0];
 
   const moods = days.map((d) => (d > t ? null : db.getDay(d).mood ?? null));
@@ -86,7 +87,7 @@ function monthView(m) {
   </div>
   <div class="grid-4 kpis">
     <div class="card kpi"><small>${L('Średnio dziennie', 'Daily average')}</small><strong>${Math.round(avg * 100)}%</strong>${progressBar(avg)}</div>
-    <div class="card kpi"><small>${L('Najmocniejszy nawyk', 'Strongest habit')}</small><strong class="kpi-txt">${rates[0] ? esc(rates[0].h.name) : '–'}</strong><span class="muted small">${rates[0] ? Math.round(rates[0].rate * 100) + '%' : ''}</span></div>
+    <div class="card kpi"><small>${L('Najmocniejszy nawyk', 'Strongest habit')}</small><strong class="kpi-txt">${top ? esc(top.h.name) : '–'}</strong><span class="muted small">${top ? Math.round(top.rate * 100) + '%' : ''}</span></div>
     <div class="card kpi"><small>${L('Najdłuższa seria', 'Longest streak')}</small><strong>${streakTop?.best || 0} <span class="unit-s">${plural(streakTop?.best || 0, 'dzień', 'dni', 'dni', ['day', 'days'])}</span></strong><span class="muted small">${streakTop?.best ? esc(streakTop.h.name) : ''}</span></div>
     <div class="card kpi"><small>${L('Pełne dni (100%)', 'Full days (100%)')}</small><strong>${dayPcts.filter((p) => p === 1).length}</strong><span class="muted small">${L(`z ${past.length}`, `of ${past.length}`)}</span></div>
   </div>
@@ -99,7 +100,7 @@ function monthView(m) {
     <div class="card"><div class="row-between"><h3>${L('Nastrój i energia', 'Mood and energy')}</h3><span class="legend"><i style="--c:#ec4899"></i>${L('nastrój', 'mood')} <i style="--c:#f5a524"></i>${L('energia', 'energy')}</span></div>
       ${moods.some((v) => v) || energy.some((v) => v) ? lineChart({ series: [{ values: moods, color: '#ec4899' }, { values: energy, color: '#f5a524' }], labels, height: 130, yMin: 1, yMax: 5, showDots: true, labelEvery: 7 }) : `<p class="muted">${L('Zaznaczaj nastrój w widoku „Dziś”, a tu zobaczysz, czemu niektóre tygodnie są trudniejsze.', 'Log your mood in “Today” and you’ll see here why some weeks feel harder.')}</p>`}
     </div>
-    <div class="card"><h3>${L('Nawyki w tym miesiącu', 'Habits this month')}</h3><div class="rate-list">${rates.map((r) => `<div class="rate"><span class="dot" style="--c:${r.h.color}"></span><span>${esc(r.h.name)}</span>${progressBar(r.rate, r.h.color)}<b>${Math.round(r.rate * 100)}%</b></div>`).join('')}</div></div>
+    <div class="card"><h3>${L('Nawyki w tym miesiącu', 'Habits this month')}</h3><div class="rate-list">${rates.map((r) => `<div class="rate"><span class="dot" style="--c:${r.h.color}"></span><span>${esc(r.h.name)}</span>${progressBar(r.rate, r.h.color)}<b>${M.hasEntries(r.h, idx) ? Math.round(r.rate * 100) + '%' : '–'}</b></div>`).join('')}</div></div>
   </div>
   ${trends ? `<h2 class="section-title">${L('Trendy', 'Trends')}</h2><div class="grid-2">${trends}</div>` : ''}`;
 }
@@ -134,7 +135,7 @@ function yearView(y, sel) {
   </section>
   <div class="grid-2">
     <div class="card"><h3>${L('Miesiąc po miesiącu', 'Month by month')}${h ? ' · ' + esc(h.name) : ''}</h3>${barChart({ values: months, labels: MONTHS_SHORT, color: h ? h.color : 'var(--accent)', fmt: (v) => v + '%', height: 170 })}</div>
-    <div class="card"><h3>${L('Podsumowanie roku', 'Year in review')}</h3><div class="rate-list">${per.map((p) => `<div class="rate"><span class="dot" style="--c:${p.h.color}"></span><span>${esc(p.h.name)}<small class="muted">${[p.total, p.st?.best ? L(`seria ${p.st.best} ${plural(p.st.best, 'dzień', 'dni', 'dni')}`, `${p.st.best}-day streak`) : ''].filter(Boolean).join(' · ')}</small></span>${progressBar(p.rate, p.h.color)}<b>${Math.round(p.rate * 100)}%</b></div>`).join('')}</div></div>
+    <div class="card"><h3>${L('Podsumowanie roku', 'Year in review')}</h3><div class="rate-list">${per.map((p) => `<div class="rate"><span class="dot" style="--c:${p.h.color}"></span><span>${esc(p.h.name)}<small class="muted">${[p.total, p.st?.best ? L(`seria ${p.st.best} ${plural(p.st.best, 'dzień', 'dni', 'dni')}`, `${p.st.best}-day streak`) : ''].filter(Boolean).join(' · ')}</small></span>${progressBar(p.rate, p.h.color)}<b>${M.hasEntries(p.h, idx) ? Math.round(p.rate * 100) + '%' : '–'}</b></div>`).join('')}</div></div>
   </div>`;
 }
 

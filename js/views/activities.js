@@ -73,7 +73,7 @@ export function render(p) {
   const maxMin = bySport[0]?.min || 1;
 
   return `<header class="page-head"><div><p class="eyebrow">${L('Ruch poza bieganiem i rowerem', 'Beyond running and cycling')}</p><h1>${esc(pageTitle('aktywnosci', L('Aktywności', 'Activities')))}</h1></div>
-    <div class="head-actions"><button class="btn ghost" data-action="import">${icon('upload', 18)} Strava</button><button class="btn" data-action="add">${icon('plus', 18)} ${L('Dodaj', 'Add')}</button></div></header>
+    <div class="head-actions"><button class="btn ghost" data-action="import">${icon('upload', 18)} ${L('Import ze Stravy', 'Import from Strava')}</button><button class="btn" data-action="add">${icon('plus', 18)} ${L('Dodaj aktywność', 'Add activity')}</button></div></header>
   ${every.length ? yearChips('aktywnosci', yp.years, yp.sel, { s: sel }) : ''}
   <div class="grid-4 kpis">
     ${isCur ? `<div class="card kpi"><small>${L('Ten miesiąc', 'This month')}</small><strong>${month.length}</strong><span class="muted small">${fmtMinutes(sum(month.map(mins)))}</span></div>`
@@ -92,7 +92,7 @@ export function render(p) {
       <span class="run-date">${Number(a.date.slice(8))}<small>${MONTHS_SHORT[Number(a.date.slice(5, 7)) - 1]}${a.date.slice(0, 4) !== t.slice(0, 4) ? ` ’${a.date.slice(2, 4)}` : ''}</small></span>
       <span class="act-emoji" style="--c:${i.color}">${i.emoji}</span>
       <span class="run-main"><span><b>${esc(i.label)}</b>${a.sec ? ` · ${fmtDuration(a.sec)}` : ''}${a.km ? ` · ${Number(a.km).toLocaleString(locale(), { maximumFractionDigits: 1 })} km` : ''}</span><small class="muted">${esc([a.name, a.note].filter(Boolean).join(' · ').slice(0, 140))}</small></span></button></li>`; }).join('')}</ul>`
-    : emptyState(L('Kajak, squash, siłownia, spacer… Dodaj ręcznie albo zaimportuj plik ze Stravy: biegi i rower trafią do swoich zakładek, a reszta tutaj.', 'Kayak, squash, gym, walks… Add them by hand or import your Strava file: runs and rides go to their own tabs, everything else lands here.'), `<div class="form-actions"><button class="btn ghost" data-action="import">${icon('upload', 16)} Strava</button><button class="btn" data-action="add">${icon('plus', 16)} ${L('Dodaj', 'Add')}</button></div>`)}</section>`;
+    : emptyState(L('Kajak, squash, siłownia, spacer… Dodaj ręcznie albo zaimportuj plik ze Stravy: biegi i rower trafią do swoich zakładek, a reszta tutaj.', 'Kayak, squash, gym, walks… Add them by hand or import your Strava file: runs and rides go to their own tabs, everything else lands here.'), `<div class="form-actions"><button class="btn ghost" data-action="import">${icon('upload', 16)} ${L('Import ze Stravy', 'Import from Strava')}</button><button class="btn" data-action="add">${icon('plus', 16)} ${L('Dodaj aktywność', 'Add activity')}</button></div>`)}</section>`;
 }
 
 function form(a = {}, ctx) {

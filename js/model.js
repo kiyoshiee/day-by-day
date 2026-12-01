@@ -103,7 +103,9 @@ export function settings() {
   s.habits = s.habits.map((h) => {
     const n = HABIT_NAMES[h.id];
     const unit = h.unit === 'str.' || h.unit === 'pages' ? L('str.', 'pages') : h.unit;
-    return n && (h.name === n[0] || h.name === n[1]) ? { ...h, name: L(n[0], n[1]), unit } : { ...h, unit };
+    // Nawyk z modułu z niezmienioną nazwą nosi nazwę zakładki, jeśli ją zmieniono (np. Magia → „Cardistry”).
+    const tabName = h.type === 'auto' ? (s.names?.[habitModule(h)] || '').trim() : '';
+    return n && (h.name === n[0] || h.name === n[1]) ? { ...h, name: tabName || L(n[0], n[1]), unit } : { ...h, unit };
   });
   return s;
 }
@@ -205,8 +207,11 @@ export function habitStart(h, idx) {
   if (h.type === 'auto') first = Object.keys(idx?.[h.source] || {}).sort()[0] || null;
   else for (const r of db.list('day')) { const v = r.data.h?.[h.id]; const d = r.data.date; if (d && v !== undefined && v !== null && v !== '' && (!first || d < first)) first = d; }
   const cands = [first, h.created].filter(Boolean).sort();
+  c['?' + h.id] = !!first; // czy nawyk ma jakikolwiek wpis
   return (c[h.id] = cands[0] || today());
 }
+// Nawyk bez żadnego wpisu (np. nowy albo nieużywany) – w statystykach „–” zamiast 0%.
+export const hasEntries = (h, idx) => { habitStart(h, idx); return startCache.get(idx || startCache)['?' + h.id]; };
 export const started = (h, date, idx) => date >= habitStart(h, idx);
 
 // Dzienny wynik: tylko nawyki codzienne, które już wtedy istniały.
