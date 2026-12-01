@@ -7,7 +7,7 @@ Live: https://kiyoshiee.github.io/dzien-po-dniu (GitHub Pages from `main`), inst
 - Vanilla JS ES modules, no build step. Hash routing in `js/app.js` (`ROUTES`); each view in `js/views/*.js` exports `render(p)` and `mount(el, p, ctx)`.
 - Data: IndexedDB local-first (`js/db.js`), synced to Supabase table `records` (last-write-wins). The first sync on a new device takes the server's data. Settings snapshots are kept as `settingsbak:YYYY-MM-DD` (restore in Settings → Backup).
 - Supabase client is vendored (`js/vendor/supabase.js`). `.github/workflows/keepalive.yml` pings Supabase every 3 days and makes a monthly commit, so **always `git fetch && git merge origin/main` before pushing**.
-- Service worker `sw.js`: bump `CACHE = 'dpd-vN'` on each deploy (currently v11). It fetches with no-cache and reloads the page on update.
+- Service worker `sw.js`: bump `CACHE = 'dpd-vN'` on each deploy (currently v12). It fetches with no-cache and reloads the page on update.
 - i18n: `L(pl, en)` from `js/i18n.js`.
 - Config (`js/config.js`): Supabase URL + anon key, Google Client ID (Calendar), the owner email stored only as a SHA-256 hash (owner-only About links). Never put secret or service_role keys in the client.
 
@@ -34,3 +34,4 @@ Extras (`js/extras.js`): quick add, week summary, optional yearly goals, reminde
 ## Multiple accounts (added 2026-12-01)
 - Local data belongs to one account (`dpd.localOwner`). Guest data is adopted by the first account that signs in; another account's local data is wiped before sync. Sign-out syncs first, then wipes this device (data stays in the cloud).
 - Starting setup for new people: the owner publishes habits/modules/tab names+order/theme/lang to table `app_defaults` (Settings → About → "Publish my setup"). Anyone without their own `settings` record starts from it (`db.template()`, cached in localStorage). SQL: `supabase/schema.sql` section 4.
+- Google Calendar lasting access: Edge Function `supabase/functions/google-token` (exchange/refresh/disconnect) keeps Google refresh tokens in table `google_tokens` (schema.sql section 5, no client access). Secrets GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET live only in Supabase. Without the function the calendar falls back to the 1-hour browser token.

@@ -78,3 +78,14 @@ create policy "defaults_owner_insert" on public.app_defaults for insert to authe
 create policy "defaults_owner_update" on public.app_defaults for update to authenticated
   using (encode(sha256(convert_to(lower(auth.jwt() ->> 'email'), 'UTF8')), 'hex') = 'dd30865cb73ca0e70215d2c3f599cedbae1a15b8c6060787f50db295031abd3b')
   with check (encode(sha256(convert_to(lower(auth.jwt() ->> 'email'), 'UTF8')), 'hex') = 'dd30865cb73ca0e70215d2c3f599cedbae1a15b8c6060787f50db295031abd3b');
+
+-- 5. Stały dostęp do Kalendarza Google: klucze odświeżania (refresh token) od Google.
+--    Przeglądarka nie ma do tej tabeli żadnego dostępu (brak reguł = brak dostępu);
+--    czyta ją i zapisuje tylko funkcja supabase/functions/google-token (klucz serwisowy).
+create table if not exists public.google_tokens (
+  user_id       uuid primary key references auth.users on delete cascade,
+  refresh_token text not null,
+  updated_at    timestamptz not null default now()
+);
+alter table public.google_tokens enable row level security;
+revoke all on public.google_tokens from anon, authenticated;
