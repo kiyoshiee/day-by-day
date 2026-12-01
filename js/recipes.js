@@ -64,10 +64,11 @@ One or two sentences of description (optional).
 - Storage: how long and how to reheat.
 
 Rules:
+- Write the whole recipe (title, ingredients, steps, notes, units) in the language of our conversation. The section headings may be in that language too (e.g. Polish: Składniki, Przygotowanie, Notatki; Porcje, Czas, Kategoria).
 - Put the whole file in ONE \`\`\`markdown code block so it is easy to copy. No comments outside it.
 - Each further recipe starts on a new line with "# Title". If we discussed variants, export each as a separate recipe.
 - Use the final version we agreed on (with all changes from the conversation), not the first draft.
-- Ingredients: one per line, amount and unit FIRST, then the ingredient name, e.g. "- 200 g spaghetti", "- 2 cloves garlic", "- salt to taste". Units: g, kg, ml, l, tbsp, tsp, pcs. Mark optional ones with "(optional)".
+- Ingredients: one per line, amount and unit FIRST, then the ingredient name, e.g. "- 200 g spaghetti", "- 2 cloves garlic", "- salt to taste". Units in the language of the recipe: in Polish write "łyżka, łyżeczka, szklanka, szt., szczypta, ząbek, garść" (never tbsp, tsp, pcs or cup); in English g, kg, ml, l, tbsp, tsp, pcs. Mark optional ones with "(optional)".
 - Method: split into 2–6 stages (milestones such as Prep, Browning, Stewing, Serving). Each stage is a "### Stage name (time)" line followed by its own numbered sub-steps starting from 1.
 - Each sub-step begins with what it is about and a colon (an ingredient or action: "Onion:", "Spices:", "Stewing:") and is concrete: amounts, heat level, time, how to tell it is done. Merge trivial micro-steps into one (e.g. "Buckwheat: rinse in a sieve and put in a separate pot" is one step, not two). Aim for 3–8 sub-steps per stage.
 - Time is the total time, e.g. "45 min" or "1 h 15 min". Servings is a number.
@@ -111,7 +112,7 @@ Zasady:
 - Cały plik daj w JEDNYM bloku kodu \`\`\`markdown, żeby łatwo go skopiować. Bez komentarzy poza nim.
 - Każdy kolejny przepis zaczyna się od nowej linii "# Nazwa". Jeśli były warianty, każdy wyeksportuj jako osobny przepis.
 - Użyj ostatecznej wersji, na którą się umówiliśmy (ze wszystkimi zmianami z rozmowy), nie pierwszego szkicu.
-- Składniki: jeden na linię, NAJPIERW ilość i jednostka, potem nazwa, np. "- 200 g spaghetti", "- 2 ząbki czosnku", "- sól do smaku". Jednostki: g, kg, ml, l, łyżka, łyżeczka, szt. Liczby po polsku (przecinek). Opcjonalne oznacz „(opcjonalnie)”.
+- Składniki: jeden na linię, NAJPIERW ilość i jednostka, potem nazwa, np. "- 200 g spaghetti", "- 2 ząbki czosnku", "- sól do smaku". Jednostki po polsku: g, kg, ml, l, łyżka, łyżeczka, szklanka, szt., szczypta, ząbek, garść – nigdy angielskie skróty (tbsp, tsp, pcs, cup). Liczby po polsku (przecinek). Opcjonalne oznacz „(opcjonalnie)”.
 - Przygotowanie: podziel na 2–6 etapów (kamieni milowych, np. Przygotowanie składników, Obsmażanie, Duszenie, Podanie). Każdy etap to linia "### Nazwa etapu (czas)", a pod nią jego własne numerowane podkroki od 1.
 - Każdy podkrok zaczyna się od tego, czego dotyczy, i dwukropka (składnik albo czynność: "Cebula:", "Przyprawy:", "Duszenie:") i jest konkretny: ilości, moc ognia, czas, po czym poznać, że gotowe. Drobne czynności łącz w jeden krok (np. "Kasza: przepłucz na sitku i wsyp do osobnego garnka" to jeden krok, nie dwa). Celuj w 3–8 podkroków na etap.
 - Czas to czas całkowity, np. "45 min" albo "1 h 15 min". Porcje to liczba.
