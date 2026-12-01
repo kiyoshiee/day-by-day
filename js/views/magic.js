@@ -1,11 +1,15 @@
 // Widok "Magia karciana": sesje ćwiczeń + biblioteka trików/ruchów z linkami.
 
 import * as db from '../db.js';
+import { pageTitle } from '../model.js';
 import { barChart } from '../charts.js';
 import { icon, openModal, closeModal, formData, toast, pills, bindPills, emptyState } from '../ui.js';
 import { today, addDays, weekStart, fmtDate, esc, num, sum, fmtMinutes } from '../util.js';
 
-const CATS = { trick: 'Trik', move: 'Ruch / sleight', routine: 'Rutyna', flourish: 'Flourish', theory: 'Teoria' };
+// Nazwy jak w środowisku magików: trick = efekt dla widza, sleight = technika (pass, double lift),
+// flourish = pokaz zręczności (cuts, spring), routine = kilka efektów w ciągu, theory = teoria / książki.
+const CATS = { trick: 'Trick', move: 'Sleight', flourish: 'Flourish', routine: 'Routine', theory: 'Theory' };
+const CATS_PL = { trick: 'efekt dla widza', move: 'technika, np. pass, double lift', flourish: 'pokaz zręczności, np. cuty', routine: 'kilka efektów w ciągu', theory: 'książki, zasady, psychologia' };
 const STATUS = { want: 'Chcę się nauczyć', learning: 'Uczę się', mastered: 'Opanowane', performing: 'Pokazuję' };
 const STATUS_COLOR = { want: '#94a3b8', learning: '#f5a524', mastered: '#22c55e', performing: '#e11d48' };
 
@@ -24,6 +28,8 @@ export function render(p) {
   const yearMin = sum(sessions.filter((s) => s.data.date.startsWith(t.slice(0, 4))).map((s) => Number(s.data.minutes) || 0));
   const counts = Object.fromEntries(Object.keys(STATUS).map((k) => [k, tricks.filter((x) => x.data.status === k).length]));
   const filter = p.s && STATUS[p.s] ? p.s : '';
+  const cat = p.c && CATS[p.c] ? p.c : '';
+  const qs = (o) => new URLSearchParams(Object.entries({ tab: 'triki', s: filter, c: cat, ...o }).filter(([, v]) => v)).toString();
   const trickById = Object.fromEntries(tricks.map((x) => [x.id, x]));
 
   const sessionsHtml = sessions.length ? `<ul class="session-list">${sessions.slice(0, 80).map((s) => `<li><button data-action="session" data-id="${s.id}">
@@ -32,10 +38,15 @@ export function render(p) {
       <small class="muted">${esc((s.data.learned || '').slice(0, 140))}</small></span></button></li>`).join('')}</ul>`
     : emptyState('Zapisz pierwszą sesję: ile ćwiczyłeś i czego się nauczyłeś.');
 
-  const trickList = tricks.filter((x) => !filter || x.data.status === filter);
+  const trickList = tricks.filter((x) => (!filter || x.data.status === filter) && (!cat || (x.data.cat || 'trick') === cat));
+  const catCount = (k) => tricks.filter((x) => (x.data.cat || 'trick') === k).length;
   const tricksHtml = `<div class="chips">
-      <a class="chip${!filter ? ' on' : ''}" href="#/magia?tab=triki">Wszystkie <b>${tricks.length}</b></a>
-      ${Object.entries(STATUS).map(([k, l]) => `<a class="chip${filter === k ? ' on' : ''}" style="--c:${STATUS_COLOR[k]}" href="#/magia?tab=triki&s=${k}"><span class="dot"></span>${l} <b>${counts[k]}</b></a>`).join('')}
+      <a class="chip${!filter ? ' on' : ''}" href="#/magia?${qs({ s: '' })}">Wszystkie <b>${tricks.length}</b></a>
+      ${Object.entries(STATUS).map(([k, l]) => `<a class="chip${filter === k ? ' on' : ''}" style="--c:${STATUS_COLOR[k]}" href="#/magia?${qs({ s: k })}"><span class="dot"></span>${l} <b>${counts[k]}</b></a>`).join('')}
+    </div>
+    <div class="chips cat-chips">
+      <a class="chip sm${!cat ? ' on' : ''}" href="#/magia?${qs({ c: '' })}">Każdy rodzaj</a>
+      ${Object.entries(CATS).map(([k, l]) => `<a class="chip sm${cat === k ? ' on' : ''}" href="#/magia?${qs({ c: k })}" title="${esc(CATS_PL[k])}">${l} <b>${catCount(k)}</b></a>`).join('')}
     </div>
     ${trickList.length ? `<div class="trick-grid">${trickList.map((x) => `<button class="card trick" data-action="trick" data-id="${x.id}" style="--c:${STATUS_COLOR[x.data.status] || '#94a3b8'}">
       <span class="trick-status"><span class="dot"></span>${STATUS[x.data.status] || ''}</span>
@@ -43,10 +54,10 @@ export function render(p) {
       <small class="muted">${esc([CATS[x.data.cat], x.data.source].filter(Boolean).join(' · '))}</small>
       ${x.data.notes ? `<span class="trick-notes">${esc(x.data.notes.slice(0, 120))}</span>` : ''}
       <span class="trick-foot">${links(x.data.links).map((l) => `<span class="link-tag">${icon('link', 12)} ${esc(host(l))}</span>`).join('')}${x.data.performed ? `<span class="link-tag">pokazany ${x.data.performed}×</span>` : ''}</span>
-    </button>`).join('')}</div>` : emptyState('Dodaj triki i ruchy, których się uczysz, z linkami do filmów i źródeł.')}`;
+    </button>`).join('')}</div>` : emptyState(tricks.length ? 'Nic nie pasuje do filtra.' : 'Dodaj tricks, sleights i flourishes, których się uczysz, z linkami do filmów i źródeł.')}`;
 
-  return `<header class="page-head"><div><p class="eyebrow">Pasja</p><h1>Magia karciana</h1></div>
-    <div class="head-actions"><button class="btn ghost" data-action="new-trick">${icon('plus', 18)} Trik / ruch</button><button class="btn" data-action="new-session">${icon('plus', 18)} Sesja</button></div></header>
+  return `<header class="page-head"><div><p class="eyebrow">Pasja</p><h1>${esc(pageTitle('magia', 'Magia karciana'))}</h1></div>
+    <div class="head-actions"><button class="btn ghost" data-action="new-trick">${icon('plus', 18)} Do biblioteki</button><button class="btn" data-action="new-session">${icon('plus', 18)} Sesja</button></div></header>
   <div class="grid-4 kpis">
     <div class="card kpi"><small>Ten miesiąc</small><strong class="kpi-txt">${fmtMinutes(monthMin)}</strong></div>
     <div class="card kpi"><small>Ten rok</small><strong class="kpi-txt">${fmtMinutes(yearMin)}</strong><span class="muted small">${sessions.filter((s) => s.data.date.startsWith(t.slice(0, 4))).length} sesji</span></div>
@@ -54,7 +65,7 @@ export function render(p) {
     <div class="card kpi"><small>Opanowane i pokazywane</small><strong>${counts.mastered + counts.performing}</strong></div>
   </div>
   <div class="card"><h3>Minuty ćwiczeń tygodniowo</h3>${barChart({ values: weekMin, labels: weeks.map((w) => `${Number(w.slice(8))}.${w.slice(5, 7)}`), color: '#f5a524', height: 150, highlightLast: true, labelEvery: 2 })}</div>
-  <div class="seg block"><a href="#/magia" class="${tab === 'sesje' ? 'on' : ''}">Sesje</a><a href="#/magia?tab=triki" class="${tab === 'triki' ? 'on' : ''}">Biblioteka trików</a></div>
+  <div class="seg block"><a href="#/magia" class="${tab === 'sesje' ? 'on' : ''}">Sesje</a><a href="#/magia?tab=triki" class="${tab === 'triki' ? 'on' : ''}">Biblioteka</a></div>
   ${tab === 'sesje' ? `<section class="card">${sessionsHtml}</section>` : tricksHtml}`;
 }
 
@@ -86,9 +97,10 @@ function sessionForm(s = {}, ctx) {
 
 function trickForm(x = {}, ctx) {
   const sessions = x.id ? db.list('magic').filter((s) => (s.data.tricks || []).includes(x.id)) : [];
-  openModal(`<h2>${x.id ? esc(x.name) : 'Nowy trik / ruch'}</h2><form class="form">
-    <label>Nazwa<input name="name" value="${esc(x.name || '')}" required placeholder="np. Classic Pass, Ambitious Card"></label>
+  openModal(`<h2>${x.id ? esc(x.name) : 'Nowa pozycja w bibliotece'}</h2><form class="form">
+    <label>Nazwa<input name="name" value="${esc(x.name || '')}" required placeholder="np. Classic Pass, Ambitious Card, Sybil"></label>
     <label>Rodzaj</label>${pills('cat', CATS, x.cat || 'trick', { toggleable: false })}
+    <p class="muted small cat-hint"></p>
     <label>Status</label>${pills('status', STATUS, x.status || 'learning', { toggleable: false })}
     <label>Źródło / autor<input name="source" value="${esc(x.source || '')}" placeholder="np. Card College t.1, Dai Vernon, YouTube"></label>
     <label>Linki (filmy, tutoriale), jeden pod drugim<textarea name="links" rows="3" placeholder="https://youtube.com/…">${esc(x.links || '')}</textarea></label>
@@ -102,6 +114,9 @@ function trickForm(x = {}, ctx) {
     onMount(m) {
       bindPills(m);
       const f = m.querySelector('form');
+      const hint = () => { m.querySelector('.cat-hint').textContent = CATS_PL[f.cat.value] || ''; };
+      m.addEventListener('click', (e) => { if (e.target.closest('[data-pill="cat"]')) hint(); });
+      hint();
       m.querySelector('[data-plus]')?.addEventListener('click', () => { f.performed.value = Number(f.performed.value) + 1; m.querySelector('[data-perf]').textContent = f.performed.value; });
       f.onsubmit = async (e) => {
         e.preventDefault();

@@ -2,7 +2,8 @@
 
 import * as db from './db.js';
 import { icon, openModal, closeModal } from './ui.js';
-import { settings, MODULES } from './model.js';
+import { esc } from './util.js';
+import { settings, MODULES, tabName, tabOrder } from './model.js';
 import * as today from './views/today.js';
 import * as habits from './views/habits.js';
 import { makeSport, SPORTS } from './views/sport.js';
@@ -24,7 +25,9 @@ const ROUTES = {
   ustawienia: { label: 'Ustawienia', icon: 'settings', view: settingsView },
 };
 // Zakładki z wyłączonych modułów znikają z menu.
-const enabledRoutes = () => { const m = settings().modules; return Object.keys(ROUTES).filter((k) => !MODULES[k] || m[k] !== false); };
+// Kolejność i nazwy zakładek ustawia się w Ustawieniach; Ustawienia zawsze na końcu.
+const enabledRoutes = () => { const s = settings(); return [...tabOrder(s), 'ustawienia'].filter((k) => ROUTES[k] && (!MODULES[k] || s.modules[k] !== false)); };
+const label = (k) => (k === 'ustawienia' ? ROUTES[k].label : tabName(k));
 // Na telefonie: 4 pierwsze zakładki na dole, reszta pod „Więcej” (Ustawienia zawsze w „Więcej”).
 const mobileMain = () => enabledRoutes().filter((k) => k !== 'ustawienia').slice(0, 4);
 
@@ -63,15 +66,15 @@ function renderNav() {
   const main = mobileMain();
   const side = document.getElementById('side-nav');
   side.innerHTML = routes.map((k) =>
-    `<a href="#/${k}" class="nav-item${current.route === k ? ' active' : ''}">${icon(ROUTES[k].icon)}<span>${ROUTES[k].label}</span></a>`).join('');
+    `<a href="#/${k}" class="nav-item${current.route === k ? ' active' : ''}">${icon(ROUTES[k].icon)}<span>${esc(label(k))}</span></a>`).join('');
   const bottom = document.getElementById('bottom-nav');
   const inMore = !main.includes(current.route);
   bottom.innerHTML = main.map((k) =>
-    `<a href="#/${k}" class="tab${current.route === k ? ' active' : ''}">${icon(ROUTES[k].icon, 22)}<span>${ROUTES[k].label}</span></a>`).join('') +
-    `<button class="tab${inMore ? ' active' : ''}" id="more-btn">${icon(inMore ? ROUTES[current.route].icon : 'more', 22)}<span>${inMore ? ROUTES[current.route].label : 'Więcej'}</span></button>`;
+    `<a href="#/${k}" class="tab${current.route === k ? ' active' : ''}">${icon(ROUTES[k].icon, 22)}<span>${esc(label(k))}</span></a>`).join('') +
+    `<button class="tab${inMore ? ' active' : ''}" id="more-btn">${icon(inMore ? ROUTES[current.route].icon : 'more', 22)}<span>${inMore ? esc(label(current.route)) : 'Więcej'}</span></button>`;
   document.getElementById('more-btn').onclick = () => {
     openModal(`<h2>Więcej</h2><div class="more-grid">${routes.filter((k) => !main.includes(k))
-      .map((k) => `<a href="#/${k}" class="more-item" data-close>${icon(ROUTES[k].icon, 26)}<span>${ROUTES[k].label}</span></a>`).join('')}</div>`);
+      .map((k) => `<a href="#/${k}" class="more-item" data-close>${icon(ROUTES[k].icon, 26)}<span>${esc(label(k))}</span></a>`).join('')}</div>`);
   };
   document.querySelectorAll('.sync-slot').forEach((el) => (el.innerHTML = syncBadge()));
 }
@@ -88,7 +91,7 @@ function render() {
   const off = MODULES[current.route] && settings().modules[current.route] === false;
   try {
     el.innerHTML = off
-      ? `<div class="card"><h2>${ROUTES[current.route].label}: moduł wyłączony</h2><p class="muted">Możesz go włączyć w ustawieniach.</p><a class="btn" href="#/ustawienia">Przejdź do ustawień</a></div>`
+      ? `<div class="card"><h2>${esc(label(current.route))}: moduł wyłączony</h2><p class="muted">Możesz go włączyć w ustawieniach.</p><a class="btn" href="#/ustawienia">Przejdź do ustawień</a></div>`
       : view.render(current.params);
   } catch (e) {
     console.error(e);

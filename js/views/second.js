@@ -129,7 +129,7 @@ export function render(p) {
   const tab = ['rok', 'import'].includes(p.tab) ? p.tab : 'dzien';
   const md = /^\d{2}-\d{2}$/.test(p.d || '') ? p.d : today().slice(5);
   const y = Number(p.y) || yearsWithFrames()[0] || new Date().getFullYear();
-  return `<header class="page-head"><div><p class="eyebrow">1 sekunda dziennie</p><h1>Ten dzień w historii</h1></div>
+  return `<header class="page-head"><div><p class="eyebrow">1 sekunda dziennie</p><h1>${esc(M.pageTitle('sekunda', 'Ten dzień w historii'))}</h1></div>
     <div class="seg"><a href="#/sekunda?d=${md}" class="${tab === 'dzien' ? 'on' : ''}">Dzień</a><a href="#/sekunda?tab=rok&y=${y}" class="${tab === 'rok' ? 'on' : ''}">Rok</a><a href="#/sekunda?tab=import" class="${tab === 'import' ? 'on' : ''}">Import filmu</a></div></header>
     ${tab === 'dzien' ? dayTab(md) : tab === 'rok' ? yearTab(y) : importTab(Number(p.y) || new Date().getFullYear() - 1)}`;
 }

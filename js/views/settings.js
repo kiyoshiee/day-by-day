@@ -4,6 +4,7 @@ import * as db from '../db.js';
 import * as M from '../model.js';
 import { icon, openModal, closeModal, formData, toast, pills, bindPills } from '../ui.js';
 import { esc, num, today } from '../util.js';
+import { GITHUB_REPO, SUPABASE_URL } from '../config.js';
 
 function syncCard() {
   const s = db.sync;
@@ -34,14 +35,47 @@ function syncCard() {
   </section>`;
 }
 
+const TAB_DESC = { dzis: 'podsumowanie dnia, szybkie odhaczanie', nawyki: 'siatka miesiąca, mapa roku, statystyki' };
+
 function modulesCard() {
   const s = M.settings();
-  return `<section class="card"><h2>Moduły</h2>
-    <p class="muted small">Wyłączony moduł znika z menu, a jego automatyczne nawyki z „Dziś” i siatki. Dane zostają, po włączeniu wszystko wraca.</p>
-    <ul class="habit-edit-list">${Object.entries(M.MODULES).map(([k, m]) => `<li class="${s.modules[k] === false ? 'off' : ''}">
-      <span class="he-name"><b>${esc(m.label)}</b><small class="muted">${esc(m.desc)}</small></span>
-      <label class="switch" title="Włączony"><input type="checkbox" data-action="module" data-key="${k}" ${s.modules[k] === false ? '' : 'checked'}><span></span></label>
-    </li>`).join('')}</ul></section>`;
+  const order = M.tabOrder(s);
+  return `<section class="card"><h2>Zakładki i moduły</h2>
+    <p class="muted small">Nazwa: wpisz własną (puste = domyślna). Strzałki zmieniają kolejność w menu; na telefonie pierwsze 4 włączone są na dolnym pasku. Wyłączony moduł znika z menu i z nawyków, ale dane zostają.</p>
+    <ul class="habit-edit-list tabs-edit">${order.map((k, i) => { const m = M.MODULES[k]; const off = m && s.modules[k] === false; return `<li class="${off ? 'off' : ''}">
+      <span class="he-name"><input class="name-input" data-action="tab-name" data-key="${k}" value="${esc(s.names?.[k] || '')}" placeholder="${esc(M.TABS[k])}" aria-label="Nazwa zakładki ${esc(M.TABS[k])}" maxlength="24"><small class="muted">${esc(m ? m.desc : TAB_DESC[k] || '')}</small></span>
+      <span class="he-actions">
+        <button class="icon-btn sm" data-action="tab-up" data-i="${i}" ${i === 0 ? 'disabled' : ''} aria-label="W górę">▲</button>
+        <button class="icon-btn sm" data-action="tab-down" data-i="${i}" ${i === order.length - 1 ? 'disabled' : ''} aria-label="W dół">▼</button>
+        ${m ? `<label class="switch" title="Włączony"><input type="checkbox" data-action="module" data-key="${k}" ${off ? '' : 'checked'}><span></span></label>` : '<span class="switch-ph"></span>'}
+      </span></li>`; }).join('')}</ul></section>`;
+}
+
+function aboutCard() {
+  const gh = `https://github.com/${GITHUB_REPO}`;
+  const sbRef = (SUPABASE_URL.match(/https:\/\/([^.]+)\./) || [])[1];
+  const sb = sbRef ? `https://supabase.com/dashboard/project/${sbRef}` : 'https://supabase.com/dashboard';
+  const file = (p) => `${gh}/blob/main/${p}`;
+  const L = (href, text, sub) => `<a class="about-link" href="${href}" target="_blank" rel="noopener"><b>${text}</b><small class="muted">${sub}</small></a>`;
+  return `<section class="card about"><h2>O aplikacji</h2>
+    <p class="muted">„Dzień po dniu”: Twój prywatny tracker. Działa offline, dane są Twoje. Strona to zwykłe pliki w repozytorium na GitHubie; po każdej zmianie w kodzie GitHub Pages publikuje nową wersję w ok. minutę. Wpisów w bazie: <b>${db.allRecords().length}</b>.</p>
+    <div class="about-cols">
+      <div><h4>GitHub (kod i strona)</h4>
+        ${L(gh, 'Repozytorium', 'cały kod, historia zmian')}
+        ${L(`https://github.dev/${GITHUB_REPO}`, 'Edytor w przeglądarce', 'zmiany bez instalowania czegokolwiek (klawisz . w repo)')}
+        ${L(`${gh}/settings/pages`, 'Ustawienia GitHub Pages', 'adres strony, publikacja')}
+        ${L(`${gh}/actions`, 'Publikacje (Actions)', 'czy nowa wersja już wyszła')}</div>
+      <div><h4>Supabase (dane i logowanie)</h4>
+        ${L(`${sb}/editor`, 'Tabela z danymi', 'wszystkie wpisy (records)')}
+        ${L(`${sb}/storage/buckets`, 'Pliki', 'zdjęcia dań i klatki sekundy (media)')}
+        ${L(`${sb}/auth/users`, 'Użytkownicy', 'konto, reset hasła')}
+        ${L(`${sb}/auth/providers`, 'Logowanie', 'rejestracja nowych kont jest wyłączona')}</div>
+      <div><h4>Co gdzie zmieniać w kodzie</h4>
+        ${L(file('css/style.css'), 'css/style.css', 'kolory, czcionki, wygląd (zmienne na górze)')}
+        ${L(file('js/model.js'), 'js/model.js', 'domyślne nawyki, moduły, liczenie %')}
+        ${L(`${gh}/tree/main/js/views`, 'js/views/', 'każda zakładka to osobny plik')}
+        ${L(file('README.md'), 'README.md', 'instrukcja: hosting, Supabase, kopia')}</div>
+    </div></section>`;
 }
 
 function habitsCard() {
@@ -63,20 +97,20 @@ function habitsCard() {
 export function render() {
   const s = M.settings();
   return `<header class="page-head"><div><p class="eyebrow">Konfiguracja</p><h1>Ustawienia</h1></div></header>
-  <div class="grid-2 settings">
-    <div class="stack">${syncCard()}${habitsCard()}</div>
+  <div class="settings-top">
+    ${aboutCard()}
     <div class="stack">
-      ${modulesCard()}
-      <section class="card"><h2>Wygląd</h2>${pills('theme', { auto: 'Jak system', light: 'Jasny', dark: 'Ciemny' }, s.theme, { toggleable: false })}</section>
       <section class="card"><h2>Kopia zapasowa</h2>
-        <p class="muted">Plik JSON ze wszystkimi wpisami (bez zdjęć). Dobrze zrobić raz na jakiś czas, nawet z synchronizacją.</p>
+        <p class="muted">Plik JSON ze wszystkimi wpisami i przepisami (bez zdjęć). Dobrze zrobić raz na jakiś czas, nawet z synchronizacją.</p>
         <div class="form-actions left"><button class="btn ghost" data-action="export">${icon('download', 16)} Pobierz kopię</button>
         <label class="btn ghost">${icon('upload', 16)} Wczytaj kopię<input type="file" accept=".json,application/json" hidden data-action="import"></label></div>
       </section>
-      <section class="card"><h2>O aplikacji</h2>
-        <p class="muted">„Dzień po dniu”: Twój prywatny tracker. Działa offline, dane są Twoje. Kod możesz zmieniać dowolnie (folder <code>js/</code>).</p>
-        <p class="muted small">Wpisów w bazie: ${db.allRecords().length}</p></section>
+      <section class="card"><h2>Wygląd</h2>${pills('theme', { auto: 'Jak system', light: 'Jasny', dark: 'Ciemny' }, s.theme, { toggleable: false })}</section>
     </div>
+  </div>
+  <div class="grid-2 settings">
+    <div class="stack">${syncCard()}${modulesCard()}</div>
+    <div class="stack">${habitsCard()}</div>
   </div>`;
 }
 
@@ -108,7 +142,7 @@ function habitForm(i, ctx) {
       f.onsubmit = async (e) => {
         e.preventDefault();
         const d = formData(f);
-        const habit = { ...h, name: d.name.trim(), type: d.type, color: d.color, unit: d.unit?.trim() || (d.type === 'auto' ? { run: 'km', magic: 'min', meal: '' }[d.source] : ''),
+        const habit = { ...h, name: d.name.trim(), type: d.type, color: d.color, unit: d.unit?.trim() || (d.type === 'auto' ? { run: 'km', ride: 'km', magic: 'min', meal: '' }[d.source] : ''),
           goal: num(d.goal), perWeek: num(d.perWeek) || null, source: d.type === 'auto' ? d.source : undefined };
         if (!habit.id) habit.id = d.name.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + Date.now().toString(36).slice(-4);
         const habits = [...s.habits];
@@ -140,6 +174,10 @@ export function mount(el, p, ctx) {
       const habits = [...s.habits]; const j = a === 'habit-up' ? i - 1 : i + 1;
       [habits[i], habits[j]] = [habits[j], habits[i]];
       await db.saveSettings({ ...s, habits }); ctx.rerender();
+    } else if (a === 'tab-up' || a === 'tab-down') {
+      const order = M.tabOrder(s); const j = a === 'tab-up' ? i - 1 : i + 1;
+      [order[i], order[j]] = [order[j], order[i]];
+      await db.saveSettings({ ...s, order }); ctx.rerender();
     } else if (a === 'sync') { db.syncNow().then(() => ctx.rerender()); toast('Synchronizuję…'); }
     else if (a === 'logout') { await db.signOut(); ctx.rerender(); }
     else if (a === 'sb-reset') { localStorage.removeItem('dpd.sbUrl'); localStorage.removeItem('dpd.sbKey'); location.reload(); }
@@ -159,7 +197,11 @@ export function mount(el, p, ctx) {
   });
   el.addEventListener('change', async (e) => {
     const t = e.target;
-    if (t.dataset.action === 'module') {
+    if (t.dataset.action === 'tab-name') {
+      const s = M.settings();
+      await db.saveSettings({ ...s, names: { ...(s.names || {}), [t.dataset.key]: t.value.trim() } });
+      toast('Zapisano nazwę'); ctx.rerender();
+    } else if (t.dataset.action === 'module') {
       const s = M.settings();
       await db.saveSettings({ ...s, modules: { ...s.modules, [t.dataset.key]: t.checked } }); ctx.rerender();
     } else if (t.dataset.action === 'habit-active') {
