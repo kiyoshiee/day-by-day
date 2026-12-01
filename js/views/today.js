@@ -5,13 +5,14 @@ import * as M from '../model.js';
 import { donut } from '../charts.js';
 import { icon, toast } from '../ui.js';
 import { today, addDays, fmtDate, fmtDow, cap, esc, num, parseMinutes, weekStart, DOW_SHORT, parseISO, pad } from '../util.js';
-import { L } from '../i18n.js';
+import { L, isPL } from '../i18n.js';
 import { quickAddButton, quickAddModal, weekSummaryHtml, goalsHtml, reminderBanner } from '../extras.js';
 
 const MOODS = ['😣', '🙁', '😐', '🙂', '😄'];
 
+const dec = (v) => (isPL() ? String(v).replace('.', ',') : String(v)); // przecinek tylko po polsku
 const goalText = (h) => {
-  if (h.type === 'number') return h.goal ? L(`cel: ${String(h.goal).replace('.', ',')} ${h.unit || ''}`, `goal: ${String(h.goal).replace('.', ',')} ${h.unit || ''}`) : (h.unit || '');
+  if (h.type === 'number') return h.goal ? L(`cel: ${dec(h.goal)} ${h.unit || ''}`, `goal: ${dec(h.goal)} ${h.unit || ''}`) : (h.unit || '');
   if (h.type === 'limit') return `limit: ${h.goal} ${h.unit || ''}${h.unit === 'min' && h.goal >= 60 ? ` (${fmtHM(h.goal)})` : ''}`;
   if (h.type === 'auto') return h.perWeek ? L(`${h.perWeek}× w tygodniu`, `${h.perWeek}× a week`) : L('z modułu', 'from module');
   return h.perWeek ? L(`${h.perWeek}× w tygodniu`, `${h.perWeek}× a week`) : '';
@@ -20,7 +21,7 @@ const fmtHM = (min) => (min >= 60 ? `${Math.floor(min / 60)}h${min % 60 ? pad(mi
 const inputValue = (h, v) => {
   if (v === null || v === undefined || v === '' || v === true) return ''; // true = odhaczone bez liczby
   if (h.unit === 'min' && h.type === 'limit') return String(Math.round(Number(v)));
-  return String(v).replace('.', ',');
+  return dec(v);
 };
 
 function habitControl(h, v, d) {

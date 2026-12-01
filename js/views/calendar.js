@@ -161,7 +161,7 @@ function eventForm(e = {}, ctx) {
     <label>${L('Gdzie', 'Where')}<input name="location" value="${esc(e.location || '')}" placeholder="${L('np. kawiarnia na rynku', 'e.g. café on the square')}"></label>
     <label>${L('Notatka', 'Note')}<textarea name="notes" rows="2" placeholder="${L('Co zabrać, link, szczegóły…', 'What to bring, link, details…')}">${esc(e.notes || '')}</textarea></label>
     <p class="small ${google ? 'ok-line' : 'muted'}">${google ? L('Zapisze się w Twoim Kalendarzu Google.', 'Will be saved to your Google Calendar.') : L('Zapisze się w aplikacji. Potem „Do kalendarza telefonu”, żeby dodać je też tam.', 'Saved in the app. Then use “Add to phone calendar” to put it there too.')}</p>
-    <div class="form-actions">${e.id || e.gid ? `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)}</button>` : ''}
+    <div class="form-actions">${e.id || e.gid ? `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button>` : ''}
       ${e.date && !google ? `<button type="button" class="btn ghost" data-ics>${icon('download', 16)} ${L('Do kalendarza telefonu', 'Add to phone calendar')}</button>` : ''}
       ${e.link ? `<a class="btn ghost" href="${esc(e.link)}" target="_blank" rel="noopener">Google</a>` : ''}
       <button class="btn">${L('Zapisz', 'Save')}</button></div>
@@ -178,7 +178,7 @@ function eventForm(e = {}, ctx) {
           try {
             await gapi(e.gid ? `${API}/${encodeURIComponent(e.gid)}` : API, { method: e.gid ? 'PATCH' : 'POST', body: JSON.stringify(body) });
             if (e.id) await db.remove(e.id);
-            closeModal(); toast(L('Dodano do Kalendarza Google', 'Added to Google Calendar')); fetchGoogle(ctx); return;
+            closeModal(); toast(e.gid ? L('Zapisano w Kalendarzu Google', 'Saved to Google Calendar') : L('Dodano do Kalendarza Google', 'Added to Google Calendar')); fetchGoogle(ctx); return;
           } catch { toast(L('Google nie przyjął wydarzenia – zapisuję w aplikacji', 'Google refused the event – saving in the app')); }
         }
         const saved = await db.save('event', { ...(e.id ? db.get(e.id)?.data : {}), ...x }, e.id || null);

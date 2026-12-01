@@ -96,7 +96,7 @@ function monthView(m) {
   </section>
   <div class="weeks">${weekChips}</div>
   <div class="grid-2">
-    <div class="card"><div class="row-between"><h3>${L('Nastrój i energia', 'Mood & energy')}</h3><span class="legend"><i style="--c:#ec4899"></i>${L('nastrój', 'mood')} <i style="--c:#f5a524"></i>${L('energia', 'energy')}</span></div>
+    <div class="card"><div class="row-between"><h3>${L('Nastrój i energia', 'Mood and energy')}</h3><span class="legend"><i style="--c:#ec4899"></i>${L('nastrój', 'mood')} <i style="--c:#f5a524"></i>${L('energia', 'energy')}</span></div>
       ${moods.some((v) => v) || energy.some((v) => v) ? lineChart({ series: [{ values: moods, color: '#ec4899' }, { values: energy, color: '#f5a524' }], labels, height: 130, yMin: 1, yMax: 5, showDots: true, labelEvery: 7 }) : `<p class="muted">${L('Zaznaczaj nastrój w widoku „Dziś”, a tu zobaczysz, czemu niektóre tygodnie są trudniejsze.', 'Log your mood in “Today” and you’ll see here why some weeks feel harder.')}</p>`}
     </div>
     <div class="card"><h3>${L('Nawyki w tym miesiącu', 'Habits this month')}</h3><div class="rate-list">${rates.map((r) => `<div class="rate"><span class="dot" style="--c:${r.h.color}"></span><span>${esc(r.h.name)}</span>${progressBar(r.rate, r.h.color)}<b>${Math.round(r.rate * 100)}%</b></div>`).join('')}</div></div>

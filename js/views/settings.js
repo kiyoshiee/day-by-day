@@ -5,7 +5,7 @@ import * as db from '../db.js';
 import * as M from '../model.js';
 import { icon, openModal, closeModal, formData, toast, pills, bindPills } from '../ui.js';
 import { esc, num, today } from '../util.js';
-import { L, getLang, APP_NAME } from '../i18n.js';
+import { L, getLang, APP_NAME, plural, locale } from '../i18n.js';
 import { GITHUB_REPO, SUPABASE_URL, OWNER_EMAIL_SHA256 } from '../config.js';
 import { stravaImportModal } from './sport.js';
 import { rerender, navMode } from '../app.js';
@@ -148,7 +148,7 @@ function appCard() {
     ${installEvt ? `<div class="form-actions left"><button class="btn sm" data-action="install">${icon('download', 16)} ${L('Zainstaluj na tym urządzeniu', 'Install on this device')}</button></div>` : ''}
     <ol class="steps-list small install-steps">
       <li>${L('Otwórz na telefonie adres', 'On your phone open')} <button class="link-btn" data-action="copy-url"><b>${esc(appUrl().replace(/^https?:\/\//, ''))}</b></button></li>
-      <li><b>Android</b> (Chrome, Opera, Samsung): ${L('menu ⋮ → <b>Zainstaluj aplikację</b> albo <b>Dodaj do ekranu głównego</b>.', 'menu ⋮ → <b>Install app</b> or <b>Add to Home screen</b>.')}</li>
+      <li><b>Android</b> (Chrome, Opera, Samsung): ${L('menu ⋮ → <b>Zainstaluj aplikację</b> albo <b>Dodaj do ekranu głównego</b>.', 'menu ⋮ → <b>Install app</b> or <b>Add to Home Screen</b>.')}</li>
       <li><b>iPhone</b> (${L('tylko Safari', 'Safari only')}): ${L('przycisk <b>Udostępnij</b> □↑ → <b>Do ekranu początkowego</b>.', '<b>Share</b> button □↑ → <b>Add to Home Screen</b>.')}</li>
       <li>${L('Otwórz aplikację z ikony i zaloguj się tym samym kontem (Sync).', 'Open the app from the icon and sign in with the same account (Sync).')}</li>
     </ol>
@@ -162,7 +162,7 @@ function settingsHistoryHtml() {
   if (!h.length) return '';
   return `<details class="settings-hist"><summary class="small"><b>${L('Poprzednie wersje ustawień', 'Previous settings versions')}</b> <span class="muted">(${h.length})</span></summary>
     <p class="muted small">${L('Nazwy i kolejność zakładek, nawyki, cele i limity. Przywrócenie nie rusza wpisów.', 'Tab names and order, habits, goals and limits. Restoring doesn’t touch your entries.')}</p>
-    <div class="form-actions left"><select data-hist>${h.map((r) => `<option value="${r.id}">${fmtDateShort(r.id.slice(12))} · ${(r.data.habits || []).length} ${L('nawyków', 'habits')}</option>`).join('')}</select>
+    <div class="form-actions left"><select data-hist>${h.map((r) => `<option value="${r.id}">${fmtDateShort(r.id.slice(12))} · ${(r.data.habits || []).length} ${plural((r.data.habits || []).length, 'nawyk', 'nawyki', 'nawyków', ['habit', 'habits'])}</option>`).join('')}</select>
     <button class="btn ghost sm" data-action="hist-restore">${L('Przywróć', 'Restore')}</button></div></details>`;
 }
 
@@ -221,7 +221,7 @@ export function render() {
       ${aboutCard()}
       <section class="card strava-tile"><h2><span class="strava-mark">S</span> Strava</h2>
         <p class="muted small">${L('Import z pliku activities.csv (z archiwum konta Strava): biegi → Bieganie, jazdy → Rower, reszta → Aktywności. Ponowny import niczego nie dubluje.', 'Import activities.csv (from your Strava account archive): runs → Running, rides → Cycling, the rest → Activities. Re-importing never duplicates.')}</p>
-        <div class="form-actions left"><button class="btn sm" data-action="strava">${icon('upload', 16)} ${L('Importuj ze Stravy', 'Import from Strava')}</button></div>
+        <div class="form-actions left"><button class="btn sm" data-action="strava">${icon('upload', 16)} ${L('Import ze Stravy', 'Import from Strava')}</button></div>
       </section>
       ${appCard()}
       ${extrasCard()}
@@ -376,7 +376,7 @@ export function mount(el, p, ctx) {
       habits[Number(t.dataset.i)] = { ...habits[Number(t.dataset.i)], active: t.checked };
       await db.saveSettings({ ...s, habits }); ctx.rerender();
     } else if (t.dataset.action === 'import' && t.files[0]) {
-      try { const n = await db.importJSON(await t.files[0].text()); toast(L(`Wczytano ${n} wpisów`, `Restored ${n} entries`)); ctx.rerender(); }
+      try { const n = await db.importJSON(await t.files[0].text()); toast(L(`Wczytano ${n} ${plural(n, 'wpis', 'wpisy', 'wpisów')}`, `Restored ${n} entries`)); ctx.rerender(); }
       catch (err) { toast(err.message, 4000); }
     }
   });
