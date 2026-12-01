@@ -15,7 +15,7 @@ const shiftMonth = (m, n) => { const [y, mo] = m.split('-').map(Number); const d
 
 function totalFor(h, dates, idx) {
   const vals = dates.map((d) => M.habitValue(h, d, idx)).filter((v) => v !== null && v !== '' && typeof v !== 'boolean'); // ptaszek bez liczby nie wchodzi do sum
-  if (h.type === 'check') return null;
+  if (h.type === 'check' || !vals.some((v) => Number(v) >= 0.001)) return null; // brak prawdziwych liczb = bez sumy
   if (h.type === 'auto' && h.source === 'meal') return `${sum(vals)} ${plural(sum(vals), 'danie', 'dania', 'dań', ['meal', 'meals'])}`;
   if (h.type === 'auto' && h.source === 'run') return `${fmtNum(sum(vals))} km`;
   if (h.unit === 'min') return fmtMinutes(h.type === 'limit' ? sum(vals) / (vals.length || 1) : sum(vals)) + (h.type === 'limit' ? L(' / dzień', ' / day') : '');
