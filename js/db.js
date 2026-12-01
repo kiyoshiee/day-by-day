@@ -189,13 +189,15 @@ export async function initRemote() {
     sync.mode = 'remote';
     const { data } = await sb.auth.getSession();
     sync.user = data.session?.user || null;
-    sb.auth.onAuthStateChange((_e, session) => {
+    if (sync.user) await claimLocal(sync.user.id);
+    sb.auth.onAuthStateChange(async (_e, session) => {
       const was = sync.user?.id;
       sync.user = session?.user || null;
-      if (sync.user && sync.user.id !== was) syncNow();
+      if (sync.user && sync.user.id !== was) { await claimLocal(sync.user.id); syncNow(); }
       emit('auth');
     });
     if (sync.user) syncNow();
+    loadTemplate();
   } catch (e) {
     sync.mode = 'local';
     sync.status = 'error';
@@ -212,7 +214,57 @@ export async function signUp(email, password) {
   if (error) throw error;
   return data;
 }
-export async function signOut() { await sb.auth.signOut(); sync.user = null; emit('auth'); }
+// Wylogowanie: najpierw wysyłamy niezapisane zmiany, potem czyścimy dane z tego urządzenia
+// (są w chmurze), żeby kolejna osoba na tym samym urządzeniu zaczynała od zera.
+export const unsyncedCount = () => [...mem.values()].filter((r) => r.dirty).length;
+export async function signOut(force = false) {
+  try { await syncNow(); } catch { /* sprawdzane niżej */ }
+  if (!force && unsyncedCount()) throw new Error('unsynced');
+  await sb.auth.signOut();
+  sync.user = null;
+  await wipeLocal();
+  emit('auth');
+}
+
+// ---------- Kilka kont na jednym urządzeniu ----------
+// Dane lokalne należą do jednego konta (dpd.localOwner). Dane gościa (bez konta) przejmuje
+// pierwsze konto, które się zaloguje; dane innego konta są czyszczone przed synchronizacją.
+const OWNER_KEY = 'dpd.localOwner';
+async function claimLocal(userId) {
+  const owner = localStorage.getItem(OWNER_KEY);
+  if (owner && owner !== userId) await wipeLocal();
+  localStorage.setItem(OWNER_KEY, userId);
+}
+async function wipeLocal() {
+  for (const name of ['records', 'blobs', 'queue']) await req(store(name, 'readwrite').clear());
+  mem.clear();
+  blobUrls.forEach((u) => URL.revokeObjectURL(u)); blobUrls.clear();
+  Object.keys(localStorage).filter((k) => k.startsWith('dpd.pull.') || k === OWNER_KEY).forEach((k) => localStorage.removeItem(k));
+  emit('local');
+}
+
+// ---------- Ustawienia startowe dla nowych osób ----------
+// Właściciel publikuje swój układ (nawyki, moduły, kolejność zakładek) w tabeli app_defaults.
+// Każdy, kto nie ma jeszcze własnych ustawień, startuje od tego układu.
+const TPL_KEY = 'dpd.template';
+export const TEMPLATE_KEYS = ['theme', 'lang', 'modules', 'habits', 'names', 'order', 'v'];
+export function template() { try { return JSON.parse(localStorage.getItem(TPL_KEY)) || null; } catch { return null; } }
+async function loadTemplate() {
+  try {
+    const { data, error } = await sb.from('app_defaults').select('data').eq('id', 'settings').maybeSingle();
+    if (error || !data?.data) return;
+    const before = localStorage.getItem(TPL_KEY);
+    const now = JSON.stringify(data.data);
+    if (before !== now) { localStorage.setItem(TPL_KEY, now); if (!get('settings')) emit('local'); }
+  } catch { /* offline: zostaje zapamiętany szablon */ }
+}
+export async function publishTemplate(settings) {
+  const data = Object.fromEntries(TEMPLATE_KEYS.filter((k) => settings[k] !== undefined).map((k) => [k, settings[k]]));
+  data.habits = (data.habits || []).map(({ created, ...h }) => h);
+  const { error } = await sb.from('app_defaults').upsert({ id: 'settings', data, updated_at: new Date().toISOString() });
+  if (error) throw error;
+  localStorage.setItem(TPL_KEY, JSON.stringify(data));
+}
 
 const scheduleSync = debounce(() => syncNow(), 1500);
 

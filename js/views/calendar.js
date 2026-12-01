@@ -158,8 +158,8 @@ function eventForm(e = {}, ctx) {
     <div class="row3"><label>${L('Dzień', 'Day')}<input type="date" name="date" value="${e.date || today()}" required></label>
       <label>${L('Od', 'From')}<input type="time" name="time" value="${e.time || ''}"></label><label>${L('Do', 'To')}<input type="time" name="end" value="${e.end || ''}"></label></div>
     <p class="muted small">${L('Bez godziny = wydarzenie na cały dzień.', 'No time = all-day event.')}</p>
-    <label>${L('Gdzie', 'Where')}<input name="location" value="${esc(e.location || '')}"></label>
-    <label>${L('Notatka', 'Note')}<textarea name="notes" rows="2">${esc(e.notes || '')}</textarea></label>
+    <label>${L('Gdzie', 'Where')}<input name="location" value="${esc(e.location || '')}" placeholder="${L('np. kawiarnia na rynku', 'e.g. café on the square')}"></label>
+    <label>${L('Notatka', 'Note')}<textarea name="notes" rows="2" placeholder="${L('Co zabrać, link, szczegóły…', 'What to bring, link, details…')}">${esc(e.notes || '')}</textarea></label>
     <p class="small ${google ? 'ok-line' : 'muted'}">${google ? L('Zapisze się w Twoim Kalendarzu Google.', 'Will be saved to your Google Calendar.') : L('Zapisze się w aplikacji. Potem „Do kalendarza telefonu”, żeby dodać je też tam.', 'Saved in the app. Then use “Add to phone calendar” to put it there too.')}</p>
     <div class="form-actions">${e.id || e.gid ? `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)}</button>` : ''}
       ${e.date && !google ? `<button type="button" class="btn ghost" data-ics>${icon('download', 16)} ${L('Do kalendarza telefonu', 'Add to phone calendar')}</button>` : ''}

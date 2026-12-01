@@ -48,7 +48,7 @@ export function render(p) {
       <span class="run-date">${Number(s.data.date.slice(8))}<small>${fmtDate(s.data.date, false).split(' ')[1].slice(0, 3)}</small></span>
       <span class="run-main"><span><b>${fmtMinutes(Number(s.data.minutes) || 0)}</b>${(s.data.tricks || []).length ? ' · ' + (s.data.tricks || []).map((id) => esc(trickById[id]?.data.name || '')).filter(Boolean).join(', ') : ''}</span>
       <small class="muted">${esc((s.data.learned || '').slice(0, 140))}</small></span></button></li>`).join('')}</ul>`
-    : emptyState(L('Zapisz pierwszą sesję: ile ćwiczyłeś i czego się nauczyłeś.', 'Log your first session: how long you practised and what you learned.'));
+    : emptyState(L('Zapisz pierwszą sesję: czas i co było ćwiczone.', 'Log your first session: how long you practised and what you learned.'));
 
   const trickList = tricks.filter((x) => (!filter || x.data.status === filter) && (!cat || (x.data.cat || 'trick') === cat));
   const catCount = (k) => tricks.filter((x) => (x.data.cat || 'trick') === k).length;
@@ -116,7 +116,7 @@ function trickForm(x = {}, ctx) {
     <label>Status</label>${pills('status', STATUS, x.status || 'learning', { toggleable: false })}
     <label>${L('Źródło / autor', 'Source / author')}<input name="source" value="${esc(x.source || '')}" placeholder="${L('np. Card College t.1, Dai Vernon, YouTube', 'e.g. Card College vol. 1, Dai Vernon, YouTube')}"></label>
     <label>${L('Linki (filmy, tutoriale), jeden pod drugim', 'Links (videos, tutorials), one per line')}<textarea name="links" rows="3" placeholder="https://youtube.com/…">${esc(x.links || '')}</textarea></label>
-    <label>${L('Notatki (kroki, na co uważać, patter)', 'Notes (steps, pitfalls, patter)')}<textarea name="notes" rows="4">${esc(x.notes || '')}</textarea></label>
+    <label>${L('Notatki (kroki, na co uważać, patter)', 'Notes (steps, pitfalls, patter)')}<textarea name="notes" rows="4" placeholder="${L('np. sekwencja, przygotowanie talii, puenta', 'e.g. sequence, deck setup, punchline')}">${esc(x.notes || '')}</textarea></label>
     ${x.id ? `<div class="row-between perf"><span>${L('Pokazany publiczności:', 'Performed for an audience:')} <b data-perf>${x.performed || 0}</b>×</span><button type="button" class="btn ghost sm" data-plus>${L('+1 pokaz', '+1 show')}</button></div>
     <p class="muted small">${L(`Ćwiczony w ${sessions.length} sesjach, łącznie ${fmtMinutes(sum(sessions.map((s) => Number(s.data.minutes) || 0)))} (cały czas sesji).`, `Practised in ${sessions.length} ${plural(sessions.length, '', '', '', ['session', 'sessions'])}, ${fmtMinutes(sum(sessions.map((s) => Number(s.data.minutes) || 0)))} in total (full session time).`)}</p>` : ''}
     <input type="hidden" name="performed" value="${x.performed || 0}">

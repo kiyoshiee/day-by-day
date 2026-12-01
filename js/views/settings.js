@@ -25,13 +25,13 @@ function syncCard() {
   }
   if (!s.user) {
     return `<section class="card">${h}
-      <p>${L('Zaloguj się, żeby dane synchronizowały się między urządzeniami.', 'Sign in to sync your data between devices.')}</p>
+      <p>${L('Bez konta wszystko zapisuje się tylko w tej przeglądarce. Załóż konto albo zaloguj się, żeby mieć swoje dane na każdym urządzeniu.', 'Without an account everything is saved only in this browser. Create an account or sign in to have your data on every device.')}</p>
       <form class="form" data-form="login">
-        <label>E-mail<input name="email" type="email" autocomplete="username" required></label>
-        <label>${L('Hasło', 'Password')}<input name="password" type="password" autocomplete="current-password" minlength="6" required></label>
+        <label>E-mail<input name="email" type="email" autocomplete="username" placeholder="${L('ty@przyklad.pl', 'you@example.com')}" required></label>
+        <label>${L('Hasło', 'Password')}<input name="password" type="password" autocomplete="current-password" minlength="6" placeholder="${L('min. 6 znaków', 'at least 6 characters')}" required></label>
         <div class="form-actions"><button type="button" class="btn ghost" data-action="signup">${L('Załóż konto', 'Create account')}</button><button class="btn">${L('Zaloguj', 'Sign in')}</button></div>
       </form>
-      <button class="link-btn muted small" data-action="sb-reset">${L('Zmień projekt Supabase', 'Change Supabase project')}</button></section>`;
+      ${SUPABASE_URL && !localStorage.getItem('dpd.sbUrl') ? '' : `<button class="link-btn muted small" data-action="sb-reset">${L('Zmień projekt Supabase', 'Change Supabase project')}</button>`}</section>`;
   }
   const status = {
     ok: L('Wszystko zsynchronizowane', 'Everything is synced'), syncing: L('Synchronizuję…', 'Syncing…'), error: L('Błąd: ', 'Error: ') + (s.error || ''),
@@ -50,7 +50,7 @@ function modulesCard() {
   const s = M.settings();
   const order = M.tabOrder(s);
   const desc = TAB_DESC();
-  return `<section class="card"><div class="card-head"><h2>${L('Zakładki i moduły', 'Tabs and modules')}</h2></div>
+  return `<section class="card"><div class="card-head"><h2>${icon('grid', 20)} ${L('Zakładki i moduły', 'Tabs and modules')}</h2></div>
     <p class="muted small">${L('Kliknij nazwę, żeby ją zmienić (puste = domyślna). Strzałki zmieniają kolejność (też na dolnym pasku w telefonie). Wyłączony moduł znika, dane zostają.', 'Click a name to rename it (empty = default). Arrows change the order (also in the phone’s bottom bar). A module you turn off disappears, its data stays.')}</p>
     <ul class="habit-edit-list tabs-edit">${order.map((k, i) => { const m = M.MODULES[k]; const off = m && s.modules[k] === false; return `<li class="${off ? 'off' : ''}">
       <span class="he-name"><input class="name-input" data-action="tab-name" data-key="${k}" value="${esc(s.names?.[k] || '')}" placeholder="${esc(M.TABS[k])}" aria-label="${esc(M.TABS[k])}" maxlength="24"><small class="muted">${esc(m ? m.desc : desc[k] || '')}</small></span>
@@ -64,7 +64,7 @@ function modulesCard() {
 function habitsCard() {
   const s0 = M.settings();
   const hs = s0.habits;
-  return `<section class="card"><div class="card-head"><h2>${L('Nawyki', 'Habits')}</h2><span class="head-btns"><button class="btn ghost sm" data-action="habit-import">${icon('upload', 16)} CSV</button><button class="btn sm" data-action="habit-new">${icon('plus', 16)} ${L('Dodaj', 'Add')}</button></span></div>
+  return `<section class="card"><div class="card-head"><h2>${icon('check', 20)} ${L('Nawyki', 'Habits')}</h2><span class="head-btns"><button class="btn ghost sm" data-action="habit-import">${icon('upload', 16)} CSV</button><button class="btn sm" data-action="habit-new">${icon('plus', 16)} ${L('Dodaj', 'Add')}</button></span></div>
     <p class="muted small">${L('Kolejność tutaj = kolejność w „Dziś” i w siatce. Wyłączony nawyk znika z widoków, ale jego historia zostaje.', 'Order here = order in “Today” and in the grid. A habit you turn off disappears from views, its history stays.')}</p>
     <ul class="habit-edit-list">${hs.map((h, i) => `<li class="${h.active ? '' : 'off'}">
       <span class="dot" style="--c:${h.color}"></span>
@@ -93,14 +93,14 @@ async function checkOwner() {
 
 function aboutCard() {
   checkOwner();
-  if (!isOwner) return `<section class="card about"><h2>${L('O aplikacji', 'About')}</h2>
+  if (!isOwner) return `<section class="card about"><h2>${icon('book', 20)} ${L('O aplikacji', 'About')}</h2>
     <p class="muted small">${L(`„${APP_NAME()}”: prywatny tracker nawyków, sportu i codziennych drobiazgów. Działa offline, dane synchronizują się po zalogowaniu.`, `“${APP_NAME()}”: a private tracker for habits, sport and everyday bits. Works offline; data syncs once you sign in.`)} ${L('Wpisów', 'Entries')}: <b>${db.allRecords().length}</b>.</p></section>`;
   const gh = `https://github.com/${GITHUB_REPO}`;
   const sbRef = (SUPABASE_URL.match(/https:\/\/([^.]+)\./) || [])[1];
   const sb = sbRef ? `https://supabase.com/dashboard/project/${sbRef}` : 'https://supabase.com/dashboard';
   const file = (p) => `${gh}/blob/main/${p}`;
   const A = (href, text, sub) => `<a class="about-link" href="${href}" target="_blank" rel="noopener"><b>${text}</b><small class="muted">${sub}</small></a>`;
-  return `<section class="card about"><h2>${L('O aplikacji', 'About')}</h2>
+  return `<section class="card about"><h2>${icon('book', 20)} ${L('O aplikacji', 'About')}</h2>
     <p class="muted small">${L(`„${APP_NAME()}”: prywatny tracker, działa offline. Kod jest na GitHubie, każda zmiana publikuje się w ok. minutę.`, `“${APP_NAME()}”: a private tracker that works offline. The code lives on GitHub; each change goes live in about a minute.`)} ${L('Wpisów', 'Entries')}: <b>${db.allRecords().length}</b>.</p>
     <div class="about-cols">
       <div><h4>GitHub</h4>
@@ -112,13 +112,17 @@ function aboutCard() {
         ${A(`${sb}/editor`, L('Tabela z danymi', 'Data table'), L('wszystkie wpisy (records)', 'all entries (records)'))}
         ${A(`${sb}/storage/buckets`, L('Pliki', 'Files'), L('zdjęcia i klatki (media)', 'photos and frames (media)'))}
         ${A(`${sb}/auth/users`, L('Użytkownicy', 'Users'), L('konto, reset hasła', 'account, password reset'))}
-        ${A(`${sb}/auth/providers`, L('Logowanie', 'Sign-in'), L('rejestracja jest wyłączona', 'sign-ups are disabled'))}</div>
+        ${A(`${sb}/auth/providers`, L('Logowanie', 'Sign-in'), L('rejestracja nowych kont', 'new account sign-ups'))}</div>
       <div><h4>${L('Co gdzie w kodzie', 'Where things are')}</h4>
         ${A(file('css/style.css'), 'css/style.css', L('kolory, czcionki, wygląd', 'colours, fonts, look'))}
         ${A(file('js/model.js'), 'js/model.js', L('domyślne nawyki, moduły, %', 'default habits, modules, %'))}
         ${A(`${gh}/tree/main/js/views`, 'js/views/', L('każda zakładka to osobny plik', 'one file per tab'))}
         ${A(file('js/i18n.js'), 'js/i18n.js', L('języki, nazwy miesięcy', 'languages, month names'))}</div>
-    </div></section>`;
+    </div>
+    <div class="tpl-box"><div><b>${L('Układ startowy dla nowych osób', 'Starting setup for new people')}</b>
+      <p class="muted small">${L('Nawyki, moduły, nazwy i kolejność zakładek, motyw i język z Twoich obecnych ustawień. Dostaje je każdy, kto nie ma jeszcze własnych ustawień (goście i nowe konta). Twoje wpisy, cele i kalendarz nie są udostępniane.', 'Habits, modules, tab names and order, theme and language from your current settings. Everyone without their own settings yet (guests and new accounts) starts from it. Your entries, goals and calendar are not shared.')}${db.template() ? '' : ' ' + L('Jeszcze nieopublikowany.', 'Not published yet.')}</p></div>
+      <button class="btn sm" data-action="tpl-publish">${icon('upload', 16)} ${L('Opublikuj mój układ', 'Publish my setup')}</button></div>
+  </section>`;
 }
 
 // Flagi jako SVG (Windows nie wyświetla emoji flag, tylko litery)
@@ -138,8 +142,8 @@ const appUrl = () => location.origin + location.pathname;
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
 
 function appCard() {
-  if (installed()) return `<section class="card"><h2>📱 ${L('Aplikacja', 'App')}</h2><p class="muted small">${L('Działasz w zainstalowanej aplikacji. Nowe wersje wczytują się same po uruchomieniu.', 'You are in the installed app. New versions load by themselves when you open it.')}</p></section>`;
-  return `<section class="card"><h2>📱 ${L('Aplikacja na telefon', 'App on your phone')}</h2>
+  if (installed()) return `<section class="card"><h2>${icon('link', 20)} ${L('Aplikacja', 'App')}</h2><p class="muted small">${L('Działasz w zainstalowanej aplikacji. Nowe wersje wczytują się same po uruchomieniu.', 'You are in the installed app. New versions load by themselves when you open it.')}</p></section>`;
+  return `<section class="card"><h2>${icon('link', 20)} ${L('Aplikacja na telefon', 'App on your phone')}</h2>
     <p class="muted small">${L('„Day by day” instaluje się jak zwykła aplikacja: ikona na ekranie, pełny ekran bez paska przeglądarki, działa offline, dane synchronizują się z komputerem.', '“Day by day” installs like a normal app: an icon on your home screen, full screen without the browser bar, works offline, data syncs with your computer.')}</p>
     ${installEvt ? `<div class="form-actions left"><button class="btn sm" data-action="install">${icon('download', 16)} ${L('Zainstaluj na tym urządzeniu', 'Install on this device')}</button></div>` : ''}
     <ol class="steps-list small install-steps">
@@ -169,7 +173,7 @@ function extrasCard() {
   const goals = s.goals || {};
   const defs = Object.entries(GOALS()).filter(([, g]) => M.moduleOn(g.mod));
   const notif = 'Notification' in window ? Notification.permission : 'unsupported';
-  return `<section class="card"><h2>⏰ ${L('Przypomnienie', 'Reminder')}</h2>
+  return `<section class="card"><h2>${icon('calendar', 20)} ${L('Przypomnienie', 'Reminder')}</h2>
     <label class="inline"><input type="checkbox" data-action="rem-on" ${r.on ? 'checked' : ''}> ${L('Przypomnij o nieodhaczonych nawykach po', 'Remind me about unticked habits after')} <input type="time" class="time-sm" data-action="rem-time" value="${r.time || '21:00'}"></label>
     <p class="muted small">${L('Na stronie „Dziś” pojawi się baner. W zainstalowanej aplikacji (Chrome na Androidzie) także powiadomienie; telefon budzi aplikację co kilka godzin, więc przychodzi przy pierwszej okazji po tej godzinie.', 'A banner shows on “Today”. In the installed app (Chrome on Android) also a notification; the phone wakes the app every few hours, so it arrives at the first chance after that time.')}
       ${r.on && notif === 'default' ? `<button class="link-btn" data-action="rem-perm">${L('Zezwól na powiadomienia', 'Allow notifications')}</button>` : ''}${r.on && notif === 'denied' ? L(' Powiadomienia są zablokowane w przeglądarce.', ' Notifications are blocked in the browser.') : ''}</p>
@@ -180,7 +184,7 @@ function extrasCard() {
 function goalsCard() {
   const goals = M.settings().goals || {};
   const defs = Object.entries(GOALS()).filter(([, g]) => M.moduleOn(g.mod));
-  return `<section class="card"><h2>🎯 ${L(`Cele na ${today().slice(0, 4)}`, `Goals for ${today().slice(0, 4)}`)}</h2>
+  return `<section class="card"><h2>${icon('trophy', 20)} ${L(`Cele na ${today().slice(0, 4)}`, `Goals for ${today().slice(0, 4)}`)}</h2>
     <p class="muted small">${L('Wpisz tylko te, które chcesz – postęp pokaże się na stronie „Dziś”.', 'Fill in only the ones you want – progress shows on “Today”.')}</p>
     <div class="goal-inputs">${defs.map(([k, g]) => `<label>${esc(g.label)}<input inputmode="numeric" data-goal="${k}" value="${goals[k] || ''}" placeholder="–"></label>`).join('')}</div></section>`;
 }
@@ -208,7 +212,7 @@ export function render() {
         <label class="btn ghost sm">${icon('upload', 16)} ${L('Wczytaj', 'Restore')}<input type="file" accept=".json,application/json" hidden data-action="import"></label></div>
         ${settingsHistoryHtml()}
       </section>
-      <section class="card"><h2>${L('Wygląd i język', 'Look and language')}</h2>
+      <section class="card"><h2>${icon('settings', 20)} ${L('Wygląd i język', 'Look and language')}</h2>
 <div class="opt-row"><span>${L('Motyw', 'Theme')}</span>${pills('theme', { auto: L('Jak system', 'System'), light: L('Jasny', 'Light'), dark: L('Ciemny', 'Dark') }, s.theme, { toggleable: false })}</div>        <div class="opt-row"><span>${L('Język', 'Language')}</span>${langPills(s.lang || 'en')}</div>        <div class="opt-row"><span>${L('Menu w telefonie', 'Phone menu')}</span>${pills('nav', { bottom: L('Pasek na dole', 'Bottom bar'), drawer: L('Wysuwane z boku', 'Side drawer') }, navMode(), { toggleable: false })}</div>
       </section>
       ${goalsCard()}
@@ -233,11 +237,11 @@ function habitForm(i, ctx) {
   const s = M.settings();
   const h = i === null ? { name: '', type: 'check', color: M.PALETTE[s.habits.length % M.PALETTE.length], active: true } : s.habits[i];
   openModal(`<h2>${i === null ? L('Nowy nawyk', 'New habit') : esc(h.name)}</h2><form class="form">
-    <label>${L('Nazwa', 'Name')}<input name="name" value="${esc(h.name)}" required></label>
+    <label>${L('Nazwa', 'Name')}<input name="name" value="${esc(h.name)}" placeholder="${L('np. Czytanie', 'e.g. Reading')}" required></label>
     <label>${L('Typ', 'Type')}</label>${pills('type', M.TYPES, h.type, { toggleable: false })}
     <div class="only-auto"><label>${L('Źródło', 'Source')}</label>${pills('source', M.SOURCES, h.source || 'run', { toggleable: false })}</div>
     <div class="row2 only-num"><label>${L('Jednostka', 'Unit')}<input name="unit" value="${esc(h.unit || '')}" placeholder="${L('min, str., h, km', 'min, pages, h, km')}"></label>
-    <label><span class="goal-label">${L('Cel', 'Goal')}</span><input name="goal" inputmode="decimal" value="${h.goal ?? ''}"></label></div>
+    <label><span class="goal-label">${L('Cel', 'Goal')}</span><input name="goal" inputmode="decimal" value="${h.goal ?? ''}" placeholder="${L('np. 20', 'e.g. 20')}"></label></div>
     <label>${L('Ile razy w tygodniu', 'Times per week')}<input name="perWeek" inputmode="numeric" value="${h.perWeek || ''}" placeholder="${L('puste = codziennie', 'empty = every day')}"></label>
     <p class="muted small">${L('Nawyki „X razy w tygodniu” (np. bieganie 3×) nie obniżają dziennego procentu w dni wolne.', '“X times a week” habits (e.g. running 3×) don’t lower your daily % on rest days.')}</p>
     <label>${L('Kolor', 'Colour')}</label><div class="pills colors"><input type="hidden" name="color" value="${h.color}">${M.PALETTE.map((c) => `<button type="button" class="swatch${c === h.color ? ' on' : ''}" style="--c:${c}" data-pill="color" data-value="${c}" aria-label="${c}"></button>`).join('')}</div>
@@ -298,7 +302,20 @@ export function mount(el, p, ctx) {
       [order[i], order[j]] = [order[j], order[i]];
       await db.saveSettings({ ...s, order }); ctx.rerender();
     } else if (a === 'sync') { db.syncNow().then(() => ctx.rerender()); toast(L('Synchronizuję…', 'Syncing…')); }
-    else if (a === 'logout') { await db.signOut(); ctx.rerender(); }
+    else if (a === 'logout') {
+      if (!confirm(L('Wylogować? Dane zostaną usunięte z tego urządzenia (są bezpieczne w chmurze i wrócą po zalogowaniu).', 'Sign out? Your data will be removed from this device (it’s safe in the cloud and comes back when you sign in).'))) return;
+      try { await db.signOut(); }
+      catch (err) {
+        if (err.message !== 'unsynced') { toast(err.message, 5000); return; }
+        if (!confirm(L(`${db.unsyncedCount()} zmian nie udało się wysłać (brak internetu?). Wylogować mimo to i je stracić?`, `${db.unsyncedCount()} changes could not be uploaded (offline?). Sign out anyway and lose them?`))) return;
+        await db.signOut(true);
+      }
+      location.reload();
+    } else if (a === 'tpl-publish') {
+      if (!confirm(L('Opublikować obecny układ jako start dla nowych osób?', 'Publish your current setup as the start for new people?'))) return;
+      try { await db.publishTemplate(s); toast(L('Opublikowano układ startowy', 'Starting setup published')); ctx.rerender(); }
+      catch (err) { toast(/app_defaults|relation|schema cache/i.test(err.message) ? L('Najpierw uruchom w Supabase SQL z pliku supabase/schema.sql (sekcja 4).', 'First run the SQL from supabase/schema.sql (section 4) in Supabase.') : err.message, 7000); }
+    }
     else if (a === 'sb-reset') { localStorage.removeItem('dpd.sbUrl'); localStorage.removeItem('dpd.sbKey'); location.reload(); }
     else if (a === 'signup') {
       const f = el.querySelector('[data-form="login"]');

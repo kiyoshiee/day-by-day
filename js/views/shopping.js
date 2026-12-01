@@ -117,7 +117,7 @@ export function render() {
 
 function editModal(r, ctx) {
   openModal(`<h2>${L('Pozycja', 'Item')}</h2><form class="form">
-    <label>${L('Nazwa', 'Name')}<input name="name" value="${esc(r.data.name)}" required></label>
+    <label>${L('Nazwa', 'Name')}<input name="name" value="${esc(r.data.name)}" placeholder="${L('np. mleko', 'e.g. milk')}" required></label>
     ${r.data.from ? `<p class="muted small">${L('Z przepisu', 'From recipe')}: ${esc(r.data.from)}</p>` : ''}
     <p class="muted small">${L('Dodane', 'Added')} ${fmtDate(r.data.added || today())}</p>
     <div class="form-actions"><button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button><button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {

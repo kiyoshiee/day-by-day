@@ -57,3 +57,24 @@ create policy "media_update_own" on storage.objects for update to authenticated
   using (bucket_id = 'media' and (storage.foldername(name))[1] = (select auth.uid())::text);
 create policy "media_delete_own" on storage.objects for delete to authenticated
   using (bucket_id = 'media' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+-- 4. Układ startowy dla nowych osób (nawyki, moduły, kolejność zakładek).
+--    Czytać może każdy (także bez konta), zapisywać tylko właściciel aplikacji
+--    (porównanie skrótu SHA-256 e-maila, ten sam co OWNER_EMAIL_SHA256 w js/config.js).
+create table if not exists public.app_defaults (
+  id         text primary key,
+  data       jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+grant select on public.app_defaults to anon, authenticated;
+grant insert, update on public.app_defaults to authenticated;
+alter table public.app_defaults enable row level security;
+drop policy if exists "defaults_read" on public.app_defaults;
+drop policy if exists "defaults_owner_insert" on public.app_defaults;
+drop policy if exists "defaults_owner_update" on public.app_defaults;
+create policy "defaults_read" on public.app_defaults for select to anon, authenticated using (true);
+create policy "defaults_owner_insert" on public.app_defaults for insert to authenticated
+  with check (encode(sha256(convert_to(lower(auth.jwt() ->> 'email'), 'UTF8')), 'hex') = 'dd30865cb73ca0e70215d2c3f599cedbae1a15b8c6060787f50db295031abd3b');
+create policy "defaults_owner_update" on public.app_defaults for update to authenticated
+  using (encode(sha256(convert_to(lower(auth.jwt() ->> 'email'), 'UTF8')), 'hex') = 'dd30865cb73ca0e70215d2c3f599cedbae1a15b8c6060787f50db295031abd3b')
+  with check (encode(sha256(convert_to(lower(auth.jwt() ->> 'email'), 'UTF8')), 'hex') = 'dd30865cb73ca0e70215d2c3f599cedbae1a15b8c6060787f50db295031abd3b');

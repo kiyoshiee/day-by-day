@@ -156,7 +156,7 @@ export function makeSport(cfg) {
       <label>${L('Rodzaj', 'Type')}</label>${pills('type', cfg.types, r.type)}
       <label>${L('Jak się jechało / biegło', 'How did it feel')}</label>${pills('feel', FEEL, r.feel)}
       <label>${L('Link do Stravy', 'Strava link')}<input name="link" type="url" value="${esc(r.link || '')}" placeholder="https://www.strava.com/activities/…"></label>
-      <label>${L('Notatka', 'Note')}<textarea name="note" rows="2">${esc(r.note || '')}</textarea></label>
+      <label>${L('Notatka', 'Note')}<textarea name="note" rows="2" placeholder="${L('Samopoczucie, trasa, pogoda…', 'How it felt, route, weather…')}">${esc(r.note || '')}</textarea></label>
       <div class="form-actions">${isNew ? '' : `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button>`}<button class="btn">${L('Zapisz', 'Save')}</button></div>
     </form>`, {
       onMount(m) {

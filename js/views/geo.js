@@ -369,7 +369,7 @@ function outForm(o = {}, ctx) {
     <label>${L('Gdzie', 'Where')}<input name="place" value="${esc(o.place || '')}" list="geo-places" placeholder="${L('np. Las Wolski', 'e.g. city park')}"><datalist id="geo-places">${places.map((x) => `<option value="${esc(x)}">`).join('')}</datalist></label></div>
     <div class="row3"><label>${L('Znalezione', 'Found')}<input name="finds" inputmode="numeric" value="${o.finds ?? ''}" required placeholder="3"></label>
     <label>DNF<input name="dnf" inputmode="numeric" value="${o.dnf || ''}" placeholder="0"></label>
-    <label>${L('Przejście (km)', 'Walked (km)')}<input name="km" inputmode="decimal" value="${o.km || ''}"></label></div>
+    <label>${L('Przejście (km)', 'Walked (km)')}<input name="km" inputmode="decimal" value="${o.km || ''}" placeholder="${L('np. 6,5', 'e.g. 6.5')}"></label></div>
     <label>${L('Notatka', 'Note')}<textarea name="note" rows="3" placeholder="${L('z kim, pogoda, co było fajne', 'who with, weather, highlights')}">${esc(o.note || '')}</textarea></label>
     <div class="form-actions">${o.id ? `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)}</button>` : ''}<button type="button" class="btn ghost" data-add-cache>${icon('star', 16)} ${L('Zapamiętaj skrytkę', 'Remember a cache')}</button><button class="btn">${L('Zapisz', 'Save')}</button></div>
   </form>`, {
@@ -405,7 +405,7 @@ function cacheForm(c = {}, ctx) {
   openModal(`<h2>${c.id ? esc(c.name || c.gc) : L('Skrytka do zapamiętania', 'A cache to remember')}</h2><form class="form">
     ${pb.html()}
     <div class="row2"><label>${L('Kod GC', 'GC code')}<input name="gc" value="${esc(c.gc || '')}" placeholder="GC12AB3" autocapitalize="characters"></label>
-    <label>${L('Nazwa', 'Name')}<input name="name" value="${esc(c.name || '')}" required></label></div>
+    <label>${L('Nazwa', 'Name')}<input name="name" value="${esc(c.name || '')}" placeholder="${L('Nazwa skrytki', 'Cache name')}" required></label></div>
     <label>${L('Typ', 'Type')}</label>${pills('type', Object.fromEntries(Object.entries(types).map(([k, v]) => [k, v[0]])), c.type || 'trad', { toggleable: false })}
     <div class="row3"><label>${L('Data', 'Date')}<input type="date" name="date" value="${c.date || today()}"></label>
     <label>${L('Trudność (D)', 'Difficulty (D)')}<select name="d"><option value="">–</option>${Object.keys(dt).map((v) => `<option${String(c.d) === v ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
@@ -518,7 +518,7 @@ function ownedHtml() {
   const own = db.list('owned').sort((a, b) => (a.data.placed || '').localeCompare(b.data.placed || ''));
   const types = TYPES(), st = STATUS();
   const add = `<div class="form-actions left"><button class="btn" data-action="own-new">${icon('plus', 16)} ${L('Dodaj moją skrytkę', 'Add my cache')}</button></div>`;
-  if (!own.length) return `<div class="card">${emptyState(L('Tu będą skrytki, które sam założyłeś: wiek, znalezienia, FP, ostatni serwis, wykres z czasem.', 'Caches you own go here: age, finds, FPs, last maintenance, a chart over time.'), add)}</div>`;
+  if (!own.length) return `<div class="card">${emptyState(L('Tu będą skrytki, założone przez Ciebie: wiek, znalezienia, FP, ostatni serwis, wykres z czasem.', 'Caches you own go here: age, finds, FPs, last maintenance, a chart over time.'), add)}</div>`;
   const tf = sum(own.map((o) => Number(o.data.finds) || 0)), tfp = sum(own.map((o) => Number(o.data.fps) || 0));
   const cards = own.map((r) => {
     const o = r.data, ty = types[o.type] || types.other, s = st[o.status || 'active'];
@@ -565,16 +565,16 @@ function ownedForm(o = {}, ctx) {
     ${pb.html()}
     <label class="btn ghost sm fill-gpx">${icon('upload', 14)} ${L('Wypełnij z pliku GPX/ZIP (Pocket Query „I own”)', 'Fill from a GPX/ZIP (Pocket Query “I own”)')}<input type="file" accept=".zip,.gpx" hidden data-gpx></label>
     <div class="row2"><label>${L('Kod GC', 'GC code')}<input name="gc" value="${esc(o.gc || '')}" placeholder="GC12AB3"></label>
-    <label>${L('Nazwa', 'Name')}<input name="name" value="${esc(o.name || '')}" required></label></div>
+    <label>${L('Nazwa', 'Name')}<input name="name" value="${esc(o.name || '')}" placeholder="${L('Nazwa skrytki', 'Cache name')}" required></label></div>
     <label>${L('Typ', 'Type')}</label>${pills('type', Object.fromEntries(Object.entries(types).map(([k, v]) => [k, v[0]])), o.type || 'trad', { toggleable: false })}
     <label>Status</label>${pills('status', Object.fromEntries(Object.entries(STATUS()).map(([k, v]) => [k, v[0]])), o.status || 'active', { toggleable: false })}
     <div class="row3"><label>${L('Założona', 'Placed')}<input type="date" name="placed" value="${o.placed || ''}"></label>
-    <label>D<input name="d" inputmode="decimal" value="${o.d || ''}"></label><label>T<input name="t" inputmode="decimal" value="${o.t || ''}"></label></div>
-    <div class="row2"><label>${L('Rozmiar', 'Size')}<input name="size" value="${esc(o.size || '')}" placeholder="Micro, Small…"></label><label>${L('Gdzie', 'Where')}<input name="place" value="${esc(o.place || '')}"></label></div>
-    <div class="row3"><label>${L('Znalezienia', 'Finds')}<input name="finds" inputmode="numeric" value="${o.finds ?? ''}"></label><label>FP<input name="fps" inputmode="numeric" value="${o.fps ?? ''}"></label><label>DNF<input name="dnfs" inputmode="numeric" value="${o.dnfs ?? ''}"></label></div>
+    <label>D<input name="d" inputmode="decimal" value="${o.d || ''}" placeholder="1–5"></label><label>T<input name="t" inputmode="decimal" value="${o.t || ''}" placeholder="1–5"></label></div>
+    <div class="row2"><label>${L('Rozmiar', 'Size')}<input name="size" value="${esc(o.size || '')}" placeholder="Micro, Small…"></label><label>${L('Gdzie', 'Where')}<input name="place" value="${esc(o.place || '')}" placeholder="${L('np. Kraków, park', 'e.g. Kraków, park')}"></label></div>
+    <div class="row3"><label>${L('Znalezienia', 'Finds')}<input name="finds" inputmode="numeric" value="${o.finds ?? ''}" placeholder="0"></label><label>FP<input name="fps" inputmode="numeric" value="${o.fps ?? ''}" placeholder="0"></label><label>DNF<input name="dnfs" inputmode="numeric" value="${o.dnfs ?? ''}" placeholder="0"></label></div>
     <div class="row2"><label>${L('Ostatnie znalezienie', 'Last found')}<input type="date" name="lastFound" value="${o.lastFound || ''}"></label><label>${L('Ostatni serwis', 'Last maintenance')}<input type="date" name="lastMaint" value="${o.lastMaint || ''}"></label></div>
     <label>${L('Najfajniejsze wpisy z logbooka', 'Favourite logbook entries')}<textarea name="logs" rows="3" placeholder="${L('cytaty z logów, które Cię ucieszyły', 'quotes from logs that made your day')}">${esc(o.logs || '')}</textarea></label>
-    <label>${L('Notatka (pojemnik, gdzie dokładnie, co wymienić)', 'Note (container, exact spot, what to replace)')}<textarea name="note" rows="2">${esc(o.note || '')}</textarea></label>
+    <label>${L('Notatka (pojemnik, gdzie dokładnie, co wymienić)', 'Note (container, exact spot, what to replace)')}<textarea name="note" rows="2" placeholder="${L('np. pod kamieniem, wymienić logbook', 'e.g. under a rock, replace the logbook')}">${esc(o.note || '')}</textarea></label>
     <p class="muted small">${L('Liczby znalezień i FP przepisz ze strony skrytki: geocaching.com nie udostępnia ich w plikach GPX.', 'Copy find and FP counts from the cache page: geocaching.com doesn’t include them in GPX files.')}</p>
     <div class="form-actions">${o.id ? `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)}</button>` : ''}<button class="btn">${L('Zapisz', 'Save')}</button></div>
   </form>`, {
@@ -641,7 +641,7 @@ function ownedUpdate(r, ctx) {
   const o = r.data;
   openModal(`<h2>${esc(o.name)}</h2><form class="form">
     <p class="muted small">${L('Przepisz aktualne liczby ze strony skrytki.', 'Copy the current numbers from the cache page.')} ${o.gc ? `<a href="${gcUrl(o.gc)}" target="_blank" rel="noopener">${L('Otwórz', 'Open')} ${esc(o.gc)}</a>` : ''}</p>
-    <div class="row3"><label>${L('Znalezienia', 'Finds')}<input name="finds" inputmode="numeric" value="${o.finds ?? ''}" required></label><label>FP<input name="fps" inputmode="numeric" value="${o.fps ?? ''}"></label><label>DNF<input name="dnfs" inputmode="numeric" value="${o.dnfs ?? ''}"></label></div>
+    <div class="row3"><label>${L('Znalezienia', 'Finds')}<input name="finds" inputmode="numeric" value="${o.finds ?? ''}" placeholder="0" required></label><label>FP<input name="fps" inputmode="numeric" value="${o.fps ?? ''}" placeholder="0"></label><label>DNF<input name="dnfs" inputmode="numeric" value="${o.dnfs ?? ''}" placeholder="0"></label></div>
     <label>${L('Ostatnie znalezienie', 'Last found')}<input type="date" name="lastFound" value="${o.lastFound || ''}" max="${today()}"></label>
     <div class="form-actions"><button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {
     onMount(m) {
