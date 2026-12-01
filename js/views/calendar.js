@@ -11,7 +11,8 @@ import * as db from '../db.js';
 import * as M from '../model.js';
 import { icon, openModal, closeModal, formData, toast, emptyState } from '../ui.js';
 import { today, addDays, fmtDate, fmtDow, esc, cap, parseISO, pad, MONTHS, MONTHS_SHORT, DOW_SHORT } from '../util.js';
-import { L } from '../i18n.js';
+import { L, locale } from '../i18n.js';
+const fmtTime = (ts) => { const d = new Date(ts); const opt = { hour: '2-digit', minute: '2-digit' }; return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString(locale(), opt) : d.toLocaleString(locale(), { day: 'numeric', month: 'short', ...opt }); };
 import { GOOGLE_CLIENT_ID } from '../config.js';
 
 const SCOPE = 'https://www.googleapis.com/auth/calendar.events';
@@ -19,9 +20,15 @@ const API = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
 const clientId = () => (M.settings().calendar?.clientId || GOOGLE_CLIENT_ID || '').trim();
 const tz = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-let token = null, tokenExp = 0, gEvents = null, gError = null, loading = false;
-try { const t = JSON.parse(sessionStorage.getItem('dpd.gtoken') || 'null'); if (t && t.exp > Date.now()) { token = t.token; tokenExp = t.exp; } } catch { /* brak */ }
+// Google daje stronom bez serwera dostęp na ok. godzinę. Żeby nie podpinać za każdym razem:
+// pamiętamy, że kalendarz był połączony (dpd.gcal.on), trzymamy ostatnio pobrane wydarzenia
+// (dpd.gcal.cache) i odnawiamy dostęp bez pytań przy pierwszym dotknięciu strony kalendarza.
+const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* brak */ } }, del: (k) => { try { localStorage.removeItem(k); } catch { /* brak */ } } };
+let token = null, tokenExp = 0, gEvents = null, gAt = 0, gError = null, loading = false, fresh = false, renewing = false;
+try { const t = JSON.parse(ls.get('dpd.gtoken') || 'null'); if (t && t.exp > Date.now()) { token = t.token; tokenExp = t.exp; } } catch { /* brak */ }
+try { const c = JSON.parse(ls.get('dpd.gcal.cache') || 'null'); if (c?.events) { gEvents = c.events; gAt = c.at; } } catch { /* brak */ }
 const connected = () => token && tokenExp > Date.now() + 30000;
+const wasOn = () => ls.get('dpd.gcal.on') === '1';
 
 function loadGis() {
   if (window.google?.accounts?.oauth2) return Promise.resolve();
@@ -33,13 +40,17 @@ async function connect(ctx, silent = false) {
   const tc = window.google.accounts.oauth2.initTokenClient({
     client_id: clientId(), scope: SCOPE,
     callback: (r) => {
+      renewing = false;
       if (r.error) { gError = r.error; ctx.rerender(); return; }
       token = r.access_token; tokenExp = Date.now() + (Number(r.expires_in) || 3600) * 1000;
-      try { sessionStorage.setItem('dpd.gtoken', JSON.stringify({ token, exp: tokenExp })); } catch { /* brak */ }
+      ls.set('dpd.gtoken', JSON.stringify({ token, exp: tokenExp })); ls.set('dpd.gcal.on', '1');
       gError = null; fetchGoogle(ctx);
     },
+    error_callback: () => { renewing = false; ctx.rerender(); }, // np. zamknięte okienko
   });
-  tc.requestAccessToken({ prompt: silent ? '' : 'consent' });
+  renewing = true;
+  // Po pierwszej zgodzie kolejne odnowienia idą bez ekranu zgody (okienko samo się zamyka).
+  tc.requestAccessToken({ prompt: silent || wasOn() ? '' : 'consent' });
 }
 async function gapi(url, opts = {}) {
   const r = await fetch(url, { ...opts, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...(opts.headers || {}) } });
@@ -75,6 +86,8 @@ async function fetchGoogle(ctx) {
       allDay: !!e.start?.date, date: (e.start?.date || e.start?.dateTime || '').slice(0, 10),
       time: e.start?.dateTime ? e.start.dateTime.slice(11, 16) : '', end: e.end?.dateTime ? e.end.dateTime.slice(11, 16) : '',
     }));
+    gAt = Date.now(); fresh = true;
+    ls.set('dpd.gcal.cache', JSON.stringify({ events: gEvents, at: gAt }));
     gError = null;
   } catch (err) { gError = err.message; }
   loading = false;
@@ -113,6 +126,7 @@ export function render(p) {
 
   const status = !hasClient
     ? `<p class="muted small">${L('Wydarzenia zapisują się w aplikacji; przy każdym możesz kliknąć „Do kalendarza telefonu”. Połączenie z Kalendarzem Google wymaga jednorazowej konfiguracji: ', 'Events are saved in the app; each one has an “Add to phone calendar” button. Connecting Google Calendar needs a one-time setup: ')}<button class="link-btn" data-action="setup">${L('jak to zrobić', 'how to set it up')}</button></p>`
+    : !connected() && wasOn() ? `<span class="small muted">${renewing ? L('Odświeżam połączenie z Google…', 'Refreshing the Google connection…') : `${gAt ? L(`Wydarzenia z ${fmtTime(gAt)}.`, `Events as of ${fmtTime(gAt)}.`) + ' ' : ''}${L('Dotknij strony, żeby odświeżyć.', 'Tap the page to refresh.')}`}</span><span class="cal-links"><button class="btn sm" data-action="connect">${icon('sync', 16)} ${L('Odśwież', 'Refresh')}</button><button class="link-btn small" data-action="disconnect">${L('rozłącz', 'disconnect')}</button></span>`
     : connected() ? `<span class="small ok-line">● ${L('Kalendarz Google', 'Google Calendar')}</span><span class="cal-links"><button class="link-btn small" data-action="refresh">${L('odśwież', 'refresh')}</button><button class="link-btn small" data-action="disconnect">${L('rozłącz', 'disconnect')}</button></span>`
       : `<span class="small ${expired ? 'warn-line' : 'muted'}">${expired ? L('Połączenie z Google wygasło (trzyma się ok. godzinę).', 'The Google connection expired (it lasts about an hour).') : gError ? `${L('Nie udało się połączyć', 'Could not connect')} (${esc(gError)})` : L('Kalendarz Google nie jest połączony.', 'Google Calendar is not connected.')}</span>
         <span class="cal-links"><button class="btn sm" data-action="connect">${icon('calendar', 16)} ${expired ? L('Połącz ponownie', 'Reconnect') : L('Połącz', 'Connect')}</button><button class="link-btn small" data-action="setup">${L('ustawienia', 'settings')}</button></span>`;
@@ -229,7 +243,11 @@ function setupModal(ctx) {
 
 export function mount(el, p, ctx) {
   if (p.add) { eventForm({ date: p.d || today() }, ctx); history.replaceState(null, '', '#/kalendarz'); }
-  if (connected() && !gEvents) fetchGoogle(ctx);
+  if (connected() && !fresh) fetchGoogle(ctx);
+  // Dostęp wygasł: odnowienie przy pierwszym dotknięciu (przeglądarka wymaga gestu, żeby otworzyć okienko Google)
+  if (!connected() && wasOn() && clientId()) {
+    el.addEventListener('pointerdown', (e) => { if (!connected() && !renewing && !e.target.closest('[data-action="disconnect"],[data-action="connect"]')) connect(ctx, true); }, { once: true });
+  }
   el.addEventListener('click', (e) => {
     const t = e.target.closest('[data-action]');
     if (!t) return;
@@ -239,7 +257,7 @@ export function mount(el, p, ctx) {
     else if (a === 'setup') setupModal(ctx);
     else if (a === 'connect') connect(ctx);
     else if (a === 'refresh') fetchGoogle(ctx);
-    else if (a === 'disconnect') { token = null; gEvents = null; try { sessionStorage.removeItem('dpd.gtoken'); } catch { /* brak */ } ctx.rerender(); }
+    else if (a === 'disconnect') { token = null; gEvents = null; gAt = 0; fresh = false; ['dpd.gtoken', 'dpd.gcal.on', 'dpd.gcal.cache'].forEach(ls.del); ctx.rerender(); }
     else if (a === 'open') {
       const ev = t.dataset.gid ? gEvents?.find((x) => x.gid === t.dataset.gid) : (() => { const r = db.get(t.dataset.id); return r && { id: r.id, ...r.data }; })();
       if (ev) eventForm(ev, ctx);
