@@ -77,7 +77,7 @@ function renderNav() {
   const inMore = !main.includes(current.route);
   bottom.innerHTML = main.map((k) =>
     `<a href="#/${k}" class="tab${current.route === k ? ' active' : ''}">${icon(ROUTES[k].icon, 22)}<span>${esc(label(k))}</span></a>`).join('') +
-    `<button class="tab${inMore ? ' active' : ''}" id="more-btn">${icon(inMore ? ROUTES[current.route].icon : 'more', 22)}x</button>`;
+    `<button class="tab${inMore ? ' active' : ''}" id="more-btn">${icon(inMore ? ROUTES[current.route].icon : 'more', 22)}<span>${inMore ? esc(label(current.route)) : L('Więcej', 'More')}</span></button>`;
   document.getElementById('more-btn').onclick = () => {
     openModal(`<h2>${L('Więcej', 'More')}</h2><div class="more-grid">${routes.filter((k) => !main.includes(k))
       .map((k) => `<a href="#/${k}" class="more-item" data-close>${icon(ROUTES[k].icon, 26)}<span>${esc(label(k))}</span></a>`).join('')}</div>`);
