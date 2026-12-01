@@ -109,7 +109,17 @@ export const getSettings = (defaults) => {
   const r = get('settings');
   return r ? { ...defaults, ...r.data } : structuredClone(defaults);
 };
-export const saveSettings = (data) => save('settings', data, 'settings');
+// Przed zapisem zachowujemy poprzednią wersję ustawień (jedna kopia na dzień, synchronizowana),
+// żeby dało się je przywrócić w Ustawieniach → Kopia zapasowa.
+export async function saveSettings(data) {
+  const prev = get('settings');
+  if (prev) {
+    const id = `settingsbak:${new Date(prev.updated_at).toISOString().slice(0, 10)}`;
+    if (!get(id)) await save('settingsbak', { ...prev.data, savedAt: prev.updated_at }, id);
+  }
+  return save('settings', data, 'settings');
+}
+export const settingsHistory = () => list('settingsbak').sort((a, b) => b.id.localeCompare(a.id));
 
 // ---------- Dzień ----------
 export const dayId = (date) => `day:${date}`;
@@ -209,6 +219,7 @@ const scheduleSync = debounce(() => syncNow(), 1500);
 async function pull(userId) {
   let pulled = 0;
   const pullKey = `dpd.pull.${userId}`;
+  const firstSync = !localStorage.getItem(pullKey);
   let since = localStorage.getItem(pullKey) || '1970-01-01T00:00:00Z';
   for (;;) {
     const { data, error } = await sb.from('records').select('id,kind,date,data,updated_at,deleted,server_ts')
@@ -220,7 +231,9 @@ async function pull(userId) {
       const local = mem.get(row.id);
       // Serwer jest źródłem prawdy (kolejność wg server_ts). Lokalną wersję chronimy tylko,
       // gdy ma niewysłane zmiany i jest nowsza.
-      const newer = !local || !local.dirty || Number(row.updated_at) > local.updated_at;
+      // Pierwsza synchronizacja konta na tym urządzeniu: wygrywa chmura. Inaczej np. domyślne
+      // ustawienia kliknięte na nowym telefonie przed zalogowaniem nadpisałyby prawdziwe dane.
+      const newer = !local || !local.dirty || firstSync || Number(row.updated_at) > local.updated_at;
       if (newer) {
         const rec = { id: row.id, kind: row.kind, date: row.date, data: row.data, updated_at: Number(row.updated_at), deleted: row.deleted, dirty: 0 };
         if (!local || local.updated_at !== rec.updated_at) pulled++;
