@@ -144,7 +144,7 @@ export function buildIndex() {
     magic: byDate('magic', (d) => Number(d.minutes) || 1),
     meal: byDate('meal', () => 1),
     // dzień nauki: minuty, a gdy ich brak – 1 za Anki albo dowolną zaznaczoną aktywność (np. import z Loop)
-    lang: byDate('lang', (d) => Number(d.minutes) || (d.anki || d.acts?.length ? 1 : 0)),
+    lang: byDate('lang', (d) => Number(d.minutes) || (d.anki || d.acts?.length ? 0.0001 : 0)), // 0.0001 = zrobione, bez doliczania minut
     act: byDate('act', (d) => (Number(d.sec) || 0) / 60 || 1),
     geo: geoByDate(),
   };
