@@ -12,14 +12,14 @@ const MOODS = ['😣', '🙁', '😐', '🙂', '😄'];
 
 const goalText = (h) => {
   if (h.type === 'number') return h.goal ? L(`cel: ${String(h.goal).replace('.', ',')} ${h.unit || ''}`, `goal: ${String(h.goal).replace('.', ',')} ${h.unit || ''}`) : (h.unit || '');
-  if (h.type === 'limit') return `limit: ${h.unit === 'min' ? fmtHM(h.goal) : h.goal + ' ' + (h.unit || '')}`;
+  if (h.type === 'limit') return `limit: ${h.goal} ${h.unit || ''}${h.unit === 'min' && h.goal >= 60 ? ` (${fmtHM(h.goal)})` : ''}`;
   if (h.type === 'auto') return h.perWeek ? L(`${h.perWeek}× w tygodniu`, `${h.perWeek}× a week`) : L('z modułu', 'from module');
   return h.perWeek ? L(`${h.perWeek}× w tygodniu`, `${h.perWeek}× a week`) : '';
 };
 const fmtHM = (min) => (min >= 60 ? `${Math.floor(min / 60)}h${min % 60 ? pad(min % 60) : ''}` : `${min} min`);
 const inputValue = (h, v) => {
   if (v === null || v === undefined || v === '') return '';
-  if (h.unit === 'min' && h.type === 'limit') return fmtHM(Number(v));
+  if (h.unit === 'min' && h.type === 'limit') return String(Math.round(Number(v)));
   return String(v).replace('.', ',');
 };
 
@@ -29,7 +29,7 @@ function habitControl(h, v, d) {
     const route = { run: 'bieganie', ride: 'rower', act: 'aktywnosci', magic: 'magia', meal: 'kuchnia', lang: 'jezyk', geo: 'geo' }[h.source];
     return `<span class="auto-val">${v ? esc(M.displayValue(h, v)) : '—'}</span><a class="icon-btn sm" href="#/${route}?add=1&d=${d}" title="${L('Dodaj', 'Add')}">${icon('plus', 16)}</a>`;
   }
-  return `<input class="hinput" data-habit="${h.id}" inputmode="${h.unit === 'min' && h.type === 'limit' ? 'text' : 'decimal'}" value="${esc(inputValue(h, v))}" placeholder="${h.type === 'limit' && h.unit === 'min' ? L('np. 2h15', 'e.g. 2h15') : '0'}" aria-label="${esc(h.name)}"><span class="unit">${esc(h.unit || '')}</span>`;
+  return `<input class="hinput" data-habit="${h.id}" inputmode="${h.unit === 'min' && h.type === 'limit' ? 'numeric' : 'decimal'}" value="${esc(inputValue(h, v))}" placeholder="0" aria-label="${esc(h.name)}"><span class="unit">${esc(h.unit || '')}</span>`;
 }
 
 function topCards(d) {
@@ -124,7 +124,7 @@ export function render(params) {
       <section class="card">
         <h2>${L('Zdanie dnia', 'Line of the day')}</h2>
         <textarea class="note" data-action="note" rows="2" placeholder="${L('Jak minął dzień?', 'How was the day?')}">${esc(day.note || '')}</textarea>
-        <label class="muted small grat"><span>🙏</span><input data-action="gratitude" value="${esc(day.gratitude || '')}" placeholder="${L('Za co jestem wdzięczny', 'Grateful for')}"></label>
+        <label class="muted small grat"><span>${L('Wdzięczny za', 'Grateful for')}</span><input data-action="gratitude" value="${esc(day.gratitude || '')}"></label>
       </section>
       ${M.moduleOn('zadania') ? `<section class="card">
         <div class="row-between"><h2>${L('Zadania', 'Tasks')}</h2><a href="#/zadania" class="muted small">${L('wszystkie', 'all')}</a></div>

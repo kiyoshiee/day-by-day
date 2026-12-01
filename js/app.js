@@ -70,7 +70,12 @@ function syncBadge() {
   return `<a href="#/ustawienia" class="sync-badge ${cls}" title="${s.error || ''}">● ${txt}${s.pending > 0 ? ` (${s.pending})` : ''}</a>`;
 }
 
+// Telefon: menu jako pasek na dole albo wysuwane z lewej (wybór w Ustawieniach, zapamiętany na urządzeniu)
+export const navMode = () => { try { return localStorage.getItem('dpd.nav') === 'drawer' ? 'drawer' : 'bottom'; } catch { return 'bottom'; } };
+const setDrawer = (open) => document.body.classList.toggle('drawer-open', open);
+
 function renderNav() {
+  document.body.classList.toggle('nav-drawer', navMode() === 'drawer');
   const routes = enabledRoutes();
   const side = document.getElementById('side-nav');
   side.innerHTML = routes.map((k) =>
@@ -126,7 +131,10 @@ async function start() {
   document.getElementById('view').innerHTML = '<p class="muted pad">…</p>';
   await db.open();
   // Na górę przewijamy tylko przy zmianie zakładki; zmiana filtra / podzakładki zostawia stronę w miejscu.
+  document.getElementById('menu-btn')?.addEventListener('click', () => setDrawer(!document.body.classList.contains('drawer-open')));
+  document.getElementById('drawer-bg')?.addEventListener('click', () => setDrawer(false));
   window.addEventListener('hashchange', () => {
+    setDrawer(false);
     const prev = current.route, y = window.scrollY;
     closeModal(); render();
     window.scrollTo(0, current.route === prev ? y : 0);
