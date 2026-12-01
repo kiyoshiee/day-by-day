@@ -54,8 +54,12 @@ export function toast(msg, ms = 2200) {
 
 // ---------- Modal ----------
 let modalCleanup = null;
+// Gest/przycisk „wstecz” zamyka okno zamiast cofać stronę: przy otwarciu dokładamy wpis w historii
+// (ten sam adres), a „wstecz” tylko go zdejmuje. Okno zamknięte krzyżykiem zdejmuje wpis samo.
+window.addEventListener('popstate', (e) => { if (modalCleanup && !e.state?.modal) { modalCleanup(); modalCleanup = null; } });
 export function openModal(html, { onMount, wide = false } = {}) {
-  closeModal();
+  if (modalCleanup) { modalCleanup(); modalCleanup = null; } // okno zamiast okna: wpis w historii zostaje
+  else if (!history.state?.modal) history.pushState({ ...(history.state || {}), modal: true }, '');
   const wrap = document.createElement('div');
   wrap.className = 'modal-wrap';
   wrap.innerHTML = `<div class="modal${wide ? ' wide' : ''}" role="dialog" aria-modal="true">
@@ -74,7 +78,14 @@ export function openModal(html, { onMount, wide = false } = {}) {
   if (first && window.matchMedia('(min-width: 820px)').matches) first.focus();
   return modal;
 }
-export function closeModal() { modalCleanup?.(); modalCleanup = null; }
+export function closeModal() {
+  if (!modalCleanup) return;
+  modalCleanup(); modalCleanup = null;
+  // Zdejmij wpis okna z historii – ale dopiero po chwili i tylko gdy nie otwarto kolejnego okna
+  // ani nie przechodzimy na inną stronę (inaczej „wstecz” cofnęłoby tę zmianę).
+  const href = location.href;
+  setTimeout(() => { if (!modalCleanup && history.state?.modal && location.href === href) history.back(); }, 0);
+}
 
 export function confirmBox(text) { return window.confirm(text); }
 
