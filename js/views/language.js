@@ -148,10 +148,10 @@ export function render(p) {
   const year = Number(t.slice(0, 4));
 
   return `<header class="page-head"><div><p class="eyebrow">${LANGS[c.code]?.[2] || '🌍'} ${L('Nauka języka', 'Language learning')}</p><h1>${esc(M.pageTitle('jezyk', langName(c)))}</h1></div>
-    <div class="head-actions"><button class="btn ghost" data-action="cfg">${icon('settings', 18)} ${L('Język i cel', 'Language and goal')}</button><button class="btn" data-action="new-word">${icon('plus', 18)} ${L('Słówko', 'Word')}</button></div></header>
+    <div class="head-actions"><button class="btn ghost" data-action="cfg">${icon('settings', 18)} ${L('Język i cel', 'Language and goal')}</button><button class="btn" data-action="new-word">${icon('plus', 18)} ${L('Dodaj słówko', 'Add word')}</button></div></header>
   <div class="grid-4 kpis">
     <div class="card kpi"><small>${L('Seria', 'Streak')}</small><strong>${s}</strong><span class="muted small">${plural(s, 'dzień z rzędu', 'dni z rzędu', 'dni z rzędu', ['day in a row', 'days in a row'])}</span></div>
-    <div class="card kpi"><small>${L('Anki w tym miesiącu', 'Anki this month')}</small><strong>${ankiMonth}</strong><span class="muted small">${L(`z ${Number(t.slice(8))} dni`, `of ${Number(t.slice(8))} days`)}</span></div>
+    <div class="card kpi"><small>${L('Anki w tym miesiącu', 'Anki this month')}</small><strong>${ankiMonth}</strong><span class="muted small">${L(`z ${Number(t.slice(8))} ${Number(t.slice(8)) === 1 ? 'dnia' : 'dni'}`, `of ${Number(t.slice(8))} ${Number(t.slice(8)) === 1 ? 'day' : 'days'}`)}</span></div>
     <div class="card kpi"><small>${L('Minuty w tym miesiącu', 'Minutes this month')}</small><strong class="kpi-txt">${fmtMinutes(minMonth)}</strong></div>
     <div class="card kpi"><small>${L('Moje słówka', 'My words')}</small><strong>${words.length}</strong><span class="muted small">${L(`${words.filter((w) => (w.data.box || 0) >= 5).length} opanowanych`, `${words.filter((w) => (w.data.box || 0) >= 5).length} mastered`)}</span></div>
   </div>

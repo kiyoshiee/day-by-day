@@ -90,14 +90,14 @@ export function weekSummaryHtml(d, force = false) {
 
 // ---------- Cele roczne (opcjonalne) ----------
 export const GOALS = () => ({
-  run_km: { label: L('Bieganie (km)', 'Running (km)'), mod: 'bieganie', val: (y) => sum(db.list('run').filter((r) => r.data.date?.startsWith(y)).map((r) => Number(r.data.km) || 0)) },
-  ride_km: { label: L('Rower (km)', 'Cycling (km)'), mod: 'rower', val: (y) => sum(db.list('ride').filter((r) => r.data.date?.startsWith(y)).map((r) => Number(r.data.km) || 0)) },
-  act_h: { label: L('Aktywności (godziny)', 'Activities (hours)'), mod: 'aktywnosci', val: (y) => sum(db.list('act').filter((r) => r.data.date?.startsWith(y)).map((r) => (Number(r.data.sec) || 0) / 3600)) },
-  geo_finds: { label: L('Geocaching (skrytki)', 'Geocaching (finds)'), mod: 'geo', val: (y) => { const g = M.geoByDate(); return sum(Object.keys(g).filter((d) => d.startsWith(y)).map((d) => Math.round(g[d]))); } },
-  lang_days: { label: L('Dni nauki języka', 'Language study days'), mod: 'jezyk', val: (y) => db.list('lang').filter((r) => r.data.date?.startsWith(y) && (r.data.anki || Number(r.data.minutes) > 0 || r.data.acts?.length)).length },
-  magic_h: { label: L('Magia (godziny)', 'Magic (hours)'), mod: 'magia', val: (y) => sum(db.list('magic').filter((r) => r.data.date?.startsWith(y)).map((r) => (Number(r.data.minutes) || 0) / 60)) },
-  meals: { label: L('Ugotowane dania', 'Dishes cooked'), mod: 'kuchnia', val: (y) => db.list('meal').filter((r) => r.data.date?.startsWith(y)).length },
-  tasks: { label: L('Zrobione zadania', 'Tasks done'), mod: 'zadania', val: (y) => db.list('task').filter((r) => r.data.done && r.data.doneAt?.startsWith(y)).length },
+  run_km: { get label() { return `${M.pageTitle('bieganie', L('Bieganie', 'Running'))} (km)`; }, mod: 'bieganie', val: (y) => sum(db.list('run').filter((r) => r.data.date?.startsWith(y)).map((r) => Number(r.data.km) || 0)) },
+  ride_km: { get label() { return `${M.pageTitle('rower', L('Rower', 'Cycling'))} (km)`; }, mod: 'rower', val: (y) => sum(db.list('ride').filter((r) => r.data.date?.startsWith(y)).map((r) => Number(r.data.km) || 0)) },
+  act_h: { get label() { return `${M.pageTitle('aktywnosci', L('Aktywności', 'Activities'))} (${L('godziny', 'hours')})`; }, mod: 'aktywnosci', val: (y) => sum(db.list('act').filter((r) => r.data.date?.startsWith(y)).map((r) => (Number(r.data.sec) || 0) / 3600)) },
+  geo_finds: { get label() { return `${M.pageTitle('geo', 'Geocaching')} (${L('skrytki', 'finds')})`; }, mod: 'geo', val: (y) => { const g = M.geoByDate(); return sum(Object.keys(g).filter((d) => d.startsWith(y)).map((d) => Math.round(g[d]))); } },
+  lang_days: { get label() { return `${M.pageTitle('jezyk', L('Język', 'Language'))} (${L('dni nauki', 'study days')})`; }, mod: 'jezyk', val: (y) => db.list('lang').filter((r) => r.data.date?.startsWith(y) && (r.data.anki || Number(r.data.minutes) > 0 || r.data.acts?.length)).length },
+  magic_h: { get label() { return `${M.pageTitle('magia', L('Magia', 'Magic'))} (${L('godziny', 'hours')})`; }, mod: 'magia', val: (y) => sum(db.list('magic').filter((r) => r.data.date?.startsWith(y)).map((r) => (Number(r.data.minutes) || 0) / 60)) },
+  meals: { get label() { return `${M.pageTitle('kuchnia', L('Kuchnia', 'Kitchen'))} (${L('dania', 'dishes')})`; }, mod: 'kuchnia', val: (y) => db.list('meal').filter((r) => r.data.date?.startsWith(y)).length },
+  tasks: { get label() { return `${M.pageTitle('zadania', L('Zadania', 'Tasks'))} (${L('zrobione', 'done')})`; }, mod: 'zadania', val: (y) => db.list('task').filter((r) => r.data.done && r.data.doneAt?.startsWith(y)).length },
 });
 
 export function goalsHtml() {

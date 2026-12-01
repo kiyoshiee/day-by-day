@@ -69,7 +69,7 @@ export function render(p) {
     </button>`).join('')}</div>` : emptyState(tricks.length ? L('Nic nie pasuje do filtra.', 'Nothing matches this filter.') : L('Dodaj tricks, sleights i flourishes, których się uczysz, z linkami do filmów i źródeł.', 'Add the tricks, sleights and flourishes you\'re learning, with links to videos and sources.'))}`;
 
   return `<header class="page-head"><div><p class="eyebrow">${L('Pasja', 'Hobby')}</p><h1>${esc(pageTitle('magia', L('Magia karciana', 'Card magic')))}</h1></div>
-    <div class="head-actions"><button class="btn ghost" data-action="new-trick">${icon('plus', 18)} ${L('Do biblioteki', 'To library')}</button><button class="btn" data-action="new-session">${icon('plus', 18)} ${L('Sesja', 'Session')}</button></div></header>
+    <div class="head-actions"><button class="btn ghost" data-action="new-trick">${icon('plus', 18)} ${L('Dodaj sztuczkę', 'Add trick')}</button><button class="btn" data-action="new-session">${icon('plus', 18)} ${L('Dodaj sesję', 'Add session')}</button></div></header>
   <div class="grid-4 kpis">
     <div class="card kpi"><small>${L('Ten miesiąc', 'This month')}</small><strong class="kpi-txt">${fmtMinutes(monthMin)}</strong></div>
     <div class="card kpi"><small>${L('Ten rok', 'This year')}</small><strong class="kpi-txt">${fmtMinutes(yearMin)}</strong><span class="muted small">${((n) => `${n} ${plural(n, 'sesja', 'sesje', 'sesji', ['session', 'sessions'])}`)(sessions.filter((s) => s.data.date.startsWith(t.slice(0, 4))).length)}</span></div>
