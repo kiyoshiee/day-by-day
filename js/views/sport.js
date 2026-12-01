@@ -181,6 +181,7 @@ function parseStravaDate(s) {
 
 export function classifyStrava(type) {
   const t = (type || '').toLowerCase();
+  if (/rolk|skate|łyżw|narc|ski/.test(t)) return null; // "Jazda na rolkach", "Jazda na nartach" -> Aktywności
   if (/ride|bike|rower|cycl|jazda/.test(t)) {
     const sub = /virtual|wirtual/.test(t) ? 'trainer' : /e-?bike|elektr/.test(t) ? 'ebike' : /gravel/.test(t) ? 'gravel' : /mountain|mtb|górsk/.test(t) ? 'mtb' : '';
     return { kind: 'ride', type: sub };
@@ -192,9 +193,12 @@ export function classifyStrava(type) {
 export function importStravaCSV(text) {
   const rows = parseCSV(text.replace(/^﻿/, ''));
   const head = rows.shift().map((h) => h.trim());
-  const col = (name) => head.indexOf(name);
-  const iId = col('Activity ID'), iDate = col('Activity Date'), iName = col('Activity Name'), iType = col('Activity Type'),
-    iDist = col('Distance'), iMove = col('Moving Time'), iEl = col('Elapsed Time'), iDesc = col('Activity Description'), iElev = col('Elevation Gain');
+  // Strava eksportuje nagłówki w języku konta (angielski / polski). Bierzemy pierwsze wystąpienie
+  // (pierwszy "Distance"/"Dystans" jest w km; drugi, dalej, w metrach).
+  const col = (...names) => { for (const n of names) { const i = head.indexOf(n); if (i >= 0) return i; } return -1; };
+  const iId = col('Activity ID', 'Identyfikator aktywności'), iDate = col('Activity Date', 'Data aktywności'), iName = col('Activity Name', 'Nazwa aktywności'),
+    iType = col('Activity Type', 'Rodzaj aktywności'), iDist = col('Distance', 'Dystans'), iMove = col('Moving Time', 'Czas ruchu'),
+    iEl = col('Elapsed Time', 'Czas całkowity'), iDesc = col('Activity Description', 'Opis aktywności'), iElev = col('Elevation Gain', 'Suma przewyższeń');
   if (iDate < 0 || iDist < 0) throw new Error(L('To nie wygląda na activities.csv ze Stravy', 'This doesn\'t look like a Strava activities.csv'));
   const items = [];
   const counts = { run: 0, ride: 0, act: 0, skipped: 0 };
