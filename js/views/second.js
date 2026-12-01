@@ -45,8 +45,9 @@ function daySummary(date, idx) {
   const acts = db.list('act').filter((r) => r.data.date === date);
   if (acts.length) bits.push(`✨ ${acts.map((a) => esc(a.data.name || a.data.sport || '')).filter(Boolean).join(', ')}`);
   const geoN = Math.round(M.geoByDate()[date] || 0);
-  if (geoN) bits.push(`📍 ${geoN}`);
+  if (geoN) bits.push(`🧭 ${geoN}`);
   const sc = M.dayScore(date, idx);
+  if (day.place) bits.unshift(`📍 ${esc(day.place)}`);
   if (sc.done) bits.push(L(`✓ ${sc.done}/${sc.total} nawyków`, `✓ ${sc.done}/${sc.total} habits`));
   return `${day.note ? `<p class="quote">${L('„', '“')}${esc(day.note)}”</p>` : ''}${day.gratitude ? `<p class="small grat-line">🙏 ${esc(day.gratitude)}</p>` : ''}${bits.length ? `<p class="muted small">${bits.join(' · ')}</p>` : ''}`;
 }
@@ -153,10 +154,12 @@ function lightbox(date) {
       <div class="row-between"><button class="icon-btn" data-nav="${all[i - 1] || ''}" ${i > 0 ? '' : 'disabled'}>${icon('left')}</button>
       <div class="center"><b>${fmtDate(d)}</b>${daySummary(d, M.buildIndex())}</div>
       <button class="icon-btn" data-nav="${all[i + 1] || ''}" ${i < all.length - 1 ? '' : 'disabled'}>${icon('right')}</button></div>
+      ${dayDetails(d)}
       <div class="center"><a class="btn ghost sm" href="#/sekunda?d=${d.slice(5)}" data-close>${L('Ten dzień w innych latach', 'This day in other years')}</a>
       <label class="btn ghost sm">${icon('camera', 14)} ${L('Wgraj zdjęcie', 'Upload a photo')}<input type="file" accept="image/*" hidden data-replace="${d}"></label></div></div>`, { wide: true });
     m.addEventListener('click', (e) => { const b = e.target.closest('[data-nav]'); if (b && b.dataset.nav) show(b.dataset.nav); });
     m.querySelector('[data-replace]').onchange = async (e) => { await saveFrame(d, e.target.files[0]); show(d); };
+    bindDayDetails(m, d);
     const key = (e) => { if (!document.body.contains(m)) return document.removeEventListener('keydown', key); if (e.key === 'ArrowLeft' && all[i - 1]) { document.removeEventListener('keydown', key); show(all[i - 1]); } if (e.key === 'ArrowRight' && all[i + 1]) { document.removeEventListener('keydown', key); show(all[i + 1]); } };
     document.addEventListener('keydown', key);
   };
@@ -424,4 +427,39 @@ export function mount(el, p, ctx) {
     const t = e.target;
     if (t.dataset.action === 'upload') { await saveFrame(t.dataset.date, t.files[0]); ctx.rerender(); }
   });
+}
+
+// ---------- Rozpisany dzień pod klatką: miejsce, nawyki, nastrój, wydarzenia ----------
+const MOOD_FACES = ['😞', '😕', '😐', '🙂', '😄'];
+function dayDetails(d) {
+  const idx = M.buildIndex();
+  const day = db.getDay(d);
+  const habits = M.activeHabits().filter((h) => M.started(h, d, idx));
+  const chips = habits.map((h) => {
+    const v = M.habitValue(h, d, idx);
+    const done = M.isDone(h, v);
+    const val = v !== null && v !== '' && v !== true && v !== false && h.type !== 'check' ? ` · ${esc(M.displayValue(h, v))}` : '';
+    return `<span class="dd-habit${done ? ' on' : ''}" style="--c:${h.color}">${done ? '✓' : '○'} ${esc(h.name)}${done ? val : ''}</span>`;
+  }).join('');
+  const local = db.list('event').filter((r) => r.data.date === d).map((r) => r.data);
+  const evHtml = (list) => list.map((e) => `<li>${e.birthday ? '🎂' : `<span class="dd-time">${e.time || L('cały dzień', 'all day')}</span>`} ${esc(e.title)}${e.location ? ` <span class="muted">· ${esc(e.location)}</span>` : ''}</li>`).join('');
+  return `<div class="day-details">
+    <label class="dd-place">📍 <input data-place value="${esc(day.place || '')}" placeholder="${L('Miejsce, np. Poznań', 'Place, e.g. Poznań')}"></label>
+    ${habits.length ? `<div class="dd-sec"><h4>${L('Nawyki', 'Habits')}</h4><div class="dd-habits">${chips}</div></div>` : ''}
+    ${day.mood || day.energy ? `<p class="small muted">${day.mood ? `${L('Nastrój', 'Mood')} ${MOOD_FACES[day.mood - 1] || ''}` : ''}${day.mood && day.energy ? ' · ' : ''}${day.energy ? `${L('Energia', 'Energy')} ${day.energy}/5` : ''}</p>` : ''}
+    <div class="dd-sec" data-events ${local.length ? '' : 'hidden'}><h4>${L('Kalendarz', 'Calendar')}</h4><ul class="dd-events">${evHtml(local)}</ul></div>
+  </div>`;
+}
+function bindDayDetails(m, d) {
+  const inp = m.querySelector('[data-place]');
+  inp?.addEventListener('change', () => db.updateDay(d, { place: inp.value.trim() }));
+  // Wydarzenia z Kalendarza Google dociągamy w tle (także dla dawnych dat)
+  import('./calendar.js').then(async ({ googleEventsOn }) => {
+    const list = await googleEventsOn(d);
+    if (!list?.length || !document.body.contains(m)) return;
+    const box = m.querySelector('[data-events]');
+    const ul = box.querySelector('ul');
+    ul.insertAdjacentHTML('beforeend', list.map((e) => `<li>${e.birthday ? '🎂' : `<span class="dd-time">${e.time || L('cały dzień', 'all day')}</span>`} ${esc(e.title)}${e.location ? ` <span class="muted">· ${esc(e.location)}</span>` : ''}</li>`).join(''));
+    box.hidden = false;
+  }).catch(() => {});
 }

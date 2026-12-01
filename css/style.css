@@ -95,15 +95,15 @@ a.card:hover { transform: translateY(-2px); }
 .link-btn { background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
 .file-btn { cursor: pointer; }
 
-.form { display: flex; flex-direction: column; gap: 12px; }
-.form label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.form { display: flex; flex-direction: column; gap: 16px; }
+.form label { display: flex; flex-direction: column; gap: 7px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .form label.inline { flex-direction: row; align-items: center; gap: 8px; }
 input:not([type=checkbox]):not([type=range]):not([type=file]), select, textarea {
   width: 100%; border: 1.5px solid var(--line); background: var(--card-2); border-radius: var(--radius-sm); padding: 10px 12px; font-size: 15px; outline: none; transition: border-color .15s;
 }
 input:focus, select:focus, textarea:focus { border-color: var(--text); }
 textarea { resize: vertical; }
-.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .form-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 6px; flex-wrap: wrap; }
 .form-actions.left { justify-content: flex-start; }
 .form-actions .danger { margin-right: auto; }
@@ -366,7 +366,7 @@ a.link-tag:hover { color: var(--text); }
 .modal.xwide { width: min(860px, 100%); padding: 30px 34px; }
 .modal-wrap.show .modal { transform: none; }
 .modal-x { position: sticky; top: 0; float: right; margin: -8px -8px 0 8px; width: 36px; height: 36px; z-index: 5; background: var(--card); box-shadow: 0 2px 10px rgba(0,0,0,.15); }
-.modal h2 { padding-right: 40px; }
+.modal h2 { padding-right: 8px; margin-bottom: 16px; }
 .more-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 .more-item { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 18px; border-radius: 16px; background: var(--card-2); border: 1px solid var(--line); text-decoration: none; font-weight: 700; }
 .toast { position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 20px); background: var(--text); color: var(--bg); padding: 11px 18px; border-radius: 99px; font-weight: 600; font-size: 14px; opacity: 0; transition: all .25s; z-index: 100; max-width: calc(100vw - 32px); text-align: center; }
@@ -565,7 +565,7 @@ details[open] summary { margin-bottom: 8px; }
 .rv-actions { justify-content: center; }
 
 /* ---------- Geocaching ---------- */
-.row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .out-thumb { width: 52px; height: 52px; border-radius: 10px; overflow: hidden; flex: none; background: var(--track); }
 .out-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .cache .meal-img { border-bottom: 4px solid var(--c); }
@@ -875,3 +875,15 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 .shop-pick { list-style: none; margin: 8px 0; padding: 0; max-height: 50vh; overflow-y: auto; }
 .shop-pick label { display: flex; gap: 10px; align-items: center; padding: 8px 2px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 15px; }
 .shop-pick input { width: 18px; height: 18px; accent-color: var(--accent); }
+
+/* Sekundy: rozpisany dzień pod klatką */
+.day-details { display: grid; gap: 14px; margin: 14px 0 16px; padding: 14px 16px; background: var(--card-2); border-radius: 14px; text-align: left; }
+.dd-place { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.dd-place input { flex: 1; min-width: 0; background: transparent; border: 0; border-bottom: 1px dashed var(--line); border-radius: 0; padding: 4px 2px; color: var(--text); font: inherit; }
+.dd-place input:focus { outline: none; border-bottom-color: var(--accent); }
+.dd-sec h4 { margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.dd-habits { display: flex; flex-wrap: wrap; gap: 6px; }
+.dd-habit { font-size: 13px; padding: 4px 10px; border-radius: 99px; background: var(--track); color: var(--muted); opacity: .7; }
+.dd-habit.on { opacity: 1; color: var(--text); background: color-mix(in srgb, var(--c) 22%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 55%, transparent); }
+.dd-events { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
+.dd-time { display: inline-block; min-width: 54px; font-weight: 700; font-size: 12.5px; color: var(--muted); }

@@ -339,3 +339,19 @@ function connectHelp(ctx) {
     <div class="form-actions"><button class="btn" data-go>${icon('calendar', 16)} ${L('Połącz', 'Connect')}</button></div>`);
   m.querySelector('[data-go]').onclick = () => { ls.set('dpd.gcal.hint', '1'); closeModal(); connect(ctx); };
 }
+
+// Wydarzenia z Kalendarza Google z jednego dnia (np. do podglądu dnia w Sekundach).
+// null = brak połączenia z Google; ukryte (np. urodziny schowane w kalendarzu aplikacji) pomijamy.
+export async function googleEventsOn(date) {
+  if (!clientId()) return null;
+  if (!connected()) await serverRenew();
+  if (!connected()) return null;
+  try {
+    const start = new Date(`${date}T00:00:00`), end = new Date(start.getTime() + 86400000);
+    const q = new URLSearchParams({ timeMin: start.toISOString(), timeMax: end.toISOString(), singleEvents: 'true', orderBy: 'startTime', maxResults: '50' });
+    const j = await gapi(`${API}?${q}`);
+    const hid = hidden();
+    return (j.items || []).filter((e) => e.status !== 'cancelled' && !hid.has(e.id) && (e.start?.date || e.start?.dateTime || '').slice(0, 10) <= date)
+      .map((e) => ({ title: e.summary || L('(bez tytułu)', '(no title)'), time: e.start?.dateTime ? e.start.dateTime.slice(11, 16) : '', location: e.location || '', birthday: e.eventType === 'birthday' }));
+  } catch { return null; }
+}
