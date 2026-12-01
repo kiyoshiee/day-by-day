@@ -67,7 +67,7 @@ async function connectServer(ctx) {
         // Bez automatycznego przełączania: okienko otwarte nie z kliknięcia telefon i tak zablokuje.
         // Kolejne „Połącz” w tej sesji użyje zwykłego sposobu (dostęp na godzinę).
         serverOk = false; gError = `server: ${data?.error || data?.code || status}`;
-        toast(L(`Serwer kalendarza zwrócił błąd: ${data?.error || data?.code || status}. Kliknij „Połącz”, żeby połączyć zwykłym sposobem.`, `Calendar server error: ${data?.error || data?.code || status}. Tap “Connect” to use the normal way.`), 9000);
+        toast(L(`Serwer kalendarza zwrócił błąd: ${data?.error || data?.code || status}${data?.detail ? ` (${data.detail})` : ''}. Kliknij „Połącz”, żeby połączyć zwykłym sposobem.`, `Calendar server error: ${data?.error || data?.code || status}${data?.detail ? ` (${data.detail})` : ''}. Tap “Connect” to use the normal way.`), 9000);
         ctx.rerender(); return;
       }
       setToken(data); ls.set('dpd.gcal.on', 'server'); gError = null;

@@ -54,7 +54,7 @@ Deno.serve(async (req) => {
     if (!ok) return reply({ error: json.error || 'exchange' }, 400);
     if (json.refresh_token) {
       const { error } = await admin.from('google_tokens').upsert({ user_id: user.id, refresh_token: json.refresh_token, updated_at: new Date().toISOString() });
-      if (error) return reply({ error: 'store' }, 500);
+      if (error) return reply({ error: 'store', detail: error.message }, 500);
     }
     return reply({ access_token: json.access_token, expires_in: json.expires_in, saved: !!json.refresh_token || !!(await stored()) });
   }
