@@ -63,7 +63,13 @@ async function connectServer(ctx) {
       let data = null, status = 0;
       try { ({ data, status } = await db.callFunction('google-token', { action: 'exchange', code: r.code })); } catch { /* funkcja niedostępna */ }
       renewing = false;
-      if (status !== 200 || !data?.access_token) { serverOk = false; toast(L('Serwer kalendarza nie odpowiada – łączę zwykłym sposobem', 'Calendar server unavailable – using the normal way'), 4000); connect(ctx); return; }
+      if (status !== 200 || !data?.access_token) {
+        // Bez automatycznego przełączania: okienko otwarte nie z kliknięcia telefon i tak zablokuje.
+        // Kolejne „Połącz” w tej sesji użyje zwykłego sposobu (dostęp na godzinę).
+        serverOk = false; gError = `server: ${data?.error || data?.code || status}`;
+        toast(L(`Serwer kalendarza zwrócił błąd: ${data?.error || data?.code || status}. Kliknij „Połącz”, żeby połączyć zwykłym sposobem.`, `Calendar server error: ${data?.error || data?.code || status}. Tap “Connect” to use the normal way.`), 9000);
+        ctx.rerender(); return;
+      }
       setToken(data); ls.set('dpd.gcal.on', 'server'); gError = null;
       if (!data.saved) toast(L('Google nie dał stałego dostępu. Usuń „Day by day” w myaccount.google.com/permissions i połącz jeszcze raz.', 'Google did not grant lasting access. Remove “Day by day” at myaccount.google.com/permissions and connect again.'), 9000);
       fetchGoogle(ctx);
