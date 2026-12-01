@@ -267,3 +267,6 @@ export const firstDataDate = () => {
 };
 
 export { parseISO, dowMon };
+
+// Dni tygodnia (pon–nd) zawierającego datę, tylko do „dziś”.
+export const weekOf = (date) => { const s = weekStart(date); const t = today(); return [...Array(7)].map((_, i) => addDays(s, i)).filter((x) => x <= t); };

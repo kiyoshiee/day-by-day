@@ -443,10 +443,24 @@ function dayDetails(d) {
     const val = shown && shown !== '✓' ? ` · ${esc(shown)}` : '';
     return `<span class="dd-habit${done ? ' on' : ''}" style="--c:${h.color}">${done ? '✓' : '○'} ${esc(h.name)}${done ? val : ''}</span>`;
   }).join('');
+  // Nawyki „X razy w tygodniu”: liczy się cały tydzień (pon–nd) tego dnia, nie sam dzień
+  const ws = M.weekOf(d);
+  const weekly = M.activeHabits().filter((h) => h.perWeek && M.started(h, d, idx)).map((h) => {
+    const n = ws.filter((x) => M.isDone(h, M.habitValue(h, x, idx))).length;
+    const today_ = M.isDone(h, M.habitValue(h, d, idx));
+    const met = n >= h.perWeek;
+    return `<span class="dd-habit${met ? ' on' : ''}" style="--c:${h.color}" title="${L('w tym tygodniu', 'this week')}">${met ? '✓' : '○'} ${esc(h.name)} · ${Math.min(n, h.perWeek)}/${h.perWeek}${today_ ? ` <b>${L('(tego dnia)', '(that day)')}</b>` : ''}</span>`;
+  }).join('');
+  // Geocaching: skrytki znalezione tego dnia (z importu historii), z linkami
+  const finds = db.list('find').filter((r) => r.data.date === d).map((r) => r.data);
+  const geoHtml = finds.length ? `<details class="dd-sec dd-geo"${finds.length <= 3 ? ' open' : ''}><summary><h4>${L('Geocaching', 'Geocaching')} · ${finds.length}</h4></summary>
+    <ul class="dd-finds">${finds.map((c) => `<li><a href="https://coord.info/${esc(c.gc)}" target="_blank" rel="noopener"><b>${esc(c.name || c.gc)}</b></a> <span class="muted">${esc(c.gc)}${c.d ? ` · D${c.d}/T${c.t}` : ''}${c.state || c.country ? ` · ${esc(c.state || c.country)}` : ''}</span></li>`).join('')}</ul></details>` : '';
   const local = db.list('event').filter((r) => r.data.date === d).map((r) => r.data);
   const evHtml = (list) => list.map((e) => `<li>${e.birthday ? '🎂' : `<span class="dd-time">${e.time || L('cały dzień', 'all day')}</span>`} ${esc(e.title)}${e.location ? ` <span class="muted">· ${esc(e.location)}</span>` : ''}</li>`).join('');
   return `<div class="day-details">
     ${habits.length ? `<div class="dd-sec"><h4>${L('Nawyki', 'Habits')}</h4><div class="dd-habits">${chips}</div></div>` : ''}
+    ${weekly ? `<div class="dd-sec"><h4>${L('Tygodniowe (cały tydzień)', 'Weekly (whole week)')}</h4><div class="dd-habits">${weekly}</div></div>` : ''}
+    ${geoHtml}
     <label class="dd-place">📍 <input data-place value="${esc(day.place || '')}" placeholder="${L('Miejsce (opcjonalnie)', 'Place (optional)')}"></label>
     ${day.mood || day.energy ? `<p class="small muted">${day.mood ? `${L('Nastrój', 'Mood')} ${MOOD_FACES[day.mood - 1] || ''}` : ''}${day.mood && day.energy ? ' · ' : ''}${day.energy ? `${L('Energia', 'Energy')} ${day.energy}/5` : ''}</p>` : ''}
     <div class="dd-sec" data-events ${local.length ? '' : 'hidden'}><h4>${L('Kalendarz', 'Calendar')}</h4><ul class="dd-events">${evHtml(local)}</ul></div>
