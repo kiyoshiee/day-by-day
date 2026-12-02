@@ -1,7 +1,7 @@
 // Service worker: aplikacja działa offline i instaluje się jak aplikacja na telefonie.
 // Strategia "najpierw sieć, potem pamięć": z internetem zawsze najnowsza wersja,
 // bez internetu ostatnia zapamiętana. Przy instalacji od razu zapamiętujemy cały szkielet aplikacji.
-const CACHE = 'dpd-v51';
+const CACHE = 'dpd-v52';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/style.css',
   './icons/icon.svg', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png',
@@ -67,7 +67,7 @@ async function checkReminder() {
   const left = (s.habits || []).filter((h) => h.active && !h.perWeek && (h.type === 'check' ? !day[h.id] : h.type === 'number' ? !(Number(day[h.id]) >= Number(h.goal || 1)) : false));
   if (!left.length) return;
   await cache.put('reminder-day', new Response(d));
-  await self.registration.showNotification(s.lang === 'pl' ? 'Dzień po dniu' : 'Day by day', {
+  await self.registration.showNotification('Day by day', {
     body: (s.lang === 'pl' ? 'Jeszcze do odhaczenia: ' : 'Still to tick off: ') + left.map((h) => h.name).join(', '),
     icon: './icons/icon-192.png', badge: './icons/icon-192.png', tag: 'dpd-reminder',
   });
