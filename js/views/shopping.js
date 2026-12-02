@@ -8,7 +8,7 @@ import * as db from '../db.js';
 import * as M from '../model.js';
 import { icon, openModal, closeModal, toast, emptyState } from '../ui.js';
 import { today, esc, fmtDate } from '../util.js';
-import { L, getLang } from '../i18n.js';
+import { L, getLang, plural } from '../i18n.js';
 
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l').replace(/\s+/g, ' ').trim();
 
@@ -107,7 +107,7 @@ export function render() {
     <button class="btn">${icon('plus', 18)}</button>
   </form>
   <p class="muted small shop-hint" data-hint>${speech ? L('Możesz wpisać albo podyktować kilka rzeczy naraz – rozdzielę je na osobne pozycje.', 'Type or dictate several things at once – I’ll split them into separate items.') : L(`Możesz wpisać kilka rzeczy naraz, po przecinku.${isOpera ? ' Dyktowanie: Win + H na komputerze albo mikrofon na klawiaturze telefonu – nawet bez przecinków rozdzielę rzeczy.' : ''}`, `You can type several things at once, separated by commas.${isOpera ? ' To dictate: Win + H on a computer or the mic on your phone keyboard – I’ll split items even without commas.' : ''}`)}</p>
-  ${open.length ? `<p class="shop-sum"><b>${open.length}</b> ${L('do kupienia', 'to buy')}${groups.length > 1 ? ` · ${groups.length} ${L('działów', 'aisles')}` : ''}</p>` : ''}
+  ${open.length ? `<p class="shop-sum"><b>${open.length}</b> ${L('do kupienia', 'to buy')}${groups.length > 1 ? ` · ${groups.length} ${plural(groups.length, 'dział', 'działy', 'działów', ['aisle', 'aisles'])}` : ''}</p>` : ''}
   <section class="${open.length ? 'shop-groups' : 'card'}">${open.length ? groups.map(([label, list]) => `<div class="card shop-group"><h3 class="shop-cat">${label}<span class="shop-n">${list.length}</span></h3><ul class="shop-list">${list.map(row).join('')}</ul></div>`).join('')
     : emptyState(L('Lista jest pusta. Dopisz coś albo dodaj składniki z przepisu w Kuchni.', 'The list is empty. Add something or add ingredients from a recipe in Kitchen.'))}</section>
   ${done.length ? `<details class="card shop-done"><summary class="row-between"><h3>${L('Kupione', 'Bought')} <span class="muted">${done.length}</span></h3></summary>
@@ -141,7 +141,7 @@ function dictate(el, ctx) {
   const btn = el.querySelector('[data-action="mic"]'), hint = el.querySelector('[data-hint]');
   if (rec) { rec.stop(); return; }
   rec = new SR();
-  rec.lang = getLang() === 'pl' ? 'pl-PL' : (M.settings().shopLang || 'pl-PL');
+  rec.lang = getLang() === 'pl' ? 'pl-PL' : (M.settings().shopLang || 'en-GB');
   rec.interimResults = true;
   rec.continuous = false;
   let finalText = '', gotAny = false, err = '';
@@ -188,7 +188,7 @@ export function mount(el, p, ctx) {
     if (a === 'mic') { dictate(el, ctx); return; }
     if (a === 'clear') {
       const done = db.list('shop').filter((r) => r.data.done);
-      if (!confirm(L(`Usunąć ${done.length} kupionych pozycji? Tego nie da się cofnąć.`, `Delete ${done.length} bought items? This can’t be undone.`))) return;
+      if (!confirm(L(`Usunąć kupione (${done.length})? Tego nie da się cofnąć.`, `Delete ${done.length} bought ${done.length === 1 ? 'item' : 'items'}? This can’t be undone.`))) return;
       for (const r of done) await db.remove(r.id);
       ctx.rerender(); toast(L('Wyczyszczono kupione', 'Cleared bought items'));
       return;

@@ -191,7 +191,7 @@ export function makeSport(cfg) {
       ${items.length ? `<ul class="run-list">${items.slice(0, 150).map((r) => `<li><button data-action="open" data-id="${r.id}">
         <span class="run-date">${Number(r.date.slice(8))}<small>${MONTHS_SHORT[Number(r.date.slice(5, 7)) - 1]}${sel === 'all' && r.date.slice(0, 4) !== t.slice(0, 4) ? ` ’${r.date.slice(2, 4)}` : ''}</small></span>
         <span class="run-main"><span><b>${fmtNum(r.km, cfg.kind === 'run' ? 2 : 1)} km</b> · ${fmtDuration(r.sec)} · ${speedText(cfg, r)}${r.elev ? ` · ↗ ${fmtNum(r.elev, 0)} m` : ''}</span><small class="muted">${esc([r.name, cfg.types[r.type], r.route].filter(Boolean).join(' · '))}</small></span>
-        ${r.link ? `<span class="muted">${icon('link', 16)}</span>` : ''}</button></li>`).join('')}</ul>` : emptyState(all.length ? L('Brak treningów w tym roku.', 'No workouts in this year.') : L(`Pusto. Dodaj pierwszy trening albo zaimportuj historię ze Stravy.`, `Nothing here yet. Add your first workout or import your history from Strava.`))}
+        ${r.link ? `<span class="muted">${icon('link', 16)}</span>` : ''}</button></li>`).join('')}</ul>` : emptyState(all.length ? L(`Brak treningów w ${sel === 'all' ? 'tym okresie' : sel}.`, `No workouts in ${sel === 'all' ? 'this period' : sel}.`) : L(`Pusto. Dodaj pierwszy trening albo zaimportuj historię ze Stravy.`, `Nothing here yet. Add your first workout or import your history from Strava.`))}
       </section>
     </div>`;
   }
@@ -201,14 +201,14 @@ export function makeSport(cfg) {
     openModal(`<h2>${isNew ? cfg.newTitle : cfg.title}</h2><form class="form">
       <div class="row2"><label>${L('Data', 'Date')}<input type="date" name="date" value="${r.date || today()}" required></label>
       <label>${L('Godzina', 'Time')}<input type="time" name="time" value="${r.time || ''}"></label></div>
-      <div class="row2"><label>${L('Dystans (km)', 'Distance (km)')}<input name="km" inputmode="decimal" value="${r.km ? String(r.km).replace('.', ',') : ''}" required placeholder="${cfg.kind === 'run' ? L('5,2', '5.2') : L('42,5', '42.5')}"></label>
+      <div class="row2"><label>${L('Dystans (km)', 'Distance (km)')}<input name="km" inputmode="decimal" value="${r.km ? (getLang() === 'pl' ? String(r.km).replace('.', ',') : String(r.km)) : ''}" required placeholder="${cfg.kind === 'run' ? L('5,2', '5.2') : L('42,5', '42.5')}"></label>
       <label>${L('Czas', 'Duration')}<input name="sec" value="${r.sec ? fmtDuration(r.sec) : ''}" required placeholder="${cfg.kind === 'run' ? '27:45' : '1:35:00'}"></label></div>
       <p class="muted small pace-preview"></p>
       <div class="row2"><label>${L('Przewyższenie (m)', 'Elevation gain (m)')}<input name="elev" inputmode="numeric" value="${r.elev || ''}" placeholder="${L('opcjonalnie', 'optional')}"></label>
       <label>${L('Nazwa', 'Name')}<input name="name" value="${esc(r.name || '')}" placeholder="${esc(cfg.namePh)}"></label></div>
       <label>${L('Trasa', 'Route')}<input name="route" value="${esc(r.route || '')}" placeholder="${esc(cfg.routePh)}"></label>
       <label>${L('Rodzaj', 'Type')}</label>${pills('type', cfg.types, r.type)}
-      <label>${L('Jak się jechało / biegło', 'How did it feel')}</label>${pills('feel', FEEL, r.feel)}
+      <label>${cfg.kind === 'run' ? L('Jak się biegło?', 'How did it feel?') : L('Jak się jechało?', 'How did it feel?')}</label>${pills('feel', FEEL, r.feel)}
       <label>${L('Link do Stravy', 'Strava link')}<input name="link" type="url" value="${esc(r.link || '')}" placeholder="https://www.strava.com/activities/…"></label>
       <label>${L('Notatka', 'Note')}<textarea name="note" rows="2" placeholder="${L('Samopoczucie, trasa, pogoda…', 'How it felt, route, weather…')}">${esc(r.note || '')}</textarea></label>
       <div class="form-actions">${isNew ? '' : `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button>`}<button class="btn">${L('Zapisz', 'Save')}</button></div>
@@ -328,7 +328,7 @@ export function stravaImportModal(ctx) {
           await db.saveMany(items);
           await markImported('strava');
           m.querySelector('.import-result').innerHTML = L(
-            `<b>Zaimportowano: ${counts.run} ${plural(counts.run, 'bieg', 'biegi', 'biegów')}, ${counts.ride} ${plural(counts.ride, 'jazdę', 'jazdy', 'jazd')} rowerem i ${counts.act} innych aktywności.</b>${counts.skipped ? ` <span class="muted">(pominięto ${counts.skipped} bez daty)</span>` : ''}`,
+            `<b>Zaimportowano: ${counts.run} ${plural(counts.run, 'bieg', 'biegi', 'biegów')}, ${counts.ride} ${plural(counts.ride, 'jazdę', 'jazdy', 'jazd')} rowerem i ${counts.act} ${plural(counts.act, 'inną aktywność', 'inne aktywności', 'innych aktywności')}.</b>${counts.skipped ? ` <span class="muted">(pominięto ${counts.skipped} bez daty)</span>` : ''}`,
             `<b>Imported ${counts.run} ${counts.run === 1 ? 'run' : 'runs'}, ${counts.ride} ${counts.ride === 1 ? 'ride' : 'rides'} and ${counts.act} other ${counts.act === 1 ? 'activity' : 'activities'}.</b>${counts.skipped ? ` <span class="muted">(skipped ${counts.skipped} without a date)</span>` : ''}`);
           ctx.rerender();
         } catch (err) { m.querySelector('.import-result').textContent = err.message; }

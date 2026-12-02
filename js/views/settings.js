@@ -102,7 +102,7 @@ const appUrl = () => location.origin + location.pathname;
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
 
 function appCard() {
-  if (installed()) return `<section class="card"><h2>${icon('link', 20)} ${L('Aplikacja', 'App')}</h2><p class="muted small">${L('Działasz w zainstalowanej aplikacji. Nowe wersje wczytują się same po uruchomieniu.', 'You are in the installed app. New versions load by themselves when you open it.')}</p></section>`;
+  if (installed()) return `<section class="card"><h2>${icon('link', 20)} ${L('Aplikacja', 'App')}</h2><p class="muted small">${L('Korzystasz z zainstalowanej aplikacji. Nowe wersje wczytują się same po uruchomieniu.', 'You are in the installed app. New versions load by themselves when you open it.')}</p></section>`;
   return `<section class="card"><h2>${icon('link', 20)} ${L('Aplikacja na telefon', 'App on your phone')}</h2>
     <p class="muted small">${L('„Day by day” instaluje się jak zwykła aplikacja: ikona na ekranie, pełny ekran bez paska przeglądarki, działa offline, dane synchronizują się z komputerem.', '“Day by day” installs like a normal app: an icon on your home screen, full screen without the browser bar, works offline, data syncs with your computer.')}</p>
     ${installEvt ? `<div class="form-actions left"><button class="btn sm" data-action="install">${icon('download', 16)} ${L('Zainstaluj na tym urządzeniu', 'Install on this device')}</button></div>` : ''}
@@ -110,7 +110,7 @@ function appCard() {
       <li>${L('Otwórz na telefonie adres', 'On your phone open')} <button class="link-btn" data-action="copy-url"><b>${esc(appUrl().replace(/^https?:\/\//, ''))}</b></button></li>
       <li><b>Android</b> (Chrome, Opera, Samsung): ${L('menu ⋮ → <b>Zainstaluj aplikację</b> albo <b>Dodaj do ekranu głównego</b>.', 'menu ⋮ → <b>Install app</b> or <b>Add to Home Screen</b>.')}</li>
       <li><b>iPhone</b> (${L('tylko Safari', 'Safari only')}): ${L('przycisk <b>Udostępnij</b> □↑ → <b>Do ekranu początkowego</b>.', '<b>Share</b> button □↑ → <b>Add to Home Screen</b>.')}</li>
-      <li>${L('Otwórz aplikację z ikony i zaloguj się tym samym kontem (Sync).', 'Open the app from the icon and sign in with the same account (Sync).')}</li>
+      <li>${L('Otwórz aplikację z ikony i zaloguj się tym samym kontem (Synchronizacja).', 'Open the app from the icon and sign in with the same account (Sync).')}</li>
     </ol>
     ${isIOS() ? `<p class="muted small">${L('Na iPhonie zainstaluj z Safari – z innych przeglądarek nie da się.', 'On iPhone install from Safari – other browsers can’t do it.')}</p>` : ''}
   </section>`;
@@ -172,7 +172,7 @@ export function render() {
         <label class="btn ghost sm">${icon('upload', 16)} ${L('Wczytaj', 'Restore')}<input type="file" accept=".json,application/json" hidden data-action="import"></label></div>
         ${settingsHistoryHtml()}
       </section>
-      <section class="card"><h2>${icon('settings', 20)} ${L('Wygląd i język', 'Look and language')}</h2>
+      <section class="card"><h2>${icon('settings', 20)} ${L('Wygląd i język', 'Appearance and language')}</h2>
 <div class="opt-row"><span>${L('Motyw', 'Theme')}</span>${pills('theme', { auto: L('Jak system', 'System'), light: L('Jasny', 'Light'), dark: L('Ciemny', 'Dark') }, s.theme, { toggleable: false })}</div>        <div class="opt-row"><span>${L('Język', 'Language')}</span>${langPills(s.lang || 'en')}</div>        <div class="opt-row"><span>${L('Menu w telefonie', 'Phone menu')}</span>${pills('nav', { bottom: L('Pasek na dole', 'Bottom bar'), drawer: L('Wysuwane z boku', 'Side drawer') }, navMode(), { toggleable: false })}</div>
       </section>
       <section class="card strava-tile"><h2><span class="strava-mark">S</span> Strava</h2>
@@ -196,7 +196,7 @@ function habitForm(i, ctx) {
     <label>${L('Nazwa', 'Name')}<input name="name" value="${esc(h.name)}" placeholder="${L('np. Czytanie', 'e.g. Reading')}" required></label>
     <label>${L('Typ', 'Type')}</label>${pills('type', M.TYPES, h.type, { toggleable: false })}
     <div class="only-auto"><label>${L('Źródło', 'Source')}</label>${pills('source', M.SOURCES, h.source || 'run', { toggleable: false })}</div>
-    <label>${L('Jak często', 'How often')}</label>${pills('freq', { daily: L('Codziennie', 'Every day'), weekly: L('Kilka razy w tygodniu', 'Some days a week') }, h.perWeek ? 'weekly' : 'daily', { toggleable: false })}
+    <label>${L('Jak często', 'How often')}</label>${pills('freq', { daily: L('Codziennie', 'Every day'), weekly: L('Kilka razy w tygodniu', 'A few times a week') }, h.perWeek ? 'weekly' : 'daily', { toggleable: false })}
     <div class="only-weekly"><label>${L('Ile razy w tygodniu', 'Times per week')}<input name="perWeek" inputmode="numeric" value="${h.perWeek || ''}" placeholder="${L('np. 3', 'e.g. 3')}"></label>
       <p class="muted small">${L('Liczy się cały tydzień (pon–nd): dni bez tego nawyku nie obniżają dziennego wyniku, a tydzień jest zaliczony, gdy uzbiera się tyle razy.', 'The whole week (Mon–Sun) counts: days without it don’t lower your daily score, and the week is met once you reach this many.')}</p></div>
     <div class="row2 only-num"><label>${L('Jednostka', 'Unit')}<input name="unit" value="${esc(h.unit || '')}" placeholder="${L('min, str., h, km', 'min, pages, h, km')}"></label>
@@ -268,7 +268,7 @@ export function mount(el, p, ctx) {
       try { await db.signOut(); }
       catch (err) {
         if (err.message !== 'unsynced') { toast(err.message, 5000); return; }
-        if (!confirm(L(`${db.unsyncedCount()} zmian nie udało się wysłać (brak internetu?). Wylogować mimo to i je stracić?`, `${db.unsyncedCount()} changes could not be uploaded (offline?). Sign out anyway and lose them?`))) return;
+        if (!confirm(L(`Nie udało się wysłać zmian: ${db.unsyncedCount()} (brak internetu?). Wylogować mimo to i je stracić?`, `${db.unsyncedCount()} ${db.unsyncedCount() === 1 ? 'change' : 'changes'} could not be uploaded (offline?). Sign out anyway and lose them?`))) return;
         await db.signOut(true);
       }
       location.reload();
@@ -344,7 +344,7 @@ export function mount(el, p, ctx) {
       habits[Number(t.dataset.i)] = { ...habits[Number(t.dataset.i)], active: t.checked };
       await db.saveSettings({ ...s, habits }); ctx.rerender();
     } else if (t.dataset.action === 'import' && t.files[0]) {
-      try { const n = await db.importJSON(await t.files[0].text()); toast(L(`Wczytano ${n} ${plural(n, 'wpis', 'wpisy', 'wpisów')}`, `Restored ${n} entries`)); ctx.rerender(); }
+      try { const n = await db.importJSON(await t.files[0].text()); toast(L(`Wczytano ${n} ${plural(n, 'wpis', 'wpisy', 'wpisów')}`, `Restored ${n} ${n === 1 ? 'entry' : 'entries'}`)); ctx.rerender(); }
       catch (err) { toast(err.message, 4000); }
     }
   });

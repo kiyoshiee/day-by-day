@@ -58,7 +58,7 @@ export function render(p) {
       <small class="muted">${esc((o.data.note || '').slice(0, 140))}</small></span>
       ${o.data.photos?.length ? `<span class="out-thumb"><img data-blob="${esc(o.data.photos[0])}" alt=""></span>` : ''}</button></li>`).join('')}</ul>`
     : emptyState(imported.length
-      ? L(`Historia z importu (${imported.length} skrytek) jest w statystykach i na mapie. Tu zapisuj nowe wyjścia: ile, gdzie, zdjęcia.`, `Your imported history (${imported.length} caches) is in Stats and on the Map. Log new outings here: how many, where, photos.`)
+      ? L(`Historia z importu (${imported.length} ${plural(imported.length, 'skrytka', 'skrytki', 'skrytek')}) jest w statystykach i na mapie. Tu zapisuj nowe wyjścia: ile, gdzie, zdjęcia.`, `Your imported history (${imported.length} ${imported.length === 1 ? 'cache' : 'caches'}) is in Stats and on the Map. Log new outings here: how many, where, photos.`)
       : L('Zapisz pierwsze wyjście: ile skrytek, gdzie, kilka zdjęć. Albo zaimportuj całą historię z geocaching.com (przycisk Import).', 'Log your first outing: how many caches, where, a few photos. Or import your whole history from geocaching.com (Import button).'));
 
   // Skrytki: zapamiętane + zaimportowane ulubione, których jeszcze nie zapamiętałeś
@@ -112,12 +112,12 @@ export function render(p) {
     : `<div class="card">${emptyState(L('Mapa pokazuje skrytki z importu. Zaimportuj historię z geocaching.com.', 'The map shows imported caches. Import your history from geocaching.com.'), `<button class="btn" data-action="import">${icon('upload', 16)} Import</button>`)}</div>`;
 
   return `<header class="page-head"><div><p class="eyebrow">${L('Skarby w terenie', 'Treasure in the wild')}</p><h1>${esc(M.pageTitle('geo', 'Geocaching'))}</h1></div>
-    <div class="head-actions">${importBadge('geo', db.list('find').length > 0)}<button class="btn ghost" data-action="import">${icon('upload', 18)} Import</button><button class="btn ghost" data-action="new-cache">${icon('star', 18)} ${L('Zapamiętaj skrytkę', 'Save a cache')}</button><button class="btn" data-action="new-out">${icon('plus', 18)} ${L('Dodaj wyjście', 'Add outing')}</button></div></header>
+    <div class="head-actions">${importBadge('geo', db.list('find').length > 0)}<button class="btn ghost" data-action="import">${icon('upload', 18)} Import</button><button class="btn ghost" data-action="new-cache">${icon('star', 18)} ${L('Zapamiętaj skrytkę', 'Remember a cache')}</button><button class="btn" data-action="new-out">${icon('plus', 18)} ${L('Dodaj wyjście', 'Add outing')}</button></div></header>
   <div class="grid-4 kpis">
     <div class="card kpi"><small>${L('Wszystkie znalezione', 'Total finds')}</small><strong>${total}</strong><span class="muted small"><a href="#" data-action="cfg" class="link-btn">${cfg().before ? L(`w tym ${cfg().before} sprzed aplikacji`, `incl. ${cfg().before} before the app`) : imported.length ? L(`${imported.length} z importu${labs ? ` + ${labs} Labów` : ''}`, `${imported.length} imported${labs ? ` + ${labs} Labs` : ''}`) : L('ustaw stan początkowy', 'set starting count')}</a></span></div>
     <div class="card kpi"><small>${L('W tym roku', 'This year')}</small><strong>${yearFinds}</strong><span class="muted small">${yearDays.length} ${plural(yearDays.length, 'dzień', 'dni', 'dni', ['day', 'days'])} ${L('w terenie', 'out caching')}</span></div>
     <div class="card kpi"><small>${L('Ulubione (FP)', 'Favourites (FP)')}</small><strong>${favGc.size}</strong><span class="muted small"><a href="#" data-action="fav-paste" class="link-btn">★ ${L('oznacz ulubione', 'mark favourites')}</a></span></div>
-    <div class="card kpi"><small>${L('Następny cel:', 'Next:')} ${next}</small><strong>${next - total}</strong><span class="pbar"><span style="width:${Math.round(((total - prev) / Math.max(1, next - prev)) * 100)}%;background:#84cc16"></span></span><span class="muted small">${L('zostało', 'to go')}</span></div>
+    <div class="card kpi"><small>${L('Następny próg:', 'Next milestone:')} ${next}</small><strong>${next - total}</strong><span class="pbar"><span style="width:${Math.round(((total - prev) / Math.max(1, next - prev)) * 100)}%;background:#84cc16"></span></span><span class="muted small">${L('zostało', 'to go')}</span></div>
   </div>
   <div class="stack">
     <div class="card"><h3>${L('Znalezione miesięcznie', 'Finds per month')}</h3>${barChart({ values: perMonth, labels: months.map((m) => MONTHS_SHORT[Number(m.slice(5)) - 1]), color: '#84cc16', height: 150, highlightLast: true })}</div>
@@ -326,7 +326,7 @@ function importModal(ctx) {
         await markImported('geo');
         if (m.querySelector('[data-reset]').checked) await db.saveSettings({ ...M.settings(), geoCfg: { ...cfg(), before: 0 } });
         closeModal(); ctx.go('geo', { tab: 'statystyki' });
-        toast(L(`Zaimportowano ${items.length} ${plural(items.length, 'skrytkę', 'skrytki', 'skrytek')}`, `Imported ${items.length} caches`), 3500);
+        toast(L(`Zaimportowano ${items.length} ${plural(items.length, 'skrytkę', 'skrytki', 'skrytek')}`, `Imported ${items.length} ${items.length === 1 ? 'cache' : 'caches'}`), 3500);
       };
     },
   });
@@ -371,7 +371,7 @@ function outForm(o = {}, ctx) {
     <label>${L('Gdzie', 'Where')}<input name="place" value="${esc(o.place || '')}" list="geo-places" placeholder="${L('np. Las Wolski', 'e.g. city park')}"><datalist id="geo-places">${places.map((x) => `<option value="${esc(x)}">`).join('')}</datalist></label></div>
     <div class="row3"><label>${L('Znalezione', 'Found')}<input name="finds" inputmode="numeric" value="${o.finds ?? ''}" required placeholder="3"></label>
     <label>DNF<input name="dnf" inputmode="numeric" value="${o.dnf || ''}" placeholder="0"></label>
-    <label>${L('Przejście (km)', 'Walked (km)')}<input name="km" inputmode="decimal" value="${o.km || ''}" placeholder="${L('np. 6,5', 'e.g. 6.5')}"></label></div>
+    <label>${L('Dystans pieszo (km)', 'Walked (km)')}<input name="km" inputmode="decimal" value="${o.km || ''}" placeholder="${L('np. 6,5', 'e.g. 6.5')}"></label></div>
     <label>${L('Notatka', 'Note')}<textarea name="note" rows="3" placeholder="${L('z kim, pogoda, co było fajne', 'who with, weather, highlights')}">${esc(o.note || '')}</textarea></label>
     <div class="form-actions">${o.id ? `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button>` : ''}<button type="button" class="btn ghost" data-add-cache>${icon('star', 16)} ${L('Zapamiętaj skrytkę', 'Remember a cache')}</button><button class="btn">${L('Zapisz', 'Save')}</button></div>
   </form>`, {
@@ -497,7 +497,7 @@ function favPasteModal(ctx) {
         const remembered = new Set(db.list('cache').map((r) => (r.data.gc || '').toUpperCase()));
         for (const c of codes) if (!db.get(`find:${c}`) && !remembered.has(c)) items.push({ kind: 'cache', id: null, data: { gc: c, name: c, type: 'other', fav: true, date: null, photos: [] } });
         if (items.length) await db.saveMany(items);
-        closeModal(); ctx.go('geo', { tab: 'skrytki', f: 'fav' }); toast(L(`Zaktualizowano ${items.length}`, `Updated ${items.length}`));
+        closeModal(); ctx.go('geo', { tab: 'skrytki', f: 'fav' }); toast(L(`Zaktualizowano ${items.length} ${plural(items.length, 'skrytkę', 'skrytki', 'skrytek')}`, `Updated ${items.length} ${items.length === 1 ? 'cache' : 'caches'}`));
       };
     },
   });
@@ -520,7 +520,7 @@ function ownedHtml() {
   const own = db.list('owned').sort((a, b) => (a.data.placed || '').localeCompare(b.data.placed || ''));
   const types = TYPES(), st = STATUS();
   const add = `<div class="form-actions left"><button class="btn" data-action="own-new">${icon('plus', 16)} ${L('Dodaj moją skrytkę', 'Add my cache')}</button></div>`;
-  if (!own.length) return `<div class="card">${emptyState(L('Tu będą skrytki, założone przez Ciebie: wiek, znalezienia, FP, ostatni serwis, wykres z czasem.', 'Caches you own go here: age, finds, FPs, last maintenance, a chart over time.'), add)}</div>`;
+  if (!own.length) return `<div class="card">${emptyState(L('Tu będą skrytki założone przez Ciebie: wiek, znalezienia, FP, ostatni serwis, wykres z czasem.', 'Caches you own go here: age, finds, FPs, last maintenance, a chart over time.'), add)}</div>`;
   const tf = sum(own.map((o) => Number(o.data.finds) || 0)), tfp = sum(own.map((o) => Number(o.data.fps) || 0));
   const cards = own.map((r) => {
     const o = r.data, ty = types[o.type] || types.other, s = st[o.status || 'active'];
@@ -641,7 +641,7 @@ function maintModal(r, ctx) {
 // Szybka aktualizacja: nowe liczby + punkt na wykresie
 function ownedUpdate(r, ctx) {
   const o = r.data;
-  openModal(`<h2>${esc(o.name)}</h2><form class="form">
+  openModal(`<h2>${esc(o.name || o.gc || '')}</h2><form class="form">
     <p class="muted small">${L('Przepisz aktualne liczby ze strony skrytki.', 'Copy the current numbers from the cache page.')} ${o.gc ? `<a href="${gcUrl(o.gc)}" target="_blank" rel="noopener">${L('Otwórz', 'Open')} ${esc(o.gc)}</a>` : ''}</p>
     <div class="row3"><label>${L('Znalezienia', 'Finds')}<input name="finds" inputmode="numeric" value="${o.finds ?? ''}" placeholder="0" required></label><label>FP<input name="fps" inputmode="numeric" value="${o.fps ?? ''}" placeholder="0"></label><label>DNF<input name="dnfs" inputmode="numeric" value="${o.dnfs ?? ''}" placeholder="0"></label></div>
     <label>${L('Ostatnie znalezienie', 'Last found')}<input type="date" name="lastFound" value="${o.lastFound || ''}" max="${today()}"></label>
@@ -667,7 +667,7 @@ function dayModal(date, ctx) {
   const outs = db.list('geo').filter((r) => r.data.date === date);
   if (!fs.length && !outs.length) { outForm({ date }, ctx); return; }
   openModal(`<h2>${fmtDate(date)}</h2>
-    ${fs.length ? `<p class="muted small">${fs.length} ${plural(fs.length, 'skrytka', 'skrytki', 'skrytek', ['cache', 'caches'])}${[...new Set(fs.map((x) => (x.state && x.state !== 'None' ? x.state : x.country)).filter(Boolean))].length ? ' · ' + esc([...new Set(fs.map((x) => x.state || x.country).filter(Boolean))].join(', ')) : ''}</p>
+    ${fs.length ? `<p class="muted small">${fs.length} ${plural(fs.length, 'skrytka', 'skrytki', 'skrytek', ['cache', 'caches'])}${[...new Set(fs.map((x) => (x.state && x.state !== 'None' ? x.state : x.country)).filter(Boolean))].length ? ' · ' + esc([...new Set(fs.map((x) => (x.state && x.state !== 'None' ? x.state : x.country)).filter(Boolean))].join(', ')) : ''}</p>
     <ul class="day-finds">${fs.map((x) => { const ty = types[x.type] || types.other; return `<li style="--c:${ty[1]}"><span class="type-dot"></span><a href="${gcUrl(x.gc)}" target="_blank" rel="noopener"><b>${esc(x.name)}</b></a><small class="muted">${esc(ty[0])} · D${x.d || '?'}/T${x.t || '?'}${x.size ? ' · ' + esc(x.size) : ''}${x.fav ? ' · ★' : ''}</small></li>`; }).join('')}</ul>` : ''}
     ${outs.map((o) => `<button class="btn ghost sm" data-out="${o.id}">${icon('edit', 14)} ${L('Wyjście', 'Outing')}: ${finds(o.data)}${o.data.place ? ' · ' + esc(o.data.place) : ''}</button>`).join(' ')}
     <div class="form-actions">${!outs.length ? `<button class="btn ghost" data-new-out>${icon('plus', 16)} ${L('Dodaj notatkę / zdjęcia z tego dnia', 'Add note / photos for this day')}</button>` : ''}</div>`, {

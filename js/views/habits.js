@@ -197,7 +197,7 @@ function historyView(sel) {
       <span class="hr-bar"><span style="width:${Math.max(4, Math.round((x.n / best) * 100))}%"></span></span>
     </li>`).join('')}</ol></section>` : '';
   const total = totalFor(h, dates, idx);
-  const kind = h.type === 'auto' ? L('automatyczny', 'automatic') : h.type === 'limit' ? L(`limit: ${h.goal} ${h.unit || ''}`, `limit: ${h.goal} ${h.unit || ''}`) : h.type === 'number' ? L(`cel: ${h.goal || '–'} ${h.unit || ''}`, `goal: ${h.goal || '–'} ${h.unit || ''}`) : L('odhaczany', 'tick-off');
+  const kind = h.type === 'auto' ? L('automatyczny', 'automatic') : h.type === 'limit' ? L(`limit: ${h.goal} ${h.unit || ''}`, `limit: ${h.goal} ${h.unit || ''}`) : h.type === 'number' ? L(`cel: ${h.goal || '–'} ${h.unit || ''}`, `goal: ${h.goal || '–'} ${h.unit || ''}`) : L('odhaczany', 'checkbox');
   const freq = h.perWeek ? L(`${h.perWeek}× w tygodniu`, `${h.perWeek}× a week`) : L('codziennie', 'every day');
 
   // ostatnie 24 miesiące: skuteczność
@@ -229,7 +229,7 @@ function historyView(sel) {
   return `${picker}
   <section class="card hist-hero" style="--c:${h.color}">
     <div class="hist-title"><span class="hist-dot"></span><div><h2>${esc(h.name)}</h2><p class="muted small">${freq} · ${kind} · ${L('od', 'since')} ${fmtD(start)}</p></div></div>
-    <div class="hist-ring" style="--p:${Math.round(r.rate * 100)}"><b>${Math.round(r.rate * 100)}%</b><small>${L('skuteczność', 'success')}</small></div>
+    <div class="hist-ring" style="--p:${Math.round(r.rate * 100)}"><b>${Math.round(r.rate * 100)}%</b><small>${L('skuteczność', 'success rate')}</small></div>
   </section>
   <div class="grid-4 kpis hist-kpis" style="--c:${h.color}">
     <div class="card kpi"><small>${L('Obecna seria', 'Current streak')}</small><strong>${cur} <span class="unit-s">${unit(cur)}</span></strong><span class="muted small">${cur && cur >= best ? L('to Twój rekord!', 'your record!') : '&nbsp;'}</span></div>

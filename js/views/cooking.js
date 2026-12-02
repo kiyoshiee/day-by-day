@@ -45,13 +45,13 @@ export function render(p) {
   const monthN = meals.filter((m) => m.data.date.startsWith(t.slice(0, 7))).length;
   const head = `<header class="page-head"><div><p class="eyebrow">${L('Gotowanie', 'Cooking')}</p><h1>${esc(pageTitle('kuchnia', L('Kuchnia', 'Kitchen')))}</h1></div>
     <div class="head-actions">${tab === 'przepisy'
-      ? `<button class="btn ghost" data-action="import">${icon('upload', 18)} ${L('Import', 'Import')}</button><button class="btn ghost" data-action="export-all" ${recipes.length ? '' : 'disabled'}>${icon('download', 18)} ${L('Eksport', 'Export')}</button><button class="btn" data-action="new-recipe">${icon('plus', 18)} ${L('Przepis', 'Recipe')}</button>`
+      ? `<button class="btn ghost" data-action="import">${icon('upload', 18)} ${L('Import', 'Import')}</button><button class="btn ghost" data-action="export-all" ${recipes.length ? '' : 'disabled'}>${icon('download', 18)} ${L('Eksport', 'Export')}</button><button class="btn" data-action="new-recipe">${icon('plus', 18)} ${L('Nowy przepis', 'New recipe')}</button>`
       : `<button class="btn" data-action="add">${icon('camera', 18)} ${L('Dodaj danie', 'Add dish')}</button>`}</div></header>
   <div class="grid-4 kpis">
     <div class="card kpi"><small>${L('W tym miesiącu', 'This month')}</small><strong>${monthN}</strong><span class="muted small">${plural(monthN, 'danie', 'dania', 'dań', ['dish', 'dishes'])}</span></div>
     <div class="card kpi"><small>${L('Wszystkich dań', 'All dishes')}</small><strong>${meals.length}</strong><span class="muted small">${L(`${byName.length} różnych`, `${byName.length} different`)}</span></div>
     <div class="card kpi"><small>${L('Średnia ocena', 'Average rating')}</small><strong>${avg ? fmtR(avg) : '–'}</strong>${avg ? stars(avg) : ''}</div>
-    <div class="card kpi"><small>${L('Przepisy', 'Recipes')}</small><strong>${recipes.length}</strong><span class="muted small">${recipes.filter((r) => !mealsOf(r, meals).length).length} ${L('jeszcze nie gotowanych', 'not cooked yet')}</span></div>
+    <div class="card kpi"><small>${L('Przepisy', 'Recipes')}</small><strong>${recipes.length}</strong><span class="muted small">${recipes.filter((r) => !mealsOf(r, meals).length).length} ${L('jeszcze niegotowanych', 'not cooked yet')}</span></div>
   </div>
   <div class="seg block"><a href="#/kuchnia?tab=dziennik" class="${tab === 'dziennik' ? 'on' : ''}">${L('Dziennik', 'Journal')}</a><a href="#/kuchnia?tab=przepisy" class="${tab === 'przepisy' ? 'on' : ''}">${L('Przepisy', 'Recipes')}</a></div>`;
   return head + (tab === 'przepisy' ? recipesTab(p, recipes, meals) : journalTab(p, meals, byName));

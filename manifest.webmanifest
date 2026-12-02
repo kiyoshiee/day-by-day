@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Day by day",
   "short_name": "Day by day",
-  "description": "Private tracker for habits, sport, magic, cooking, languages, geocaching and a second a day.",
+  "description": "Private tracker for habits, sport, card magic, cooking, languages, geocaching, travel and daily snippets.",
   "start_url": "./#/dzis",
   "scope": "./",
   "display": "standalone",
