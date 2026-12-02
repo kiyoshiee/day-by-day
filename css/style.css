@@ -1376,3 +1376,8 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 .mu-rated-card .mu-h { margin-bottom: 12px; }
 .mu-rated-card .chart + p, .mu-rated-grid p.muted { margin-top: 14px; }
 .mu-table td { padding-top: 11px; padding-bottom: 11px; }
+/* Muzyka: karta „Najczęściej” – odstęp między nagłówkiem z przełącznikiem a treścią */
+.mu-top > section.card > .row-between { margin-bottom: 16px; gap: 12px; flex-wrap: wrap; }
+.mu-top > section.card > .row-between h3 { margin: 0; }
+[data-top] > p { margin: 0; line-height: 1.5; }
+[data-top] .mu-top-list { gap: 9px; }
