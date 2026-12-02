@@ -1107,3 +1107,67 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 .ystat b { font: 800 18px var(--display); }
 .ystats-h { margin: 18px 0 4px; font-size: 13px; color: var(--muted); }
 @media (max-width: 560px) { .ystats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .recs .rec strong { font-size: 26px; } }
+
+/* Nawyki – historia jednego nawyku */
+.hist-pick { margin-bottom: 4px; }
+.hist-hero { display: flex; align-items: center; justify-content: space-between; gap: 18px; position: relative; overflow: hidden;
+  background: radial-gradient(90% 140% at 0% 0%, color-mix(in srgb, var(--c) 22%, transparent) 0%, transparent 60%), var(--card);
+  border-color: color-mix(in srgb, var(--c) 30%, var(--line)); }
+.hist-title { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.hist-title h2 { margin: 0; font-size: 26px; }
+.hist-title p { margin: 4px 0 0; }
+.hist-dot { width: 16px; height: 16px; border-radius: 6px; background: var(--c); flex: none; box-shadow: 0 0 0 6px color-mix(in srgb, var(--c) 20%, transparent); }
+.hist-ring { --p: 0; width: 96px; height: 96px; border-radius: 50%; flex: none; display: grid; place-content: center; text-align: center;
+  background: radial-gradient(closest-side, var(--card) 78%, transparent 79%), conic-gradient(var(--c) calc(var(--p) * 1%), var(--track) 0); }
+.hist-ring b { font: 900 24px/1 var(--display); }
+.hist-ring small { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
+.hist-kpis .kpi { background: radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--c) 14%, transparent) 0%, transparent 60%), var(--card); }
+.hist-years { display: flex; flex-direction: column; gap: 14px; }
+.hist-year h3 { margin: 0 0 4px; font-size: 14px; color: var(--panel-muted); }
+.hist-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 14px; }
+.hist-list button { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 10px; cursor: pointer; }
+.hist-list button:hover { background: var(--card-2); }
+.hist-list b { margin-left: auto; font-weight: 700; }
+.hist-mark { width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center; flex: none; border: 2px solid color-mix(in srgb, var(--c) 45%, transparent); }
+.hist-mark.ok { background: var(--c); border-color: var(--c); color: #fff; }
+.mgrid th.hn a, a.rate-link { color: inherit; text-decoration: none; }
+.mgrid th.hn a:hover, a.rate-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 560px) { .hist-ring { width: 78px; height: 78px; } .hist-ring b { font-size: 19px; } .hist-title h2 { font-size: 21px; } }
+
+/* ---------- Kolor modułu (--mc): delikatny akcent kafelków KPI i kart w każdej zakładce ---------- */
+.view-bieganie { --mc: #22c55e; } .view-rower { --mc: #0ea5e9; } .view-aktywnosci { --mc: #14b8a6; }
+.view-magia { --mc: #f5a524; } .view-kuchnia { --mc: #f97316; } .view-jezyk { --mc: #e879f9; }
+.view-nawyki { --mc: #7c6cf2; } .view-zakupy { --mc: #16a34a; } .view-geo { --mc: #84cc16; }
+.view-zadania { --mc: #6366f1; } .view-kalendarz { --mc: #3b82f6; } .view-sekunda { --mc: #ec4899; } .view-podroze { --mc: #06b6d4; }
+.kpis .kpi { position: relative; overflow: hidden; border-color: color-mix(in srgb, var(--mc, var(--accent)) 18%, var(--line));
+  background: radial-gradient(110% 90% at 100% 0%, color-mix(in srgb, var(--mc, var(--accent)) 13%, transparent) 0%, transparent 62%), var(--card); }
+.kpis .kpi::before { content: ''; position: absolute; left: 18px; top: 0; width: 28px; height: 3px; border-radius: 0 0 3px 3px; background: var(--mc, var(--accent)); opacity: .85; }
+
+/* Magia: karty sztuczek z poświatą w kolorze statusu, sesje z kolorową datą */
+.trick { border-top: 1px solid color-mix(in srgb, var(--c) 35%, var(--line)) !important; transition: transform .15s ease, box-shadow .15s ease;
+  background: radial-gradient(120% 80% at 0% 0%, color-mix(in srgb, var(--c) 16%, transparent) 0%, transparent 55%), var(--card); }
+.trick:hover { transform: translateY(-2px); box-shadow: 0 12px 26px -16px color-mix(in srgb, var(--c) 80%, transparent); }
+.trick-status { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em;
+  padding: 3px 9px; border-radius: 99px; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+.view-magia .session-list .run-date, .view-jezyk .run-date { color: var(--mc); }
+.view-magia .session-list li button { border-radius: 12px; }
+
+/* Kuchnia: zdjęcia dań lekko się przybliżają, karta unosi */
+.meal { transition: transform .15s ease, box-shadow .15s ease; }
+.meal:hover { transform: translateY(-3px); box-shadow: 0 14px 28px -18px rgba(0,0,0,.6); }
+.meal-img img { transition: transform .35s ease; }
+.meal:hover .meal-img img { transform: scale(1.05); }
+.meal-img .no-img { color: color-mix(in srgb, var(--mc) 70%, var(--muted)); background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--mc) 16%, transparent), transparent 70%); }
+.view-kuchnia .fav-row .chip b { color: var(--mc); }
+
+/* Zakupy: działy jako osobne karty w dwóch kolumnach, licznik, większe pola do odhaczania */
+.shop-sum { margin: 2px 2px 0; color: var(--muted); font-size: 14px; }
+.shop-sum b { color: var(--text); font: 800 18px var(--display); margin-right: 2px; }
+.shop-groups { columns: 2 320px; column-gap: 14px; }
+.shop-group { break-inside: avoid; margin-bottom: 14px; padding: 14px 16px 8px; display: block; }
+.shop-group .shop-cat { margin: 0 0 4px; display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text); }
+.shop-n { margin-left: auto; font-size: 12px; font-weight: 700; color: var(--muted); background: var(--track); border-radius: 99px; padding: 1px 8px; }
+.shop-item { padding: 9px 0; }
+.shop-item .tick { border-radius: 9px; }
+.shop-name { transition: color .15s; }
+.shop-name:hover { color: var(--mc); }

@@ -107,7 +107,8 @@ export function render() {
     <button class="btn">${icon('plus', 18)}</button>
   </form>
   <p class="muted small shop-hint" data-hint>${speech ? L('Możesz wpisać albo podyktować kilka rzeczy naraz – rozdzielę je na osobne pozycje.', 'Type or dictate several things at once – I’ll split them into separate items.') : L(`Możesz wpisać kilka rzeczy naraz, po przecinku.${isOpera ? ' Dyktowanie: Win + H na komputerze albo mikrofon na klawiaturze telefonu – nawet bez przecinków rozdzielę rzeczy.' : ''}`, `You can type several things at once, separated by commas.${isOpera ? ' To dictate: Win + H on a computer or the mic on your phone keyboard – I’ll split items even without commas.' : ''}`)}</p>
-  <section class="card">${open.length ? groups.map(([label, list]) => `<h3 class="shop-cat">${label}</h3><ul class="shop-list">${list.map(row).join('')}</ul>`).join('')
+  ${open.length ? `<p class="shop-sum"><b>${open.length}</b> ${L('do kupienia', 'to buy')}${groups.length > 1 ? ` · ${groups.length} ${L('działów', 'aisles')}` : ''}</p>` : ''}
+  <section class="${open.length ? 'shop-groups' : 'card'}">${open.length ? groups.map(([label, list]) => `<div class="card shop-group"><h3 class="shop-cat">${label}<span class="shop-n">${list.length}</span></h3><ul class="shop-list">${list.map(row).join('')}</ul></div>`).join('')
     : emptyState(L('Lista jest pusta. Dopisz coś albo dodaj składniki z przepisu w Kuchni.', 'The list is empty. Add something or add ingredients from a recipe in Kitchen.'))}</section>
   ${done.length ? `<details class="card shop-done"><summary class="row-between"><h3>${L('Kupione', 'Bought')} <span class="muted">${done.length}</span></h3></summary>
     <p class="muted small">${L('Odhacz ponownie, żeby wróciło na listę.', 'Untick to put it back on the list.')}</p>
