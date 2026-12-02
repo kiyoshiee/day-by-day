@@ -134,9 +134,9 @@ function extrasCard() {
   const defs = Object.entries(GOALS()).filter(([, g]) => M.moduleOn(g.mod));
   const notif = 'Notification' in window ? Notification.permission : 'unsupported';
   return `<section class="card"><h2>${icon('calendar', 20)} ${L('Przypomnienie', 'Reminder')}</h2>
-    <label class="inline"><input type="checkbox" data-action="rem-on" ${r.on ? 'checked' : ''}> ${L('Przypomnij o nieodhaczonych nawykach po', 'Remind me about unticked habits after')} <input type="time" class="time-sm" data-action="rem-time" value="${r.time || '21:00'}"></label>
+    <label class="inline"><input type="checkbox" data-action="rem-on" ${r.on ? 'checked' : ''}> ${L('Przypomnij o nieodhaczonych nawykach po', 'Remind me about unticked habits after')} <input type="time" class="time-sm" data-action="rem-time" value="${r.time || '21:00'}"></label>${M.moduleOn('zadania') ? `<label class="inline"><input type="checkbox" data-action="rem-tasks" ${r.tasks ? 'checked' : ''}> ${L('Rano przypomnij o zaległych i dzisiejszych zadaniach (po 8:00)', 'In the morning, remind me about overdue and today’s tasks (after 8:00)')}</label>` : ''}
     <p class="muted small">${L('Na stronie „Dziś” pojawi się baner. W zainstalowanej aplikacji (Chrome na Androidzie) także powiadomienie; telefon budzi aplikację co kilka godzin, więc przychodzi przy pierwszej okazji po tej godzinie.', 'A banner shows on “Today”. In the installed app (Chrome on Android) also a notification; the phone wakes the app every few hours, so it arrives at the first chance after that time.')}
-      ${r.on && notif === 'default' ? `<button class="link-btn" data-action="rem-perm">${L('Zezwól na powiadomienia', 'Allow notifications')}</button>` : ''}${r.on && notif === 'denied' ? L(' Powiadomienia są zablokowane w przeglądarce.', ' Notifications are blocked in the browser.') : ''}</p>
+      ${(r.on || r.tasks) && notif === 'default' ? `<button class="link-btn" data-action="rem-perm">${L('Zezwól na powiadomienia', 'Allow notifications')}</button>` : ''}${(r.on || r.tasks) && notif === 'denied' ? L(' Powiadomienia są zablokowane w przeglądarce.', ' Notifications are blocked in the browser.') : ''}</p>
   </section>`;
 }
 
@@ -320,12 +320,12 @@ export function mount(el, p, ctx) {
       const s = M.settings();
       await db.saveSettings({ ...s, goals: { ...(s.goals || {}), [t.dataset.goal]: num(t.value) || null } }); toast(L('Zapisano cel', 'Goal saved')); return;
     }
-    if (t.dataset.action === 'rem-on' || t.dataset.action === 'rem-time') {
+    if (t.dataset.action === 'rem-on' || t.dataset.action === 'rem-time' || t.dataset.action === 'rem-tasks') {
       const s = M.settings(); const box = el.querySelector('[data-action="rem-on"]');
-      const reminder = { on: box.checked, time: el.querySelector('[data-action="rem-time"]').value || '21:00' };
+      const reminder = { on: box.checked, time: el.querySelector('[data-action="rem-time"]').value || '21:00', tasks: !!el.querySelector('[data-action="rem-tasks"]')?.checked };
       await db.saveSettings({ ...s, reminder });
-      if (reminder.on && 'Notification' in window && Notification.permission === 'default') await Notification.requestPermission();
-      setupReminderSync(reminder.on);
+      if ((reminder.on || reminder.tasks) && 'Notification' in window && Notification.permission === 'default') await Notification.requestPermission();
+      setupReminderSync(reminder.on || reminder.tasks);
       ctx.rerender(); return;
     }
     if (t.dataset.action === 'auto-backup') {

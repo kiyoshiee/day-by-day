@@ -6,6 +6,7 @@ import { lineChart, barChart, yearHeatmap, progressBar } from '../charts.js';
 import { icon } from '../ui.js';
 import { today, iso, addDays, daysInMonth, parseISO, dowMon, MONTHS, MONTHS_SHORT, DOW_SHORT, esc, cap, fmtNum, sum, fmtMinutes, fmtDate, dm } from '../util.js';
 import { L, plural } from '../i18n.js';
+import { GOALS } from '../extras.js';
 
 const tabs = (view, m, y) => `<div class="seg">
   <a href="#/nawyki?v=miesiac&m=${m}" class="${view === 'miesiac' ? 'on' : ''}">${L('Miesiąc', 'Month')}</a>
@@ -141,6 +142,41 @@ function yearView(y, sel) {
 }
 
 
+// Rok w historii nawyku: ile w tym roku, tempo na koniec roku i – dla nawyków z modułów – postęp celu rocznego z Ustawień.
+const GOAL_OF = { run: 'run_km', ride: 'ride_km', act: 'act_h', geo: 'geo_finds', lang: 'lang_days', magic: 'magic_h', meal: 'meals' };
+function yearCard(h, idx, t, start) {
+  const y = t.slice(0, 4), from = start > `${y}-01-01` ? start : `${y}-01-01`;
+  const days = []; for (let d = from; d <= t; d = addDays(d, 1)) days.push(d);
+  if (!days.length) return '';
+  const done = days.filter((d) => M.isDone(h, M.habitValue(h, d, idx))).length;
+  const yearLen = (Number(y) % 4 === 0 ? 366 : 365) - Math.round((new Date(from) - new Date(`${y}-01-01`)) / 86400000);
+  const proj = Math.round((done / days.length) * yearLen);
+  const gk = h.type === 'auto' ? GOAL_OF[h.source] : null, goal = gk ? Number(M.settings().goals?.[gk]) || 0 : 0;
+  let goalHtml = '';
+  if (goal) {
+    const g = GOALS()[gk], val = g.val(String(y)), pct = Math.min(1, val / goal);
+    const yd = Number(y) % 4 === 0 ? 366 : 365, doy = Math.round((new Date(t) - new Date(`${y}-01-01`)) / 86400000) + 1;
+    const expected = goal * (doy / yd); // plan liczony od 1 stycznia
+    goalHtml = `<div class="hist-goal"><div class="row-between"><span>${esc(g.label)}</span><b>${fmtNum(val, 0)} / ${fmtNum(goal, 0)}</b></div>${progressBar(pct, h.color)}
+      <span class="muted small">${val >= goal ? L('Cel osiągnięty!', 'Goal reached!') : val >= expected ? L('Idzie zgodnie z planem albo szybciej.', 'On track or ahead.') : L(`Do planu brakuje ok. ${fmtNum(expected - val, 0)}.`, `About ${fmtNum(expected - val, 0)} behind schedule.`)}</span></div>`;
+  }
+  return `<section class="card hist-yearcard" style="--c:${h.color}"><h3>${L(`Rok ${y}`, `Year ${y}`)}</h3>
+    <div class="hist-ystats"><div><small>${L('Zrobione w tym roku', 'Done this year')}</small><b>${done} ${plural(done, 'dzień', 'dni', 'dni', ['day', 'days'])}</b></div>
+    <div><small>${L('Tempo na koniec roku', 'Pace for the year')}</small><b>≈ ${proj} ${plural(proj, 'dzień', 'dni', 'dni', ['day', 'days'])}</b></div></div>
+    ${goalHtml || (gk ? `<p class="muted small">${L('Cel roczny dla tego modułu ustawisz w Ustawieniach → Cele.', 'Set a yearly goal for this module in Settings → Goals.')}</p>` : '')}</section>`;
+}
+// Eksport historii nawyku do CSV (data, wartość, zrobione)
+function exportCsv(h) {
+  const idx = M.buildIndex(), t = today(), start = M.habitStart(h, idx) || t;
+  const rows = [['date', 'value', 'done']];
+  for (let d = start; d <= t; d = addDays(d, 1)) { const v = M.habitValue(h, d, idx); rows.push([d, v === null || v === undefined ? '' : String(v), M.isDone(h, v) ? 1 : 0]); }
+  const csv = rows.map((r) => r.map((c) => (/[",;\n]/.test(String(c)) ? `"${String(c).replace(/"/g, '""')}"` : c)).join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = `${h.name.replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase()}-${t}.csv`;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+
 // Historia jednego nawyku: od pierwszego wpisu do dziś – skuteczność, serie, mapy lat, miesiące, trend i ostatnie wpisy.
 function historyView(sel) {
   const t = today();
@@ -228,7 +264,7 @@ function historyView(sel) {
 
   return `${picker}
   <section class="card hist-hero" style="--c:${h.color}">
-    <div class="hist-title"><span class="hist-dot"></span><div><h2>${esc(h.name)}</h2><p class="muted small">${freq} · ${kind} · ${L('od', 'since')} ${fmtD(start)}</p></div></div>
+    <div class="hist-title"><span class="hist-dot"></span><div><h2>${esc(h.name)}</h2><p class="muted small">${freq} · ${kind} · ${L('od', 'since')} ${fmtD(start)}</p><button class="btn ghost sm hist-csv" data-action="hist-csv" data-h="${h.id}">${icon('download', 15)} CSV</button></div></div>
     <div class="hist-ring" style="--p:${Math.round(r.rate * 100)}"><b>${Math.round(r.rate * 100)}%</b><small>${L('skuteczność', 'success rate')}</small></div>
   </section>
   <div class="grid-4 kpis hist-kpis" style="--c:${h.color}">
@@ -237,6 +273,7 @@ function historyView(sel) {
     <div class="card kpi"><small>${L('Dni zrobione', 'Days done')}</small><strong>${doneDays.length}</strong><span class="muted small">${L(`z ${dates.length} od początku`, `of ${dates.length} since the start`)}</span></div>
     <div class="card kpi"><small>${total ? L('Łącznie', 'In total') : L('Ostatnio', 'Last done')}</small><strong class="kpi-txt">${total ? esc(total) : doneDays.length ? fmtD(doneDays[doneDays.length - 1]) : '–'}</strong><span class="muted small">${total && doneDays.length ? `${L('ostatnio', 'last')}: ${fmtD(doneDays[doneDays.length - 1])}` : '&nbsp;'}</span></div>
   </div>
+  ${yearCard(h, idx, t, start)}
   ${runsHtml}
   <section class="panel-dark heat-wrap hist-years">${years.map((y) => `<div class="hist-year"><h3>${y}</h3>${yearHeatmap(y, (d) => (d < start || d > t ? 0 : M.level(h, val(d))), { color: h.color, onClickAttr: 'goto-day' })}</div>`).join('')}</section>
   <div class="grid-2">
@@ -276,5 +313,6 @@ export function mount(el, p, ctx) {
         ctx.rerender();
       } else ctx.go('dzis', { d: t.dataset.d });
     } else if (t.dataset.action === 'goto-day') ctx.go('dzis', { d: t.dataset.date });
+    else if (t.dataset.action === 'hist-csv') { const h = M.activeHabits().find((x) => x.id === t.dataset.h); if (h) exportCsv(h); }
   });
 }

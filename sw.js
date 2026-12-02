@@ -1,7 +1,7 @@
 // Service worker: aplikacja działa offline i instaluje się jak aplikacja na telefonie.
 // Strategia "najpierw sieć, potem pamięć": z internetem zawsze najnowsza wersja,
 // bez internetu ostatnia zapamiętana. Przy instalacji od razu zapamiętujemy cały szkielet aplikacji.
-const CACHE = 'dpd-v72';
+const CACHE = 'dpd-v73';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/style.css',
   './icons/icon.svg', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png',
@@ -72,9 +72,32 @@ async function checkReminder() {
     icon: './icons/icon-192.png', badge: './icons/icon-192.png', tag: 'dpd-reminder',
   });
 }
-self.addEventListener('periodicsync', (e) => { if (e.tag === 'dpd-reminder') e.waitUntil(checkReminder()); });
-self.addEventListener('message', (e) => { if (e.data === 'check-reminder') e.waitUntil(checkReminder()); });
+// ---------- Przypomnienie o zadaniach (rano, raz dziennie): zaległe i na dziś ----------
+const idbAll = () => new Promise((res) => {
+  const o = indexedDB.open('dzien-po-dniu', 1);
+  o.onerror = () => res([]);
+  o.onsuccess = () => { try { const r = o.result.transaction('records').objectStore('records').getAll(); r.onsuccess = () => res(r.result || []); r.onerror = () => res([]); } catch { res([]); } };
+});
+async function checkTasks() {
+  const s = (await idbGet('settings'))?.data;
+  if (!s?.reminder?.tasks) return;
+  const now = new Date(), d = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+  if (now.getHours() < 8) return;
+  const cache = await caches.open('dpd-meta');
+  const last = await cache.match('tasks-day');
+  if (last && (await last.text()) === d) return;
+  const ts = (await idbAll()).filter((r) => r.kind === 'task' && !r.deleted && !r.data?.done && r.data?.due && r.data.due <= d);
+  if (!ts.length) return;
+  await cache.put('tasks-day', new Response(d));
+  const late = ts.filter((r) => r.data.due < d).length, pl = s.lang === 'pl';
+  await self.registration.showNotification('Day by day', {
+    body: (pl ? `Zadania na dziś${late ? ` (zaległe: ${late})` : ''}: ` : `Tasks for today${late ? ` (${late} overdue)` : ''}: `) + ts.slice(0, 5).map((r) => r.data.title).join(', ') + (ts.length > 5 ? '…' : ''),
+    icon: './icons/icon-192.png', badge: './icons/icon-192.png', tag: 'dpd-tasks',
+  });
+}
+self.addEventListener('periodicsync', (e) => { if (e.tag === 'dpd-reminder') e.waitUntil(Promise.all([checkReminder(), checkTasks()])); });
+self.addEventListener('message', (e) => { if (e.data === 'check-reminder') e.waitUntil(Promise.all([checkReminder(), checkTasks()])); });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  e.waitUntil(self.clients.matchAll({ type: 'window' }).then((cs) => (cs[0] ? cs[0].focus() : self.clients.openWindow('./#/dzis'))));
+  const url = e.notification.tag === 'dpd-tasks' ? './#/zadania' : './#/dzis'; e.waitUntil(self.clients.matchAll({ type: 'window' }).then((cs) => (cs[0] ? (cs[0].navigate?.(url), cs[0].focus()) : self.clients.openWindow(url))));
 });
