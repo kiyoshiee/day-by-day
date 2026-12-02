@@ -71,7 +71,8 @@ function records(cfg, all) {
     : { ic: 'bolt', label: L(`Najwyższa średnia (≥ ${cfg.fastMinKm} km)`, `Best average (≥ ${cfg.fastMinKm} km)`), value: fmtNum(kmh(fast), 1), unit: 'km/h', item: fast });
   const climb = [...all].filter((r) => r.elev).sort((a, b) => b.elev - a.elev)[0];
   if (climb) out.push({ ic: 'mountain', label: L('Największe przewyższenie', 'Most climbing'), value: fmtNum(climb.elev, 0), unit: 'm', item: climb });
-  const timeMax = [...items].filter((r) => r.sec).sort((a, b) => b.sec - a.sec)[0];
+  // rekord czasu: rower poniżej 5 km/h średnio to raczej zapomniany stoper – pomijamy (w statystykach zostaje)
+  const timeMax = [...items].filter((r) => r.sec && (run || kmh(r) >= 5)).sort((a, b) => b.sec - a.sec)[0];
   if (timeMax) out.push({ ic: 'clock', label: L('Najdłużej w ruchu', 'Longest moving time'), value: fmtDuration(timeMax.sec), item: timeMax });
   // najlepszy tydzień i miesiąc (suma km)
   const best = (keyFn) => {
