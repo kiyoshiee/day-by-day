@@ -289,7 +289,7 @@ export function render(p) {
   const view = ['rok', 'historia'].includes(p.v) ? p.v : 'miesiac';
   const m = /^\d{4}-\d{2}$/.test(p.m || '') ? p.m : today().slice(0, 7);
   const y = Number(p.y) || Number(m.slice(0, 4));
-  return `<header class="page-head"><div><p class="eyebrow">${L('Postęp', 'Progress')}</p><h1>${esc(M.pageTitle('nawyki', L('Nawyki', 'Habits')))}</h1></div>${tabs(view, m, y)}</header>
+  return `<header class="page-head"><div><p class="eyebrow">${L('Postęp', 'Progress')}</p><h1>${esc(M.pageTitle('nawyki', L('Nawyki', 'Habits')))}</h1></div><div class="head-actions">${tabs(view, m, y)}<button class="btn ghost sm" data-action="export-all" title="${L('Wszystkie nawyki w formacie CSV z Loop Habit Tracker (ZIP)', 'All habits as Loop Habit Tracker CSV (ZIP)')}">${icon('download', 16)} ${L('Eksport CSV', 'Export CSV')}</button></div></header>
     ${view === 'rok' ? yearView(y, p.h) : view === 'historia' ? historyView(p.h) : monthView(m)}`;
 }
 
@@ -313,6 +313,7 @@ export function mount(el, p, ctx) {
         ctx.rerender();
       } else ctx.go('dzis', { d: t.dataset.d });
     } else if (t.dataset.action === 'goto-day') ctx.go('dzis', { d: t.dataset.date });
+    else if (t.dataset.action === 'export-all') import('../habitexport.js').then((x) => x.exportAllHabits());
     else if (t.dataset.action === 'hist-csv') { const h = M.activeHabits().find((x) => x.id === t.dataset.h); if (h) exportCsv(h); }
   });
 }
