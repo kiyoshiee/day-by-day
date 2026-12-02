@@ -1344,3 +1344,10 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
   .seg.block, .page-head .seg, .head-actions > .seg, .seg.tv-tabs { display: flex; width: 100%; box-sizing: border-box; align-self: stretch; }
   .seg.block > a, .page-head .seg > a, .head-actions > .seg > a, .seg.tv-tabs > a { flex: 1; text-align: center; padding-left: 8px; padding-right: 8px; }
 }
+.hist-csv { margin-top: 8px; }
+.hist-yearcard h3 { margin-top: 0; }
+.hist-ystats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.hist-ystats > div { background: var(--card-2); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+.hist-ystats small { color: var(--muted); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+.hist-ystats b { font: 800 18px var(--display); }
+.hist-goal { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
