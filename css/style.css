@@ -1200,6 +1200,6 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 
 /* Easter egg: ledwo widoczne słuchawki obok logo */
 .sidebar .egg { position: absolute; top: 22px; left: 118px; }
-.egg { font-size: 15px; line-height: 1; text-decoration: none; opacity: .18; filter: grayscale(1); transition: opacity .25s, filter .25s, transform .25s; }
+.egg { font-size: 15px; line-height: 1; text-decoration: none; cursor: default; opacity: .7; filter: grayscale(1) sepia(1) hue-rotate(295deg) saturate(4) brightness(.8); transition: opacity .25s, filter .25s, transform .25s; }
 .egg:hover, .egg:focus-visible { opacity: 1; filter: none; transform: rotate(-12deg) scale(1.25); }
 .mobile-top .egg { margin-left: 6px; font-size: 13px; }
