@@ -70,11 +70,14 @@ export function sync(onProgress) {
       if (stop || oldest >= maxTs) break;
       maxTs = oldest;
     }
-    const items = Object.entries(days).map(([d, v]) => {
+    // do oceny losujemy utwór jeszcze nieoceniony (i niewylosowany w tej partii); gdy wszystkie były oceniane – dowolny
+    const kk = (x) => `${x.a}\u0000${x.t}`;
+    const used = new Set(db.list('music').map((r) => r.data).filter((r) => r.rating && r.rnd).map((r) => kk(r.rnd)));
+    const items = Object.entries(days).sort(([a], [b]) => a.localeCompare(b)).map(([d, v]) => {
       const old = dayRec(d) || {};
       const all = Object.values(v.map), tracks = [...all].sort((x, y) => y.n - x.n).slice(0, 8);
       const keep = old.rnd && all.find((x) => x.a === old.rnd.a && x.t === old.rnd.t); // raz wylosowana zostaje
-      return { kind: 'music', id: `music:${d}`, data: { ...old, date: d, plays: v.plays, tracks, rnd: keep || all[Math.floor(Math.random() * all.length)] } };
+      return { kind: 'music', id: `music:${d}`, data: { ...old, date: d, plays: v.plays, tracks, rnd: keep || drawFrom(all, used) } };
     });
     for (let i = 0; i < items.length; i += 400) await db.saveMany(items.slice(i, i + 400));
     await db.saveSettings({ ...M.settings(), musicCfg: { ...cfg(), syncedTo: maxUts, syncedAt: Date.now(), v: 2 } });
@@ -115,3 +118,12 @@ export function bindRating(el, after) {
 }
 // Piosenka do oceny: losowa spośród słuchanych tego dnia (wylosowana raz przy pobieraniu)
 export const rateOf = (r) => (r ? r.rnd || null : null);
+// Losowanie piosenki do oceny: najpierw spośród jeszcze nieocenionych
+function drawFrom(all, used) {
+  const k = (x) => `${x.a}\u0000${x.t}`;
+  const fresh = all.filter((x) => !used.has(k(x)));
+  const pool = fresh.length ? fresh : all;
+  const pick = pool[Math.floor(Math.random() * pool.length)];
+  if (pick) used.add(k(pick));
+  return pick;
+}

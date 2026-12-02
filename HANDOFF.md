@@ -9,7 +9,7 @@ Last updated: 2026-12-03.
 - i18n: `L(pl, en)` from `js/i18n.js`.
 - Data: IndexedDB local-first (`js/db.js`; the DB name stays `dzien-po-dniu` on purpose), synced to the Supabase table `records` (last-write-wins, RLS per user). The first sync on a new device takes the server's data. Settings snapshots are kept as `settingsbak:YYYY-MM-DD` (restore in Settings → Backup).
 - Supabase client is vendored (`js/vendor/supabase.js`). `.github/workflows/keepalive.yml` pings Supabase every 3 days and makes a monthly commit, so **always `git fetch && git merge origin/main` before pushing**.
-- Service worker `sw.js`: bump `CACHE = 'dpd-vN'` on each deploy (v70 as of this note) and list new JS files in its precache array.
+- Service worker `sw.js`: bump `CACHE = 'dpd-vN'` on each deploy (v71 as of this note) and list new JS files in its precache array.
 - Config (`js/config.js`): Supabase URL + public anon key, Google Client ID, GitHub repo name, the owner email stored only as a SHA-256 hash. Never put secret or service_role keys in the client.
 
 ## Modules (`js/model.js` MODULES / TABS)
@@ -44,7 +44,7 @@ Extras (`js/extras.js`): quick add, week summary, yearly goals, reminders, weekl
 ## Music (ListenBrainz)
 - Last.fm now requires a paid Pro subscription for API keys, so the module uses ListenBrainz (free, public read API, no key). The user connects Spotify in ListenBrainz → Settings → Connect services; older history can be imported there from Last.fm or a Spotify data export.
 - `js/music.js` + `js/views/music.js`: settings `musicCfg { user, syncedTo, syncedAt }`. `sync()` walks `/1/user/{user}/listens` backwards (max_ts, 1000 per page) down to the start of the last synced day and stores one record per day: `music:YYYY-MM-DD { plays, tracks[top 8], pick?, rating? }`. Covers: Cover Art Archive 250 px thumbnails. Top artists/tracks: `/1/stats/user/{user}/artists|recordings` (computed once a day; 204 until ready). Auto-sync at most every 20 min.
-- Two separate things: song of the day = `pick` (chosen by hand) or the most played track (`songOf`); the song to rate = `rnd`, a random track from that day drawn once at sync and kept (`rateOf`), rated 1–10 (`rating`) on Today and in Music; Music shows a rated-songs table and score histogram. `musicCfg.v = 2` marks the one-time full resync that added `rnd`. Shown in "On this day" and in Snippets day cards.
+- Two separate things: song of the day = `pick` (chosen by hand) or the most played track (`songOf`); the song to rate = `rnd`, a random track from that day drawn once at sync and kept, preferring songs never rated before (`rateOf`, `drawFrom`), rated 1–10 (`rating`) on Today and in Music; Music shows a rated-songs table and score histogram. `musicCfg.v = 2` marks the one-time full resync that added `rnd`. Shown in "On this day" and in Snippets day cards.
 
 ## Imports
 - Strava `activities.csv` (Running/Cycling/Activities) and geocaching Pocket Query ZIP/GPX. The time of the last import is stored in settings `imports: { strava, geo }` (`js/imports.js`); a badge next to the import buttons turns orange after 30 days.
