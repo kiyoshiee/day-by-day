@@ -1363,3 +1363,16 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 .mu-played > summary::after { content: '▾'; color: var(--muted); transition: transform .15s; }
 .mu-played:not([open]) > summary::after { transform: rotate(-90deg); }
 .mu-played[open] > summary { margin-bottom: 10px; }
+
+/* Muzyka: więcej oddechu w karcie piosenki dnia i przy ocenach */
+.mu-day h2 { margin-bottom: 14px; }
+.mu-day .mu-song { gap: 16px; }
+.mu-day .mu-meta { gap: 4px; }
+.mu-day .mu-foot { margin-top: 14px; }
+.mu-rate { margin-top: 18px; padding-top: 16px; }
+.mu-rate .mu-h { margin-bottom: 12px; }
+.mu-score { margin-top: 10px; gap: 5px; }
+.mu-rated-card .mu-rated-grid { margin-top: 14px; gap: 28px; }
+.mu-rated-card .mu-h { margin-bottom: 12px; }
+.mu-rated-card .chart + p, .mu-rated-grid p.muted { margin-top: 14px; }
+.mu-table td { padding-top: 11px; padding-bottom: 11px; }
