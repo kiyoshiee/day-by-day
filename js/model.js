@@ -23,7 +23,7 @@ export const MODULES = {
   jezyk: mod('Język', 'Language', 'Anki i nauka każdego dnia, słówka, powtórki, słówko dnia', 'daily Anki and study log, word bank, reviews, word of the day'),
   geo: mod('Geocaching', 'Geocaching', 'wyjścia, znalezione skrytki, ulubione (FP), zdjęcia, kamienie milowe', 'outings, finds, favourites (FP), photos, milestones'),
   podroze: mod('Podróże', 'Travel', 'miasta i kraje na mapie świata, statystyki, ciekawostki', 'cities and countries on a world map, stats, fun facts'),
-  muzyka: mod('Muzyka', 'Music', 'Last.fm: piosenka dnia z oceną, mapa słuchania, statystyki', 'Last.fm: song of the day with ratings, listening map, stats'),
+  muzyka: mod('Muzyka', 'Music', 'ze Spotify przez ListenBrainz: piosenka dnia z oceną, mapa słuchania, statystyki', 'from Spotify via ListenBrainz: song of the day with ratings, listening map, stats'),
   sekunda: mod('Migawki', 'Daily Snippets', 'zdjęcie z każdego dnia, „ten dzień w historii”, import z filmu', 'a photo for every day, “this day in history”, import from a video'),
 };
 const SOURCE_MODULE = { run: 'bieganie', ride: 'rower', act: 'aktywnosci', magic: 'magia', meal: 'kuchnia', lang: 'jezyk', geo: 'geo' };

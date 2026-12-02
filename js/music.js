@@ -1,6 +1,6 @@
-// Muzyka z Last.fm: dzienne podsumowania (music:YYYY-MM-DD → { date, plays, tracks[top 8], pick?, rating? }),
+// Muzyka z ListenBrainz (darmowy odpowiednik Last.fm, zapisuje odsłuchy ze Spotify): dzienne podsumowania (music:YYYY-MM-DD → { date, plays, tracks[top 8], pick?, rating? }),
 // piosenka dnia (wybrana ręcznie albo najczęściej słuchana tego dnia) i jej ocena.
-// Konfiguracja w ustawieniach: musicCfg { user, key, syncedTo (unix s) }. Klucz API Last.fm jest publiczny (bez sekretu).
+// Konfiguracja w ustawieniach: musicCfg { user, syncedTo (unix s), syncedAt }.
 import * as db from './db.js';
 import * as M from './model.js';
 import { L, plural } from './i18n.js';
@@ -8,22 +8,34 @@ import { iso, esc } from './util.js';
 import { icon } from './ui.js';
 
 export const cfg = () => M.settings().musicCfg || {};
-export const ready = () => !!(cfg().user && cfg().key);
 export const dayRec = (d) => db.get(`music:${d}`)?.data || null;
 // Piosenka dnia: wybrana ręcznie, inaczej najczęściej słuchana
 export const songOf = (r) => (r ? r.pick || r.tracks?.[0] || null : null);
 
-export async function api(method, params = {}) {
-  const c = cfg();
-  const q = new URLSearchParams({ method, user: c.user, api_key: c.key, format: 'json', ...params });
-  const r = await fetch(`https://ws.audioscrobbler.com/2.0/?${q}`);
+export const ready = () => !!cfg().user;
+
+// ListenBrainz: publiczne API, do odczytu wystarczy nazwa użytkownika (bez klucza).
+const LB = 'https://api.listenbrainz.org/1';
+export async function api(path, params = {}) {
+  const q = new URLSearchParams(params).toString();
+  const r = await fetch(`${LB}${path}${q ? '?' + q : ''}`);
+  if (r.status === 204) return null; // statystyki jeszcze nie policzone
   const j = await r.json().catch(() => ({}));
-  if (!r.ok || j.error) throw new Error(j.message || `Last.fm ${r.status}`);
+  if (!r.ok) throw new Error(j.error || `ListenBrainz ${r.status}`);
   return j;
 }
-const img = (t) => (t.image || []).map((i) => i['#text']).filter(Boolean).pop() || '';
+const user = () => encodeURIComponent(cfg().user);
+export const listenCount = async () => (await api(`/user/${user()}/listen-count`))?.payload?.count ?? 0;
+// Top wykonawcy / utwory: range = week | month | year | all_time
+export async function top(kind, range, count = 8) {
+  const j = await api(`/stats/user/${user()}/${kind}`, { range, count });
+  return j?.payload?.[kind] || [];
+}
+// okładka: miniatura 250 px z Cover Art Archive (bez caa_id adres /front-250 potrafi zwrócić pełny, ogromny plik)
+const img = (m) => { const id = m?.mbid_mapping?.caa_release_mbid, c = m?.mbid_mapping?.caa_id; return id && c ? `https://archive.org/download/mbid-${id}/mbid-${id}-${c}_thumb250.jpg` : ''; };
 
-// Pobiera odsłuchy od początku dnia ostatniej synchronizacji (albo całą historię) i przelicza te dni od nowa.
+// Pobiera odsłuchy od początku dnia ostatniej synchronizacji (albo całą historię), idąc od najnowszych wstecz,
+// i przelicza te dni od nowa (ocena i ręczny wybór zostają).
 let running = null;
 export function sync(onProgress) {
   if (!ready()) return Promise.resolve(0);
@@ -33,22 +45,29 @@ export function sync(onProgress) {
     let from = 0;
     if (c.syncedTo) { const dt = new Date(c.syncedTo * 1000); dt.setHours(0, 0, 0, 0); from = Math.floor(dt / 1000); }
     const days = {};
-    let maxUts = c.syncedTo || 0;
-    for (let page = 1, pages = 1; page <= pages; page++) {
-      const j = await api('user.getrecenttracks', { limit: 200, page, from, extended: 0 });
-      const rt = j.recenttracks || {};
-      pages = Math.min(Number(rt['@attr']?.totalPages) || 1, 2000);
-      for (const t of [].concat(rt.track || [])) {
-        const uts = Number(t.date?.uts); if (!uts) continue; // „teraz gra” nie ma daty
+    let maxUts = c.syncedTo || 0, maxTs = Math.floor(Date.now() / 1000) + 60, page = 0, got = 0;
+    for (;;) {
+      const j = await api(`/user/${user()}/listens`, { count: 1000, max_ts: maxTs });
+      const ls = j?.payload?.listens || [];
+      if (!ls.length) break;
+      let oldest = maxTs, stop = false;
+      for (const l of ls) {
+        const uts = Number(l.listened_at); if (!uts) continue;
+        oldest = Math.min(oldest, uts);
+        if (uts < from) { stop = true; continue; }
         maxUts = Math.max(maxUts, uts);
+        const m = l.track_metadata || {};
         const d = iso(new Date(uts * 1000));
         const day = (days[d] ||= { plays: 0, map: {} });
         day.plays++;
-        const a = t.artist?.['#text'] || t.artist?.name || '', n = t.name || '';
+        const a = m.artist_name || '', n = m.track_name || '';
         const k = `${a}\u0000${n}`;
-        (day.map[k] ||= { a, t: n, n: 0, img: img(t) }).n++;
+        const e = (day.map[k] ||= { a, t: n, n: 0, img: img(m) }); e.n++;
+        if (!e.img) e.img = img(m);
       }
-      onProgress?.(page, pages);
+      got += ls.length; onProgress?.(++page, got);
+      if (stop || oldest >= maxTs) break;
+      maxTs = oldest;
     }
     const items = Object.entries(days).map(([d, v]) => {
       const old = dayRec(d) || {};
@@ -74,12 +93,12 @@ export async function pick(d, track) {
 }
 
 export const starsHtml = (d, rating) => `<span class="mu-stars" role="group" aria-label="${L('Ocena', 'Rating')}">${[1, 2, 3, 4, 5].map((i) => `<button type="button" class="mu-star${rating >= i ? ' on' : ''}" data-mrate="${i}" data-d="${d}" aria-label="${i}">★</button>`).join('')}</span>`;
-export const coverHtml = (s, size = 56) => `<span class="mu-cover" style="width:${size}px;height:${size}px">${s?.img ? `<img src="${esc(s.img)}" alt="" loading="lazy">` : icon('music', Math.round(size / 2.4))}</span>`;
+export const coverHtml = (s, size = 56) => `<span class="mu-cover" style="width:${size}px;height:${size}px">${s?.img ? `<img src="${esc(s.img)}" alt="" loading="lazy" onerror="this.remove()">` : icon('music', Math.round(size / 2.4))}</span>`;
 // Karta „Piosenka dnia” (używana na „Dziś” i w zakładce Muzyka)
 export function songCard(d, { link = false } = {}) {
   const r = dayRec(d), s = songOf(r);
   const head = `<div class="row-between"><h2>${icon('music', 18)} ${L('Piosenka dnia', 'Song of the day')}</h2>${link ? `<a href="#/muzyka" class="muted small">${L('muzyka', 'music')}</a>` : ''}</div>`;
-  if (!ready()) return `<section class="card mu-day">${head}<p class="muted small">${L('Połącz Last.fm w zakładce Muzyka, a piosenka dnia uzupełni się sama.', 'Connect Last.fm in the Music tab and the song of the day fills itself in.')}</p></section>`;
+  if (!ready()) return `<section class="card mu-day">${head}<p class="muted small">${L('Połącz ListenBrainz w zakładce Muzyka, a piosenka dnia uzupełni się sama.', 'Connect ListenBrainz in the Music tab and the song of the day fills itself in.')}</p></section>`;
   if (!s) return `<section class="card mu-day">${head}<p class="muted small">${L('Jeszcze nic tego dnia nie słuchane.', 'Nothing played on this day yet.')}</p></section>`;
   return `<section class="card mu-day">${head}<div class="mu-song">${coverHtml(s)}<div class="mu-meta"><b>${esc(s.t)}</b><span class="muted small">${esc(s.a)}${s.n ? ` · ${s.n}×` : ''}</span>${starsHtml(d, r?.rating || 0)}</div></div>
     <p class="muted small mu-foot">${r.pick ? L('wybrana przez Ciebie', 'picked by you') : L('najczęściej słuchana tego dnia', 'most played that day')} · ${r.plays} ${plural(r.plays, 'odsłuch', 'odsłuchy', 'odsłuchań', ['play', 'plays'])}</p></section>`;
