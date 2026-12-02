@@ -247,8 +247,6 @@ function factsHtml(vis, pl) {
     const far = pl.map((p) => ({ p, d: km(home, p) })).sort((a, b) => b.d - a.d)[0];
     if (far.d > 1) facts.push(L(`Najdalej od domu: <b>${esc(far.p.name)}</b> – ${fmtNum(far.d, 0)} km w linii prostej.`, `Furthest from home: <b>${esc(far.p.name)}</b> – ${fmtNum(far.d, 0)} km as the crow flies.`));
   }
-  const most = Object.values(vis).filter((v) => v.visits && !v.home).sort((a, b) => b.visits - a.visits)[0];
-  if (most && most.visits > 1) facts.push(L(`Najczęściej wracasz do: ${flag(most.cc)} <b>${esc(cName(most.cc))}</b> (${most.visits} ${plural(most.visits, 'pobyt', 'pobyty', 'pobytów')}).`, `You keep coming back to ${flag(most.cc)} <b>${esc(cName(most.cc))}</b> (${most.visits} stays).`));
   return `<div class="card"><h3>${L('Ciekawostki', 'Fun facts')}</h3><ul class="tv-facts">${facts.map((f) => `<li>${f}</li>`).join('')}</ul></div>`;
 }
 
@@ -284,7 +282,7 @@ function citiesHtml(pl) {
     <div data-list="cities">${cityGroups(pl)}</div>`;
 }
 // Miasta pogrupowane po krajach (zwijane), z filtrami: tekst, rok pobytu, sortowanie
-const FL = { cq: '', cy: '', cs: 'recent', csrc: '', ccont: '', kq: '', kc: '', ky: '', ks: 'az', open: new Set() };
+const FL = { gsort: {}, cq: '', cy: '', cs: 'recent', csrc: '', ccont: '', kq: '', kc: '', ky: '', ks: 'az', open: new Set() };
 function cityGroups(pl) {
   const home = homeCity();
   const isHome = (p) => home && home.cc === p.cc && home.name === p.name;
@@ -299,7 +297,8 @@ function cityGroups(pl) {
   const order = Object.keys(groups).sort((a, b) => (FL.cs === 'recent' ? Math.max(...groups[b].map(last).map((d) => +d.replace(/-/g, '') || 0)) - Math.max(...groups[a].map(last).map((d) => +d.replace(/-/g, '') || 0)) : FL.cs === 'most' ? groups[b].length - groups[a].length : 0) || cName(a).localeCompare(cName(b), locale()));
   const openAll = order.length <= 4 || !!q;
   return order.map((cc) => `<details class="card tv-group" data-gcc="${cc}" ${openAll || FL.open.has(cc) ? 'open' : ''}><summary><span class="tv-flag">${flag(cc)}</span><b>${esc(cName(cc))}</b><span class="muted small">${groups[cc].length} ${plural(groups[cc].length, 'miasto', 'miasta', 'miast', ['city', 'cities'])}</span></summary>
-    <ul class="tv-list">${groups[cc].sort(cmp).map((p) => `<li><button data-place="${p.id}"><span class="tv-main"><b>${esc(p.name)}</b>${p.region ? `<small class="muted">${esc(p.region)}</small>` : ''}</span><span class="tv-side">${isHome(p) ? L('🏠 dom', '🏠 home') : p.visits.length ? `${fmtDate(last(p) || p.visits.at(-1))}${p.visits.length > 1 ? `<small class="muted">${p.visits.length} ${plural(p.visits.length, 'pobyt', 'pobyty', 'pobytów', ['stay', 'stays'])}</small>` : ''}` : ''}</span></button></li>`).join('')}</ul></details>`).join('');
+    <div class="tv-gbody">${groups[cc].length > 1 ? `<div class="seg sm tv-csort" data-gsort="${cc}">${[['most', L('Najczęściej', 'Most')], ['recent', L('Ostatnio', 'Recent')], ['az', 'A–Z']].map(([k, l]) => `<a href="#" data-s="${k}" class="${(FL.gsort[cc] || FL.cs) === k ? 'on' : ''}">${l}</a>`).join('')}</div>` : ''}
+      <ul class="tv-ctiles" data-glist="${cc}">${cardCities(groups[cc], FL.gsort[cc] || FL.cs, last)}</ul></div></details>`).join('');
 }
 
 function countriesHtml(vis) {
@@ -337,6 +336,8 @@ function bindFilters(el) {
       FL[key] = e.target.value;
       redraw();
     });
+    // sortowanie w obrębie jednego kraju
+    el.addEventListener('click', (e) => { const a = e.target.closest('[data-gsort] [data-s]'); if (!a || kind !== 'cities') return; e.preventDefault(); const cc = a.parentElement.dataset.gsort; FL.gsort[cc] = a.dataset.s; a.parentElement.querySelectorAll('a').forEach((x) => x.classList.toggle('on', x === a)); const pl = places().filter((p) => p.cc === cc); const vis = el.querySelector(`[data-glist="${cc}"]`); const shown = new Set([...vis.querySelectorAll('[data-place]')].map((b) => b.dataset.place)); vis.innerHTML = cardCities(pl.filter((p) => shown.has(p.id)), a.dataset.s); });
     box.querySelector('[data-toggle-all]')?.addEventListener('click', () => {
       const ds = [...el.querySelectorAll('.tv-group')]; const open = !ds.every((d) => d.open);
       ds.forEach((d) => { d.open = open; if (open) FL.open.add(d.dataset.gcc); else FL.open.delete(d.dataset.gcc); });
@@ -753,7 +754,12 @@ function homeCity() {
 }
 
 // Lista miast w karcie kraju – z własnym sortowaniem (najczęściej / ostatnio / A–Z)
-function cardCities(pl, sort) {
-  const cmp = { most: (a, b) => b.visits.length - a.visits.length || a.name.localeCompare(b.name, locale()), recent: (a, b) => (b.visits.at(-1) || '').localeCompare(a.visits.at(-1) || ''), az: (a, b) => a.name.localeCompare(b.name, locale()) }[sort];
-  return [...pl].sort(cmp).map((p) => `<li><button class="tv-ctile" data-place="${p.id}"><b>${esc(p.name)}</b>${p.region ? `<small class="muted">${esc(p.region)}</small>` : ''}<span class="tv-cmeta"><span>${p.visits.length ? fmtDate(p.visits.at(-1)) : L('bez daty', 'no date')}</span>${p.visits.length > 1 ? `<span class="tv-badge">${p.visits.length}×</span>` : ''}</span></button></li>`).join('');
+// Kafelki miast (karta kraju i grupy na liście miast): nazwa, region, ostatnia wizyta, liczba pobytów, dom
+function cardCities(pl, sort, lastFn) {
+  const last = lastFn || ((p) => p.visits.at(-1) || '');
+  const home = homeCity();
+  const isHome = (p) => home && home.cc === p.cc && home.name === p.name;
+  const cmp = { most: (a, b) => b.visits.length - a.visits.length || a.name.localeCompare(b.name, locale()), recent: (a, b) => last(b).localeCompare(last(a)), az: (a, b) => a.name.localeCompare(b.name, locale()) }[sort] || (() => 0);
+  return [...pl].sort(cmp).map((p) => `<li><button class="tv-ctile${isHome(p) ? ' home' : ''}" data-place="${p.id}"><b>${isHome(p) ? '🏠 ' : ''}${esc(p.name)}</b>${p.region ? `<small class="muted">${esc(p.region)}</small>` : ''}
+    <span class="tv-cmeta"><span>${isHome(p) ? L('dom', 'home') : p.visits.length ? fmtDate(last(p) || p.visits.at(-1)) : L('bez daty', 'no date')}</span>${!isHome(p) && p.visits.length > 1 ? `<span class="tv-badge" title="${L('pobyty', 'stays')}">${p.visits.length}×</span>` : ''}</span></button></li>`).join('');
 }
