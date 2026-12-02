@@ -9,6 +9,7 @@ import { L, isPL } from '../i18n.js';
 import { quickAddButton, quickAddModal, weekSummaryHtml, goalsHtml, reminderBanner } from '../extras.js';
 
 const MOODS = ['😣', '🙁', '😐', '🙂', '😄'];
+const WB_LABEL = () => ({ mood: L('ciężko|słabo|tak sobie|dobrze|świetnie', 'rough|low|okay|good|great').split('|'), energy: L('brak sił|niska|średnia|dobra|pełna', 'drained|low|medium|good|full').split('|') });
 
 const dec = (v) => (isPL() ? String(v).replace('.', ',') : String(v)); // przecinek tylko po polsku
 const goalText = (h) => {
@@ -30,7 +31,7 @@ function habitControl(h, v, d) {
     const route = { run: 'bieganie', ride: 'rower', act: 'aktywnosci', magic: 'magia', meal: 'kuchnia', lang: 'jezyk', geo: 'geo' }[h.source];
     return `<span class="auto-val">${v ? esc(M.displayValue(h, v)) : '—'}</span><a class="icon-btn sm" href="#/${route}?add=1&d=${d}" title="${L('Dodaj', 'Add')}">${icon('plus', 16)}</a>`;
   }
-  return `<input class="hinput" data-habit="${h.id}" inputmode="${h.unit === 'min' && h.type === 'limit' ? 'numeric' : 'decimal'}" value="${esc(inputValue(h, v))}" placeholder="0" aria-label="${esc(h.name)}"><span class="unit">${esc(h.unit || '')}</span>`;
+  return `<span class="hnum"><input class="hinput" data-habit="${h.id}" inputmode="${h.unit === 'min' && h.type === 'limit' ? 'numeric' : 'decimal'}" value="${esc(inputValue(h, v))}" placeholder="0" aria-label="${esc(h.name)}">${h.unit ? `<small class="unit">${esc(h.unit)}</small>` : ''}</span>`;
 }
 
 function topCards(d) {
@@ -80,19 +81,43 @@ function tasksHtml(d) {
     <form class="quick-add" data-form="task"><input name="title" placeholder="${L('Dodaj zadanie na ten dzień…', 'Add a task for this day…')}" autocomplete="off"><button class="icon-btn" aria-label="${L('Dodaj', 'Add')}">${icon('plus')}</button></form>`;
 }
 
+// Lista nawyków na „Dziś”: dwie grupy – codzienne i tygodniowe (X razy w tygodniu, z postępem tygodnia).
+// Kontrolki zawsze przy prawej krawędzi; jednostka (strony, min, h) pod polem.
+function weekDone(h, d, idx) {
+  const ws = weekStart(d);
+  let n = 0;
+  for (let i = 0; i < 7; i++) { const day = addDays(ws, i); if (day <= today() && M.isDone(h, M.habitValue(h, day, idx))) n++; }
+  return n;
+}
+function habitSub(h, d, idx) {
+  if (!h.perWeek) return esc(goalText(h));
+  const n = weekDone(h, d, idx), goal = Math.min(7, h.perWeek);
+  return `<span class="wk-prog">${[...Array(goal)].map((_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>${L(`${n} z ${goal} w tym tygodniu`, `${n} of ${goal} this week`)}${n >= goal ? ' ✓' : ''}`;
+}
+function habitRow(h, d, idx) {
+  const v = M.habitValue(h, d, idx);
+  return `<div class="habit-row${M.isDone(h, v) ? ' done' : ''}" style="--c:${h.color}" data-row="${h.id}">
+      <span class="dot"></span>
+      <div class="hname">${esc(h.name)}<small>${habitSub(h, d, idx)}</small></div>
+      <div class="hctl">${habitControl(h, v, d)}</div>
+    </div>`;
+}
+function groupHead(key, label, list, d, idx) {
+  const done = key === 'week' ? list.filter((h) => weekDone(h, d, idx) >= Math.min(7, h.perWeek)).length : list.filter((h) => M.isDone(h, M.habitValue(h, d, idx))).length;
+  return `<div class="hgroup-head" data-ghead="${key}"><span>${label}</span><b>${done}/${list.length}</b></div>`;
+}
+function habitsHtml(habits, d, idx) {
+  const daily = habits.filter((h) => !h.perWeek), weekly = habits.filter((h) => h.perWeek);
+  if (!habits.length) return `<p class="muted">${L('Brak aktywnych nawyków. Dodaj je w ustawieniach.', 'No active habits. Add some in Settings.')}</p>`;
+  const group = (key, label, list) => (list.length ? `<div class="hgroup" data-group="${key}">${daily.length && weekly.length ? groupHead(key, label, list, d, idx) : ''}${list.map((h) => habitRow(h, d, idx)).join('')}</div>` : '');
+  return group('day', L('Codziennie', 'Every day'), daily) + group('week', L('W tym tygodniu', 'This week'), weekly);
+}
+
 export function render(params) {
   const d = params.d && /^\d{4}-\d{2}-\d{2}$/.test(params.d) ? params.d : today();
   const day = db.getDay(d);
   const idx = M.buildIndex();
   const habits = M.activeHabits();
-  const rows = habits.map((h) => {
-    const v = M.habitValue(h, d, idx);
-    return `<div class="habit-row${M.isDone(h, v) ? ' done' : ''}" style="--c:${h.color}" data-row="${h.id}">
-      <span class="dot"></span>
-      <div class="hname">${esc(h.name)}<small>${esc(goalText(h))}</small></div>
-      <div class="hctl">${habitControl(h, v, d)}</div>
-    </div>`;
-  }).join('');
   const isToday = d === today();
   return `
   <header class="page-head">
@@ -114,18 +139,18 @@ export function render(params) {
   <div class="grid-2 today-main">
     <section class="card">
       <div class="row-between"><h2>${icon('grid', 18)} ${L('Nawyki', 'Habits')}</h2><a href="#/ustawienia" class="muted small">${L('edytuj listę', 'edit list')}</a></div>
-      <div class="habit-list">${rows || `<p class="muted">${L('Brak aktywnych nawyków. Dodaj je w ustawieniach.', 'No active habits. Add some in Settings.')}</p>`}</div>
+      <div class="habit-list">${habitsHtml(habits, d, idx)}</div>
     </section>
     <div class="stack">
       <section class="card">
         <h2>${icon('star', 18)} ${L('Samopoczucie', 'Wellbeing')}</h2>
-        <div class="mood-row"><span class="muted small">${L('Nastrój', 'Mood')}</span><div class="moods">${MOODS.map((m, i) => `<button class="mood${day.mood === i + 1 ? ' on' : ''}" data-action="mood" data-key="mood" data-v="${i + 1}">${m}</button>`).join('')}</div></div>
-        <div class="mood-row"><span class="muted small">${L('Energia', 'Energy')}</span><div class="moods">${[1, 2, 3, 4, 5].map((i) => `<button class="mood num${day.energy === i ? ' on' : ''}" data-action="mood" data-key="energy" data-v="${i}">${i}</button>`).join('')}</div></div>
+        <div class="wb-block"><div class="wb-head"><span>${L('Nastrój', 'Mood')}</span><b data-wb="mood">${day.mood ? WB_LABEL().mood[day.mood - 1] : ''}</b></div><div class="moods">${MOODS.map((m, i) => `<button class="mood${day.mood === i + 1 ? ' on' : ''}" data-action="mood" data-key="mood" data-v="${i + 1}" title="${WB_LABEL().mood[i]}">${m}</button>`).join('')}</div></div>
+        <div class="wb-block"><div class="wb-head"><span>${L('Energia', 'Energy')}</span><b data-wb="energy">${day.energy ? WB_LABEL().energy[day.energy - 1] : ''}</b></div><div class="moods">${[1, 2, 3, 4, 5].map((i) => `<button class="mood num${day.energy === i ? ' on' : ''}" data-action="mood" data-key="energy" data-v="${i}" title="${WB_LABEL().energy[i - 1]}">${i}</button>`).join('')}</div></div>
       </section>
       <section class="card">
         <h2>${icon('edit', 18)} ${L('Zdanie dnia', 'Line of the day')}</h2>
         <textarea class="note" data-action="note" rows="2" placeholder="${L('Jak minął dzień?', 'How was the day?')}">${esc(day.note || '')}</textarea>
-        <label class="muted small grat"><span>${L('Wdzięczność', 'Grateful for')}</span><input data-action="gratitude" value="${esc(day.gratitude || '')}" placeholder="${L('Jedna dobra rzecz z dzisiaj', 'One good thing from today')}"></label>
+        <div class="grat-block"><div class="wb-head"><span>${icon('heart', 15)} ${L('Wdzięczność', 'Grateful for')}</span></div><input class="grat-input" data-action="gratitude" value="${esc(day.gratitude || '')}" placeholder="${L('Jedna dobra rzecz z dzisiaj', 'One good thing from today')}" aria-label="${L('Wdzięczność', 'Grateful for')}"></div>
       </section>
       ${M.moduleOn('zadania') ? `<section class="card">
         <div class="row-between"><h2>${icon('tasks', 18)} ${L('Zadania', 'Tasks')}</h2><a href="#/zadania" class="muted small">${L('wszystkie', 'all')}</a></div>
@@ -142,7 +167,11 @@ export function mount(el, params, ctx) {
   const refreshTop = () => { el.querySelector('#today-top').innerHTML = topCards(d); import('../ui.js').then((u) => u.hydrateImages(el)); };
   const refreshRow = (id) => {
     const h = hab(id); const row = el.querySelector(`[data-row="${id}"]`);
-    row?.classList.toggle('done', M.isDone(h, M.habitValue(h, d, M.buildIndex())));
+    const idx = M.buildIndex();
+    row?.classList.toggle('done', M.isDone(h, M.habitValue(h, d, idx)));
+    if (h.perWeek) { const sm = row?.querySelector('.hname small'); if (sm) sm.innerHTML = habitSub(h, d, idx); }
+    const key = h.perWeek ? 'week' : 'day', head = el.querySelector(`[data-ghead="${key}"]`);
+    if (head) head.outerHTML = groupHead(key, head.querySelector('span').textContent, habits.filter((x) => !!x.perWeek === !!h.perWeek), d, idx);
   };
 
   el.addEventListener('click', async (e) => {
@@ -161,6 +190,7 @@ export function mount(el, params, ctx) {
       const nv = cur === v ? null : v;
       await db.updateDay(d, { [key]: nv });
       el.querySelectorAll(`[data-action="mood"][data-key="${key}"]`).forEach((b) => b.classList.toggle('on', Number(b.dataset.v) === nv));
+      const lab = el.querySelector(`[data-wb="${key}"]`); if (lab) lab.textContent = nv ? WB_LABEL()[key][nv - 1] : '';
     } else if (a === 'task') {
       const r = db.get(t.dataset.id);
       const done = !r.data.done;
