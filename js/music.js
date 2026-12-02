@@ -61,7 +61,7 @@ export function sync(onProgress) {
     const c = cfg();
     let from = 0;
     // v2: losowa piosenka dnia – jednorazowo pobieramy całą historię jeszcze raz (oceny i wybory zostają)
-    if (c.syncedTo && c.v === 2) { const dt = new Date(c.syncedTo * 1000); dt.setHours(0, 0, 0, 0); from = Math.floor(dt / 1000); }
+    if (c.syncedTo && c.v === 3) { const dt = new Date(c.syncedTo * 1000); dt.setHours(0, 0, 0, 0); from = Math.floor(dt / 1000); }
     const days = {};
     let maxUts = c.syncedTo || 0, maxTs = Math.floor(Date.now() / 1000) + 60, page = 0, got = 0;
     for (;;) {
@@ -80,7 +80,7 @@ export function sync(onProgress) {
         day.plays++;
         const a = m.artist_name || '', n = m.track_name || '';
         const k = `${a}\u0000${n}`;
-        const e = (day.map[k] ||= { a, t: n, n: 0, img: img(m) }); e.n++;
+        const e = (day.map[k] ||= { a, t: n, n: 0, img: img(m), url: spUrl(m) }); e.n++; if (!e.url) e.url = spUrl(m);
         if (!e.img) e.img = img(m);
       }
       got += ls.length; onProgress?.(++page, got);
@@ -97,7 +97,7 @@ export function sync(onProgress) {
       return { kind: 'music', id: `music:${d}`, data: { ...old, date: d, plays: v.plays, tracks, rnd: keep || drawFrom(all, used) } };
     });
     for (let i = 0; i < items.length; i += 400) await db.saveMany(items.slice(i, i + 400));
-    await db.saveSettings({ ...M.settings(), musicCfg: { ...cfg(), syncedTo: maxUts, syncedAt: Date.now(), v: 2 } });
+    await db.saveSettings({ ...M.settings(), musicCfg: { ...cfg(), syncedTo: maxUts, syncedAt: Date.now(), v: 3 } });
     return items.length;
   })().finally(() => { running = null; });
   return running;
@@ -123,8 +123,8 @@ export function songCard(d, { link = false } = {}) {
   if (!ready()) return `<section class="card mu-day">${head}<p class="muted small">${L('Połącz ListenBrainz w zakładce Muzyka, a piosenka dnia uzupełni się sama.', 'Connect ListenBrainz in the Music tab and the song of the day fills itself in.')}</p></section>`;
   if (!s) return `<section class="card mu-day">${head}<p class="muted small">${L('Jeszcze nic tego dnia nie słuchane.', 'Nothing played on this day yet.')}</p></section>`;
   const q = rateOf(r); // losowa piosenka z tego dnia – do oceny
-  return `<section class="card mu-day">${head}<div class="mu-song">${coverHtml(s)}<div class="mu-meta"><b>${esc(s.t)}</b><span class="muted small">${esc(s.a)}${s.n ? ` · ${s.n}×` : ''}</span></div></div>
-    <p class="muted small mu-foot">${r.pick ? L('wybrana przez Ciebie', 'picked by you') : L('najczęściej słuchana tego dnia', 'most played that day')} · ${r.plays} ${plural(r.plays, 'odsłuch', 'odsłuchy', 'odsłuchań', ['play', 'plays'])}</p>${q ? `<div class="mu-rate"><h4 class="mu-h">${L('Oceń piosenkę z tego dnia', 'Rate a song from this day')}</h4><div class="mu-song">${coverHtml(q, 44)}<div class="mu-meta"><b>${esc(q.t)}</b><span class="muted small">${esc(q.a)}${q.n ? ` · ${q.n}×` : ''}</span>${starsHtml(d, r?.rating || 0)}</div></div></div>` : ''}</section>`;
+  return `<section class="card mu-day">${head}<div class="mu-song">${coverHtml(s)}<div class="mu-meta"><b>${esc(s.t)}</b><span class="muted small">${esc(s.a)}${s.n ? ` · ${s.n}×` : ''}</span></div>${spotifyHtml(s)}</div>
+    <p class="muted small mu-foot">${r.pick ? L('wybrana przez Ciebie', 'picked by you') : L('najczęściej słuchana tego dnia', 'most played that day')} · ${r.plays} ${plural(r.plays, 'odsłuch', 'odsłuchy', 'odsłuchań', ['play', 'plays'])}</p>${q ? `<div class="mu-rate"><h4 class="mu-h">${L('Oceń piosenkę z tego dnia', 'Rate a song from this day')}</h4><div class="mu-song">${coverHtml(q, 44)}<div class="mu-meta"><b>${esc(q.t)}</b><span class="muted small">${esc(q.a)}${q.n ? ` · ${q.n}×` : ''}</span>${starsHtml(d, r?.rating || 0)}</div>${spotifyHtml(q)}</div></div>` : ''}</section>`;
 }
 // Obsługa kliknięć gwiazdek (wspólna dla widoków)
 export function bindRating(el, after) {
@@ -144,3 +144,7 @@ function drawFrom(all, used) {
   if (pick) used.add(k(pick));
   return pick;
 }
+// Link do Spotify: bezpośredni, jeśli ListenBrainz go zna (odsłuchy ze Spotify), inaczej wyszukiwanie w Spotify
+function spUrl(m) { const i = m.additional_info || {}; const u = [i.origin_url, i.spotify_id].find((x) => /open\.spotify\.com\/track\//.test(x || '')); return u || ''; }
+export const spotifyLink = (s) => s.url || `https://open.spotify.com/search/${encodeURIComponent(`${s.t} ${s.a}`)}`;
+export const spotifyHtml = (s) => `<a class="mu-sp" href="${esc(spotifyLink(s))}" target="_blank" rel="noopener" title="${L('Otwórz w Spotify', 'Open in Spotify')}" aria-label="Spotify"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#1db954"/><path d="M6.5 9.3c3.6-1.1 7.9-.8 11.1 1M7.2 12.5c3-.9 6.4-.6 9.2.9M7.9 15.5c2.4-.6 4.9-.4 7.1.8" stroke="#000" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg></a>`;

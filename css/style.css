@@ -1355,3 +1355,11 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 .hist-ring { width: 104px; height: 104px; justify-items: center; }
 .hist-ring small { display: block; max-width: 66px; margin-top: 3px; font-size: 9px; line-height: 1.15; letter-spacing: .04em; text-align: center; }
 @media (max-width: 560px) { .hist-ring { width: 88px; height: 88px; } .hist-ring small { max-width: 56px; font-size: 8px; } }
+.mu-sp { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; transition: transform .15s, background .15s; }
+.mu-sp:hover { background: var(--card-2); transform: scale(1.1); }
+.mu-played > summary { list-style: none; cursor: pointer; display: flex; align-items: center; }
+.mu-played > summary::-webkit-details-marker { display: none; }
+.mu-played > summary h3 { margin: 0; flex: 1; }
+.mu-played > summary::after { content: '▾'; color: var(--muted); transition: transform .15s; }
+.mu-played:not([open]) > summary::after { transform: rotate(-90deg); }
+.mu-played[open] > summary { margin-bottom: 10px; }
