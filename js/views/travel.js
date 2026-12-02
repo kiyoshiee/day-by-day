@@ -297,8 +297,8 @@ function cityGroups(pl) {
   const order = Object.keys(groups).sort((a, b) => (FL.cs === 'recent' ? Math.max(...groups[b].map(last).map((d) => +d.replace(/-/g, '') || 0)) - Math.max(...groups[a].map(last).map((d) => +d.replace(/-/g, '') || 0)) : FL.cs === 'most' ? groups[b].length - groups[a].length : 0) || cName(a).localeCompare(cName(b), locale()));
   const openAll = order.length <= 4 || !!q;
   return order.map((cc) => `<details class="card tv-group" data-gcc="${cc}" ${openAll || FL.open.has(cc) ? 'open' : ''}><summary><span class="tv-flag">${flag(cc)}</span><b>${esc(cName(cc))}</b><span class="muted small">${groups[cc].length} ${plural(groups[cc].length, 'miasto', 'miasta', 'miast', ['city', 'cities'])}</span></summary>
-    <div class="tv-gbody">${groups[cc].length > 1 ? `<div class="seg sm tv-csort" data-gsort="${cc}">${[['most', L('Najczęściej', 'Most')], ['recent', L('Ostatnio', 'Recent')], ['az', 'A–Z']].map(([k, l]) => `<a href="#" data-s="${k}" class="${(FL.gsort[cc] || FL.cs) === k ? 'on' : ''}">${l}</a>`).join('')}</div>` : ''}
-      <ul class="tv-ctiles" data-glist="${cc}">${cardCities(groups[cc], FL.gsort[cc] || FL.cs, last)}</ul></div></details>`).join('');
+    <div class="tv-gbody">${groups[cc].length > 1 ? `<div class="seg sm tv-csort" data-gsort="${cc}">${[...(groups[cc].length > 3 ? [['region', L('Regiony', 'Regions')]] : []), ['most', L('Najczęściej', 'Most')], ['recent', L('Ostatnio', 'Recent')], ['az', 'A–Z']].map(([k, l]) => `<a href="#" data-s="${k}" class="${gSort(cc, groups[cc].length) === k ? 'on' : ''}">${l}</a>`).join('')}</div>` : ''}
+      <div data-glist="${cc}">${groupList(groups[cc], gSort(cc, groups[cc].length), last)}</div></div></details>`).join('');
 }
 
 function countriesHtml(vis) {
@@ -337,7 +337,7 @@ function bindFilters(el) {
       redraw();
     });
     // sortowanie w obrębie jednego kraju
-    el.addEventListener('click', (e) => { const a = e.target.closest('[data-gsort] [data-s]'); if (!a || kind !== 'cities') return; e.preventDefault(); const cc = a.parentElement.dataset.gsort; FL.gsort[cc] = a.dataset.s; a.parentElement.querySelectorAll('a').forEach((x) => x.classList.toggle('on', x === a)); const pl = places().filter((p) => p.cc === cc); const vis = el.querySelector(`[data-glist="${cc}"]`); const shown = new Set([...vis.querySelectorAll('[data-place]')].map((b) => b.dataset.place)); vis.innerHTML = cardCities(pl.filter((p) => shown.has(p.id)), a.dataset.s); });
+    el.addEventListener('click', (e) => { const a = e.target.closest('[data-gsort] [data-s]'); if (!a || kind !== 'cities') return; e.preventDefault(); const cc = a.parentElement.dataset.gsort; FL.gsort[cc] = a.dataset.s; a.parentElement.querySelectorAll('a').forEach((x) => x.classList.toggle('on', x === a)); const pl = places().filter((p) => p.cc === cc); const vis = el.querySelector(`[data-glist="${cc}"]`); const shown = new Set([...vis.querySelectorAll('[data-place]')].map((b) => b.dataset.place)); vis.innerHTML = groupList(pl.filter((p) => shown.has(p.id)), a.dataset.s); });
     box.querySelector('[data-toggle-all]')?.addEventListener('click', () => {
       const ds = [...el.querySelectorAll('.tv-group')]; const open = !ds.every((d) => d.open);
       ds.forEach((d) => { d.open = open; if (open) FL.open.add(d.dataset.gcc); else FL.open.delete(d.dataset.gcc); });
@@ -761,6 +761,19 @@ function cardCities(pl, sort, lastFn) {
   const home = homeCity();
   const isHome = (p) => home && home.cc === p.cc && home.name === p.name;
   const cmp = { most: (a, b) => b.visits.length - a.visits.length || a.name.localeCompare(b.name, locale()), recent: (a, b) => last(b).localeCompare(last(a)), az: (a, b) => a.name.localeCompare(b.name, locale()) }[sort] || (() => 0);
-  return [...pl].sort(cmp).map((p) => `<li><button class="tv-ctile${isHome(p) ? ' home' : ''}" data-place="${p.id}"><b>${isHome(p) ? '🏠 ' : ''}${esc(p.name)}</b>${p.region ? `<small class="muted">${esc(p.region)}</small>` : ''}
+  return [...pl].sort(cmp).map((p) => `<li><button class="tv-ctile${isHome(p) ? ' home' : ''}" data-place="${p.id}"><b>${isHome(p) ? '🏠 ' : ''}${esc(p.name)}</b>${p.region ? `<small class="muted">${esc(regionName(p.region))}</small>` : ''}
     <span class="tv-cmeta"><span>${isHome(p) ? L('dom', 'home') : p.visits.length ? fmtDate(last(p) || p.visits.at(-1)) : L('bez daty', 'no date')}</span>${!isHome(p) && p.visits.length > 1 ? `<span class="tv-badge" title="${L('pobyty', 'stays')}">${p.visits.length}×</span>` : ''}</span></button></li>`).join('');
+}
+
+// Domyślny układ miast w kraju: przy wielu miastach – według regionów (województw itp.)
+const gSort = (cc, n) => FL.gsort[cc] || (n > 8 ? 'region' : FL.cs);
+const regionName = (s) => { const t = String(s || '').replace(/^(województwo|region|gubernatorstwo|prowincja|province of|state of|autonomous republic of|republic of)\s+/i, '').trim(); return t ? t[0].toUpperCase() + t.slice(1) : ''; };
+function groupList(pl, sort, last) {
+  if (sort !== 'region') return `<ul class="tv-ctiles">${cardCities(pl, sort, last)}</ul>`;
+  const by = {};
+  for (const p of pl) (by[regionName(p.region) || L('Bez regionu', 'No region')] ||= []).push(p);
+  const home = homeCity();
+  const homeReg = home ? regionName(places().find((p) => p.name === home.name && p.cc === home.cc)?.region) : '';
+  const order = Object.keys(by).sort((a, b) => (b === homeReg) - (a === homeReg) || by[b].length - by[a].length || a.localeCompare(b, locale()));
+  return order.map((r) => `<section class="tv-region"><h5>${esc(r)}<span>${by[r].length}</span></h5><ul class="tv-ctiles">${cardCities(by[r], 'most', last)}</ul></section>`).join('');
 }
