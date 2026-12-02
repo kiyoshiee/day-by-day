@@ -18,6 +18,7 @@ import * as activities from './views/activities.js';
 import * as calendar from './views/calendar.js';
 import * as shopping from './views/shopping.js';
 import * as second from './views/second.js';
+import * as music from './views/music.js';
 import * as settingsView from './views/settings.js';
 import * as adminView from './views/admin.js';
 import { isOwner, refreshOwner } from './owner.js';
@@ -38,6 +39,7 @@ const ROUTES = {
   jezyk: { label: 'Język', icon: 'lang', view: language },
   geo: { label: 'Geocaching', icon: 'geo', view: geo },
   podroze: { label: 'Podróże', icon: 'globe', view: travel },
+  muzyka: { label: 'Muzyka', icon: 'music', view: music },
   sekunda: { label: 'Migawki', icon: 'film', view: second },
   ustawienia: { label: 'Ustawienia', icon: 'settings', view: settingsView },
   admin: { label: 'Admin', icon: 'shield', view: adminView },

@@ -1283,3 +1283,43 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 .grat-block { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
 .grat-block .wb-head .ic { color: var(--accent); }
 .grat-input { width: 100%; }
+
+/* Podróże: niewidoczne, większe pola dotyku wokół kropek miast (stała wielkość na ekranie) */
+.tv-dot.tv-hit { fill: transparent !important; stroke: transparent; stroke-width: 18px; vector-effect: non-scaling-stroke; pointer-events: all; }
+@media (pointer: coarse) { .tv-dot.tv-hit { stroke-width: 30px; } }
+
+/* ---------- Muzyka ---------- */
+.view-muzyka { --mc: #e11d48; }
+.mu-top { align-items: start; }
+.mu-daynav { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.mu-daynav b { font: 800 17px var(--display); }
+.mu-song { display: flex; align-items: center; gap: 14px; margin-top: 4px; }
+.mu-cover { flex: none; border-radius: 12px; overflow: hidden; display: grid; place-items: center; color: var(--accent);
+  background: radial-gradient(circle at 30% 30%, color-mix(in srgb, var(--accent) 26%, transparent), var(--card-2)); }
+.mu-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mu-day .mu-cover { box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--accent) 80%, transparent); }
+.mu-meta { display: flex; flex-direction: column; min-width: 0; gap: 2px; flex: 1; }
+.mu-meta b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mu-meta small, .mu-meta .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mu-foot { margin: 10px 0 0; }
+.mu-stars { display: inline-flex; gap: 2px; margin-top: 4px; }
+.mu-star { all: unset; cursor: pointer; font-size: 20px; line-height: 1; color: var(--track); transition: color .12s, transform .12s; }
+.mu-star:hover { transform: scale(1.15); }
+.mu-star.on { color: #f5a524; }
+.mu-stars:hover .mu-star { color: #f5a524; }
+.mu-stars .mu-star:hover ~ .mu-star { color: var(--track); }
+.mu-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.mu-list li, .mu-list li > a { display: flex; align-items: center; gap: 12px; padding: 6px 4px; border-radius: 10px; text-decoration: none; color: inherit; }
+.mu-list li > a { flex: 1; padding: 0; }
+.mu-list li:hover { background: var(--card-2); }
+.mu-rt { color: #f5a524; letter-spacing: 1px; flex: none; }
+.mu-h { margin: 14px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.mu-h:first-child { margin-top: 6px; }
+.mu-top-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.mu-top-list li { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(50px, 1fr) 52px; align-items: center; gap: 10px; }
+.mu-bar { height: 7px; border-radius: 99px; background: var(--track); overflow: hidden; }
+.mu-bar span { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent-2), var(--accent)); }
+.mu-n { text-align: right; color: var(--muted); font-weight: 700; }
+.frame-song { display: block; font-size: 13px; padding: 6px 2px 0; text-decoration: none; color: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mu-day h2 { display: flex; align-items: center; gap: 9px; margin: 0 0 6px; }
+.mu-day h2 .ic { color: var(--accent); }
