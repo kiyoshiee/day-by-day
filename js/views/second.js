@@ -8,6 +8,7 @@ import { setBusy } from '../app.js';
 import { icon, openModal, closeModal, toast, compressImage, hydrateImages, emptyState } from '../ui.js';
 import { today, iso, fmtDate, esc, daysInYear, MONTHS, MONTHS_GEN, cap, fmtNum, fmtMinutes, sum, pad } from '../util.js';
 import { L, plural, locale } from '../i18n.js';
+import * as MU from '../music.js';
 
 const nFrames = (n) => `${n} ${plural(n, 'klatka', 'klatki', 'klatek', ['frame', 'frames'])}`;
 const nFramesAcc = (n) => `${n} ${plural(n, 'klatkę', 'klatki', 'klatek', ['frame', 'frames'])}`;
@@ -63,6 +64,7 @@ function dayTab(md) {
     return `<article class="frame-card${date === t ? ' is-today' : ''}">
       <div class="frame-img">${f ? `<img data-blob="${esc(f.data.path)}" alt="${date}" data-action="zoom" data-date="${date}">`
         : `<label class="frame-empty">${icon('camera', 22)}<span>${L('dodaj zdjęcie', 'add a photo')}</span><input type="file" accept="image/*" hidden data-action="upload" data-date="${date}"></label>`}</div>
+      ${(() => { const s = M.moduleOn('muzyka') ? MU.songOf(MU.dayRec(date)) : null; return s ? `<a class="frame-song" href="#/muzyka?d=${date}">🎵 ${esc(s.t)} <span class="muted">– ${esc(s.a)}</span></a>` : ''; })()}
       <div class="frame-meta"><b>${y}</b><span class="muted small">${cap(new Date(date + 'T12:00').toLocaleDateString(locale(), { weekday: 'long' }))}${f ? ` · <a href="#/sekunda?tab=rok&y=${y}">${L('cały rok →', 'whole year →')}</a>` : ''}</span></div>
       ${daySummary(date, idx)}
     </article>`;

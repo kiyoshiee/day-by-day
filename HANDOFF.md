@@ -9,7 +9,7 @@ Last updated: 2026-12-03.
 - i18n: `L(pl, en)` from `js/i18n.js`.
 - Data: IndexedDB local-first (`js/db.js`; the DB name stays `dzien-po-dniu` on purpose), synced to the Supabase table `records` (last-write-wins, RLS per user). The first sync on a new device takes the server's data. Settings snapshots are kept as `settingsbak:YYYY-MM-DD` (restore in Settings → Backup).
 - Supabase client is vendored (`js/vendor/supabase.js`). `.github/workflows/keepalive.yml` pings Supabase every 3 days and makes a monthly commit, so **always `git fetch && git merge origin/main` before pushing**.
-- Service worker `sw.js`: bump `CACHE = 'dpd-vN'` on each deploy (v66 as of this note) and list new JS files in its precache array.
+- Service worker `sw.js`: bump `CACHE = 'dpd-vN'` on each deploy (v67 as of this note) and list new JS files in its precache array.
 - Config (`js/config.js`): Supabase URL + public anon key, Google Client ID, GitHub repo name, the owner email stored only as a SHA-256 hash. Never put secret or service_role keys in the client.
 
 ## Modules (`js/model.js` MODULES / TABS)
@@ -40,6 +40,10 @@ Extras (`js/extras.js`): quick add, week summary, yearly goals, reminders, weekl
 
 ## Google Calendar
 - OAuth app "In production" but unverified: max 100 users, a warning screen on connect (Advanced → Go to …). Tokens lapse after 6 months unused.
+
+## Music (Last.fm)
+- `js/music.js` + `js/views/music.js`: settings `musicCfg { user, key, syncedTo, syncedAt }` (public Last.fm API key, no secret). `sync()` pulls `user.getrecenttracks` from the start of the last synced day and stores one record per day: `music:YYYY-MM-DD { plays, tracks[top 8], pick?, rating? }`. Auto-sync at most every 20 min (Today, Music tab).
+- Song of the day = `pick` or the most played track; rated with stars on Today and in Music. Shown in "On this day" and in Snippets day cards.
 
 ## Imports
 - Strava `activities.csv` (Running/Cycling/Activities) and geocaching Pocket Query ZIP/GPX. The time of the last import is stored in settings `imports: { strava, geo }` (`js/imports.js`); a badge next to the import buttons turns orange after 30 days.

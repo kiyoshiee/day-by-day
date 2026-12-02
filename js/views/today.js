@@ -7,6 +7,7 @@ import { icon, toast } from '../ui.js';
 import { today, addDays, fmtDate, fmtDow, cap, esc, num, parseMinutes, weekStart, DOW_SHORT, parseISO, pad } from '../util.js';
 import { L, isPL } from '../i18n.js';
 import { quickAddButton, quickAddModal, weekSummaryHtml, goalsHtml, reminderBanner } from '../extras.js';
+import * as MU from '../music.js';
 
 const MOODS = ['😣', '🙁', '😐', '🙂', '😄'];
 const WB_LABEL = () => ({ mood: L('ciężko|słabo|tak sobie|dobrze|świetnie', 'rough|low|okay|good|great').split('|'), energy: L('brak sił|niska|średnia|dobra|pełna', 'drained|low|medium|good|full').split('|') });
@@ -64,10 +65,12 @@ function onThisDay(d, mmdd, frames) {
   const sec = M.moduleOn('sekunda');
   const notes = db.list('day').filter((r) => r.data.date?.slice(5) === mmdd && r.data.date < d && (r.data.note || r.data.gratitude))
     .sort((a, b) => b.data.date.localeCompare(a.data.date)).slice(0, 4);
-  if (!sec && !notes.length) return '';
+  const songs = M.moduleOn('muzyka') ? db.list('music').map((r) => r.data).filter((r) => r.date?.slice(5) === mmdd && r.date < d && MU.songOf(r)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4) : [];
+  if (!sec && !notes.length && !songs.length) return '';
   const head = `<div class="row-between"><h3>${L('Tego dnia kiedyś', 'On this day')}</h3>${sec ? icon('film', 18) : ''}</div>`;
   const pics = frames.length ? `<div class="mini-frames">${frames.map((f) => `<figure><img data-blob="${esc(f.data.path)}" alt=""><figcaption>${f.date.slice(0, 4)}</figcaption></figure>`).join('')}</div>` : '';
-  const lines = notes.length ? `<ul class="otd-notes">${notes.map((r) => `<li><b>${r.data.date.slice(0, 4)}</b><span>${r.data.note ? esc(r.data.note) : ''}${r.data.gratitude ? `<small>🙏 ${esc(r.data.gratitude)}</small>` : ''}</span></li>`).join('')}</ul>` : '';
+  const songLines = songs.map((r) => { const s = MU.songOf(r); return `<li><b>${r.date.slice(0, 4)}</b><span>🎵 ${esc(s.t)}<small>${esc(s.a)}${r.rating ? ' · ' + '★'.repeat(r.rating) : ''}</small></span></li>`; }).join('');
+  const lines = notes.length || songLines ? `<ul class="otd-notes">${songLines}${notes.map((r) => `<li><b>${r.data.date.slice(0, 4)}</b><span>${r.data.note ? esc(r.data.note) : ''}${r.data.gratitude ? `<small>🙏 ${esc(r.data.gratitude)}</small>` : ''}</span></li>`).join('')}</ul>` : '';
   const empty = !pics && !lines ? `<p class="muted small">${L('Tu pojawią się Twoje zdjęcia dnia i zdania dnia z poprzednich lat.', 'Your daily photos and lines of the day from past years will show up here.')}</p>` : '';
   return sec ? `<a class="card history-card" href="#/sekunda?d=${mmdd}">${head}${pics}${lines}${empty}</a>` : `<div class="card history-card">${head}${lines}</div>`;
 }
@@ -156,6 +159,7 @@ export function render(params) {
         <div class="row-between"><h2>${icon('tasks', 18)} ${L('Zadania', 'Tasks')}</h2><a href="#/zadania" class="muted small">${L('wszystkie', 'all')}</a></div>
         <div id="today-tasks">${tasksHtml(d)}</div>
       </section>` : ''}
+      ${M.moduleOn('muzyka') ? MU.songCard(d, { link: true }) : ''}
     </div>
   </div>`;
 }
@@ -164,6 +168,8 @@ export function mount(el, params, ctx) {
   const d = params.d && /^\d{4}-\d{2}-\d{2}$/.test(params.d) ? params.d : today();
   const habits = M.activeHabits();
   const hab = (id) => habits.find((h) => h.id === id);
+  const refreshSong = () => { const c = el.querySelector('.mu-day'); if (c) c.outerHTML = MU.songCard(d, { link: true }); };
+  if (M.moduleOn('muzyka')) { MU.bindRating(el, refreshSong); MU.syncIfStale().then((n) => { if (n) refreshSong(); }); }
   const refreshTop = () => { el.querySelector('#today-top').innerHTML = topCards(d); import('../ui.js').then((u) => u.hydrateImages(el)); };
   const refreshRow = (id) => {
     const h = hab(id); const row = el.querySelector(`[data-row="${id}"]`);
