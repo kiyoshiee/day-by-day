@@ -103,8 +103,24 @@ function renderNav() {
   document.querySelectorAll('.sync-slot').forEach((el) => (el.innerHTML = syncBadge()));
 }
 
+// Zapamiętana podzakładka: wejście z menu (sam #/kuchnia) otwiera tę, która była ostatnio (np. Przepisy, Biblioteka).
+// [parametr, domyślna wartość] – linki do domyślnej podzakładki mają ją jawnie w adresie (?tab=...).
+const SUBTAB = { magia: ['tab', 'sesje'], kuchnia: ['tab', 'dziennik'], geo: ['tab', 'wyjscia'], podroze: ['tab', 'staty'], nawyki: ['v', 'miesiac'], kalendarz: ['v', 'list'], sekunda: ['tab', 'dzien'] };
+function rememberSubtab(cur) {
+  const st = SUBTAB[cur.route];
+  if (!st) return;
+  const key = `dpd.sub.${cur.route}`;
+  try {
+    if (!Object.keys(cur.params).length) {
+      const v = localStorage.getItem(key);
+      if (v && v !== st[1]) { cur.params = { [st[0]]: v }; history.replaceState(null, '', `#/${cur.route}?${st[0]}=${encodeURIComponent(v)}`); }
+    } else localStorage.setItem(key, cur.params[st[0]] || st[1]);
+  } catch { /* brak localStorage */ }
+}
+
 function render() {
   current = parseHash();
+  rememberSubtab(current);
   applyTheme();
   renderNav();
   const { view } = ROUTES[current.route];

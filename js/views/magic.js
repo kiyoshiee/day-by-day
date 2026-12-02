@@ -71,13 +71,13 @@ export function render(p) {
   return `<header class="page-head"><div><p class="eyebrow">${L('Pasja', 'Hobby')}</p><h1>${esc(pageTitle('magia', L('Magia karciana', 'Card magic')))}</h1></div>
     <div class="head-actions"><button class="btn ghost" data-action="new-trick">${icon('plus', 18)} ${L('Dodaj sztuczkę', 'Add trick')}</button><button class="btn" data-action="new-session">${icon('plus', 18)} ${L('Dodaj sesję', 'Add session')}</button></div></header>
   <div class="grid-4 kpis">
-    <div class="card kpi"><small>${L('Ten miesiąc', 'This month')}</small><strong class="kpi-txt">${fmtMinutes(monthMin)}</strong></div>
+    <div class="card kpi"><small>${L('Ten miesiąc', 'This month')}</small><strong class="kpi-txt">${fmtMinutes(monthMin)}</strong><span class="muted small">${((n) => `${n} ${plural(n, 'sesja', 'sesje', 'sesji', ['session', 'sessions'])}`)(sessions.filter((s) => s.data.date.startsWith(t.slice(0, 7))).length)}</span></div>
     <div class="card kpi"><small>${L('Ten rok', 'This year')}</small><strong class="kpi-txt">${fmtMinutes(yearMin)}</strong><span class="muted small">${((n) => `${n} ${plural(n, 'sesja', 'sesje', 'sesji', ['session', 'sessions'])}`)(sessions.filter((s) => s.data.date.startsWith(t.slice(0, 4))).length)}</span></div>
-    <div class="card kpi"><small>${L('Uczę się', 'Learning')}</small><strong>${counts.learning}</strong></div>
+    <div class="card kpi"><small>${L('Uczę się', 'Learning')}</small><strong>${counts.learning}</strong><span class="muted small">${L(`${counts.want} na liście do nauki`, `${counts.want} on the wish list`)}</span></div>
     <div class="card kpi"><small>${L('Opanowane i pokazywane', 'Mastered and performing')}</small><strong>${counts.mastered + counts.performing}</strong></div>
   </div>
   <div class="card"><h3>${L('Minuty ćwiczeń tygodniowo', 'Practice minutes per week')}</h3>${barChart({ values: weekMin, labels: weeks.map((w) => `${Number(w.slice(8))}.${w.slice(5, 7)}`), color: '#f5a524', height: 150, highlightLast: true, labelEvery: 2 })}</div>
-  <div class="seg block"><a href="#/magia" class="${tab === 'sesje' ? 'on' : ''}">${L('Sesje', 'Sessions')}</a><a href="#/magia?tab=triki" class="${tab === 'triki' ? 'on' : ''}">${L('Biblioteka', 'Library')}</a></div>
+  <div class="seg block"><a href="#/magia?tab=sesje" class="${tab === 'sesje' ? 'on' : ''}">${L('Sesje', 'Sessions')}</a><a href="#/magia?tab=triki" class="${tab === 'triki' ? 'on' : ''}">${L('Biblioteka', 'Library')}</a></div>
   ${tab === 'sesje' ? `<section class="card">${sessionsHtml}</section>` : tricksHtml}`;
 }
 

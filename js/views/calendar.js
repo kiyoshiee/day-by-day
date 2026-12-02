@@ -212,7 +212,7 @@ export function render(p) {
   }
 
   return `<header class="page-head"><div><p class="eyebrow">${L('Plan', 'Plan')}</p><h1>${esc(M.pageTitle('kalendarz', L('Kalendarz', 'Calendar')))}</h1></div>
-    <div class="head-actions"><div class="seg"><a href="#/kalendarz" class="${view === 'list' ? 'on' : ''}">${L('Lista', 'List')}</a><a href="#/kalendarz?v=month" class="${view === 'month' ? 'on' : ''}">${L('Miesiąc', 'Month')}</a></div><button class="btn" data-action="add">${icon('plus', 18)} ${L('Dodaj wydarzenie', 'Add event')}</button></div></header>
+    <div class="head-actions"><div class="seg"><a href="#/kalendarz?v=list" class="${view === 'list' ? 'on' : ''}">${L('Lista', 'List')}</a><a href="#/kalendarz?v=month" class="${view === 'month' ? 'on' : ''}">${L('Miesiąc', 'Month')}</a></div><button class="btn" data-action="add">${icon('plus', 18)} ${L('Dodaj wydarzenie', 'Add event')}</button></div></header>
   <div class="cal-status">${status}</div>
   <div class="card cal-body">${body}</div>`;
 }

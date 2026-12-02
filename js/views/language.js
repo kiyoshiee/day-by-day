@@ -184,7 +184,7 @@ export function render(p) {
           <a class="btn ghost sm" href="#/jezyk?w=${(Number(p.w) || 0) + 1}">${L('Następne', 'Next')}</a></div>`
         : `<p class="wod-tr">${L('Dodaj kilka słówek do bazy, a tu codziennie pokażę jedno z nich do przypomnienia.', 'Add a few words to your bank and one will show up here every day as a reminder.')}</p>`}
       </section>
-      ${memeSubs(c).length ? `<section class="card meme" data-meme><div class="card-head"><h2>${L('Mem dnia', 'Meme of the day')}</h2><button class="btn ghost sm" data-action="meme-next">${L('Inny', 'Another')}</button></div><div class="meme-body"><p class="muted small">${L('Ładuję…', 'Loading…')}</p></div></section>` : ''}
+      ${memeSubs(c).length ? `<section class="card meme" data-meme><div class="card-head"><h2>${L('Losowy mem', 'Random meme')}</h2><button class="btn ghost sm" data-action="meme-next">${L('Losuj', 'Shuffle')}</button></div><div class="meme-body"><p class="muted small">${L('Ładuję…', 'Loading…')}</p></div></section>` : ''}
     </div>
   </div>
   <div class="panel-dark"><h3>${L('Dni nauki', 'Study days')} ${year}</h3><div class="heat-wrap">${yearHeatmap(year, (x) => { const r = dayRec(x); return studied(r) ? (r.anki && Number(r.minutes) >= (c.goal || 1) ? 1 : 0.55) : null; }, { color: '#e879f9', onClickAttr: 'day' })}</div></div>
@@ -259,7 +259,7 @@ function cfgModal(ctx) {
     ${pills('code', Object.fromEntries(Object.entries(LANGS).map(([k, v]) => [k, `${v[2]} ${L(v[0], v[1])}`])), c.code, { toggleable: false })}
     <label>${L('Nazwa (dla „Inny”)', 'Name (for “Other”)')}<input name="name" value="${esc(c.name || '')}" placeholder="${L('np. włoski', 'e.g. Italian')}"></label>
     <label>${L('Dzienny cel w minutach', 'Daily goal in minutes')}<input name="goal" inputmode="numeric" value="${c.goal || ''}" placeholder="${L('np. 15', 'e.g. 15')}"></label>
-    <label>${L('Mem dnia: subreddity (po przecinku, puste = wyłączone)', 'Meme of the day: subreddits (comma-separated, empty = off)')}<input name="memeSubs" value="${esc(c.memeSubs ?? MEME_SUBS[c.code] ?? '')}" placeholder="yo_elvr, SpanishMeme"></label>
+    <label>${L('Losowy mem: subreddity (po przecinku, puste = wyłączone)', 'Random meme: subreddits (comma-separated, empty = off)')}<input name="memeSubs" value="${esc(c.memeSubs ?? MEME_SUBS[c.code] ?? '')}" placeholder="yo_elvr, SpanishMeme"></label>
     <p class="muted small">${L('Słówko dnia z wbudowanej listy jest na razie dla hiszpańskiego; dla innych języków losuję z Twoich słówek. Nazwę zakładki zmienisz w Ustawieniach.', 'The built-in word of the day is Spanish for now; for other languages it comes from your own words. Rename the tab in Settings.')}</p>
     <div class="form-actions"><button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {
     onMount(m) {

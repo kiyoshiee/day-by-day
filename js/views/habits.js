@@ -4,12 +4,13 @@ import * as db from '../db.js';
 import * as M from '../model.js';
 import { lineChart, barChart, yearHeatmap, progressBar } from '../charts.js';
 import { icon } from '../ui.js';
-import { today, iso, addDays, daysInMonth, parseISO, dowMon, MONTHS, MONTHS_SHORT, DOW_SHORT, esc, cap, fmtNum, sum, fmtMinutes } from '../util.js';
+import { today, iso, addDays, daysInMonth, parseISO, dowMon, MONTHS, MONTHS_SHORT, DOW_SHORT, esc, cap, fmtNum, sum, fmtMinutes, fmtDate } from '../util.js';
 import { L, plural } from '../i18n.js';
 
 const tabs = (view, m, y) => `<div class="seg">
   <a href="#/nawyki?v=miesiac&m=${m}" class="${view === 'miesiac' ? 'on' : ''}">${L('Miesiąc', 'Month')}</a>
-  <a href="#/nawyki?v=rok&y=${y}" class="${view === 'rok' ? 'on' : ''}">${L('Rok', 'Year')}</a></div>`;
+  <a href="#/nawyki?v=rok&y=${y}" class="${view === 'rok' ? 'on' : ''}">${L('Rok', 'Year')}</a>
+  <a href="#/nawyki?v=historia" class="${view === 'historia' ? 'on' : ''}">${L('Historia', 'History')}</a></div>`;
 
 const shiftMonth = (m, n) => { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo - 1 + n, 1); return iso(d).slice(0, 7); };
 
@@ -52,7 +53,7 @@ function monthView(m) {
       return `<td class="${wk(d, i)}"><button class="cell${lv ? ' on' : ''}${d === t ? ' today' : ''}" style="--o:${lv}" data-action="cell" data-h="${h.id}" data-d="${d}" title="${esc(title)}"></button></td>`;
     }).join('');
     const r = habitRate(h, past, idx);
-    return `<tr style="--c:${h.color}"><th class="hn"><span class="dot"></span>${esc(h.name)}</th>${cells}<td class="pc">${!M.hasEntries(h, idx) ? '–' : h.perWeek ? `${r.done}×` : Math.round(r.rate * 100) + '%'}</td></tr>`;
+    return `<tr style="--c:${h.color}"><th class="hn"><a href="#/nawyki?v=historia&h=${h.id}" title="${L('Historia nawyku', 'Habit history')}"><span class="dot"></span>${esc(h.name)}</a></th>${cells}<td class="pc">${!M.hasEntries(h, idx) ? '–' : h.perWeek ? `${r.done}×` : Math.round(r.rate * 100) + '%'}</td></tr>`;
   }).join('');
   const dayPcts = days.map((d) => (d > t ? null : M.dayScore(d, idx, habits).pct));
   const sumRow = `<tr class="sumrow"><th class="hn">${L('Dzień', 'Day')}</th>${dayPcts.map((p, i) => `<td class="${wk(days[i], i)}">${p === null ? '' : Math.round(p * 100)}</td>`).join('')}<td></td></tr>`;
@@ -100,7 +101,7 @@ function monthView(m) {
     <div class="card"><div class="row-between"><h3>${L('Nastrój i energia', 'Mood and energy')}</h3><span class="legend"><i style="--c:#ec4899"></i>${L('nastrój', 'mood')} <i style="--c:#f5a524"></i>${L('energia', 'energy')}</span></div>
       ${moods.some((v) => v) || energy.some((v) => v) ? lineChart({ series: [{ values: moods, color: '#ec4899' }, { values: energy, color: '#f5a524' }], labels, height: 130, yMin: 1, yMax: 5, showDots: true, labelEvery: 7 }) : `<p class="muted">${L('Zaznaczaj nastrój w widoku „Dziś”, a tu zobaczysz, czemu niektóre tygodnie są trudniejsze.', 'Log your mood in “Today” and you’ll see here why some weeks feel harder.')}</p>`}
     </div>
-    <div class="card"><h3>${L('Nawyki w tym miesiącu', 'Habits this month')}</h3><div class="rate-list">${rates.map((r) => `<div class="rate"><span class="dot" style="--c:${r.h.color}"></span><span>${esc(r.h.name)}</span>${progressBar(r.rate, r.h.color)}<b>${M.hasEntries(r.h, idx) ? Math.round(r.rate * 100) + '%' : '–'}</b></div>`).join('')}</div></div>
+    <div class="card"><h3>${L('Nawyki w tym miesiącu', 'Habits this month')}</h3><div class="rate-list">${rates.map((r) => `<div class="rate"><span class="dot" style="--c:${r.h.color}"></span><a class="rate-link" href="#/nawyki?v=historia&h=${r.h.id}">${esc(r.h.name)}</a>${progressBar(r.rate, r.h.color)}<b>${M.hasEntries(r.h, idx) ? Math.round(r.rate * 100) + '%' : '–'}</b></div>`).join('')}</div></div>
   </div>
   ${trends ? `<h2 class="section-title">${L('Trendy', 'Trends')}</h2><div class="grid-2">${trends}</div>` : ''}`;
 }
@@ -135,16 +136,102 @@ function yearView(y, sel) {
   </section>
   <div class="grid-2">
     <div class="card"><h3>${L('Miesiąc po miesiącu', 'Month by month')}${h ? ' · ' + esc(h.name) : ''}</h3>${barChart({ values: months, labels: MONTHS_SHORT, color: h ? h.color : 'var(--accent)', fmt: (v) => v + '%', height: 170 })}</div>
-    <div class="card"><h3>${L('Podsumowanie roku', 'Year in review')}</h3><div class="rate-list">${per.map((p) => `<div class="rate"><span class="dot" style="--c:${p.h.color}"></span><span>${esc(p.h.name)}<small class="muted">${[p.total, p.st?.best ? L(`seria ${p.st.best} ${plural(p.st.best, 'dzień', 'dni', 'dni')}`, `${p.st.best}-day streak`) : ''].filter(Boolean).join(' · ')}</small></span>${progressBar(p.rate, p.h.color)}<b>${M.hasEntries(p.h, idx) ? Math.round(p.rate * 100) + '%' : '–'}</b></div>`).join('')}</div></div>
+    <div class="card"><h3>${L('Podsumowanie roku', 'Year in review')}</h3><div class="rate-list">${per.map((p) => `<div class="rate"><span class="dot" style="--c:${p.h.color}"></span><span><a class="rate-link" href="#/nawyki?v=historia&h=${p.h.id}">${esc(p.h.name)}</a><small class="muted">${[p.total, p.st?.best ? L(`seria ${p.st.best} ${plural(p.st.best, 'dzień', 'dni', 'dni')}`, `${p.st.best}-day streak`) : ''].filter(Boolean).join(' · ')}</small></span>${progressBar(p.rate, p.h.color)}<b>${M.hasEntries(p.h, idx) ? Math.round(p.rate * 100) + '%' : '–'}</b></div>`).join('')}</div></div>
   </div>`;
 }
 
+
+// Historia jednego nawyku: od pierwszego wpisu do dziś – skuteczność, serie, mapy lat, miesiące, trend i ostatnie wpisy.
+function historyView(sel) {
+  const t = today();
+  const idx = M.buildIndex();
+  const habits = M.activeHabits();
+  try { if (sel) localStorage.setItem('dpd.histHabit', sel); else sel = localStorage.getItem('dpd.histHabit'); } catch { /* brak */ }
+  const h = habits.find((x) => x.id === sel) || habits[0];
+  if (!h) return `<div class="card">${L('Nie masz jeszcze nawyków – dodasz je w Ustawieniach.', 'No habits yet – add them in Settings.')}</div>`;
+  const picker = `<div class="chips hist-pick">${habits.map((x) => `<a class="chip${x.id === h.id ? ' on' : ''}" style="--c:${x.color}" href="#/nawyki?v=historia&h=${x.id}"><span class="dot"></span>${esc(x.name)}</a>`).join('')}</div>`;
+  if (!M.hasEntries(h, idx)) return `${picker}<div class="card">${L('Ten nawyk nie ma jeszcze żadnego wpisu.', 'This habit has no entries yet.')}</div>`;
+  const start = M.habitStart(h, idx) || t;
+  const dates = []; for (let d = start; d <= t; d = addDays(d, 1)) dates.push(d);
+  const val = (d) => M.habitValue(h, d, idx);
+  const doneDays = dates.filter((d) => M.isDone(h, val(d)));
+  const r = habitRate(h, dates, idx);
+  const fmtD = (d) => fmtDate(d, true);
+
+  // serie: dzienne nawyki – dni z rzędu; tygodniowe – tygodnie z rzędu z wykonanym celem
+  let cur = 0, best = 0, unit;
+  if (h.perWeek) {
+    unit = (n) => plural(n, 'tydzień', 'tygodnie', 'tygodni', ['week', 'weeks']);
+    const weeks = {};
+    for (const d of dates) { const w = addDays(d, -dowMon(parseISO(d))); weeks[w] = (weeks[w] || 0) + (M.isDone(h, val(d)) ? 1 : 0); }
+    const ws = Object.keys(weeks).sort(), thisWeek = addDays(t, -dowMon(parseISO(t)));
+    let run = 0;
+    for (const w of ws) { if (weeks[w] >= h.perWeek) { run++; best = Math.max(best, run); } else if (w !== thisWeek) run = 0; }
+    cur = run;
+  } else {
+    unit = (n) => plural(n, 'dzień', 'dni', 'dni', ['day', 'days']);
+    const st = M.streaks(h, idx, start, t);
+    best = st.best;
+    // dzisiejszy brak nie przerywa jeszcze serii
+    cur = st.current || (M.isDone(h, val(t)) ? 0 : M.streaks(h, idx, start, addDays(t, -1)).current);
+  }
+  const total = totalFor(h, dates, idx);
+  const kind = h.type === 'auto' ? L('automatyczny', 'automatic') : h.type === 'limit' ? L(`limit: ${h.goal} ${h.unit || ''}`, `limit: ${h.goal} ${h.unit || ''}`) : h.type === 'number' ? L(`cel: ${h.goal || '–'} ${h.unit || ''}`, `goal: ${h.goal || '–'} ${h.unit || ''}`) : L('odhaczany', 'tick-off');
+  const freq = h.perWeek ? L(`${h.perWeek}× w tygodniu`, `${h.perWeek}× a week`) : L('codziennie', 'every day');
+
+  // ostatnie 24 miesiące: skuteczność
+  const months = [];
+  for (let i = 23; i >= 0; i--) {
+    const [yy, mm] = t.slice(0, 7).split('-').map(Number);
+    const dt = new Date(yy, mm - 1 - i, 1), key = iso(dt).slice(0, 7);
+    const md = dates.filter((d) => d.startsWith(key));
+    if (key < start.slice(0, 7)) continue;
+    months.push({ key, rate: md.length ? habitRate(h, md, idx).rate : 0 });
+  }
+  // liczby: średnia tygodniowa z ostatnich 26 tygodni
+  let trend = '';
+  if (h.type !== 'check') {
+    const wk = [];
+    for (let i = 25; i >= 0; i--) {
+      const ws = addDays(addDays(t, -dowMon(parseISO(t))), -7 * i);
+      if (addDays(ws, 6) < start) continue;
+      const vs = [...Array(7)].map((_, j) => addDays(ws, j)).filter((d) => d <= t).map(val).filter((v) => v !== null && v !== '' && typeof v !== 'boolean').map(Number);
+      wk.push({ ws, v: vs.length ? (h.type === 'limit' || h.unit === 'h' ? sum(vs) / vs.length : sum(vs)) : null });
+    }
+    if (wk.some((w) => w.v)) trend = `<div class="card"><h3>${h.type === 'limit' || h.unit === 'h' ? L('Średnia dzienna w tygodniu', 'Daily average per week') : L('Suma w tygodniu', 'Weekly total')}${h.unit ? ` <span class="muted">(${esc(h.unit)})</span>` : ''}</h3>
+      ${lineChart({ series: [{ values: wk.map((w) => (w.v === null ? null : Math.round(w.v * 10) / 10)), color: h.color, area: true }, ...(h.goal && h.type === 'limit' ? [{ values: wk.map(() => Number(h.goal)), color: 'var(--muted)', dash: true }] : [])], labels: wk.map((w) => `${Number(w.ws.slice(8))}.${w.ws.slice(5, 7)}`), height: 150, showDots: true, labelEvery: 4, yFmt: (v) => fmtNum(v, 0) })}</div>`;
+  }
+  // ostatnie wpisy
+  const recent = [...dates].reverse().filter((d) => { const v = val(d); return v !== null && v !== '' && v !== false; }).slice(0, 40);
+  const years = []; for (let y = Number(t.slice(0, 4)); y >= Number(start.slice(0, 4)); y--) years.push(y);
+
+  return `${picker}
+  <section class="card hist-hero" style="--c:${h.color}">
+    <div class="hist-title"><span class="hist-dot"></span><div><h2>${esc(h.name)}</h2><p class="muted small">${freq} · ${kind} · ${L('od', 'since')} ${fmtD(start)}</p></div></div>
+    <div class="hist-ring" style="--p:${Math.round(r.rate * 100)}"><b>${Math.round(r.rate * 100)}%</b><small>${L('skuteczność', 'success')}</small></div>
+  </section>
+  <div class="grid-4 kpis hist-kpis" style="--c:${h.color}">
+    <div class="card kpi"><small>${L('Obecna seria', 'Current streak')}</small><strong>${cur} <span class="unit-s">${unit(cur)}</span></strong><span class="muted small">${cur && cur >= best ? L('to Twój rekord!', 'your record!') : '&nbsp;'}</span></div>
+    <div class="card kpi"><small>${L('Najdłuższa seria', 'Longest streak')}</small><strong>${best} <span class="unit-s">${unit(best)}</span></strong><span class="muted small">&nbsp;</span></div>
+    <div class="card kpi"><small>${L('Dni zrobione', 'Days done')}</small><strong>${doneDays.length}</strong><span class="muted small">${L(`z ${dates.length} od początku`, `of ${dates.length} since the start`)}</span></div>
+    <div class="card kpi"><small>${total ? L('Łącznie', 'In total') : L('Ostatnio', 'Last done')}</small><strong class="kpi-txt">${total ? esc(total) : doneDays.length ? fmtD(doneDays[doneDays.length - 1]) : '–'}</strong><span class="muted small">${total && doneDays.length ? `${L('ostatnio', 'last')}: ${fmtD(doneDays[doneDays.length - 1])}` : '&nbsp;'}</span></div>
+  </div>
+  <section class="panel-dark heat-wrap hist-years">${years.map((y) => `<div class="hist-year"><h3>${y}</h3>${yearHeatmap(y, (d) => (d < start || d > t ? 0 : M.level(h, val(d))), { color: h.color, onClickAttr: 'goto-day' })}</div>`).join('')}</section>
+  <div class="grid-2">
+    <div class="card"><h3>${L('Skuteczność miesiąc po miesiącu', 'Success month by month')}</h3>${barChart({ values: months.map((m) => Math.round(m.rate * 100)), labels: months.map((m) => MONTHS_SHORT[Number(m.key.slice(5)) - 1]), color: h.color, fmt: (v) => v + '%', height: 170, highlightLast: true, labelEvery: months.length > 12 ? 2 : 1, tips: months.map((m) => `${MONTHS[Number(m.key.slice(5)) - 1]} ${m.key.slice(0, 4)}: ${Math.round(m.rate * 100)}%`) })}</div>
+    ${trend || `<div class="card"><h3>${L('Dni tygodnia', 'Days of the week')}</h3>${(() => { const dw = [0, 0, 0, 0, 0, 0, 0], all = [0, 0, 0, 0, 0, 0, 0]; for (const d of dates) { const i = dowMon(parseISO(d)); all[i]++; if (M.isDone(h, val(d))) dw[i]++; } return barChart({ values: dw.map((v, i) => (all[i] ? Math.round((v / all[i]) * 100) : 0)), labels: DOW_SHORT, color: h.color, fmt: (v) => v + '%', height: 170 }); })()}</div>`}
+  </div>
+  <section class="card"><h3>${L('Ostatnie wpisy', 'Recent entries')}</h3>
+    <ul class="hist-list">${recent.map((d) => { const v = val(d), ok = M.isDone(h, v); return `<li><button data-action="goto-day" data-date="${d}"><span class="hist-mark${ok ? ' ok' : ''}" style="--c:${h.color}">${ok ? icon('check', 14) : ''}</span><span>${fmtD(d)}</span><b>${h.type === 'check' ? `<span class="muted">${DOW_SHORT[dowMon(parseISO(d))]}</span>` : esc(M.displayValue(h, v) || '')}</b></button></li>`; }).join('')}</ul>
+  </section>`;
+}
+
 export function render(p) {
-  const view = p.v === 'rok' ? 'rok' : 'miesiac';
+  const view = ['rok', 'historia'].includes(p.v) ? p.v : 'miesiac';
   const m = /^\d{4}-\d{2}$/.test(p.m || '') ? p.m : today().slice(0, 7);
   const y = Number(p.y) || Number(m.slice(0, 4));
   return `<header class="page-head"><div><p class="eyebrow">${L('Postęp', 'Progress')}</p><h1>${esc(M.pageTitle('nawyki', L('Nawyki', 'Habits')))}</h1></div>${tabs(view, m, y)}</header>
-    ${view === 'rok' ? yearView(y, p.h) : monthView(m)}`;
+    ${view === 'rok' ? yearView(y, p.h) : view === 'historia' ? historyView(p.h) : monthView(m)}`;
 }
 
 const scrollMem = {};

@@ -102,7 +102,7 @@ export function render(p) {
     ${shown.length ? (view === 'grid' ? `<div class="card sort-card">${sortBar}</div>${grid}` : list)
       : `<div class="card">${emptyState(items.length ? L('Nic nie pasuje do filtra.', 'Nothing matches this filter.') : L('Tu zapisuj skrytki, które warto zapamiętać: ulubione (FP), najładniejsze miejsca, sprytne pojemniki. Ze zdjęciem i linkiem.', 'Save the caches worth remembering here: favourites (FP), beautiful spots, clever containers. With a photo and a link.'))}</div>`}`;
 
-  const tabLink = (k, l) => `<a href="#/geo${k === 'wyjscia' ? '' : '?tab=' + k}" class="${tab === k ? 'on' : ''}">${l}</a>`;
+  const tabLink = (k, l) => `<a href="#/geo?tab=${k}" class="${tab === k ? 'on' : ''}">${l}</a>`;
   let body;
   if (tab === 'wyjscia') body = `<section class="card">${outsHtml}</section>`;
   else if (tab === 'skrytki') body = cachesHtml;
