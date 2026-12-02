@@ -6,7 +6,7 @@ import { pageTitle } from '../model.js';
 import { barChart, lineChart } from '../charts.js';
 import { icon, openModal, closeModal, toast, pills, bindPills, emptyState, formData, pickYear, yearChips } from '../ui.js';
 import { today, addDays, weekStart, fmtDate, esc, num, fmtNum, fmtDuration, parseDuration, fmtPace, fmtMinutes, sum, parseCSV, iso, pad, MONTHS_SHORT, MONTHS } from '../util.js';
-import { L, plural } from '../i18n.js';
+import { L, plural, getLang } from '../i18n.js';
 import { markImported, stravaBadge } from '../imports.js';
 
 const FEEL = {
@@ -57,20 +57,22 @@ const fmtKmh = (v) => (v ? `${fmtNum(v, 1)} km/h` : '–');
 const plausible = (cfg, r) => (cfg.speed === 'pace' ? pace(r) >= 150 && pace(r) <= 1500 : kmh(r) >= 3 && kmh(r) <= 70);
 
 // Rekordy: ogólne (najdłuższy, najszybszy, przewyższenie, czas, najlepszy tydzień i miesiąc) i najlepsze czasy na dystansach.
+// value = liczba, unit = jednostka (mniejsza, obok), ic = ikona kafelka.
 function records(cfg, all) {
   const out = [], dist = [];
+  const run = cfg.kind === 'run';
   const longest = [...all].sort((a, b) => b.km - a.km)[0];
-  if (longest) out.push({ label: cfg.kind === 'run' ? L('Najdłuższy bieg', 'Longest run') : L('Najdłuższa jazda', 'Longest ride'), value: `${fmtNum(longest.km, cfg.kind === 'run' ? 2 : 1)} km`, item: longest });
+  if (longest) out.push({ ic: 'route', label: run ? L('Najdłuższy bieg', 'Longest run') : L('Najdłuższa jazda', 'Longest ride'), value: fmtNum(longest.km, run ? 2 : 1), unit: 'km', item: longest });
   const items = all.filter((r) => plausible(cfg, r));
   const cand = items.filter((r) => r.km >= cfg.fastMinKm && pace(r));
   const fast = cand.sort((a, b) => pace(a) - pace(b))[0];
   if (fast) out.push(cfg.speed === 'pace'
-    ? { label: L(`Najszybsze tempo (≥ ${cfg.fastMinKm} km)`, `Fastest pace (≥ ${cfg.fastMinKm} km)`), value: fmtPace(pace(fast)), item: fast }
-    : { label: L(`Najwyższa średnia (≥ ${cfg.fastMinKm} km)`, `Best average (≥ ${cfg.fastMinKm} km)`), value: fmtKmh(kmh(fast)), item: fast });
+    ? { ic: 'bolt', label: L(`Najszybsze tempo (≥ ${cfg.fastMinKm} km)`, `Fastest pace (≥ ${cfg.fastMinKm} km)`), value: fmtPace(pace(fast)).replace(/\s*\/km$/, ''), unit: '/km', item: fast }
+    : { ic: 'bolt', label: L(`Najwyższa średnia (≥ ${cfg.fastMinKm} km)`, `Best average (≥ ${cfg.fastMinKm} km)`), value: fmtNum(kmh(fast), 1), unit: 'km/h', item: fast });
   const climb = [...all].filter((r) => r.elev).sort((a, b) => b.elev - a.elev)[0];
-  if (climb) out.push({ label: L('Największe przewyższenie', 'Most climbing'), value: `${fmtNum(climb.elev, 0)} m`, item: climb });
+  if (climb) out.push({ ic: 'mountain', label: L('Największe przewyższenie', 'Most climbing'), value: fmtNum(climb.elev, 0), unit: 'm', item: climb });
   const timeMax = [...items].filter((r) => r.sec).sort((a, b) => b.sec - a.sec)[0];
-  if (timeMax) out.push({ label: L('Najdłużej w ruchu', 'Longest moving time'), value: fmtDuration(timeMax.sec), item: timeMax });
+  if (timeMax) out.push({ ic: 'clock', label: L('Najdłużej w ruchu', 'Longest moving time'), value: fmtDuration(timeMax.sec), item: timeMax });
   // najlepszy tydzień i miesiąc (suma km)
   const best = (keyFn) => {
     const m = {};
@@ -78,23 +80,53 @@ function records(cfg, all) {
     return Object.entries(m).sort((a, b) => b[1].km - a[1].km)[0];
   };
   const bw = best((d) => weekStart(d));
-  if (bw && all.length > 1) out.push({ label: L('Najlepszy tydzień', 'Best week'), value: `${fmtNum(bw[1].km, 0)} km`, sub: L(`od ${fmtDate(bw[0])} · ${bw[1].n} ${countNoun(cfg, bw[1].n)}`, `from ${fmtDate(bw[0])} · ${bw[1].n} ${countNoun(cfg, bw[1].n)}`) });
+  if (bw && all.length > 1) out.push({ ic: 'calendar', label: L('Najlepszy tydzień', 'Best week'), value: fmtNum(bw[1].km, 0), unit: 'km', sub: `${L('od', 'from')} ${fmtDate(bw[0])} · ${bw[1].n} ${countNoun(cfg, bw[1].n)}` });
   const bm = best((d) => d.slice(0, 7));
-  if (bm && all.length > 1) out.push({ label: L('Najlepszy miesiąc', 'Best month'), value: `${fmtNum(bm[1].km, 0)} km`, sub: `${MONTHS[Number(bm[0].slice(5)) - 1]} ${bm[0].slice(0, 4)} · ${bm[1].n} ${countNoun(cfg, bm[1].n)}` });
+  if (bm && all.length > 1) out.push({ ic: 'trophy', label: L('Najlepszy miesiąc', 'Best month'), value: fmtNum(bm[1].km, 0), unit: 'km', sub: `${MONTHS[Number(bm[0].slice(5)) - 1]} ${bm[0].slice(0, 4)} · ${bm[1].n} ${countNoun(cfg, bm[1].n)}` });
   for (const [d, label] of cfg.distances) {
     const c = items.filter((r) => r.km >= d * 0.985 && pace(r)).sort((a, b) => pace(a) - pace(b))[0];
-    if (c) dist.push({ label, value: fmtDuration(pace(c) * d), item: c, est: Math.abs(c.km - d) > d * 0.03 });
+    if (c) dist.push({ dist: label, value: fmtDuration(pace(c) * d), item: c, est: Math.abs(c.km - d) > d * 0.03, sub: `${speedText(cfg, c)} · ${fmtDate(c.date)}` });
   }
   return { out, dist };
 }
 
 const speedText = (cfg, r) => (cfg.speed === 'pace' ? fmtPace(pace(r)) : fmtKmh(kmh(r)));
 
-// Kafelek rekordu: z treningiem (klik otwiera) albo bez (np. najlepszy tydzień)
-const recTile = (r) => {
-  const inner = `<small>${r.label}</small><strong>${r.value}${r.est ? `<sup title="${L('szacunek z tempa dłuższego treningu', 'estimated from the pace of a longer workout')}">*</sup>` : ''}</strong><span class="muted small">${r.sub || fmtDate(r.item.date)}</span>`;
-  return r.item ? `<button class="card rec" data-action="open" data-id="${r.item.id}">${inner}</button>` : `<div class="card rec">${inner}</div>`;
+// Kafelek rekordu: z treningiem (klik otwiera) albo bez (np. najlepszy tydzień). Kolor = kolor sportu.
+const recTile = (cfg) => (r) => {
+  const est = r.est ? `<sup title="${L('szacunek z tempa dłuższego treningu', 'estimated from the pace of a longer workout')}">*</sup>` : '';
+  const head = r.dist ? `<span class="rec-dist">${r.dist}</span>` : `<span class="rec-ic">${icon(r.ic, 18)}</span><small>${r.label}</small>`;
+  const inner = `${head}<strong>${r.value}${r.unit ? `<span class="rec-u">${r.unit}</span>` : ''}${est}</strong><span class="rec-sub">${r.sub || fmtDate(r.item.date)}</span>`;
+  const st = `style="--c:${cfg.color}"`;
+  return r.item ? `<button class="card rec${r.dist ? ' dist' : ''}" ${st} data-action="open" data-id="${r.item.id}">${inner}</button>` : `<div class="card rec" ${st}>${inner}</div>`;
 };
+
+// Podsumowanie pod wykresem kilometrów: średnie, sumy, najczęstszy dzień, seria tygodni, rozkład dni tygodnia.
+function yearStats(cfg, items) {
+  if (!items.length) return '';
+  const pl = getLang() === 'pl';
+  const DOW = pl ? ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So', 'Nd'] : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const DOWF = pl ? ['poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota', 'niedziela'] : ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  const km = sum(items.map((r) => r.km)), sec = sum(items.map((r) => r.sec)), elev = sum(items.map((r) => r.elev || 0));
+  const weeks = [...new Set(items.map((r) => weekStart(r.date)))].sort();
+  // najdłuższa seria kolejnych tygodni z co najmniej jednym treningiem
+  let streak = 1, bestStreak = 1;
+  for (let i = 1; i < weeks.length; i++) { streak = addDays(weeks[i - 1], 7) === weeks[i] ? streak + 1 : 1; bestStreak = Math.max(bestStreak, streak); }
+  const dow = [0, 0, 0, 0, 0, 0, 0];
+  for (const r of items) dow[(new Date(r.date + 'T12:00').getDay() + 6) % 7]++;
+  const topDow = dow.indexOf(Math.max(...dow));
+  const st = (label, value, sub = '') => `<div class="ystat"><small>${label}</small><b>${value}</b>${sub ? `<span class="muted small">${sub}</span>` : ''}</div>`;
+  return `<div class="ystats">
+    ${st(L('Średnio na trening', 'Average per workout'), `${fmtNum(km / items.length, 1)} km`, fmtDuration(sec / items.length))}
+    ${st(L('Na aktywny tydzień', 'Per active week'), `${fmtNum(km / weeks.length, 1)} km`, L(`${weeks.length} ${plural(weeks.length, 'tydzień', 'tygodnie', 'tygodni')} z treningiem`, `${weeks.length} ${weeks.length === 1 ? 'week' : 'weeks'} with a workout`))}
+    ${st(L('Seria tygodni', 'Week streak'), `${bestStreak}`, L('najdłuższa, tydzień po tygodniu', 'longest, week after week'))}
+    ${st(L('Czas w ruchu', 'Moving time'), fmtMinutes(sec / 60))}
+    ${st(L('Przewyższenie', 'Climbing'), `${fmtNum(elev, 0)} m`, elev > 8848 ? `${fmtNum(elev / 8848, 1)}× Mount Everest` : '')}
+    ${st(L('Ulubiony dzień', 'Favourite day'), DOWF[topDow], `${dow[topDow]} ${countNoun(cfg, dow[topDow])}`)}
+  </div>
+  <h4 class="ystats-h">${L('Treningi wg dni tygodnia', 'Workouts by weekday')}</h4>
+  ${barChart({ values: dow, labels: DOW, color: cfg.color, fmt: (v) => v, height: 120, tips: dow.map((v, i) => `${DOWF[i]}: ${v} ${countNoun(cfg, v)}`) })}`;
+}
 
 export function makeSport(cfg) {
   function render(p = {}) {
@@ -147,13 +179,13 @@ export function makeSport(cfg) {
       <div class="card"><h3>${cfg.speed === 'pace' ? L('Tempo ostatnich treningów', 'Pace of recent workouts') : L('Średnia prędkość ostatnich treningów', 'Average speed of recent rides')}${sel !== 'all' && !isCur ? ` (${sel})` : ''}</h3>${recent.length > 1 ? lineChart({ series: [{ values: speedVals, color: cfg.color }], labels: recent.map((r) => `${Number(r.date.slice(8))}.${r.date.slice(5, 7)}`), height: 170, showDots: true, labelEvery: 6, yMin: Math.min(...speedVals) * 0.95, yMax: Math.max(...speedVals) * 1.03, yFmt: (v) => (cfg.speed === 'pace' ? fmtDuration(v) : fmtNum(v, 0)), tips: recent.map((r) => `${fmtDate(r.date)} · ${speedText(cfg, r)} · ${fmtNum(r.km, cfg.kind === 'run' ? 2 : 1)} km${r.name ? ' · ' + r.name : ''}`) }) + `<p class="muted small">${cfg.speed === 'pace' ? L('niżej = szybciej', 'lower = faster') : L('km/h, wyżej = szybciej', 'km/h, higher = faster')}</p>` : `<p class="muted">${L('Za mało danych.', 'Not enough data yet.')}</p>`}</div>
     </div>
     <section><h2 class="section-title">${icon('trophy', 20)} ${L('Rekordy', 'Records')}${sel !== 'all' ? ` ${sel}` : ''}</h2>
-      ${recs.length ? `<div class="recs">${recs.map(recTile).join('')}</div>
-      ${drecs.length ? `<h3 class="recs-sub">${L('Najlepsze czasy na dystansach', 'Best times by distance')}</h3><div class="recs">${drecs.map(recTile).join('')}</div>` : ''}
+      ${recs.length ? `<div class="recs">${recs.map(recTile(cfg)).join('')}</div>
+      ${drecs.length ? `<h3 class="recs-sub">${L('Najlepsze czasy na dystansach', 'Best times by distance')}</h3><div class="recs">${drecs.map(recTile(cfg)).join('')}</div>` : ''}
       ${drecs.some((r) => r.est) ? `<p class="muted small">${L('* szacunek ze średniej całego, dłuższego treningu (Strava w eksporcie nie podaje najlepszych odcinków).', '* estimated from the average of a whole, longer workout (the Strava export doesn\'t include best efforts).')}</p>` : ''}
       ${bad.length ? `<p class="muted small">${L(`Pominięto w tempie, średnich i rekordach: ${bad.length} ${plural(bad.length, 'trening', 'treningi', 'treningów')} z niemożliwym wynikiem (błąd GPS albo zapomniany stoper)`, `Left out of pace, averages and records: ${bad.length} ${bad.length === 1 ? 'workout' : 'workouts'} with an impossible result (GPS glitch or a forgotten stopwatch)`)}: ${bad.slice(0, 5).map((r) => `<button class="link-btn" data-action="open" data-id="${r.id}">${fmtDate(r.date)} (${speedText(cfg, r)})</button>`).join(', ')}${bad.length > 5 ? '…' : ''}</p>` : ''}` : `<div class="card">${emptyState(L('Rekordy pojawią się po pierwszych treningach.', 'Records will show up after your first workouts.'))}</div>`}
     </section>
     <div class="grid-2">
-      <section class="card"><h3>${sel === 'all' ? L('Kilometry wg miesięcy (wszystkie lata)', 'Kilometres by month (all years)') : L(`Kilometry w ${sel}`, `Kilometres in ${sel}`)}</h3>${barChart({ values: monthsKm.map((v) => Math.round(v)), labels: MONTHS_SHORT, color: cfg.color, fmt: (v) => v, height: 160, tips: monthsKm.map((v, i) => `${MONTHS[i]}${sel !== 'all' ? ' ' + sel : ''}: ${fmtNum(v, 0)} km`) })}</section>
+      <section class="card"><h3>${sel === 'all' ? L('Kilometry wg miesięcy (wszystkie lata)', 'Kilometres by month (all years)') : L(`Kilometry w ${sel}`, `Kilometres in ${sel}`)}</h3>${barChart({ values: monthsKm.map((v) => Math.round(v)), labels: MONTHS_SHORT, color: cfg.color, fmt: (v) => v, height: 160, tips: monthsKm.map((v, i) => `${MONTHS[i]}${sel !== 'all' ? ' ' + sel : ''}: ${fmtNum(v, 0)} km`) })}${yearStats(cfg, items)}</section>
       <section class="card"><h3>${sel === 'all' ? L('Ostatnie', 'Recent') : selLabel} <span class="muted">${items.length}</span></h3>
       ${items.length ? `<ul class="run-list">${items.slice(0, 150).map((r) => `<li><button data-action="open" data-id="${r.id}">
         <span class="run-date">${Number(r.date.slice(8))}<small>${MONTHS_SHORT[Number(r.date.slice(5, 7)) - 1]}${sel === 'all' && r.date.slice(0, 4) !== t.slice(0, 4) ? ` ’${r.date.slice(2, 4)}` : ''}</small></span>
