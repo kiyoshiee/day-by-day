@@ -31,6 +31,7 @@ function syncCard() {
         <label>${L('Hasło', 'Password')}<input name="password" type="password" autocomplete="current-password" minlength="6" placeholder="${L('min. 6 znaków', 'at least 6 characters')}" required></label>
         <div class="form-actions"><button type="button" class="btn ghost" data-action="signup">${L('Załóż konto', 'Create account')}</button><button class="btn">${L('Zaloguj', 'Sign in')}</button></div>
       </form>
+      <button class="link-btn muted small" data-action="forgot">${L('Nie pamiętasz hasła?', 'Forgot your password?')}</button>
       ${SUPABASE_URL && !localStorage.getItem('dpd.sbUrl') ? '' : `<button class="link-btn muted small" data-action="sb-reset">${L('Zmień projekt Supabase', 'Change Supabase project')}</button>`}</section>`;
   }
   const status = {
@@ -40,7 +41,7 @@ function syncCard() {
   return `<section class="card">${h}
     <p class="small">${L('Zalogowano jako', 'Signed in as')} <b>${esc(s.user.email)}</b></p>
     <p class="muted small">${esc(status)}${s.lastSync ? ` · ${L('ostatnio', 'last')} ${new Date(s.lastSync).toLocaleTimeString(getLang() === 'pl' ? 'pl-PL' : 'en-GB', { hour: '2-digit', minute: '2-digit' })}` : ''}${s.pending ? ` · ${L('plików w kolejce', 'files queued')}: ${s.pending}` : ''}</p>
-    <div class="form-actions left"><button class="btn sm" data-action="sync">${icon('sync', 16)} ${L('Synchronizuj', 'Sync now')}</button><button class="btn ghost sm" data-action="logout">${L('Wyloguj', 'Sign out')}</button></div>
+    <div class="form-actions left"><button class="btn sm" data-action="sync">${icon('sync', 16)} ${L('Synchronizuj', 'Sync now')}</button><button class="btn ghost sm" data-action="newpass">${L('Zmień hasło', 'Change password')}</button><button class="btn ghost sm" data-action="logout">${L('Wyloguj', 'Sign out')}</button></div>
   </section>`;
 }
 
@@ -319,6 +320,17 @@ export function mount(el, p, ctx) {
       catch (err) { toast(/app_defaults|relation|schema cache/i.test(err.message) ? L('Najpierw uruchom w Supabase SQL z pliku supabase/schema.sql (sekcja 4).', 'First run the SQL from supabase/schema.sql (section 4) in Supabase.') : err.message, 7000); }
     }
     else if (a === 'sb-reset') { localStorage.removeItem('dpd.sbUrl'); localStorage.removeItem('dpd.sbKey'); location.reload(); }
+    else if (a === 'forgot') {
+      const m = openModal(`<h2>${L('Reset hasła', 'Reset password')}</h2><form class="form">
+        <p class="muted small">${L('Wyślę na ten adres link do ustawienia nowego hasła.', 'I’ll send a link to set a new password to this address.')}</p>
+        <label>E-mail<input name="email" type="email" required value="${esc(el.querySelector('[data-form="login"] [name=email]')?.value || '')}" placeholder="${L('ty@przyklad.pl', 'you@example.com')}"></label>
+        <div class="form-actions"><button class="btn">${L('Wyślij link', 'Send link')}</button></div></form>`);
+      m.querySelector('form').onsubmit = async (e) => {
+        e.preventDefault();
+        try { await db.resetPassword(e.target.email.value.trim()); closeModal(); toast(L('Sprawdź skrzynkę – link przyjdzie za chwilę (zajrzyj też do spamu).', 'Check your inbox – the link is on its way (also check spam).'), 7000); }
+        catch (err) { toast(err.message, 6000); }
+      };
+    } else if (a === 'newpass') newPassModal();
     else if (a === 'signup') {
       const f = el.querySelector('[data-form="login"]');
       if (!f.reportValidity()) return;
@@ -395,4 +407,18 @@ export function mount(el, p, ctx) {
       catch (err) { toast(err.message === 'Invalid login credentials' ? L('Zły e-mail lub hasło', 'Wrong e-mail or password') : err.message, 4000); }
     }
   });
+}
+
+// Nowe hasło: z ustawień albo po kliknięciu linku „zresetuj hasło” z e-maila
+export function newPassModal() {
+  const m = openModal(`<h2>${L('Nowe hasło', 'New password')}</h2><form class="form">
+    <label>${L('Nowe hasło', 'New password')}<input name="p1" type="password" autocomplete="new-password" minlength="6" required placeholder="${L('min. 6 znaków', 'at least 6 characters')}"></label>
+    <label>${L('Powtórz hasło', 'Repeat password')}<input name="p2" type="password" autocomplete="new-password" minlength="6" required></label>
+    <div class="form-actions"><button class="btn">${L('Zapisz hasło', 'Save password')}</button></div></form>`);
+  m.querySelector('form').onsubmit = async (e) => {
+    e.preventDefault();
+    if (e.target.p1.value !== e.target.p2.value) { toast(L('Hasła się różnią', 'Passwords don’t match')); return; }
+    try { await db.updatePassword(e.target.p1.value); closeModal(); toast(L('Hasło zmienione', 'Password changed')); }
+    catch (err) { toast(err.message, 6000); }
+  };
 }

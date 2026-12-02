@@ -43,7 +43,8 @@ const contOf = (c) => {
 // ---------- Dane użytkownika ----------
 const cName = (cc) => (WORLD?.countries[cc] ? (isPL() ? WORLD.countries[cc].pl : WORLD.countries[cc].en) : cc);
 // Flagi jako obrazki (Windows nie pokazuje emoji flag, tylko litery)
-const flag = (cc) => (cc ? `<img class="tv-fl" src="https://flagcdn.com/${cc.toLowerCase()}.svg" alt="" loading="lazy">` : '');
+// (gdy flagcdn.com nie odpowiada – zamiast obrazka kod kraju)
+const flag = (cc) => (cc ? `<img class="tv-fl" src="https://flagcdn.com/${cc.toLowerCase()}.svg" alt="${cc}" loading="lazy" onerror="this.outerHTML='<span class=&quot;tv-flc&quot;>${cc}</span>'">` : '');
 const cfg = () => M.settings().travel || {};
 const places = () => db.list('place').map((r) => ({ id: r.id, ...r.data, visits: [...(r.data.visits || [])].sort() }));
 
@@ -468,7 +469,7 @@ function placeModal(id, ctx) {
     <p class="muted small tv-sub">${esc([regionName(p.region), cName(p.cc)].filter(Boolean).join(', '))}</p>
     <div class="tv-tags">${tags}</div>
     ${p.note ? `<p class="tv-fun tv-pnote">${esc(p.note)}</p>` : ''}
-    ${visits.length ? `<details class="tv-cities" open><summary>${L('Co tu robiłeś', 'What you did here')} <span class="muted small">(${visits.length})</span></summary><div class="tv-days" data-days>${dayTimeline(visits, caches, 1)}</div>${visits.length > 1 ? `<button class="btn ghost sm" data-alldays>${L(`Pokaż wszystkie dni (${visits.length})`, `Show all days (${visits.length})`)}</button>` : ''}</details>` : ''}
+    ${visits.length ? `<details class="tv-cities" open><summary>${L('W dni, gdy tu byłeś', 'On the days you were here')} <span class="muted small">(${visits.length})</span></summary><div class="tv-days" data-days>${dayTimeline(visits, caches, 1)}</div>${visits.length > 1 ? `<button class="btn ghost sm" data-alldays>${L(`Pokaż wszystkie dni (${visits.length})`, `Show all days (${visits.length})`)}</button>` : ''}</details>` : ''}
     ${caches.length ? `<details class="tv-cities"><summary>${L(`Skrytki (${caches.length})`, `Caches (${caches.length})`)}</summary><ul class="tv-list tv-finds">${caches.map((f) => `<li><span class="tv-main"><a href="https://coord.info/${esc(f.gc)}" target="_blank" rel="noopener"><b>${esc(f.name || f.gc)}</b></a><small class="muted">${fmtDate(f.date)} · ${esc(f.gc)}${f.d ? ` · D${f.d}/T${f.t}` : ''}</small></span></li>`).join('')}</ul></details>` : ''}
     <details class="tv-cities tv-edit"><summary>${L('Edytuj', 'Edit')}</summary>
     <form class="form">
