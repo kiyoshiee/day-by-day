@@ -149,10 +149,11 @@ async function start() {
   });
   db.onChange((src) => {
     if (src === 'remote') rerenderSafely();
-    else if (src === 'auth') { render(); if (db.sync.recovery || RECOVERY) { RECOVERY = false; db.sync.recovery = false; settingsView.newPassModal(); } }
+    else if (src === 'auth') { render(); db.setUserLang(document.documentElement.lang); if (db.sync.recovery || RECOVERY) { RECOVERY = false; db.sync.recovery = false; settingsView.newPassModal(); } }
     else document.querySelectorAll('.sync-slot').forEach((el) => (el.innerHTML = syncBadge()));
   });
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
+  setTimeout(() => db.setUserLang(document.documentElement.lang), 4000); // język konta dla maili (po wczytaniu ustawień)
   render();
   setTimeout(() => import('./extras.js').then((x) => x.autoBackupCheck()), 4000); // cotygodniowa kopia (jeśli włączona)
   if ('serviceWorker' in navigator && location.protocol === 'https:') {

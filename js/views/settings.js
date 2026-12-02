@@ -291,7 +291,7 @@ export function mount(el, p, ctx) {
     const navPill = e.target.closest('[data-pill="nav"]');
     if (navPill) { try { localStorage.setItem('dpd.nav', navPill.dataset.value); } catch { /* brak */ } rerender(); return; }
     const pill = e.target.closest('[data-pill="theme"], [data-pill="lang"]');
-    if (pill) { await db.saveSettings({ ...M.settings(), [pill.dataset.pill]: pill.dataset.value }); ctx.rerender(); return; }
+    if (pill) { await db.saveSettings({ ...M.settings(), [pill.dataset.pill]: pill.dataset.value }); if (pill.dataset.pill === 'lang') db.setUserLang(pill.dataset.value); ctx.rerender(); return; }
     const t = e.target.closest('[data-action]');
     if (!t) return;
     const a = t.dataset.action, i = t.dataset.i !== undefined ? Number(t.dataset.i) : null;

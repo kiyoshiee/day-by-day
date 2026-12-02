@@ -1,7 +1,11 @@
 # Szablony maili (Supabase → Authentication → Emails → Templates)
 
-Dla każdego szablonu: skopiuj **Subject** do pola „Subject heading”, a blok **HTML** do „Message body” (zakładka Source / HTML), potem **Save changes**.
-Zmienne w podwójnych klamrach (np. `{{ .ConfirmationURL }}`) wstawia Supabase – nie zmieniaj ich.
+Mail jest po polsku albo po angielsku – zależnie od języka ustawionego w aplikacji. Aplikacja zapisuje go
+przy koncie (`user_metadata.lang`) przy rejestracji, logowaniu i każdej zmianie języka; szablon go odczytuje
+jako `{{ .Data.lang }}`. Konta bez zapisanego języka dostają wersję angielską.
+
+Dla każdego szablonu: skopiuj **Subject** do pola tematu, a blok **HTML** do treści wiadomości, potem **Save changes**.
+Fragmentów w podwójnych klamrach (`{{ … }}`) nie zmieniaj – to instrukcje dla Supabase.
 
 ---
 
@@ -9,7 +13,7 @@ Zmienne w podwójnych klamrach (np. `{{ .ConfirmationURL }}`) wstawia Supabase �
 
 **Subject:**
 ```
-Potwierdź konto w Day by day · Confirm your Day by day account
+{{ if eq .Data.lang "pl" }}Potwierdź konto w Day by day{{ else }}Confirm your Day by day account{{ end }}
 ```
 
 **HTML:**
@@ -20,16 +24,18 @@ Potwierdź konto w Day by day · Confirm your Day by day account
       <span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:#e11d48;margin-right:8px"></span>day by day.
     </div>
     <div style="padding:28px">
+      {{ if eq .Data.lang "pl" }}
       <h1 style="margin:0 0 10px;font-size:22px">Witaj! 👋</h1>
-      <p style="margin:0 0 18px;line-height:1.55;font-size:15px">Dziękujemy za założenie konta w <b>Day by day</b>. Kliknij przycisk, żeby potwierdzić adres e-mail i zacząć.</p>
-      <p style="margin:0 0 26px"><a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:13px 24px;background:#e11d48;color:#ffffff;text-decoration:none;border-radius:999px;font-weight:700;font-size:15px">Potwierdź konto</a></p>
-      <hr style="border:none;border-top:1px solid #ece9f6;margin:0 0 22px">
-      <h2 style="margin:0 0 8px;font-size:17px">Welcome! 👋</h2>
-      <p style="margin:0 0 18px;line-height:1.55;font-size:14px;color:#4a4760">Thanks for signing up to <b>Day by day</b>. Click the button to confirm your email address and get started.</p>
-      <p style="margin:0 0 8px"><a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:11px 20px;background:#1f1d2b;color:#ffffff;text-decoration:none;border-radius:999px;font-weight:700;font-size:14px">Confirm account</a></p>
+      <p style="margin:0 0 22px;line-height:1.55;font-size:15px">Dziękujemy za założenie konta w <b>Day by day</b>. Kliknij przycisk, żeby potwierdzić adres e-mail i zacząć.</p>
+      <p style="margin:0"><a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:13px 24px;background:#e11d48;color:#ffffff;text-decoration:none;border-radius:999px;font-weight:700;font-size:15px">Potwierdź konto</a></p>
+      {{ else }}
+      <h1 style="margin:0 0 10px;font-size:22px">Welcome! 👋</h1>
+      <p style="margin:0 0 22px;line-height:1.55;font-size:15px">Thanks for signing up to <b>Day by day</b>. Click the button to confirm your email address and get started.</p>
+      <p style="margin:0"><a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:13px 24px;background:#e11d48;color:#ffffff;text-decoration:none;border-radius:999px;font-weight:700;font-size:15px">Confirm account</a></p>
+      {{ end }}
     </div>
     <div style="padding:16px 28px;background:#faf9fe;color:#8a87a0;font-size:12px;line-height:1.5">
-      Jeśli to nie Ty zakładałeś konto, zignoruj tę wiadomość.<br>If you didn’t sign up, you can ignore this email.
+      {{ if eq .Data.lang "pl" }}Jeśli to nie Ty zakładałeś konto, zignoruj tę wiadomość.{{ else }}If you didn’t sign up, you can ignore this email.{{ end }}
     </div>
   </div>
 </div>
@@ -41,7 +47,7 @@ Potwierdź konto w Day by day · Confirm your Day by day account
 
 **Subject:**
 ```
-Nowe hasło do Day by day · Reset your Day by day password
+{{ if eq .Data.lang "pl" }}Nowe hasło do Day by day{{ else }}Reset your Day by day password{{ end }}
 ```
 
 **HTML:**
@@ -52,16 +58,18 @@ Nowe hasło do Day by day · Reset your Day by day password
       <span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:#e11d48;margin-right:8px"></span>day by day.
     </div>
     <div style="padding:28px">
+      {{ if eq .Data.lang "pl" }}
       <h1 style="margin:0 0 10px;font-size:22px">Ustaw nowe hasło 🔑</h1>
-      <p style="margin:0 0 18px;line-height:1.55;font-size:15px">Ktoś (pewnie Ty) poprosił o reset hasła do konta <b>{{ .Email }}</b>. Kliknij przycisk – aplikacja otworzy okno, w którym wpiszesz nowe hasło.</p>
-      <p style="margin:0 0 26px"><a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:13px 24px;background:#e11d48;color:#ffffff;text-decoration:none;border-radius:999px;font-weight:700;font-size:15px">Ustaw nowe hasło</a></p>
-      <hr style="border:none;border-top:1px solid #ece9f6;margin:0 0 22px">
-      <h2 style="margin:0 0 8px;font-size:17px">Set a new password 🔑</h2>
-      <p style="margin:0 0 18px;line-height:1.55;font-size:14px;color:#4a4760">Someone (probably you) asked to reset the password for <b>{{ .Email }}</b>. Click the button – the app will open a window where you can enter a new password.</p>
-      <p style="margin:0 0 8px"><a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:11px 20px;background:#1f1d2b;color:#ffffff;text-decoration:none;border-radius:999px;font-weight:700;font-size:14px">Set new password</a></p>
+      <p style="margin:0 0 22px;line-height:1.55;font-size:15px">Ktoś (pewnie Ty) poprosił o reset hasła do konta <b>{{ .Email }}</b>. Kliknij przycisk – aplikacja otworzy okno, w którym wpiszesz nowe hasło.</p>
+      <p style="margin:0"><a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:13px 24px;background:#e11d48;color:#ffffff;text-decoration:none;border-radius:999px;font-weight:700;font-size:15px">Ustaw nowe hasło</a></p>
+      {{ else }}
+      <h1 style="margin:0 0 10px;font-size:22px">Set a new password 🔑</h1>
+      <p style="margin:0 0 22px;line-height:1.55;font-size:15px">Someone (probably you) asked to reset the password for <b>{{ .Email }}</b>. Click the button – the app will open a window where you can enter a new password.</p>
+      <p style="margin:0"><a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:13px 24px;background:#e11d48;color:#ffffff;text-decoration:none;border-radius:999px;font-weight:700;font-size:15px">Set new password</a></p>
+      {{ end }}
     </div>
     <div style="padding:16px 28px;background:#faf9fe;color:#8a87a0;font-size:12px;line-height:1.5">
-      Jeśli to nie Ty, zignoruj tę wiadomość – Twoje hasło się nie zmieni.<br>If this wasn’t you, ignore this email – your password stays the same.
+      {{ if eq .Data.lang "pl" }}Jeśli to nie Ty, zignoruj tę wiadomość – Twoje hasło się nie zmieni.{{ else }}If this wasn’t you, ignore this email – your password stays the same.{{ end }}
     </div>
   </div>
 </div>
@@ -73,7 +81,7 @@ Nowe hasło do Day by day · Reset your Day by day password
 
 **Subject:**
 ```
-Potwierdź nowy adres · Confirm your new email for Day by day
+{{ if eq .Data.lang "pl" }}Potwierdź nowy adres e-mail · Day by day{{ else }}Confirm your new email · Day by day{{ end }}
 ```
 
 **HTML:**
@@ -84,16 +92,18 @@ Potwierdź nowy adres · Confirm your new email for Day by day
       <span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:#e11d48;margin-right:8px"></span>day by day.
     </div>
     <div style="padding:28px">
+      {{ if eq .Data.lang "pl" }}
       <h1 style="margin:0 0 10px;font-size:22px">Zmiana adresu e-mail ✉️</h1>
-      <p style="margin:0 0 18px;line-height:1.55;font-size:15px">Potwierdź zmianę adresu z <b>{{ .Email }}</b> na <b>{{ .NewEmail }}</b>.</p>
-      <p style="margin:0 0 26px"><a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:13px 24px;background:#e11d48;color:#ffffff;text-decoration:none;border-radius:999px;font-weight:700;font-size:15px">Potwierdź zmianę</a></p>
-      <hr style="border:none;border-top:1px solid #ece9f6;margin:0 0 22px">
-      <h2 style="margin:0 0 8px;font-size:17px">Email change ✉️</h2>
-      <p style="margin:0 0 18px;line-height:1.55;font-size:14px;color:#4a4760">Confirm changing your address from <b>{{ .Email }}</b> to <b>{{ .NewEmail }}</b>.</p>
-      <p style="margin:0 0 8px"><a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:11px 20px;background:#1f1d2b;color:#ffffff;text-decoration:none;border-radius:999px;font-weight:700;font-size:14px">Confirm change</a></p>
+      <p style="margin:0 0 22px;line-height:1.55;font-size:15px">Potwierdź zmianę adresu z <b>{{ .Email }}</b> na <b>{{ .NewEmail }}</b>.</p>
+      <p style="margin:0"><a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:13px 24px;background:#e11d48;color:#ffffff;text-decoration:none;border-radius:999px;font-weight:700;font-size:15px">Potwierdź zmianę</a></p>
+      {{ else }}
+      <h1 style="margin:0 0 10px;font-size:22px">Email change ✉️</h1>
+      <p style="margin:0 0 22px;line-height:1.55;font-size:15px">Confirm changing your address from <b>{{ .Email }}</b> to <b>{{ .NewEmail }}</b>.</p>
+      <p style="margin:0"><a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:13px 24px;background:#e11d48;color:#ffffff;text-decoration:none;border-radius:999px;font-weight:700;font-size:15px">Confirm change</a></p>
+      {{ end }}
     </div>
     <div style="padding:16px 28px;background:#faf9fe;color:#8a87a0;font-size:12px;line-height:1.5">
-      Jeśli to nie Ty, zignoruj tę wiadomość.<br>If this wasn’t you, ignore this email.
+      {{ if eq .Data.lang "pl" }}Jeśli to nie Ty, zignoruj tę wiadomość.{{ else }}If this wasn’t you, ignore this email.{{ end }}
     </div>
   </div>
 </div>

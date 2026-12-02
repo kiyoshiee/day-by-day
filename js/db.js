@@ -235,7 +235,7 @@ export async function updatePassword(password) {
   sync.recovery = false;
 }
 export async function signUp(email, password) {
-  const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } });
+  const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname, data: { lang: document.documentElement.lang === 'pl' ? 'pl' : 'en' } } });
   if (error) throw error;
   return data;
 }
@@ -448,4 +448,10 @@ export async function storageUsage() {
   await walk(sync.user.id);
   const recordsBytes = new Blob([JSON.stringify([...mem.values()].map((r) => r.data))]).size;
   return { bytes, files, records: mem.size, recordsBytes };
+}
+
+// Język konta (user_metadata.lang) – z niego szablony maili Supabase wybierają polską albo angielską wersję
+export async function setUserLang(lang) {
+  if (!sb || !sync.user || !['pl', 'en'].includes(lang) || sync.user.user_metadata?.lang === lang) return;
+  try { const { data } = await sb.auth.updateUser({ data: { lang } }); if (data?.user) sync.user = data.user; } catch { /* spróbujemy przy następnym logowaniu */ }
 }
