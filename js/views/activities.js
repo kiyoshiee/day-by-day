@@ -22,7 +22,7 @@ const SPORTS = {
   walk: ['🚶', 'Spacer', 'Walk', '#64748b'], hike: ['🥾', 'Wędrówka', 'Hike', '#92400e'], workout: ['💪', 'Trening', 'Workout', '#ef4444'],
   weighttraining: ['🏋️', 'Siłownia', 'Weight training', '#dc2626'], crossfit: ['🏋️', 'CrossFit', 'CrossFit', '#dc2626'], hiit: ['🔥', 'HIIT', 'HIIT', '#f97316'],
   yoga: ['🧘', 'Joga', 'Yoga', '#14b8a6'], pilates: ['🧘', 'Pilates', 'Pilates', '#14b8a6'], elliptical: ['⚙️', 'Orbitrek', 'Elliptical', '#64748b'], stairstepper: ['🪜', 'Schody', 'Stair stepper', '#64748b'],
-  alpineski: ['⛷️', 'Narty', 'Alpine ski', '#38bdf8'], backcountryski: ['⛷️', 'Skitury', 'Backcountry ski', '#38bdf8'], nordicski: ['⛷️', 'Biegówki', 'Nordic ski', '#38bdf8'],
+  alpineski: ['⛷️', 'Narty', 'Alpine skiing', '#38bdf8'], backcountryski: ['⛷️', 'Skitury', 'Backcountry skiing', '#38bdf8'], nordicski: ['⛷️', 'Biegówki', 'Nordic skiing', '#38bdf8'],
   snowboard: ['🏂', 'Snowboard', 'Snowboard', '#38bdf8'], iceskate: ['⛸️', 'Łyżwy', 'Ice skating', '#7dd3fc'], inlineskate: ['🛼', 'Rolki', 'Inline skating', '#a855f7'],
   rockclimbing: ['🧗', 'Wspinaczka', 'Climbing', '#b45309'], climbing: ['🧗', 'Wspinaczka', 'Climbing', '#b45309'], soccer: ['⚽', 'Piłka nożna', 'Football', '#16a34a'],
   basketball: ['🏀', 'Koszykówka', 'Basketball', '#ea580c'], volleyball: ['🏐', 'Siatkówka', 'Volleyball', '#eab308'], golf: ['⛳', 'Golf', 'Golf', '#16a34a'],

@@ -122,7 +122,7 @@ function importTab(y) {
       </form>
     </section>
     <section class="card">
-      <h3>${L('Stan lat', 'Years so far')}</h3>
+      <h3>${L('Postęp według lat', 'Progress by year')}</h3>
       <div class="rate-list">${ys.map((yy) => `<div class="rate"><span>${yy}</span><span class="pbar"><span style="width:${Math.round((counts[yy] / daysInYear(yy)) * 100)}%;background:var(--accent)"></span></span><b>${counts[yy]}</b></div>`).join('')}</div>
       <p class="muted small">${L('Wskazówka: jeśli film z iPhone\'a (HEVC/.mov) się nie otwiera, wyeksportuj go jako MP4 (H.264) albo otwórz tę stronę w Safari na telefonie.', 'Tip: if an iPhone video (HEVC/.mov) won\'t open, export it as MP4 (H.264) or open this page in Safari on your phone.')}</p>
     </section>
@@ -199,7 +199,7 @@ function adjustModal(date, { url, offset, onOffset }, onSaved) {
       <div class="calib">
         <p class="small">${L(`<b>Film pokazuje inny dzień?</b> Przesuń start filmu, aż obraz będzie z ${fmtDate(date, false)}. Ustawienie zapisze się dla całego roku.`, `<b>Video showing a different day?</b> Shift the video start until the picture is from ${fmtDate(date, false)}. The setting is saved for the whole year.`)}</p>
         <div class="nudge"><span class="small muted">${L('1 stycznia', '1 January')} = <b class="offv">${fmtNum(offset, 1)}</b> s</span>
-          <button type="button" class="btn ghost sm" data-off="-1">−1 s</button><button type="button" class="btn ghost sm" data-off="-0.1">${L('−0,1', '−0.1')}</button>
+          <button type="button" class="btn ghost sm" data-off="-1">−1 s</button><button type="button" class="btn ghost sm" data-off="-0.1">${L('−0,1 s', '−0.1 s')}</button>
           <button type="button" class="btn ghost sm" data-off="0.1">${L('+0,1', '+0.1')}</button><button type="button" class="btn ghost sm" data-off="1">+1 s</button></div>
       </div>
       <div class="form-actions"><button type="button" class="btn" data-save>${icon('check', 16)} ${L('Zapisz ten kadr', 'Save this shot')}</button></div>

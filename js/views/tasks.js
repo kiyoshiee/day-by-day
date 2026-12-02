@@ -114,7 +114,7 @@ export function render(p) {
     <aside class="stack">
       <div class="card stat-card col">
         ${donut(weekTasks.length ? weekDone / weekTasks.length : 0, { size: 150, stroke: 14 })}
-        <div><h3>${L('Ten tydzień', 'This week')}${lf ? ` · #${esc(lf)}` : ''}</h3><p class="muted">${L(`${weekDone} z ${weekTasks.length} zadań zrobionych`, `${weekDone} of ${weekTasks.length} tasks done`)}</p></div>
+        <div><h3>${L('Ten tydzień', 'This week')}${lf ? ` · #${esc(lf)}` : ''}</h3><p class="muted">${L(`Zrobione: ${weekDone} z ${weekTasks.length}`, `Done: ${weekDone} of ${weekTasks.length}`)}</p></div>
       </div>
       <div class="grid-2 mini-kpis">
         <div class="card kpi"><small>${L('Otwarte', 'Open')}</small><strong>${open.length}</strong></div>

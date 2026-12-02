@@ -74,7 +74,7 @@ function syncBadge() {
   const s = db.sync;
   if (s.mode === 'local') return `<a href="#/ustawienia" class="sync-badge local" title="${L('Dane tylko na tym urządzeniu', 'Data only on this device')}">● ${L('tylko lokalnie', 'local only')}</a>`;
   if (!s.user) return `<a href="#/ustawienia" class="sync-badge warn">● ${L('zaloguj się', 'sign in')}</a>`;
-  const map = { syncing: ['busy', L('synchronizuję…', 'syncing…')], ok: ['ok', L('zsynchronizowano', 'synced')], error: ['err', L('błąd synchronizacji', 'sync error')], offline: ['warn', 'offline'], idle: ['ok', L('połączono', 'connected')] };
+  const map = { syncing: ['busy', L('synchronizuję…', 'syncing…')], ok: ['ok', L('zsynchronizowano', 'synced')], error: ['err', L('błąd synchronizacji', 'sync error')], offline: ['warn', L('brak internetu', 'offline')], idle: ['ok', L('połączono', 'connected')] };
   const [cls, txt] = map[s.status] || map.idle;
   return `<a href="#/ustawienia" class="sync-badge ${cls}" title="${s.error || ''}">● ${txt}${s.pending > 0 ? ` (${s.pending})` : ''}</a>`;
 }

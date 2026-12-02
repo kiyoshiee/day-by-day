@@ -221,7 +221,7 @@ function eventForm(e = {}, ctx) {
   const google = connected();
   openModal(`<h2>${e.id || e.gid ? esc(e.title) : L('Nowe wydarzenie', 'New event')}</h2><form class="form">
     <label>${L('Co', 'What')}<input name="title" value="${esc(e.title || '')}" required placeholder="${L('np. Kawa z Kubą', 'e.g. Coffee with Alex')}"></label>
-    <div class="row3"><label>${L('Dzień', 'Day')}<input type="date" name="date" value="${e.date || today()}" required></label>
+    <div class="row3"><label>${L('Data', 'Date')}<input type="date" name="date" value="${e.date || today()}" required></label>
       <label>${L('Od', 'From')}<input type="time" name="time" value="${e.time || ''}"></label><label>${L('Do', 'To')}<input type="time" name="end" value="${e.end || ''}"></label></div>
     <p class="muted small">${L('Bez godziny = wydarzenie na cały dzień.', 'No time = all-day event.')}</p>
     <label>${L('Gdzie', 'Where')}<input name="location" value="${esc(e.location || '')}" placeholder="${L('np. kawiarnia na rynku', 'e.g. café on the square')}"></label>
@@ -332,7 +332,7 @@ function connectHelp(ctx) {
     <p class="muted small">${L('„Day by day” to prywatna aplikacja, której Google nie weryfikował, więc po drodze pokaże ostrzeżenie. To normalne i trzeba je przeklikać tylko raz.', '“Day by day” is a private app that Google hasn’t verified, so it will show a warning along the way. That’s normal and you only go through it once.')}</p>
     <ol class="steps-list small">
       <li>${L('Wybierz swoje konto Google.', 'Choose your Google account.')}</li>
-      <li>${L('Na ekranie <b>„Google nie zweryfikował tej aplikacji”</b> kliknij <b>Zaawansowane</b>, a potem <b>Otwórz: kiyoshiee.github.io (niebezpieczne)</b>.', 'On the <b>“Google hasn’t verified this app”</b> screen tap <b>Advanced</b>, then <b>Go to kiyoshiee.github.io (unsafe)</b>.')}</li>
+      <li>${L('Na ekranie <b>„Google nie zweryfikował tej aplikacji”</b> kliknij <b>Zaawansowane</b>, a potem <b>Otwórz: ${location.host} (niebezpieczne)</b>.', 'On the <b>“Google hasn’t verified this app”</b> screen tap <b>Advanced</b>, then <b>Go to ${location.host} (unsafe)</b>.')}</li>
       <li>${L('<b>Zaznacz</b> pole z dostępem do kalendarza (inaczej nic się nie pokaże) i kliknij <b>Dalej</b>.', '<b>Tick</b> the calendar access box (otherwise nothing shows up) and tap <b>Continue</b>.')}</li>
     </ol>
     <p class="muted small">${L('Aplikacja widzi tylko Twój główny kalendarz i tylko na Twoim koncie. Dostęp cofniesz przyciskiem „rozłącz” albo na myaccount.google.com/permissions.', 'The app only sees your main calendar, only on your account. Revoke access with “disconnect” or at myaccount.google.com/permissions.')}</p>

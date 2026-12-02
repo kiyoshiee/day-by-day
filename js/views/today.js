@@ -108,9 +108,9 @@ function groupHead(key, label, list, d, idx) {
 }
 function habitsHtml(habits, d, idx) {
   const daily = habits.filter((h) => !h.perWeek), weekly = habits.filter((h) => h.perWeek);
-  if (!habits.length) return `<p class="muted">${L('Brak aktywnych nawyków. Dodaj je w ustawieniach.', 'No active habits. Add some in Settings.')}</p>`;
+  if (!habits.length) return `<p class="muted">${L('Brak aktywnych nawyków. Dodaj je w Ustawieniach.', 'No active habits. Add some in Settings.')}</p>`;
   const group = (key, label, list) => (list.length ? `<div class="hgroup" data-group="${key}">${daily.length && weekly.length ? groupHead(key, label, list, d, idx) : ''}${list.map((h) => habitRow(h, d, idx)).join('')}</div>` : '');
-  return group('day', L('Codziennie', 'Every day'), daily) + group('week', L('W tym tygodniu', 'This week'), weekly);
+  return group('day', L('Codziennie', 'Every day'), daily) + group('week', L('Kilka razy w tygodniu', 'A few times a week'), weekly);
 }
 
 export function render(params) {

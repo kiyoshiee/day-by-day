@@ -372,13 +372,13 @@ export function render(p) {
   return `${head}
   <div class="grid-4 kpis tv-kpis">
     <div class="card kpi"><small>${L('Kraje', 'Countries')}</small><strong>${ccs.length}</strong><span class="muted small">${L(`${fmtNum((unVisited / unCount) * 100, 1)}% z ${unCount} państw ONZ`, `${fmtNum((unVisited / unCount) * 100, 1)}% of ${unCount} UN members`)}</span>${progressBar(unVisited / unCount)}</div>
-    <div class="card kpi"><small>${L('Miasta', 'Cities')}</small><strong>${pl.length}</strong><span class="muted small">${pl.reduce((s, x) => s + (x.visits.length || 1), 0)} ${L('pobytów', 'stays')}</span></div>
+    <div class="card kpi"><small>${L('Miasta', 'Cities')}</small><strong>${pl.length}</strong><span class="muted small">${((n) => `${n} ${plural(n, 'pobyt', 'pobyty', 'pobytów', ['stay', 'stays'])}`)(pl.reduce((s, x) => s + (x.visits.length || 1), 0))}</span></div>
     <div class="card kpi"><small>${L('Kontynenty', 'Continents')}</small><strong>${conts.size}<span class="unit-s">/6</span></strong><span class="muted small">${[...conts].map((k) => CONT[k]).join(', ') || '–'}</span></div>
     <div class="card kpi"><small>${L(`Nowe w ${y}`, `New in ${y}`)}</small><strong>${newYear.length}</strong><span class="muted small">${newYear.slice(0, 4).map((v) => flag(v.cc)).join(' ') || '–'}</span></div>
   </div>
   <section class="panel-dark tv-wrap">
     <div class="tv-bar"><div class="seg sm"><a href="${q({ z: 'fit' })}" class="${zoom === 'fit' ? 'on' : ''}">${L('Moje', 'Mine')}</a><a href="${q({ z: 'europe' })}" class="${zoom === 'europe' ? 'on' : ''}">${L('Europa', 'Europe')}</a><a href="${q({ z: 'world' })}" class="${zoom === 'world' ? 'on' : ''}">${L('Świat', 'World')}</a></div>
-      <span class="muted small">${L('Kliknij kraj, żeby zobaczyć szczegóły', 'Tap a country for details')}</span></div>
+      <span class="muted small">${L('Kliknij kraj, żeby zobaczyć szczegóły', 'Click or tap a country for details')}</span></div>
     ${mapSvg(vis, pl, view)}
   </section>
   ${realFinds().length && (!pl.some((x) => x.src === 'geo') || oldGeoImport()) ? (oldGeoImport()
@@ -386,7 +386,7 @@ export function render(p) {
       <p class="muted small">${L('Nowa wersja importu: miejscowości zamiast gmin, nazwy po polsku lub angielsku zamiast arabskich i greckich, dokładniejsze kratki (więcej miast) i ponawianie przy błędach. Zajmie kilkanaście minut.', 'New import version: towns instead of municipalities, Polish/English names instead of Arabic or Greek, finer grid (more cities) and retries on errors. Takes 10–20 minutes.')}</p></div>
       <button class="btn" data-action="geo-cities">${icon('geo', 16)} ${L('Popraw miasta', 'Improve cities')}</button></div>`
     : `<div class="card tv-cta"><div><b>${L('Dodaj miasta ze swoich skrytek', 'Add cities from your caches')}</b>
-      <p class="muted small">${L(`Masz ${realFinds().length} znalezionych skrytek – sprawdzę, w jakich miejscowościach leżą, i dodam je z datami. To trwa kilka minut.`, `You have ${realFinds().length} finds – I’ll look up which towns they are in and add them with dates. Takes a few minutes.`)}</p></div>
+      <p class="muted small">${L(`Masz ${realFinds().length} ${plural(realFinds().length, 'znalezioną skrytkę', 'znalezione skrytki', 'znalezionych skrytek')} – sprawdzę, w jakich miejscowościach leżą, i dodam je z datami. To trwa kilka minut.`, `You have ${realFinds().length} ${realFinds().length === 1 ? 'find' : 'finds'} – I’ll look up which towns they are in and add them with dates. Takes a few minutes.`)}</p></div>
       <button class="btn" data-action="geo-cities">${icon('geo', 16)} ${L('Dodaj miasta', 'Add cities')}</button></div>`) : ''}
   <div class="seg tv-tabs"><a href="#/podroze?tab=staty${p.z ? `&z=${p.z}` : ''}" class="${tab === 'staty' ? 'on' : ''}">${L('Statystyki', 'Stats')}</a><a href="${q({ tab: 'kraje' })}" class="${tab === 'kraje' ? 'on' : ''}">${L('Kraje', 'Countries')} <small>${ccs.length}</small></a><a href="${q({ tab: 'miasta' })}" class="${tab === 'miasta' ? 'on' : ''}">${L('Miasta', 'Cities')} <small>${pl.length}</small></a></div>
   ${tab === 'miasta' ? citiesHtml(pl) : tab === 'kraje' ? countriesHtml(vis) : statsHtml(vis, pl)}
@@ -470,7 +470,7 @@ function placeModal(id, ctx) {
     <p class="muted small tv-sub">${esc([regionName(p.region), cName(p.cc)].filter(Boolean).join(', '))}</p>
     <div class="tv-tags">${tags}</div>
     ${p.note ? `<p class="tv-fun tv-pnote">${esc(p.note)}</p>` : ''}
-    ${visits.length ? `<details class="tv-cities" open><summary>${L('W dni, gdy tu byłeś', 'On the days you were here')} <span class="muted small">(${visits.length})</span></summary><div class="tv-days" data-days>${dayTimeline(visits, caches, 1)}</div>${visits.length > 1 ? `<button class="btn ghost sm" data-alldays>${L(`Pokaż wszystkie dni (${visits.length})`, `Show all days (${visits.length})`)}</button>` : ''}</details>` : ''}
+    ${visits.length ? `<details class="tv-cities" open><summary>${L('Dni pobytu tutaj', 'On the days you were here')} <span class="muted small">(${visits.length})</span></summary><div class="tv-days" data-days>${dayTimeline(visits, caches, 1)}</div>${visits.length > 1 ? `<button class="btn ghost sm" data-alldays>${L(`Pokaż wszystkie dni (${visits.length})`, `Show all days (${visits.length})`)}</button>` : ''}</details>` : ''}
     ${caches.length ? `<details class="tv-cities"><summary>${L(`Skrytki (${caches.length})`, `Caches (${caches.length})`)}</summary><ul class="tv-list tv-finds">${caches.map((f) => `<li><span class="tv-main"><a href="https://coord.info/${esc(f.gc)}" target="_blank" rel="noopener"><b>${esc(f.name || f.gc)}</b></a><small class="muted">${fmtDate(f.date)} · ${esc(f.gc)}${f.d ? ` · D${f.d}/T${f.t}` : ''}</small></span></li>`).join('')}</ul></details>` : ''}
     <details class="tv-cities tv-edit"><summary>${L('Edytuj', 'Edit')}</summary>
     <form class="form">
@@ -517,7 +517,7 @@ function countryModal(cc, ctx) {
     <div class="tv-facts-grid">
       ${fact(L('Stolica', 'Capital'), esc(c.cap || ''))}
       ${fact(L('Region', 'Region'), esc(c.sub || c.region || ''))}
-      ${fact(L('Ludność', 'Population'), c.pop ? (c.pop >= 1e6 ? `${fmtNum(c.pop / 1e6, c.pop < 1e7 ? 1 : 0)} mln` : fmtNum(c.pop, 0)) : '', rk(rank('pop')))}
+      ${fact(L('Ludność', 'Population'), c.pop ? (c.pop >= 1e6 ? `${fmtNum(c.pop / 1e6, c.pop < 1e7 ? 1 : 0)} ${L('mln', 'M')}` : fmtNum(c.pop, 0)) : '', rk(rank('pop')))}
       ${fact(L('Powierzchnia', 'Area'), c.area ? `${fmtNum(c.area, 0)} km²` : '', rk(rank('area')))}
       ${fact(L('Gęstość zaludnienia', 'Population density'), c.pop && c.area ? `${fmtNum(c.pop / c.area, 0)} ${L('os./km²', 'per km²')}` : '')}
       ${fact(L('Języki urzędowe', 'Official languages'), esc((c.lang || []).join(', ')))}
@@ -761,7 +761,7 @@ function geoCitiesModal(ctx) {
     const { added, updated } = await applyGeoCities();
     const left = uncovered().length;
     closeModal(); ctx.rerender();
-    toast(left ? L(`Dodano ${added} ${plural(added, 'miasto', 'miasta', 'miast')}. ${left} ${plural(left, 'skrytki', 'skrytek', 'skrytek')} nie udało się sprawdzić – uruchom import jeszcze raz za kilka minut.`, `Added ${added} cities. ${left} caches couldn’t be looked up – run the import again in a few minutes.`)
+    toast(left ? L(`Dodano ${added} ${plural(added, 'miasto', 'miasta', 'miast')}. ${left} ${plural(left, 'skrytki', 'skrytek', 'skrytek')} nie udało się sprawdzić – uruchom import jeszcze raz za kilka minut.`, `Added ${added} ${added === 1 ? 'city' : 'cities'}. ${left} ${left === 1 ? 'cache' : 'caches'} couldn’t be looked up – run the import again in a few minutes.`)
       : L(`Dodano ${added} ${plural(added, 'miasto', 'miasta', 'miast')}${updated ? `, zaktualizowano ${updated}` : ''}`, `Added ${added} ${added === 1 ? 'city' : 'cities'}${updated ? `, updated ${updated}` : ''}`), 8000);
   };
 }

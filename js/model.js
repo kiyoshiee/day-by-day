@@ -2,7 +2,7 @@
 
 import * as db from './db.js';
 import { addDays, parseISO, dowMon, weekStart, today, sum } from './util.js';
-import { L, locale, isPL } from './i18n.js';
+import { L, locale, isPL, plural } from './i18n.js';
 
 export const PALETTE = ['#7c6cf2', '#4f8ff7', '#2ec4b6', '#22c55e', '#f5a524', '#fb7a3c', '#ef4444', '#ec4899', '#a855f7', '#14b8a6', '#38bdf8', '#e11d48'];
 
@@ -257,9 +257,9 @@ export function displayValue(habit, v) {
   if (habit.type === 'auto') {
     if (habit.source === 'run' || habit.source === 'ride') return `${Number(v).toLocaleString(locale(), { maximumFractionDigits: 1 })} km`;
     if (habit.source === 'magic' || habit.source === 'act') return `${Math.round(v)} min`;
-    if (habit.source === 'meal') return v > 1 ? L(`${v} dania`, `${v} dishes`) : L('1 danie', '1 dish');
+    if (habit.source === 'meal') return `${v} ${plural(Number(v), 'danie', 'dania', 'dań', ['dish', 'dishes'])}`;
     if (habit.source === 'lang') return v >= 2 ? `${Math.round(v)} min` : '✓';
-    if (habit.source === 'geo') { const n = Math.round(v); return n < 1 ? '✓' : L(`${n} ${n === 1 ? 'skrytka' : 'skrytek'}`, `${n} ${n === 1 ? 'find' : 'finds'}`); }
+    if (habit.source === 'geo') { const n = Math.round(v); return n < 1 ? '✓' : `${n} ${plural(n, 'skrytka', 'skrytki', 'skrytek', ['find', 'finds'])}`; }
   }
   if (v === true) return '✓';
   return `${isPL() ? String(v).replace('.', ',') : String(v)} ${habit.unit || ''}`.trim();

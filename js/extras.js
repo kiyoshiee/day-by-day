@@ -17,7 +17,7 @@ const QUICK = () => [
   ['zakupy', 'cart', L('Zakupy', 'Shopping'), '#/zakupy?add=1'],
   ['kuchnia', 'cook', L('Danie', 'Dish'), '#/kuchnia?add=1'],
   ['jezyk', 'lang', L('Słówko', 'Word'), '#/jezyk?addword=1'],
-  ['magia', 'magic', L('Sesja magii', 'Magic session'), '#/magia?add=1'],
+  ['magia', 'magic', L('Sesja', 'Session') + ' · ' + M.pageTitle('magia', L('Magia', 'Magic')), '#/magia?add=1'],
   ['geo', 'geo', L('Wyjście geo', 'Geo outing'), '#/geo?add=1'],
 ];
 export const quickAddButton = () => `<button class="btn quick-add-btn" data-action="quick-add" aria-label="${L('Szybkie dodawanie', 'Quick add')}">${icon('plus', 18)}<span>${L('Dodaj', 'Add')}</span></button>`;
@@ -25,7 +25,7 @@ export const quickAddButton = () => `<button class="btn quick-add-btn" data-acti
 export function quickAddModal(ctx) {
   const items = QUICK().filter(([mod]) => M.moduleOn(mod));
   openModal(`<h2>${L('Szybkie dodawanie', 'Quick add')}</h2>
-    <form class="quick-task" data-qt ${M.moduleOn('zadania') ? '' : 'hidden'}><input name="t" placeholder="${L('Zadanie, np. zadzwonić do mamy jutro !', 'Task, e.g. call mom tomorrow !')}" autocomplete="off"><button class="btn sm">${icon('plus', 16)}</button></form>
+    <form class="quick-task" data-qt ${M.moduleOn('zadania') ? '' : 'hidden'}><input name="t" placeholder="${L('Zadanie, np. zadzwonić do mamy jutro !', 'Task, e.g. call mum tomorrow !')}" autocomplete="off"><button class="btn sm">${icon('plus', 16)}</button></form>
     <div class="quick-grid">${items.filter(([, , , href]) => href !== 'task').map(([, ic, label, href]) => `<a class="quick-item" href="${href}" data-close>${icon(ic, 24)}<span>${esc(label)}</span></a>`).join('')}</div>`, {
     onMount(m) {
       const f = m.querySelector('[data-qt]');
@@ -74,12 +74,12 @@ export function weekSummaryHtml(d, force = false) {
   const delta = (a, b, fmt = (x) => fmtNum(x, 0)) => (a === b ? '' : `<small class="${a > b ? 'up' : 'down'}">${a > b ? '▲' : '▼'} ${fmt(Math.abs(a - b))}</small>`);
   const rows = [
     [L('Nawyki', 'Habits'), `${cur.habits}%`, delta(cur.habits, prev.habits, (x) => `${fmtNum(x, 0)} pp`)],
-    M.moduleOn('bieganie') && cur.runKm + prev.runKm ? [L('Bieganie', 'Running'), `${fmtNum(cur.runKm, 1)} km`, delta(cur.runKm, prev.runKm, (x) => `${fmtNum(x, 1)} km`)] : null,
-    M.moduleOn('rower') && cur.rideKm + prev.rideKm ? [L('Rower', 'Cycling'), `${fmtNum(cur.rideKm, 0)} km`, delta(cur.rideKm, prev.rideKm, (x) => `${fmtNum(x, 0)} km`)] : null,
+    M.moduleOn('bieganie') && cur.runKm + prev.runKm ? [M.pageTitle('bieganie', L('Bieganie', 'Running')), `${fmtNum(cur.runKm, 1)} km`, delta(cur.runKm, prev.runKm, (x) => `${fmtNum(x, 1)} km`)] : null,
+    M.moduleOn('rower') && cur.rideKm + prev.rideKm ? [M.pageTitle('rower', L('Rower', 'Cycling')), `${fmtNum(cur.rideKm, 0)} km`, delta(cur.rideKm, prev.rideKm, (x) => `${fmtNum(x, 0)} km`)] : null,
     M.moduleOn('aktywnosci') && cur.actMin + prev.actMin ? [L('Aktywności', 'Activities'), fmtMinutes(cur.actMin), delta(cur.actMin, prev.actMin, fmtMinutes)] : null,
     M.moduleOn('jezyk') && cur.langMin + cur.anki + prev.langMin + prev.anki ? [L('Język', 'Language'), `${cur.anki}× Anki · ${fmtMinutes(cur.langMin)}`, delta(cur.langMin, prev.langMin, fmtMinutes)] : null,
     M.moduleOn('geo') && cur.finds + prev.finds ? ['Geocaching', `${cur.finds}`, delta(cur.finds, prev.finds)] : null,
-    M.moduleOn('magia') && cur.magic + prev.magic ? [L('Magia', 'Magic'), fmtMinutes(cur.magic), delta(cur.magic, prev.magic, fmtMinutes)] : null,
+    M.moduleOn('magia') && cur.magic + prev.magic ? [M.pageTitle('magia', L('Magia', 'Magic')), fmtMinutes(cur.magic), delta(cur.magic, prev.magic, fmtMinutes)] : null,
     M.moduleOn('kuchnia') && cur.meals + prev.meals ? [L('Ugotowane', 'Cooked'), `${cur.meals}`, delta(cur.meals, prev.meals)] : null,
     M.moduleOn('zadania') && cur.tasks + prev.tasks ? [L('Zadania zrobione', 'Tasks done'), `${cur.tasks}`, delta(cur.tasks, prev.tasks)] : null,
   ].filter(Boolean);
