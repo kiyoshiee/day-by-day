@@ -132,10 +132,10 @@ export async function updateDay(date, patch) {
 
 // ---------- Pliki (zdjęcia, klatki) ----------
 // Twardy limit pliku (zdjęcia są wcześniej zmniejszane do kilkuset KB, więc to tylko zabezpieczenie).
-// Ten sam limit (2 MB) i tylko obrazki ustawia też Supabase dla kubełka „media” (supabase/schema.sql, sekcja 6).
-export const MAX_FILE = 2 * 1024 * 1024;
+// Ten sam limit (1 MB) i tylko obrazki ustawia też Supabase dla kubełka „media” (supabase/schema.sql, sekcja 6).
+export const MAX_FILE = 1024 * 1024;
 export async function putBlob(path, blob) {
-  if (blob?.size > MAX_FILE) throw new Error(document.documentElement.lang === 'pl' ? 'Plik jest za duży (limit 2 MB).' : 'The file is too big (2 MB limit).');
+  if (blob?.size > MAX_FILE) throw new Error(document.documentElement.lang === 'pl' ? 'Plik jest za duży (limit 1 MB).' : 'The file is too big (1 MB limit).');
   await req(store('blobs', 'readwrite').put(blob, path));
   await req(store('queue', 'readwrite').put('up', path));
   const old = blobUrls.get(path);
