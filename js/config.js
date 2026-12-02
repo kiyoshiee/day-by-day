@@ -6,7 +6,7 @@ export const SUPABASE_URL = 'https://ohklhptbjupwjgiaozps.supabase.co';
 export const SUPABASE_ANON_KEY = 'sb_publishable_TyawaL5iwj7pEPjI690Kig_IBALLRls';
 
 // Repozytorium z kodem (linki w Ustawieniach -> O aplikacji).
-export const GITHUB_REPO = 'kiyoshiee/dzien-po-dniu';
+export const GITHUB_REPO = 'kiyoshiee/day-by-day';
 
 // Linki administracyjne w Ustawieniach → O aplikacji widzi tylko właściciel.
 // Zapisany jest skrót SHA-256 e-maila (małymi literami), nie sam e-mail – repozytorium jest publiczne.
