@@ -1338,3 +1338,9 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 .mu-dpick { display: inline-flex; align-items: center; gap: 8px; }
 .mu-rate { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); }
 .mu-rate .mu-h { margin-top: 0; }
+
+/* Przełączniki podzakładek: na komputerze od lewej, na telefonie na całą szerokość, równe części */
+@media (max-width: 700px) {
+  .seg.block, .page-head .seg, .head-actions > .seg, .seg.tv-tabs { display: flex; width: 100%; box-sizing: border-box; align-self: stretch; }
+  .seg.block > a, .page-head .seg > a, .head-actions > .seg > a, .seg.tv-tabs > a { flex: 1; text-align: center; padding-left: 8px; padding-right: 8px; }
+}
