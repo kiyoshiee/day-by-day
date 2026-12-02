@@ -172,7 +172,7 @@ function historyView(sel) {
     let from = null, n = 0, last = null;
     for (const w of ws) {
       if (weeks[w] >= h.perWeek) { if (!n) from = w; n++; last = w; }
-      else if (w !== thisWeek) { push(from, addDays(last, 6), n); n = 0; }
+      else if (w !== thisWeek) { if (n) push(from, addDays(last, 6), n); n = 0; }
     }
     push(from, last ? addDays(last, 6) : null, n);
   } else {

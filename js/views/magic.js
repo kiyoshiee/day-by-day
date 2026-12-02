@@ -44,7 +44,7 @@ export function render(p) {
   const qs = (o) => new URLSearchParams(Object.entries({ tab: 'triki', s: filter, c: cat, ...o }).filter(([, v]) => v)).toString();
   const trickById = Object.fromEntries(tricks.map((x) => [x.id, x]));
 
-  // Wszystkie sesje, pogrupowane: rok → miesiąc (zwijany; dwa najnowsze miesiące otwarte), z sumą minut.
+  // Wszystkie sesje, pogrupowane: rok → miesiąc (zwijany, domyślnie zwinięty), z sumą minut.
   const sessRow = (s) => `<li><button data-action="session" data-id="${s.id}">
       <span class="run-date">${Number(s.data.date.slice(8))}<small>${fmtDate(s.data.date, false).split(' ')[1].slice(0, 3)}</small></span>
       <span class="run-main"><span><b>${fmtMinutes(Number(s.data.minutes) || 0)}</b>${(s.data.tricks || []).length ? ' · ' + (s.data.tricks || []).map((id) => esc(trickById[id]?.data.name || '')).filter(Boolean).join(', ') : ''}</span>
@@ -57,7 +57,7 @@ export function render(p) {
       const y = g.k.slice(0, 4), newYear = i === 0 || byMonth[i - 1].k.slice(0, 4) !== y;
       const yearList = sessions.filter((s) => s.data.date.startsWith(y));
       return `${newYear ? `<h3 class="ms-year">${y}<span class="muted small">${yearList.length} ${plural(yearList.length, 'sesja', 'sesje', 'sesji', ['session', 'sessions'])} · ${fmtMinutes(minOf(yearList))}</span></h3>` : ''}
-      <details class="ms-month"${i < 2 ? ' open' : ''}><summary><b>${cap(MONTHS[Number(g.k.slice(5)) - 1])}</b><span class="muted small">${g.list.length} ${plural(g.list.length, 'sesja', 'sesje', 'sesji', ['session', 'sessions'])} · ${fmtMinutes(minOf(g.list))}</span></summary>
+      <details class="ms-month"><summary><b>${cap(MONTHS[Number(g.k.slice(5)) - 1])}</b><span class="muted small">${g.list.length} ${plural(g.list.length, 'sesja', 'sesje', 'sesji', ['session', 'sessions'])} · ${fmtMinutes(minOf(g.list))}</span></summary>
         <ul class="session-list">${g.list.map(sessRow).join('')}</ul></details>`;
     }).join('')}`
     : emptyState(L('Zapisz pierwszą sesję: czas i co było ćwiczone.', 'Log your first session: how long and what you practised.'));
