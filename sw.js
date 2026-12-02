@@ -1,7 +1,7 @@
 // Service worker: aplikacja działa offline i instaluje się jak aplikacja na telefonie.
 // Strategia "najpierw sieć, potem pamięć": z internetem zawsze najnowsza wersja,
 // bez internetu ostatnia zapamiętana. Przy instalacji od razu zapamiętujemy cały szkielet aplikacji.
-const CACHE = 'dpd-v75';
+const CACHE = 'dpd-v76';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/style.css',
   './icons/icon.svg', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png',
@@ -24,7 +24,7 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   // Danych z Supabase nie cache'ujemy – tym zajmuje się aplikacja (IndexedDB).
-  if (url.hostname.endsWith('supabase.co')) return;
+  if (url.hostname.endsWith('supabase.co') || /listenbrainz.org$|archive.org$|coverartarchive.org$/.test(url.hostname)) return;
   // Własne pliki zawsze sprawdzamy na serwerze (no-cache = szybkie "czy się zmieniło?"),
   // żeby po wdrożeniu nowej wersji nie czekać aż wygaśnie pamięć przeglądarki (GitHub Pages: 10 min).
   const own = url.origin === location.origin;
