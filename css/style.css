@@ -843,7 +843,7 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 .map-table td { padding: 8px 4px; border-top: 1px solid var(--line); vertical-align: middle; }
 .map-table td small { display: block; font-size: 11px; }
 .map-table select { padding: 6px 8px; font-size: 13px; }
-.hctl > .tick { margin-right: 44px; }
+.hctl > .tick { margin-right: 0; }
 /* Menu: kolorowe ikony (komputer i menu boczne) */
 .nav-item .ic { color: var(--accent); }
 .nav-item.active .ic { color: var(--accent-2); }
@@ -1256,3 +1256,30 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 .cal-cell:hover { border-color: color-mix(in srgb, var(--mc) 50%, var(--line)); }
 .cal-cell.today { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); background: color-mix(in srgb, var(--accent) 6%, var(--card-2)); }
 .cal-cell.today .cal-n { box-shadow: 0 0 12px -2px var(--accent); }
+
+/* Dziś – lista nawyków: grupy, kontrolki równo przy prawej, jednostka pod polem */
+.hgroup + .hgroup { margin-top: 14px; }
+.hgroup-head { display: flex; align-items: center; justify-content: space-between; margin: 2px 4px 6px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+.hgroup-head b { font: 800 12px var(--display); color: var(--text); background: var(--track); padding: 2px 9px; border-radius: 99px; letter-spacing: 0; }
+.hctl { width: auto !important; min-width: 76px; }
+.hnum { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.hnum .hinput { width: 76px !important; }
+.hnum .unit { width: auto; font-size: 11px; line-height: 1; padding-right: 4px; }
+.hctl .auto-val { margin-right: 4px; }
+.hctl .icon-btn.sm { width: 36px; height: 36px; border-radius: 11px; border: 2px dashed color-mix(in srgb, var(--c) 45%, var(--line)); color: var(--c); }
+.habit-row.done .hctl .icon-btn.sm { border-style: solid; }
+.wk-prog { display: inline-flex; gap: 3px; margin-right: 7px; vertical-align: 1px; }
+.wk-prog i { width: 7px; height: 7px; border-radius: 50%; background: var(--track); }
+.wk-prog i.on { background: var(--c); }
+
+/* Samopoczucie: etykieta + słowo dla wybranej wartości, przyciski na całą szerokość */
+.wb-block + .wb-block { margin-top: 14px; }
+.wb-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 7px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.wb-head span { display: inline-flex; align-items: center; gap: 6px; }
+.wb-head b { font: 700 13px var(--font); text-transform: none; letter-spacing: 0; color: var(--accent); }
+.wb-block .moods { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.wb-block .mood { width: auto; height: 44px; }
+/* Wdzięczność: część karty „Zdanie dnia”, oddzielona linią */
+.grat-block { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.grat-block .wb-head .ic { color: var(--accent); }
+.grat-input { width: 100%; }
