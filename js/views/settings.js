@@ -332,7 +332,7 @@ export function mount(el, p, ctx) {
       m.querySelector('form').onsubmit = async (e) => {
         e.preventDefault();
         try { await db.resetPassword(e.target.email.value.trim()); closeModal(); toast(L('Sprawdź skrzynkę – link przyjdzie za chwilę (zajrzyj też do spamu).', 'Check your inbox – the link is on its way (also check spam).'), 7000); }
-        catch (err) { toast(err.message, 6000); }
+        catch (err) { toast(authMsg(err), 6000); }
       };
     } else if (a === 'newpass') newPassModal();
     else if (a === 'signup') {
@@ -341,7 +341,7 @@ export function mount(el, p, ctx) {
       try {
         const res = await db.signUp(f.email.value.trim(), f.password.value);
         toast(res.session ? L('Konto założone, zalogowano', 'Account created, signed in') : L('Sprawdź skrzynkę i potwierdź e-mail, potem się zaloguj', 'Check your inbox, confirm the e-mail, then sign in'), 5000);
-      } catch (err) { toast(err.message, 5000); }
+      } catch (err) { toast(authMsg(err), 6000); }
     } else if (a === 'export') {
       const blob = new Blob([db.exportJSON()], { type: 'application/json' });
       const aEl = document.createElement('a');
@@ -408,7 +408,7 @@ export function mount(el, p, ctx) {
       location.reload();
     } else if (f.dataset.form === 'login') {
       try { await db.signIn(f.email.value.trim(), f.password.value); toast(L('Zalogowano', 'Signed in')); ctx.rerender(); }
-      catch (err) { toast(err.message === 'Invalid login credentials' ? L('Zły e-mail lub hasło', 'Wrong e-mail or password') : err.message, 4000); }
+      catch (err) { toast(authMsg(err), 5000); }
     }
   });
 }
@@ -423,6 +423,21 @@ export function newPassModal() {
     e.preventDefault();
     if (e.target.p1.value !== e.target.p2.value) { toast(L('Hasła się różnią', 'Passwords don’t match')); return; }
     try { await db.updatePassword(e.target.p1.value); closeModal(); toast(L('Hasło zmienione', 'Password changed')); }
-    catch (err) { toast(err.message, 6000); }
+    catch (err) { toast(authMsg(err), 6000); }
   };
+}
+
+// Najczęstsze komunikaty Supabase przy logowaniu i haśle – po polsku/angielsku zamiast surowego tekstu
+function authMsg(err) {
+  const m = String(err?.message || err || '');
+  const map = [
+    [/different from the old password/i, L('Nowe hasło musi się różnić od dotychczasowego.', 'The new password must differ from the old one.')],
+    [/invalid login credentials/i, L('Nieprawidłowy e-mail lub hasło.', 'Wrong email or password.')],
+    [/email not confirmed/i, L('Najpierw potwierdź adres e-mail – link jest w wiadomości od „Day by day” (sprawdź też spam).', 'Confirm your email first – the link is in the “Day by day” message (check spam too).')],
+    [/user already registered/i, L('To konto już istnieje – zaloguj się albo zresetuj hasło.', 'This account already exists – sign in or reset your password.')],
+    [/password should be at least|weak password/i, L('Hasło jest za krótkie lub za słabe (min. 6 znaków).', 'The password is too short or too weak (at least 6 characters).')],
+    [/rate limit|too many requests|security purposes/i, L('Za dużo prób – odczekaj chwilę i spróbuj ponownie.', 'Too many attempts – wait a moment and try again.')],
+    [/unable to validate email|invalid email/i, L('Nieprawidłowy adres e-mail.', 'Invalid email address.')],
+  ];
+  return (map.find(([re]) => re.test(m)) || [null, m])[1];
 }
