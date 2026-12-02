@@ -237,12 +237,12 @@ function historyView(sel) {
     <div class="card kpi"><small>${L('Dni zrobione', 'Days done')}</small><strong>${doneDays.length}</strong><span class="muted small">${L(`z ${dates.length} od początku`, `of ${dates.length} since the start`)}</span></div>
     <div class="card kpi"><small>${total ? L('Łącznie', 'In total') : L('Ostatnio', 'Last done')}</small><strong class="kpi-txt">${total ? esc(total) : doneDays.length ? fmtD(doneDays[doneDays.length - 1]) : '–'}</strong><span class="muted small">${total && doneDays.length ? `${L('ostatnio', 'last')}: ${fmtD(doneDays[doneDays.length - 1])}` : '&nbsp;'}</span></div>
   </div>
+  ${runsHtml}
   <section class="panel-dark heat-wrap hist-years">${years.map((y) => `<div class="hist-year"><h3>${y}</h3>${yearHeatmap(y, (d) => (d < start || d > t ? 0 : M.level(h, val(d))), { color: h.color, onClickAttr: 'goto-day' })}</div>`).join('')}</section>
   <div class="grid-2">
     <div class="card"><h3>${L('Skuteczność miesiąc po miesiącu', 'Success month by month')}</h3>${barChart({ values: months.map((m) => Math.round(m.rate * 100)), labels: months.map((m) => MONTHS_SHORT[Number(m.key.slice(5)) - 1]), color: h.color, fmt: (v) => v + '%', height: 170, highlightLast: true, labelEvery: months.length > 12 ? 2 : 1, tips: months.map((m) => `${MONTHS[Number(m.key.slice(5)) - 1]} ${m.key.slice(0, 4)}: ${Math.round(m.rate * 100)}%`) })}</div>
     ${trend || `<div class="card"><h3>${L('Dni tygodnia', 'Days of the week')}</h3>${(() => { const dw = [0, 0, 0, 0, 0, 0, 0], all = [0, 0, 0, 0, 0, 0, 0]; for (const d of dates) { const i = dowMon(parseISO(d)); all[i]++; if (M.isDone(h, val(d))) dw[i]++; } return barChart({ values: dw.map((v, i) => (all[i] ? Math.round((v / all[i]) * 100) : 0)), labels: DOW_SHORT, color: h.color, fmt: (v) => v + '%', height: 170 }); })()}</div>`}
   </div>
-  ${runsHtml}
   <section class="card"><h3>${L('Ostatnie wpisy', 'Recent entries')}</h3>
     <ul class="hist-list">${recent.map((d) => { const v = val(d), ok = M.isDone(h, v); return `<li><button data-action="goto-day" data-date="${d}"><span class="hist-mark${ok ? ' ok' : ''}" style="--c:${h.color}">${ok ? icon('check', 14) : ''}</span><span>${fmtD(d)}</span><b>${h.type === 'check' ? `<span class="muted">${DOW_SHORT[dowMon(parseISO(d))]}</span>` : esc(M.displayValue(h, v) || '')}</b></button></li>`; }).join('')}</ul>
   </section>`;
