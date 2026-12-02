@@ -1,0 +1,26 @@
+// Kiedy ostatnio był import (Strava, geocaching) – zapisane w ustawieniach (synchronizowane między urządzeniami).
+// Przy przycisku „Import” pokazujemy znacznik z datą; po REMIND_DAYS robi się kolorowy i przypomina o nowym imporcie.
+import * as db from './db.js';
+import { settings } from './model.js';
+import { L, getLang, plural } from './i18n.js';
+
+const REMIND_DAYS = 30;
+
+export async function markImported(key) {
+  const s = settings();
+  await db.saveSettings({ ...s, imports: { ...(s.imports || {}), [key]: new Date().toISOString() } });
+}
+
+// hasData: czy są już jakieś dane z tego importu (wtedy brak daty = „nie wiadomo kiedy”)
+export function importBadge(key, hasData = true) {
+  const at = settings().imports?.[key];
+  if (!at) return hasData ? `<span class="imp-badge old" title="${L('Zaimportuj jeszcze raz, żeby zacząć zapisywać datę', 'Import again to start tracking the date')}">${L('Ostatni import: nie wiadomo kiedy', 'Last import: unknown')}</span>` : '';
+  const days = Math.floor((Date.now() - new Date(at)) / 86400000);
+  const date = new Date(at).toLocaleDateString(getLang() === 'pl' ? 'pl-PL' : 'en-GB', { day: 'numeric', month: 'short', ...(days > 300 ? { year: 'numeric' } : {}) });
+  const ago = days === 0 ? L('dziś', 'today') : days === 1 ? L('wczoraj', 'yesterday') : L(`${days} ${plural(days, 'dzień', 'dni', 'dni')} temu`, `${days} days ago`);
+  const old = days >= REMIND_DAYS;
+  return `<span class="imp-badge${old ? ' old' : ''}" title="${date}">${L('Ostatni import', 'Last import')}: ${ago}${old ? ` · ${L('pora na nowy', 'time for a new one')}` : ''}</span>`;
+}
+
+export const hasStrava = () => db.allRecords().some((r) => r.id.includes(':strava-'));
+export const stravaBadge = () => importBadge('strava', hasStrava());

@@ -380,8 +380,8 @@ details[open] summary { margin-bottom: 8px; }
 
 /* ---------- Ustawienia: górny pasek, zakładki ---------- */
 /* Ustawienia: obie sekcje w tej samej siatce kolumn, dolne krawędzie kolumn wyrównane */
-.settings-top, .grid-2.settings { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 18px; align-items: stretch; }
-.settings-top > .stack > .card:last-child { flex: 1; }
+.settings-top, .grid-2.settings { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 18px; align-items: start; }
+/* karty mają naturalną wysokość – bez rozciągania ostatniej (zostawiało pustą przestrzeń) */
 .about-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 8px; }
 .about-cols h4 { margin: 0 0 6px; }
 .about-link { display: flex; flex-direction: column; padding: 7px 10px; margin: 0 -10px; border-radius: 10px; text-decoration: none; }
@@ -1036,3 +1036,29 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 .tv-zoomimg img { max-width: 100%; max-height: 100%; border-radius: 12px; box-shadow: 0 10px 40px rgba(0, 0, 0, .5); }
 @keyframes tvfade { from { opacity: 0; } }
 .tv-flc { display: inline-block; font: 700 10px/1 var(--body, system-ui); padding: 3px 4px; border-radius: 3px; background: var(--track); color: var(--muted); vertical-align: middle; }
+.tv-map.zoomed .tv-tiny.has-shape { display: none; }
+
+/* Zakładka Admin (tylko właściciel) */
+.admin .adm-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+@media (max-width: 900px) { .admin .adm-cols { grid-template-columns: 1fr; } .about-cols { grid-template-columns: 1fr; } }
+.tpl-box.first { margin-top: 0; padding-top: 0; border-top: 0; }
+.tpl-box h2 { margin: 0; display: flex; align-items: center; gap: 8px; }
+.adm-table-wrap { overflow-x: auto; margin: 4px -4px 8px; }
+.adm-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.adm-table th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.adm-table td { padding: 8px; border-bottom: 1px solid var(--line); white-space: nowrap; vertical-align: middle; }
+.adm-table td:first-child { white-space: normal; word-break: break-all; min-width: 160px; }
+.adm-table tr:last-child td { border-bottom: 0; }
+.adm-use { display: flex; align-items: center; gap: 8px; min-width: 140px; }
+.adm-use > span:first-child { min-width: 58px; }
+.adm-list { margin: 0; padding-left: 18px; display: grid; gap: 8px; line-height: 1.5; }
+.adm-faq { border-bottom: 1px solid var(--line); padding: 9px 0; }
+.adm-faq:last-child { border-bottom: 0; }
+.adm-faq summary { cursor: pointer; font-weight: 600; }
+.adm-faq > div { padding: 8px 0 2px; line-height: 1.55; }
+
+/* Znacznik ostatniego importu przy przycisku „Import” */
+.imp-badge { display: inline-flex; align-items: center; align-self: center; font-size: 12px; font-weight: 600; color: var(--muted); padding: 4px 10px; border-radius: 99px; background: var(--track); white-space: nowrap; }
+.imp-badge.old { color: #b45309; background: rgba(245, 165, 36, .16); }
+:root[data-theme="dark"] .imp-badge.old { color: #f5a524; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .imp-badge.old { color: #f5a524; } }

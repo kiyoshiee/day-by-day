@@ -19,6 +19,8 @@ import * as calendar from './views/calendar.js';
 import * as shopping from './views/shopping.js';
 import * as second from './views/second.js';
 import * as settingsView from './views/settings.js';
+import * as adminView from './views/admin.js';
+import { isOwner, refreshOwner } from './owner.js';
 // Link „zresetuj hasło” z e-maila wraca z #...type=recovery – po zalogowaniu pokażemy okno nowego hasła
 let RECOVERY = /type=recovery/.test(location.hash);
 
@@ -38,11 +40,12 @@ const ROUTES = {
   podroze: { label: 'Podróże', icon: 'globe', view: travel },
   sekunda: { label: 'Migawki', icon: 'film', view: second },
   ustawienia: { label: 'Ustawienia', icon: 'settings', view: settingsView },
+  admin: { label: 'Admin', icon: 'shield', view: adminView },
 };
 // Zakładki z wyłączonych modułów znikają z menu.
-// Kolejność i nazwy zakładek ustawia się w Ustawieniach; Ustawienia zawsze na końcu.
-const enabledRoutes = () => { const s = settings(); return [...tabOrder(s), 'ustawienia'].filter((k) => ROUTES[k] && (!MODULES[k] || s.modules[k] !== false)); };
-const label = (k) => (k === 'ustawienia' ? L('Ustawienia', 'Settings') : tabName(k));
+// Kolejność i nazwy zakładek ustawia się w Ustawieniach; Ustawienia zawsze na końcu, a za nimi Admin (tylko właściciel, nie da się go wyłączyć).
+const enabledRoutes = () => { const s = settings(); return [...tabOrder(s), 'ustawienia', ...(isOwner() ? ['admin'] : [])].filter((k) => ROUTES[k] && (!MODULES[k] || s.modules[k] !== false)); };
+const label = (k) => (k === 'ustawienia' ? L('Ustawienia', 'Settings') : k === 'admin' ? 'Admin' : tabName(k));
 // Na telefonie: 4 pierwsze zakładki na dole, reszta pod „Więcej” (Ustawienia zawsze w „Więcej”).
 
 let current = { route: 'dzis', params: {} };
@@ -149,12 +152,13 @@ async function start() {
   });
   db.onChange((src) => {
     if (src === 'remote') rerenderSafely();
-    else if (src === 'auth') { render(); db.setUserLang(document.documentElement.lang); if (db.sync.recovery || RECOVERY) { RECOVERY = false; db.sync.recovery = false; settingsView.newPassModal(); } }
+    else if (src === 'auth') { render(); refreshOwner().then((ch) => ch && render()); db.setUserLang(document.documentElement.lang); if (db.sync.recovery || RECOVERY) { RECOVERY = false; db.sync.recovery = false; settingsView.newPassModal(); } }
     else document.querySelectorAll('.sync-slot').forEach((el) => (el.innerHTML = syncBadge()));
   });
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
   setTimeout(() => db.setUserLang(document.documentElement.lang), 4000); // język konta dla maili (po wczytaniu ustawień)
   render();
+  refreshOwner().then((ch) => ch && render()); // zakładka Admin pojawia się tylko u właściciela
   setTimeout(() => import('./extras.js').then((x) => x.autoBackupCheck()), 4000); // cotygodniowa kopia (jeśli włączona)
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     // Gdy nowa wersja service workera przejmie stronę, przeładuj raz, żeby od razu załadować nowy kod.

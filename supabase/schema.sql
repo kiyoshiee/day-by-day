@@ -114,3 +114,65 @@ create policy "media_insert_own" on storage.objects for insert to authenticated
     and public.media_used_bytes((select auth.uid())) < (case
       when encode(sha256(convert_to(lower(auth.jwt() ->> 'email'), 'UTF8')), 'hex') = 'dd30865cb73ca0e70215d2c3f599cedbae1a15b8c6060787f50db295031abd3b'
       then 900 else 150 end) * 1024 * 1024);
+
+-- 7. Panel administratora (tylko właściciel): lista kont z zajętym miejscem i indywidualne limity.
+--    Właściciel = e-mail o skrócie SHA-256 jak w js/config.js (OWNER_EMAIL_SHA256).
+create or replace function public.is_owner() returns boolean
+language sql stable set search_path = '' as $$
+  select encode(sha256(convert_to(lower(coalesce(auth.jwt() ->> 'email', '')), 'UTF8')), 'hex')
+         = 'dd30865cb73ca0e70215d2c3f599cedbae1a15b8c6060787f50db295031abd3b'
+$$;
+
+-- indywidualne limity plików (MB); brak wpisu = 150 MB, właściciel = 900 MB
+create table if not exists public.app_quota (
+  user_id uuid primary key references auth.users on delete cascade,
+  mb      integer not null check (mb between 10 and 2000)
+);
+alter table public.app_quota enable row level security;
+revoke all on public.app_quota from anon, authenticated;
+
+create or replace function public.quota_mb(uid uuid) returns integer
+language sql stable security definer set search_path = '' as $$
+  select coalesce((select mb from public.app_quota where user_id = uid),
+                  case when public.is_owner() then 900 else 150 end)
+$$;
+revoke all on function public.quota_mb(uuid) from public, anon;
+grant execute on function public.quota_mb(uuid) to authenticated;
+
+drop policy if exists "media_insert_own" on storage.objects;
+create policy "media_insert_own" on storage.objects for insert to authenticated
+  with check (bucket_id = 'media'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+    and public.media_used_bytes((select auth.uid())) < public.quota_mb((select auth.uid())) * 1024 * 1024);
+
+-- lista kont (tylko dla właściciela)
+create or replace function public.admin_users()
+returns table (id uuid, email text, created_at timestamptz, last_sign_in_at timestamptz,
+               files bigint, bytes bigint, records bigint, quota_mb integer)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.is_owner() then raise exception 'forbidden'; end if;
+  return query
+  select u.id, u.email::text, u.created_at, u.last_sign_in_at,
+         (select count(*) from storage.objects o where o.bucket_id = 'media' and (storage.foldername(o.name))[1] = u.id::text),
+         public.media_used_bytes(u.id),
+         (select count(*) from public.records r where r.user_id = u.id and not r.deleted),
+         coalesce((select q.mb from public.app_quota q where q.user_id = u.id),
+                  case when encode(sha256(convert_to(lower(u.email), 'UTF8')), 'hex') = 'dd30865cb73ca0e70215d2c3f599cedbae1a15b8c6060787f50db295031abd3b' then 900 else 150 end)
+    from auth.users u
+   order by u.created_at;
+end $$;
+revoke all on function public.admin_users() from public, anon;
+grant execute on function public.admin_users() to authenticated;
+
+-- zmiana limitu wybranej osoby (tylko właściciel); mb = null → powrót do domyślnego
+create or replace function public.admin_set_quota(uid uuid, mb integer)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_owner() then raise exception 'forbidden'; end if;
+  if mb is null then delete from public.app_quota where user_id = uid;
+  else insert into public.app_quota (user_id, mb) values (uid, mb)
+       on conflict (user_id) do update set mb = excluded.mb; end if;
+end $$;
+revoke all on function public.admin_set_quota(uuid, integer) from public, anon;
+grant execute on function public.admin_set_quota(uuid, integer) to authenticated;

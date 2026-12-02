@@ -10,6 +10,7 @@ import { icon, openModal, closeModal, formData, toast, emptyState, pickYear, yea
 import { today, fmtDate, esc, num, sum, fmtDuration, parseDuration, fmtMinutes, MONTHS_SHORT } from '../util.js';
 import { L, plural, locale } from '../i18n.js';
 import { stravaImportModal } from './sport.js';
+import { stravaBadge } from '../imports.js';
 
 // Typ ze Stravy (po angielsku albo po polsku) -> [emoji, PL, EN, kolor]
 const SPORTS = {
@@ -73,7 +74,7 @@ export function render(p) {
   const maxMin = bySport[0]?.min || 1;
 
   return `<header class="page-head"><div><p class="eyebrow">${L('Ruch poza bieganiem i rowerem', 'Beyond running and cycling')}</p><h1>${esc(pageTitle('aktywnosci', L('Aktywności', 'Activities')))}</h1></div>
-    <div class="head-actions"><button class="btn ghost" data-action="import">${icon('upload', 18)} ${L('Import ze Stravy', 'Import from Strava')}</button><button class="btn" data-action="add">${icon('plus', 18)} ${L('Dodaj aktywność', 'Add activity')}</button></div></header>
+    <div class="head-actions">${stravaBadge()}<button class="btn ghost" data-action="import">${icon('upload', 18)} ${L('Import ze Stravy', 'Import from Strava')}</button><button class="btn" data-action="add">${icon('plus', 18)} ${L('Dodaj aktywność', 'Add activity')}</button></div></header>
   ${every.length ? yearChips('aktywnosci', yp.years, yp.sel, { s: sel }) : ''}
   <div class="grid-4 kpis">
     ${isCur ? `<div class="card kpi"><small>${L('Ten miesiąc', 'This month')}</small><strong>${month.length}</strong><span class="muted small">${fmtMinutes(sum(month.map(mins)))}</span></div>`

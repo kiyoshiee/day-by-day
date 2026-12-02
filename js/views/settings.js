@@ -6,7 +6,8 @@ import * as M from '../model.js';
 import { icon, openModal, closeModal, formData, toast, pills, bindPills } from '../ui.js';
 import { esc, num, today } from '../util.js';
 import { L, getLang, APP_NAME, plural, locale } from '../i18n.js';
-import { GITHUB_REPO, SUPABASE_URL, OWNER_EMAIL_SHA256 } from '../config.js';
+import { SUPABASE_URL } from '../config.js';
+import { isOwner } from '../owner.js';
 import { stravaImportModal } from './sport.js';
 import { rerender, navMode } from '../app.js';
 import { GOALS, setupReminderSync } from '../extras.js';
@@ -79,55 +80,11 @@ function habitsCard() {
       </span></li>`).join('')}</ul></section>`;
 }
 
-// Czy zalogowany użytkownik to właściciel (porównanie skrótu SHA-256 e-maila)
-let ownerFor = null, isOwner = false;
-async function checkOwner() {
-  const email = (db.sync.user?.email || '').trim().toLowerCase();
-  if (email === ownerFor) return;
-  ownerFor = email;
-  let ok = false;
-  if (email && crypto.subtle) {
-    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(email));
-    ok = [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('') === OWNER_EMAIL_SHA256;
-  }
-  if (ok !== isOwner) { isOwner = ok; if (location.hash.startsWith('#/ustawienia')) rerender(); }
-}
-
 function aboutCard() {
-  checkOwner();
-  if (!isOwner) return `<section class="card about"><h2>${icon('book', 20)} ${L('O aplikacji', 'About')}</h2>
-    <p class="muted small">${L(`„${APP_NAME()}”: prywatny tracker nawyków, sportu i codziennych drobiazgów. Działa offline, dane synchronizują się po zalogowaniu.`, `“${APP_NAME()}”: a private tracker for habits, sport and everyday bits. Works offline; data syncs once you sign in.`)} ${L('Wpisów', 'Entries')}: <b>${db.allRecords().length}</b>.</p></section>`;
-  const gh = `https://github.com/${GITHUB_REPO}`;
-  const sbRef = (SUPABASE_URL.match(/https:\/\/([^.]+)\./) || [])[1];
-  const sb = sbRef ? `https://supabase.com/dashboard/project/${sbRef}` : 'https://supabase.com/dashboard';
-  const file = (p) => `${gh}/blob/main/${p}`;
-  const A = (href, text, sub) => `<a class="about-link" href="${href}" target="_blank" rel="noopener"><b>${text}</b><small class="muted">${sub}</small></a>`;
   return `<section class="card about"><h2>${icon('book', 20)} ${L('O aplikacji', 'About')}</h2>
-    <p class="muted small">${L(`„${APP_NAME()}”: prywatny tracker, działa offline. Kod jest na GitHubie, każda zmiana publikuje się w ok. minutę.`, `“${APP_NAME()}”: a private tracker that works offline. The code lives on GitHub; each change goes live in about a minute.`)} ${L('Wpisów', 'Entries')}: <b>${db.allRecords().length}</b>.</p>
-    <div class="about-cols">
-      <div><h4>GitHub</h4>
-        ${A(gh, L('Repozytorium', 'Repository'), L('cały kod, historia zmian', 'all code, change history'))}
-        ${A(`https://github.dev/${GITHUB_REPO}`, L('Edytor w przeglądarce', 'Editor in the browser'), L('zmiany bez instalowania czegokolwiek', 'edit without installing anything'))}
-        ${A(`${gh}/settings/pages`, 'GitHub Pages', L('adres strony, publikacja', 'site address, publishing'))}
-        ${A(`${gh}/actions`, L('Publikacje', 'Deployments'), L('czy nowa wersja już wyszła', 'is the new version live yet'))}</div>
-      <div><h4>Supabase</h4>
-        ${A(`${sb}/editor`, L('Tabela z danymi', 'Data table'), L('wszystkie wpisy (records)', 'all entries (records)'))}
-        ${A(`${sb}/storage/buckets`, L('Pliki', 'Files'), L('zdjęcia (media)', 'photos (media)'))}
-        ${A(`${sb}/auth/users`, L('Użytkownicy', 'Users'), L('konto, reset hasła', 'account, password reset'))}
-        ${A(`${sb}/auth/providers`, L('Logowanie', 'Sign-in'), L('rejestracja nowych kont', 'new account sign-ups'))}</div>
-      <div><h4>${L('Co gdzie w kodzie', 'Where things are')}</h4>
-        ${A(file('css/style.css'), 'css/style.css', L('kolory, czcionki, wygląd', 'colours, fonts, look'))}
-        ${A(file('js/model.js'), 'js/model.js', L('domyślne nawyki, moduły, %', 'default habits, modules, %'))}
-        ${A(`${gh}/tree/main/js/views`, 'js/views/', L('każda zakładka to osobny plik', 'one file per tab'))}
-        ${A(file('js/i18n.js'), 'js/i18n.js', L('języki, nazwy miesięcy', 'languages, month names'))}</div>
-    </div>
-    <div class="tpl-box"><div><b>${L('Układ startowy dla nowych osób', 'Starting setup for new people')}</b>
-      <p class="muted small">${L('Nawyki, moduły, nazwy i kolejność zakładek, motyw i język z Twoich obecnych ustawień. Dostaje je każdy, kto nie ma jeszcze własnych ustawień (goście i nowe konta). Twoje wpisy, cele i kalendarz nie są udostępniane.', 'Habits, modules, tab names and order, theme and language from your current settings. Everyone without their own settings yet (guests and new accounts) starts from it. Your entries, goals and calendar are not shared.')}${db.template() ? '' : ' ' + L('Jeszcze nieopublikowany.', 'Not published yet.')}</p></div>
-      <button class="btn sm" data-action="tpl-publish">${icon('upload', 16)} ${L('Opublikuj mój układ', 'Publish my setup')}</button></div>
-  </section>`;
+    <p class="muted small">${L(`„${APP_NAME()}”: prywatny tracker nawyków, sportu i codziennych drobiazgów. Działa offline, dane synchronizują się po zalogowaniu.`, `“${APP_NAME()}”: a private tracker for habits, sport and everyday bits. Works offline; data syncs once you sign in.`)} ${L('Wpisów', 'Entries')}: <b>${db.allRecords().length}</b>.</p></section>`;
 }
 
-// Flagi jako SVG (Windows nie wyświetla emoji flag, tylko litery)
 const FLAGS = {
   en: '<svg class="flag" viewBox="0 0 60 30" aria-hidden="true"><clipPath id="fl-t"><path d="M30,15h30v15zv15h-30zh-30v-15zv-15h30z"/></clipPath><path d="M0,0v30h60v-30z" fill="#012169"/><path d="M0,0L60,30M60,0L0,30" stroke="#fff" stroke-width="6"/><path d="M0,0L60,30M60,0L0,30" clip-path="url(#fl-t)" stroke="#C8102E" stroke-width="4"/><path d="M30,0v30M0,15h60" stroke="#fff" stroke-width="10"/><path d="M30,0v30M0,15h60" stroke="#C8102E" stroke-width="6"/></svg>',
   pl: '<svg class="flag" viewBox="0 0 16 10" aria-hidden="true"><rect width="16" height="5" fill="#fff"/><rect y="5" width="16" height="5" fill="#dc143c"/></svg>',
@@ -285,7 +242,7 @@ function habitForm(i, ctx) {
 export function mount(el, p, ctx) {
   // Zajęte miejsce w chmurze (pliki + wpisy); limit: 150 MB plików na konto, właściciel 900 MB (supabase/schema.sql, sekcja 6)
   const us = el.querySelector('[data-usage]');
-  if (us) db.storageUsage().then((u) => { if (!u) { us.remove(); return; } const mb = (b) => (b / 1048576).toLocaleString(getLang() === 'pl' ? 'pl-PL' : 'en-GB', { maximumFractionDigits: 1 }); us.innerHTML = L(`Zajęte miejsce: <b>${mb(u.bytes)} MB</b> zdjęć (${u.files}) z limitu ${isOwner ? 900 : 150} MB · wpisy: ${u.records} (${mb(u.recordsBytes)} MB)`, `Used space: <b>${mb(u.bytes)} MB</b> of photos (${u.files}) of the ${isOwner ? 900 : 150} MB limit · entries: ${u.records} (${mb(u.recordsBytes)} MB)`); }).catch(() => us.remove());
+  if (us) db.storageUsage().then((u) => { if (!u) { us.remove(); return; } const mb = (b) => (b / 1048576).toLocaleString(getLang() === 'pl' ? 'pl-PL' : 'en-GB', { maximumFractionDigits: 1 }); us.innerHTML = L(`Zajęte miejsce: <b>${mb(u.bytes)} MB</b> zdjęć (${u.files}) z limitu ${isOwner() ? 900 : 150} MB · wpisy: ${u.records} (${mb(u.recordsBytes)} MB)`, `Used space: <b>${mb(u.bytes)} MB</b> of photos (${u.files}) of the ${isOwner() ? 900 : 150} MB limit · entries: ${u.records} (${mb(u.recordsBytes)} MB)`); }).catch(() => us.remove());
   bindPills(el);
   el.addEventListener('click', async (e) => {
     const navPill = e.target.closest('[data-pill="nav"]');
@@ -318,10 +275,6 @@ export function mount(el, p, ctx) {
         await db.signOut(true);
       }
       location.reload();
-    } else if (a === 'tpl-publish') {
-      if (!confirm(L('Opublikować obecny układ jako start dla nowych osób?', 'Publish your current setup as the start for new people?'))) return;
-      try { await db.publishTemplate(s); toast(L('Opublikowano układ startowy', 'Starting setup published')); ctx.rerender(); }
-      catch (err) { toast(/app_defaults|relation|schema cache/i.test(err.message) ? L('Najpierw uruchom w Supabase SQL z pliku supabase/schema.sql (sekcja 4).', 'First run the SQL from supabase/schema.sql (section 4) in Supabase.') : err.message, 7000); }
     }
     else if (a === 'sb-reset') { localStorage.removeItem('dpd.sbUrl'); localStorage.removeItem('dpd.sbKey'); location.reload(); }
     else if (a === 'forgot') {
