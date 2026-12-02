@@ -47,7 +47,7 @@ export function render() {
   <section class="card">
     <details class="adm-acc" open><summary><h2>${icon('users', 20)} ${L('Konta', 'Accounts')} <span class="muted small" data-acc-count></span></h2></summary>
     <div data-admin-users><p class="muted small">${L('Wczytuję listę kont…', 'Loading accounts…')}</p></div>
-    <p class="muted small">${L('Kliknij nagłówek kolumny, żeby posortować. Kliknij limit, żeby go zmienić (puste = domyślny: 150 MB, u Ciebie 900 MB).', 'Click a column header to sort. Click a limit to change it (empty = default: 150 MB, 900 MB for you).')}</p>
+    <p class="muted small">${L('Kliknij nagłówek kolumny, żeby posortować. Kliknij limit, żeby go zmienić (puste = domyślny: 150 MB).', 'Click a column header to sort. Click a limit to change it (empty = default: 150 MB).')}</p>
     </details>
   </section>
 

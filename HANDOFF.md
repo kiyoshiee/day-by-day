@@ -9,7 +9,7 @@ Last updated: 2026-12-03.
 - i18n: `L(pl, en)` from `js/i18n.js`.
 - Data: IndexedDB local-first (`js/db.js`; the DB name stays `dzien-po-dniu` on purpose), synced to the Supabase table `records` (last-write-wins, RLS per user). The first sync on a new device takes the server's data. Settings snapshots are kept as `settingsbak:YYYY-MM-DD` (restore in Settings → Backup).
 - Supabase client is vendored (`js/vendor/supabase.js`). `.github/workflows/keepalive.yml` pings Supabase every 3 days and makes a monthly commit, so **always `git fetch && git merge origin/main` before pushing**.
-- Service worker `sw.js`: bump `CACHE = 'dpd-vN'` on each deploy (v56 as of this note) and list new JS files in its precache array.
+- Service worker `sw.js`: bump `CACHE = 'dpd-vN'` on each deploy (v57 as of this note) and list new JS files in its precache array.
 - Config (`js/config.js`): Supabase URL + public anon key, Google Client ID, GitHub repo name, the owner email stored only as a SHA-256 hash. Never put secret or service_role keys in the client.
 
 ## Modules (`js/model.js` MODULES / TABS)
@@ -27,7 +27,7 @@ Extras (`js/extras.js`): quick add, week summary, yearly goals, reminders, weekl
 4. `app_defaults`: starting setup published by the owner (`db.template()`), used by anyone without their own settings.
 5. `google_tokens` for the Edge Function `supabase/functions/google-token` (Google refresh tokens; secrets GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET live only in Supabase).
 6. Storage limits: 1 MB per file, images only; `media_used_bytes()`.
-7. Admin: `is_owner()`, `app_quota` (per-account limit), `quota_mb()`, upload policy using it, `admin_users()`, `admin_set_quota()`. Default 150 MB per account, owner 900 MB.
+7. Admin: `is_owner()`, `app_quota` (per-account limit), `quota_mb()`, upload policy using it, `admin_users()`, `admin_set_quota()`. Default 150 MB per account (owner default 900 MB). On 2026-12-03 the owner set their own limit to 500 MB in the Admin tab (stored in `app_quota`).
 8. `admin_stats()`: database size and total file storage.
 - Free plan limits: 500 MB database, 1 GB file storage, 5 GB egress/month. Entries are tiny; photos will run out first. The sum of assigned limits may exceed 1 GB – fine unless everyone fills theirs.
 
