@@ -468,7 +468,7 @@ function placeModal(id, ctx) {
     <p class="muted small tv-sub">${esc([regionName(p.region), cName(p.cc)].filter(Boolean).join(', '))}</p>
     <div class="tv-tags">${tags}</div>
     ${p.note ? `<p class="tv-fun tv-pnote">${esc(p.note)}</p>` : ''}
-    ${visits.length ? `<details class="tv-cities" open><summary>${L('Co tu robiłeś', 'What you did here')} <span class="muted small">(${visits.length})</span></summary><div class="tv-days" data-days>${dayTimeline(visits, caches, 3)}</div>${visits.length > 3 ? `<button class="btn ghost sm" data-alldays>${L(`Pokaż wszystkie dni (${visits.length})`, `Show all days (${visits.length})`)}</button>` : ''}</details>` : ''}
+    ${visits.length ? `<details class="tv-cities" open><summary>${L('Co tu robiłeś', 'What you did here')} <span class="muted small">(${visits.length})</span></summary><div class="tv-days" data-days>${dayTimeline(visits, caches, 1)}</div>${visits.length > 1 ? `<button class="btn ghost sm" data-alldays>${L(`Pokaż wszystkie dni (${visits.length})`, `Show all days (${visits.length})`)}</button>` : ''}</details>` : ''}
     ${caches.length ? `<details class="tv-cities"><summary>${L(`Skrytki (${caches.length})`, `Caches (${caches.length})`)}</summary><ul class="tv-list tv-finds">${caches.map((f) => `<li><span class="tv-main"><a href="https://coord.info/${esc(f.gc)}" target="_blank" rel="noopener"><b>${esc(f.name || f.gc)}</b></a><small class="muted">${fmtDate(f.date)} · ${esc(f.gc)}${f.d ? ` · D${f.d}/T${f.t}` : ''}</small></span></li>`).join('')}</ul></details>` : ''}
     <details class="tv-cities tv-edit"><summary>${L('Edytuj', 'Edit')}</summary>
     <form class="form">
@@ -482,6 +482,8 @@ function placeModal(id, ctx) {
         <button class="btn">${L('Zapisz', 'Save')}</button></div>
     </form></details>`);
   m.classList.add('tv-cmodal');
+  // powiększenie klatki z Sekund (nakładka nad kartą miasta; klik albo Esc zamyka)
+  m.addEventListener('click', (e) => { const img = e.target.closest('[data-zoomimg]'); if (!img || !img.src) return; const o = document.createElement('div'); o.className = 'tv-zoomimg'; o.innerHTML = `<img src="${img.src}" alt="">`; const close = () => { o.remove(); document.removeEventListener('keydown', key, true); }; const key = (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); close(); } }; o.onclick = close; document.addEventListener('keydown', key, true); document.body.appendChild(o); });
   m.querySelector('[data-alldays]')?.addEventListener('click', (e) => { m.querySelector('[data-days]').innerHTML = dayTimeline(visits, caches, Infinity); e.target.remove(); hydrateImages(m); });
   const save = async (patch) => { await db.save('place', { ...p, visits, ...patch }, id); };
   m.querySelector('[data-add]').onclick = async () => { const v = m.querySelector('[name=date]').value; if (!v) return; await save({ visits: [...new Set([...visits, v])].sort() }); placeModal(id, ctx); ctx.rerender(); };
@@ -815,6 +817,7 @@ function dayTimeline(visits, caches, limit) {
       (magic[d] || []).length ? `<span class="tv-dchip">🃏 ${fmtMinutes((magic[d] || []).reduce((s, x) => s + (Number(x.minutes) || 0), 0))}</span>` : '',
     ].filter(Boolean).join('');
     const note = day.note ? `<p class="tv-dnote">${L('„', '“')}${esc(day.note)}”</p>` : '';
-    return `<div class="tv-day"><div class="tv-dbody"><b>${fmtDate(d)}</b>${chips ? `<div class="tv-dchips">${chips}</div>` : ''}${note}${!chips && !note ? `<span class="muted small">${L('brak innych wpisów z tego dnia', 'no other entries that day')}</span>` : ''}</div></div>`;
+    const frame = db.get(`frame:${d}`)?.data;
+    return `<div class="tv-day">${frame?.path ? `<img class="tv-dframe" data-blob="${esc(frame.path)}" data-zoomimg alt="" title="${L('Kliknij, żeby powiększyć', 'Click to enlarge')}">` : ''}<div class="tv-dbody"><b>${fmtDate(d)}</b>${chips ? `<div class="tv-dchips">${chips}</div>` : ''}${note}${!chips && !note ? `<span class="muted small">${L('brak innych wpisów z tego dnia', 'no other entries that day')}</span>` : ''}</div></div>`;
   }).join('');
 }
