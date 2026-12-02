@@ -4,7 +4,7 @@ import * as db from '../db.js';
 import * as M from '../model.js';
 import { lineChart, barChart, yearHeatmap, progressBar } from '../charts.js';
 import { icon } from '../ui.js';
-import { today, iso, addDays, daysInMonth, parseISO, dowMon, MONTHS, MONTHS_SHORT, DOW_SHORT, esc, cap, fmtNum, sum, fmtMinutes, fmtDate } from '../util.js';
+import { today, iso, addDays, daysInMonth, parseISO, dowMon, MONTHS, MONTHS_SHORT, DOW_SHORT, esc, cap, fmtNum, sum, fmtMinutes, fmtDate, dm } from '../util.js';
 import { L, plural } from '../i18n.js';
 
 const tabs = (view, m, y) => `<div class="seg">
@@ -220,7 +220,7 @@ function historyView(sel) {
       wk.push({ ws, v: vs.length ? (h.type === 'limit' || h.unit === 'h' ? sum(vs) / vs.length : sum(vs)) : null });
     }
     if (wk.some((w) => w.v)) trend = `<div class="card"><h3>${h.type === 'limit' || h.unit === 'h' ? L('Średnia dzienna w tygodniu', 'Daily average per week') : L('Suma w tygodniu', 'Weekly total')}${h.unit ? ` <span class="muted">(${esc(h.unit)})</span>` : ''}</h3>
-      ${lineChart({ series: [{ values: wk.map((w) => (w.v === null ? null : Math.round(w.v * 10) / 10)), color: h.color, area: true }, ...(h.goal && h.type === 'limit' ? [{ values: wk.map(() => Number(h.goal)), color: 'var(--muted)', dash: true }] : [])], labels: wk.map((w) => `${Number(w.ws.slice(8))}.${w.ws.slice(5, 7)}`), height: 150, showDots: true, labelEvery: 4, yFmt: (v) => fmtNum(v, 0) })}</div>`;
+      ${lineChart({ series: [{ values: wk.map((w) => (w.v === null ? null : Math.round(w.v * 10) / 10)), color: h.color, area: true }, ...(h.goal && h.type === 'limit' ? [{ values: wk.map(() => Number(h.goal)), color: 'var(--muted)', dash: true }] : [])], labels: wk.map((w) => dm(w.ws)), height: 150, showDots: true, labelEvery: 4, yFmt: (v) => fmtNum(v, 0) })}</div>`;
   }
   // ostatnie wpisy
   const recent = [...dates].reverse().filter((d) => { const v = val(d); return v !== null && v !== '' && v !== false; }).slice(0, 40);

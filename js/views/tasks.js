@@ -5,7 +5,7 @@ import * as db from '../db.js';
 import { pageTitle, PALETTE } from '../model.js';
 import { donut, barChart } from '../charts.js';
 import { icon, openModal, closeModal, formData, toast, emptyState } from '../ui.js';
-import { today, addDays, weekStart, fmtDate, esc, parseISO, dowMon, DOW_SHORT } from '../util.js';
+import { today, addDays, weekStart, fmtDate, esc, parseISO, dowMon, DOW_SHORT, dm } from '../util.js';
 import { L } from '../i18n.js';
 
 const PRIOS = { get 1() { return L('Ważne', 'Important'); }, get 0() { return L('Normalne', 'Normal'); } };
@@ -120,7 +120,7 @@ export function render(p) {
         <div class="card kpi"><small>${L('Otwarte', 'Open')}</small><strong>${open.length}</strong></div>
         <div class="card kpi"><small>${L('Zrobione w tym miesiącu', 'Done this month')}</small><strong>${doneMonth}</strong></div>
       </div>
-      <div class="card"><h3>${L('Zrobione tygodniowo', 'Done per week')}</h3>${barChart({ values: perWeek, labels: weeks.map((w) => `${Number(w.slice(8))}.${w.slice(5, 7)}`), height: 130, highlightLast: true, labelEvery: 2 })}</div>
+      <div class="card"><h3>${L('Zrobione tygodniowo', 'Done per week')}</h3>${barChart({ values: perWeek, labels: weeks.map((w) => dm(w)), height: 130, highlightLast: true, labelEvery: 2 })}</div>
     </aside>
   </div>`;
 }

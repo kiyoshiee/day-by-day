@@ -4,7 +4,7 @@ import * as db from '../db.js';
 import { pageTitle } from '../model.js';
 import { barChart } from '../charts.js';
 import { icon, openModal, closeModal, formData, toast, pills, bindPills, emptyState } from '../ui.js';
-import { today, addDays, weekStart, fmtDate, esc, num, sum, fmtMinutes, cap, MONTHS } from '../util.js';
+import { today, addDays, weekStart, fmtDate, esc, num, sum, fmtMinutes, cap, MONTHS, dm } from '../util.js';
 import { L, plural, locale } from '../i18n.js';
 
 // Nazwy jak w środowisku magików: trick = efekt dla widza, sleight = technika (pass, double lift),
@@ -88,7 +88,7 @@ export function render(p) {
     <div class="card kpi"><small>${L('Uczę się', 'Learning')}</small><strong>${counts.learning}</strong><span class="muted small">${L(`${counts.want} na liście do nauki`, `${counts.want} want to learn`)}</span></div>
     <div class="card kpi"><small>${L('Opanowane i pokazywane', 'Mastered and performing')}</small><strong>${counts.mastered + counts.performing}</strong></div>
   </div>
-  <div class="card"><h3>${L('Minuty ćwiczeń tygodniowo', 'Practice minutes per week')}</h3>${barChart({ values: weekMin, labels: weeks.map((w) => `${Number(w.slice(8))}.${w.slice(5, 7)}`), color: '#f5a524', height: 150, highlightLast: true, labelEvery: 2 })}</div>
+  <div class="card"><h3>${L('Minuty ćwiczeń tygodniowo', 'Practice minutes per week')}</h3>${barChart({ values: weekMin, labels: weeks.map((w) => dm(w)), color: '#f5a524', height: 150, highlightLast: true, labelEvery: 2 })}</div>
   <div class="seg block"><a href="#/magia?tab=sesje" class="${tab === 'sesje' ? 'on' : ''}">${L('Sesje', 'Sessions')}</a><a href="#/magia?tab=triki" class="${tab === 'triki' ? 'on' : ''}">${L('Biblioteka', 'Library')}</a></div>
   ${tab === 'sesje' ? `<section class="card">${sessionsHtml}</section>` : tricksHtml}`;
 }
@@ -123,7 +123,7 @@ function trickForm(x = {}, ctx) {
   const sessions = x.id ? db.list('magic').filter((s) => (s.data.tricks || []).includes(x.id)) : [];
   openModal(`<h2>${x.id ? esc(x.name) : L('Nowa pozycja w bibliotece', 'New library entry')}</h2><form class="form">
     <label>${L('Nazwa', 'Name')}<input name="name" value="${esc(x.name || '')}" required placeholder="${L('np. Classic Pass, Ambitious Card, Sybil', 'e.g. Classic Pass, Ambitious Card, Sybil')}"></label>
-    <label>${L('Rodzaj', 'Kind')}</label>${pills('cat', CATS, x.cat || 'trick', { toggleable: false })}
+    <label>${L('Rodzaj', 'Type')}</label>${pills('cat', CATS, x.cat || 'trick', { toggleable: false })}
     <p class="muted small cat-hint"></p>
     <label>Status</label>${pills('status', STATUS, x.status || 'learning', { toggleable: false })}
     <label>${L('Źródło / autor', 'Source / author')}<input name="source" value="${esc(x.source || '')}" placeholder="${L('np. Card College t.1, Dai Vernon, YouTube', 'e.g. Card College vol. 1, Dai Vernon, YouTube')}"></label>

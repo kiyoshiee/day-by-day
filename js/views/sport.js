@@ -5,7 +5,7 @@ import * as db from '../db.js';
 import { pageTitle } from '../model.js';
 import { barChart, lineChart } from '../charts.js';
 import { icon, openModal, closeModal, toast, pills, bindPills, emptyState, formData, pickYear, yearChips } from '../ui.js';
-import { today, addDays, weekStart, fmtDate, esc, num, fmtNum, fmtDuration, parseDuration, fmtPace, fmtMinutes, sum, parseCSV, iso, pad, MONTHS_SHORT, MONTHS } from '../util.js';
+import { today, addDays, weekStart, fmtDate, esc, num, fmtNum, fmtDuration, parseDuration, fmtPace, fmtMinutes, sum, parseCSV, iso, pad, MONTHS_SHORT, MONTHS, dm } from '../util.js';
 import { L, plural, getLang } from '../i18n.js';
 import { markImported, stravaBadge } from '../imports.js';
 
@@ -151,7 +151,7 @@ export function makeSport(cfg) {
       const start = isCur ? addDays(ws, -7 * 15) : weekStart(`${sel}-01-01`);
       const n = isCur ? 16 : 53;
       const weeks = [...Array(n)].map((_, i) => addDays(start, 7 * i)).filter((w) => isCur || w.slice(0, 4) <= sel);
-      chart1 = { title: isCur ? L('Kilometry tygodniowo', 'Kilometres per week') : L(`Kilometry tygodniowo w ${sel}`, `Kilometres per week in ${sel}`), values: weeks.map((w) => Math.round(sum(all.filter((r) => r.date >= w && r.date <= addDays(w, 6)).map((r) => r.km)) * 10) / 10), labels: weeks.map((w) => `${Number(w.slice(8))}.${w.slice(5, 7)}`), every: isCur ? 3 : 6,
+      chart1 = { title: isCur ? L('Kilometry tygodniowo', 'Kilometres per week') : L(`Kilometry tygodniowo w ${sel}`, `Kilometres per week in ${sel}`), values: weeks.map((w) => Math.round(sum(all.filter((r) => r.date >= w && r.date <= addDays(w, 6)).map((r) => r.km)) * 10) / 10), labels: weeks.map((w) => dm(w)), every: isCur ? 3 : 6,
         tips: weeks.map((w) => { const g = all.filter((r) => r.date >= w && r.date <= addDays(w, 6)); return `${fmtDate(w, false)} – ${fmtDate(addDays(w, 6), false)}: ${fmtNum(sum(g.map((r) => r.km)), 1)} km · ${g.length} ${countNoun(cfg, g.length)}`; }) };
     }
     const monthsKm = [...Array(12)].map((_, i) => sum(items.filter((r) => Number(r.date.slice(5, 7)) === i + 1).map((r) => r.km)));
@@ -177,7 +177,7 @@ export function makeSport(cfg) {
     </div>
     <div class="grid-2">
       <div class="card"><h3>${chart1.title}</h3>${barChart({ values: chart1.values, labels: chart1.labels, color: cfg.color, fmt: (v) => fmtNum(v, 0), height: 170, highlightLast: isCur || sel === 'all', labelEvery: chart1.every, tips: chart1.tips })}</div>
-      <div class="card"><h3>${cfg.speed === 'pace' ? L('Tempo ostatnich treningów', 'Pace of recent workouts') : L('Średnia prędkość ostatnich treningów', 'Average speed of recent rides')}${sel !== 'all' && !isCur ? ` (${sel})` : ''}</h3>${recent.length > 1 ? lineChart({ series: [{ values: speedVals, color: cfg.color }], labels: recent.map((r) => `${Number(r.date.slice(8))}.${r.date.slice(5, 7)}`), height: 170, showDots: true, labelEvery: 6, yMin: Math.min(...speedVals) * 0.95, yMax: Math.max(...speedVals) * 1.03, yFmt: (v) => (cfg.speed === 'pace' ? fmtDuration(v) : fmtNum(v, 0)), tips: recent.map((r) => `${fmtDate(r.date)} · ${speedText(cfg, r)} · ${fmtNum(r.km, cfg.kind === 'run' ? 2 : 1)} km${r.name ? ' · ' + r.name : ''}`) }) + `<p class="muted small">${cfg.speed === 'pace' ? L('niżej = szybciej', 'lower = faster') : L('km/h, wyżej = szybciej', 'km/h, higher = faster')}</p>` : `<p class="muted">${L('Za mało danych.', 'Not enough data yet.')}</p>`}</div>
+      <div class="card"><h3>${cfg.speed === 'pace' ? L('Tempo ostatnich treningów', 'Pace of recent workouts') : L('Średnia prędkość ostatnich treningów', 'Average speed of recent rides')}${sel !== 'all' && !isCur ? ` (${sel})` : ''}</h3>${recent.length > 1 ? lineChart({ series: [{ values: speedVals, color: cfg.color }], labels: recent.map((r) => dm(r.date)), height: 170, showDots: true, labelEvery: 6, yMin: Math.min(...speedVals) * 0.95, yMax: Math.max(...speedVals) * 1.03, yFmt: (v) => (cfg.speed === 'pace' ? fmtDuration(v) : fmtNum(v, 0)), tips: recent.map((r) => `${fmtDate(r.date)} · ${speedText(cfg, r)} · ${fmtNum(r.km, cfg.kind === 'run' ? 2 : 1)} km${r.name ? ' · ' + r.name : ''}`) }) + `<p class="muted small">${cfg.speed === 'pace' ? L('niżej = szybciej', 'lower = faster') : L('km/h, wyżej = szybciej', 'km/h, higher = faster')}</p>` : `<p class="muted">${L('Za mało danych.', 'Not enough data yet.')}</p>`}</div>
     </div>
     <section><h2 class="section-title">${icon('trophy', 20)} ${L('Rekordy', 'Records')}${sel !== 'all' ? ` ${sel}` : ''}</h2>
       ${recs.length ? `<div class="recs">${recs.map(recTile(cfg)).join('')}</div>

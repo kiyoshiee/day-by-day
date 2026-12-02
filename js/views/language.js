@@ -9,7 +9,7 @@ import * as db from '../db.js';
 import * as M from '../model.js';
 import { barChart, yearHeatmap } from '../charts.js';
 import { icon, openModal, closeModal, formData, toast, pills, bindPills, emptyState } from '../ui.js';
-import { today, addDays, weekStart, fmtDate, esc, num, sum, fmtMinutes, parseISO } from '../util.js';
+import { today, addDays, weekStart, fmtDate, esc, num, sum, fmtMinutes, parseISO, dm } from '../util.js';
 import { L, plural, locale } from '../i18n.js';
 import { ES_WORDS as ES_MORE } from '../data/es-words.js';
 
@@ -174,7 +174,7 @@ export function render(p) {
         <div class="card-head"><h2>${L('Powtórka', 'Review')}</h2><button class="btn sm" data-action="review" ${due.length ? '' : 'disabled'}>${L('Zacznij', 'Start')} (${due.length})</button></div>
         <p class="muted small">${due.length ? L(`${due.length} ${plural(due.length, 'słówko czeka', 'słówka czekają', 'słówek czeka')} na powtórkę. Znane wracają coraz rzadziej (1, 2, 4, 8, 16 dni).`, `${due.length} ${due.length === 1 ? 'word is' : 'words are'} due. Known words come back less and less often (1, 2, 4, 8, 16 days).`) : L('Nic na dziś. Dodawaj trudniejsze słówka, na które trafisz; Anki zostaje do reszty.', 'Nothing due today. Add the tricky words you come across; Anki handles the rest.')}</p>
       </section>
-    <div class="card"><h3>${L('Minuty tygodniowo', 'Minutes per week')}</h3>${barChart({ values: weekMin, labels: weeks.map((w) => `${Number(w.slice(8))}.${w.slice(5, 7)}`), color: '#e879f9', height: 150, highlightLast: true, labelEvery: 2 })}</div>
+    <div class="card"><h3>${L('Minuty tygodniowo', 'Minutes per week')}</h3>${barChart({ values: weekMin, labels: weeks.map((w) => dm(w)), color: '#e879f9', height: 150, highlightLast: true, labelEvery: 2 })}</div>
     </div>
     <div class="stack">
       <section class="panel-dark wod">

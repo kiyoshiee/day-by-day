@@ -1323,3 +1323,16 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 .frame-song { display: block; font-size: 13px; padding: 6px 2px 0; text-decoration: none; color: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mu-day h2 { display: flex; align-items: center; gap: 9px; margin: 0 0 6px; }
 .mu-day h2 .ic { color: var(--accent); }
+/* Muzyka: ocena 1–10 i tabela ocen */
+.mu-score { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 3px; margin-top: 6px; max-width: 320px; }
+.mu-sc { all: unset; box-sizing: border-box; text-align: center; cursor: pointer; font: 700 12px var(--display); padding: 5px 0; border-radius: 7px; background: var(--track); color: var(--muted); transition: background .12s, color .12s, transform .12s; }
+.mu-sc:hover { transform: translateY(-1px); color: var(--text); }
+.mu-sc.on { background: color-mix(in srgb, var(--accent) 35%, var(--track)); color: var(--text); }
+.mu-sc.cur { background: var(--accent); color: #fff; }
+.mu-rated-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 20px; align-items: start; margin-top: 6px; }
+@media (max-width: 800px) { .mu-rated-grid { grid-template-columns: 1fr; } }
+.mu-table tr[data-go] { cursor: pointer; }
+.mu-table tr[data-go]:hover td { background: var(--card-2); }
+.mu-badge { display: inline-grid; place-items: center; min-width: 30px; height: 24px; border-radius: 8px; font: 800 13px var(--display); color: #fff;
+  background: color-mix(in srgb, var(--accent) calc(var(--s) * 10%), var(--muted-2)); }
+.mu-dpick { display: inline-flex; align-items: center; gap: 8px; }
