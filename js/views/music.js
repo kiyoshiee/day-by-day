@@ -2,7 +2,7 @@
 import * as db from '../db.js';
 import * as M from '../model.js';
 import * as MU from '../music.js';
-import { yearHeatmap } from '../charts.js';
+import { yearHeatmap, barChart } from '../charts.js';
 import { icon, openModal, closeModal, toast } from '../ui.js';
 import { today, addDays, weekStart, fmtDate, esc, sum } from '../util.js';
 import { L, plural } from '../i18n.js';
@@ -23,7 +23,9 @@ export function render(p) {
   const yearPlays = recs.filter((r) => r.date.startsWith(String(y))).map((r) => r.plays || 0);
   const maxP = Math.max(1, ...yearPlays);
   const years = [...new Set(recs.map((r) => r.date.slice(0, 4)))].sort().reverse();
-  const rated = recs.filter((r) => r.rating && MU.songOf(r)).sort((a, b) => b.rating - a.rating || b.date.localeCompare(a.date)).slice(0, 30);
+  const rsort = p.rs === 'date' ? 'date' : 'score';
+  const rated = recs.filter((r) => r.rating && MU.songOf(r)).sort((a, b) => (rsort === 'score' ? b.rating - a.rating : 0) || b.date.localeCompare(a.date));
+  const dist = [...Array(10)].map((_, i) => rated.filter((r) => r.rating === i + 1).length);
   const r = byDate[d];
   const syncedAt = MU.cfg().syncedAt;
   return `${head}
@@ -35,7 +37,7 @@ export function render(p) {
   </div>
   <div class="grid-2 mu-top">
     <div class="stack">
-      <div class="mu-daynav"><a class="icon-btn" href="#/muzyka?d=${addDays(d, -1)}">${icon('left')}</a><b>${d === t ? L('Dziś', 'Today') : fmtDate(d)}</b><a class="icon-btn${d >= t ? ' disabled' : ''}" href="#/muzyka?d=${addDays(d, 1)}">${icon('right')}</a></div>
+      <div class="mu-daynav"><a class="icon-btn" href="#/muzyka?d=${addDays(d, -1)}">${icon('left')}</a><span class="mu-dpick"><b>${d === t ? L('Dziś', 'Today') : fmtDate(d)}</b><label class="icon-btn date-pick" aria-label="${L('Wybierz dzień', 'Pick a day')}">${icon('calendar', 18)}<input type="date" value="${d}" max="${t}" data-mu-date></label></span><a class="icon-btn${d >= t ? ' disabled' : ''}" href="#/muzyka?d=${addDays(d, 1)}">${icon('right')}</a></div>
       ${MU.songCard(d)}
       ${r?.tracks?.length > 1 ? `<section class="card"><h3>${L('Tego dnia słuchane', 'Played that day')}</h3><ul class="mu-list">${r.tracks.map((s, i) => `<li>${MU.coverHtml(s, 38)}<span class="mu-meta"><b>${esc(s.t)}</b><small class="muted">${esc(s.a)} · ${s.n}×</small></span><button class="btn ghost sm" data-pick="${i}">${L('Piosenka dnia', 'Song of the day')}</button></li>`).join('')}</ul></section>` : ''}
     </div>
@@ -44,9 +46,13 @@ export function render(p) {
   </div>
   <section class="panel-dark heat-wrap"><div class="heat-head"><h3>${L('Mapa słuchania', 'Listening map')} ${y}</h3>${years.length > 1 ? `<div class="year-chips">${years.map((yy) => `<a class="chip sm${Number(yy) === y ? ' on' : ''}" href="#/muzyka?y=${yy}">${yy}</a>`).join('')}</div>` : ''}</div>
     ${yearHeatmap(y, (dd) => { const n = byDate[dd]?.plays || 0; return n ? Math.max(0.2, Math.min(1, n / maxP)) : 0; }, { color: '#e11d48', onClickAttr: 'mu-day', titleFn: (dd) => `${fmtDate(dd)}: ${byDate[dd]?.plays || 0}${MU.songOf(byDate[dd]) ? ' · ' + MU.songOf(byDate[dd]).t : ''}` })}</section>
-  <section class="card"><h3>${L('Ocenione piosenki dnia', 'Rated songs of the day')} <span class="muted">${rated.length}</span></h3>
-    ${rated.length ? `<ul class="mu-list mu-rated">${rated.map((x) => { const s = MU.songOf(x); return `<li><a href="#/muzyka?d=${x.date}">${MU.coverHtml(s, 38)}<span class="mu-meta"><b>${esc(s.t)}</b><small class="muted">${esc(s.a)} · ${fmtDate(x.date)}</small></span><span class="mu-rt">${'★'.repeat(x.rating)}</span></a></li>`; }).join('')}</ul>`
-      : `<p class="muted small">${L('Oceniaj piosenkę dnia gwiazdkami – tu zbierze się lista ulubionych.', 'Rate the song of the day with stars – your favourites collect here.')}</p>`}</section>`;
+  <section class="card mu-rated-card"><div class="row-between"><h3>${L('Ocenione piosenki dnia', 'Rated songs of the day')} <span class="muted">${rated.length}</span></h3>${rated.length > 1 ? `<div class="seg sm" data-rsort>${[['score', L('Ocena', 'Score')], ['date', L('Data', 'Date')]].map(([k, l]) => `<a href="#/muzyka?${new URLSearchParams({ ...(p.d ? { d: p.d } : {}), rs: k })}" class="${rsort === k ? 'on' : ''}">${l}</a>`).join('')}</div>` : ''}</div>
+    ${rated.length ? `<div class="mu-rated-grid"><div><h4 class="mu-h">${L('Rozkład ocen', 'Score distribution')}</h4>${barChart({ values: dist, labels: dist.map((_, i) => String(i + 1)), color: '#e11d48', fmt: (v) => (v ? v : ''), height: 150, tips: dist.map((v, i) => `${i + 1}/10: ${v}`) })}
+        <p class="muted small">${L('Średnia', 'Average')}: <b>${(sum(rated.map((x) => x.rating)) / rated.length).toFixed(1)}</b>/10</p></div>
+      <div class="adm-table-wrap"><table class="adm-table mu-table"><thead><tr><th>${L('Data', 'Date')}</th><th>${L('Utwór', 'Track')}</th><th>${L('Wykonawca', 'Artist')}</th><th>${L('Ocena', 'Score')}</th></tr></thead><tbody>
+        ${rated.map((x) => { const s = MU.songOf(x); return `<tr data-go="${x.date}"><td>${fmtDate(x.date)}</td><td><b>${esc(s.t)}</b></td><td class="muted">${esc(s.a)}</td><td><span class="mu-badge" style="--s:${x.rating}">${x.rating}</span></td></tr>`; }).join('')}
+      </tbody></table></div></div>`
+      : `<p class="muted small">${L('Oceniaj piosenkę dnia w skali 1–10 – tu zbierze się tabela i rozkład ocen.', 'Rate the song of the day from 1 to 10 – a table and the score distribution will collect here.')}</p>`}</section>`;
 }
 
 function setupCard() {
@@ -74,7 +80,7 @@ function cfgModal(ctx) {
         e.preventDefault();
         const user = e.target.elements.user.value.trim().replace(/^.*listenbrainz\.org\/user\//, '').replace(/\/.*$/, '');
         const prev = M.settings().musicCfg;
-        await db.saveSettings({ ...M.settings(), musicCfg: { user, syncedTo: c.user === user ? c.syncedTo || 0 : 0 } });
+        await db.saveSettings({ ...M.settings(), musicCfg: { user, syncedTo: c.user === user ? c.syncedTo || 0 : 0, v: c.user === user ? c.v : 0 } });
         try { await MU.listenCount(); }
         catch (err) { await db.saveSettings({ ...M.settings(), musicCfg: prev }); toast(L(`Nie znalazłem użytkownika „${user}” na ListenBrainz.`, `Couldn’t find user “${user}” on ListenBrainz.`), 6000); return; }
         closeModal(); runSync(ctx);
@@ -130,5 +136,8 @@ export function mount(el, p, ctx) {
     } else if (a.dataset.action === 'cfg') cfgModal(ctx);
     else if (a.dataset.action === 'sync') runSync(ctx);
     else if (a.dataset.action === 'mu-day') ctx.go('muzyka', { d: a.dataset.date });
+  });
+  el.addEventListener('change', (e) => { if (e.target.matches('[data-mu-date]') && e.target.value) ctx.go('muzyka', { d: e.target.value }); });
+  el.addEventListener('click', (e) => { const tr = e.target.closest('tr[data-go]'); if (tr) ctx.go('muzyka', { d: tr.dataset.go });
   });
 }

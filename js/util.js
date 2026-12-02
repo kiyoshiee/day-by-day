@@ -110,3 +110,7 @@ export function parseCSV(text) {
   if (field || row.length) { row.push(field); rows.push(row); }
   return rows.filter((r) => r.some((f) => f.trim() !== ''));
 }
+
+// Krótka data na osie wykresów: po polsku „2.12”, po angielsku „2 Dec”
+const EN_MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const dm = (d) => (document.documentElement.lang === 'pl' ? `${Number(d.slice(8, 10))}.${d.slice(5, 7)}` : `${Number(d.slice(8, 10))} ${EN_MON[Number(d.slice(5, 7)) - 1]}`);
