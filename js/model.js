@@ -120,9 +120,12 @@ export const TABS = {
   get podroze() { return L('Podróże', 'Travel'); },
   get sekunda() { return L('Migawki', 'Daily Snippets'); },
 };
-export const tabName = (k, s = settings()) => (s.names?.[k] || '').trim() || TABS[k] || k;
+// Własna nazwa zakładki – chyba że to jedna z domyślnych nazw (wtedy zależy od języka, np. Daily Snippets ↔ Migawki)
+const DEFAULT_NAMES = { sekunda: ['daily snippets', 'migawki', 'sekunda', 'second', 'seconds'] };
+const customName = (k, s) => { const n = (s.names?.[k] || '').trim(); return n && !(DEFAULT_NAMES[k] || []).includes(n.toLowerCase()) ? n : ''; };
+export const tabName = (k, s = settings()) => customName(k, s) || TABS[k] || k;
 // Tytuł strony: własna nazwa, jeśli ustawiona, inaczej domyślny (dłuższy) tytuł widoku.
-export const pageTitle = (k, fallback, s = settings()) => (s.names?.[k] || '').trim() || fallback;
+export const pageTitle = (k, fallback, s = settings()) => customName(k, s) || (DEFAULT_NAMES[k] ? TABS[k] : fallback);
 export const tabOrder = (s = settings()) => {
   const o = (s.order || []).filter((k) => TABS[k]);
   // Nowe zakładki (których nie ma w zapisanej kolejności) wstawiamy za ich domyślnym poprzednikiem
