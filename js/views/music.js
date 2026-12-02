@@ -24,7 +24,7 @@ export function render(p) {
   const maxP = Math.max(1, ...yearPlays);
   const years = [...new Set(recs.map((r) => r.date.slice(0, 4)))].sort().reverse();
   const rsort = p.rs === 'date' ? 'date' : 'score';
-  const rated = recs.filter((r) => r.rating && MU.songOf(r)).sort((a, b) => (rsort === 'score' ? b.rating - a.rating : 0) || b.date.localeCompare(a.date));
+  const rated = recs.filter((r) => r.rating && MU.rateOf(r)).sort((a, b) => (rsort === 'score' ? b.rating - a.rating : 0) || b.date.localeCompare(a.date));
   const dist = [...Array(10)].map((_, i) => rated.filter((r) => r.rating === i + 1).length);
   const r = byDate[d];
   const syncedAt = MU.cfg().syncedAt;
@@ -32,7 +32,7 @@ export function render(p) {
   <div class="grid-4 kpis">
     <div class="card kpi"><small>${L('Dziś', 'Today')}</small><strong>${(byDate[t]?.plays || 0).toLocaleString()}</strong><span class="muted small">${L('odsłuchań', 'plays')}</span></div>
     <div class="card kpi"><small>${L('Ten tydzień', 'This week')}</small><strong>${sumFrom(weekStart(t)).toLocaleString()}</strong><span class="muted small">${L('odsłuchań', 'plays')}</span></div>
-    <div class="card kpi"><small>${L('Ten rok', 'This year')}</small><strong>${sumFrom(`${t.slice(0, 4)}-01-01`).toLocaleString()}</strong><span class="muted small">${recs.filter((x) => x.date.startsWith(t.slice(0, 4)) && x.plays).length} ${L('dni z muzyką', 'days with music')}</span></div>
+    <div class="card kpi"><small>${L('Ten rok', 'This year')}</small><strong>${sumFrom(`${t.slice(0, 4)}-01-01`).toLocaleString()}</strong><span class="muted small">${((n) => `${n} ${plural(n, "dzień z muzyką", "dni z muzyką", "dni z muzyką", ["day with music", "days with music"])}`)(recs.filter((x) => x.date.startsWith(t.slice(0, 4)) && x.plays).length)}</span></div>
     <div class="card kpi"><small>${L('Łącznie', 'All time')}</small><strong>${sum(recs.map((x) => x.plays || 0)).toLocaleString()}</strong><span class="muted small">${syncedAt ? `${L('odświeżono', 'updated')} ${new Date(syncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}</span></div>
   </div>
   <div class="grid-2 mu-top">
@@ -46,13 +46,13 @@ export function render(p) {
   </div>
   <section class="panel-dark heat-wrap"><div class="heat-head"><h3>${L('Mapa słuchania', 'Listening map')} ${y}</h3>${years.length > 1 ? `<div class="year-chips">${years.map((yy) => `<a class="chip sm${Number(yy) === y ? ' on' : ''}" href="#/muzyka?y=${yy}">${yy}</a>`).join('')}</div>` : ''}</div>
     ${yearHeatmap(y, (dd) => { const n = byDate[dd]?.plays || 0; return n ? Math.max(0.2, Math.min(1, n / maxP)) : 0; }, { color: '#e11d48', onClickAttr: 'mu-day', titleFn: (dd) => `${fmtDate(dd)}: ${byDate[dd]?.plays || 0}${MU.songOf(byDate[dd]) ? ' · ' + MU.songOf(byDate[dd]).t : ''}` })}</section>
-  <section class="card mu-rated-card"><div class="row-between"><h3>${L('Ocenione piosenki dnia', 'Rated songs of the day')} <span class="muted">${rated.length}</span></h3>${rated.length > 1 ? `<div class="seg sm" data-rsort>${[['score', L('Ocena', 'Score')], ['date', L('Data', 'Date')]].map(([k, l]) => `<a href="#/muzyka?${new URLSearchParams({ ...(p.d ? { d: p.d } : {}), rs: k })}" class="${rsort === k ? 'on' : ''}">${l}</a>`).join('')}</div>` : ''}</div>
+  <section class="card mu-rated-card"><div class="row-between"><h3>${L('Ocenione piosenki', 'Rated songs')} <span class="muted">${rated.length}</span></h3>${rated.length > 1 ? `<div class="seg sm" data-rsort>${[['score', L('Ocena', 'Score')], ['date', L('Data', 'Date')]].map(([k, l]) => `<a href="#/muzyka?${new URLSearchParams({ ...(p.d ? { d: p.d } : {}), rs: k })}" class="${rsort === k ? 'on' : ''}">${l}</a>`).join('')}</div>` : ''}</div>
     ${rated.length ? `<div class="mu-rated-grid"><div><h4 class="mu-h">${L('Rozkład ocen', 'Score distribution')}</h4>${barChart({ values: dist, labels: dist.map((_, i) => String(i + 1)), color: '#e11d48', fmt: (v) => (v ? v : ''), height: 150, tips: dist.map((v, i) => `${i + 1}/10: ${v}`) })}
         <p class="muted small">${L('Średnia', 'Average')}: <b>${(sum(rated.map((x) => x.rating)) / rated.length).toFixed(1)}</b>/10</p></div>
       <div class="adm-table-wrap"><table class="adm-table mu-table"><thead><tr><th>${L('Data', 'Date')}</th><th>${L('Utwór', 'Track')}</th><th>${L('Wykonawca', 'Artist')}</th><th>${L('Ocena', 'Score')}</th></tr></thead><tbody>
-        ${rated.map((x) => { const s = MU.songOf(x); return `<tr data-go="${x.date}"><td>${fmtDate(x.date)}</td><td><b>${esc(s.t)}</b></td><td class="muted">${esc(s.a)}</td><td><span class="mu-badge" style="--s:${x.rating}">${x.rating}</span></td></tr>`; }).join('')}
+        ${rated.map((x) => { const s = MU.rateOf(x); return `<tr data-go="${x.date}"><td>${fmtDate(x.date)}</td><td><b>${esc(s.t)}</b></td><td class="muted">${esc(s.a)}</td><td><span class="mu-badge" style="--s:${x.rating}">${x.rating}</span></td></tr>`; }).join('')}
       </tbody></table></div></div>`
-      : `<p class="muted small">${L('Oceniaj piosenkę dnia w skali 1–10 – tu zbierze się tabela i rozkład ocen.', 'Rate the song of the day from 1 to 10 – a table and the score distribution will collect here.')}</p>`}</section>`;
+      : `<p class="muted small">${L('Codziennie losuje się jedna piosenka z tego dnia do oceny w skali 1–10 – tu zbierze się tabela i rozkład ocen.', 'Every day a random song from that day comes up for a 1–10 rating – a table and the score distribution will collect here.')}</p>`}</section>`;
 }
 
 function setupCard() {
