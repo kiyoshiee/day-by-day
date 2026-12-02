@@ -2,7 +2,7 @@
 
 Private habit and life tracker for the owner and invited friends. UI in English by default, Polish via a switch. Code comments are in Polish.
 Live: https://kiyoshiee.github.io/day-by-day/ (GitHub Pages from `main`). Installed as a PWA on phones.
-Last updated: 2026-12-03.
+Last updated: 2026-12-03 (end of a long session; everything committed and live as dpd-v79, all views render in PL and EN).
 
 ## Stack
 - Vanilla JS ES modules, no build step. Hash routing in `js/app.js` (`ROUTES`); each view in `js/views/*.js` exports `render(p)` and `mount(el, p, ctx)`.
@@ -13,7 +13,7 @@ Last updated: 2026-12-03.
 - Config (`js/config.js`): Supabase URL + public anon key, Google Client ID, GitHub repo name, the owner email stored only as a SHA-256 hash. Never put secret or service_role keys in the client.
 
 ## Modules (`js/model.js` MODULES / TABS)
-Today, Habits, Running, Cycling, Activities (other Strava sports), Card magic, Kitchen (meals, recipe book with staged method, shopping list, PDF; prompt in `js/recipes.js`), Tasks, Shopping (dictation), Calendar (Google Calendar + .ics fallback), Language, Geocaching (GPX/ZIP import, stats, map, FP; log dates in Pacific time), Travel (`js/views/travel.js`: Equal Earth map, countries from marks + cache finds, cities via Nominatim, city cards with timeline and photos; shapes and country data in `js/data/world.js`, facts in `js/data/facts.js`), Daily Snippets (`sekunda`; "Migawki" in Polish).
+Today, Habits, Running, Cycling, Activities (other Strava sports), Card magic, Kitchen (meals, recipe book with staged method, shopping list, PDF; prompt in `js/recipes.js`), Tasks, Shopping (dictation), Calendar (Google Calendar + .ics fallback), Language, Geocaching (GPX/ZIP import, stats, map, FP; log dates in Pacific time), Music (`js/views/music.js`, see below), Travel (`js/views/travel.js`: Equal Earth map, countries from marks + cache finds, cities via Nominatim, city cards with timeline and photos; shapes and country data in `js/data/world.js`, facts in `js/data/facts.js`), Daily Snippets (`sekunda`; "Migawki" in Polish). Every module tab has its own accent colour (`--mc` per `.view-<route>` in style.css).
 Tab names can be renamed per user; `M.customName()` keeps default names language-aware.
 Extras (`js/extras.js`): quick add, week summary, yearly goals, reminders, weekly auto backup.
 
@@ -70,7 +70,14 @@ Extras (`js/extras.js`): quick add, week summary, yearly goals, reminders, weekl
 2. Bump the SW cache version, commit, fetch + merge, push, poll the live `sw.js` until the new version shows.
 3. The owner does console work (GitHub, Supabase, Google, Brevo) and signs in themselves; never type passwords or secrets.
 
+## Owner to-dos (not code)
+- Test sign-up with a second email (Polish confirmation mail, starting setup applied, account visible in Admin) before inviting friends; publish the starting setup in Admin if not done.
+- Turn on the weekly automatic backup (Settings → Backup).
+- Brevo SMTP key: renew before ~90 days without sending (late February 2027).
+- ListenBrainz → Last.fm history import: the “Connect to Last.FM” button did nothing for the owner; alternative is the Spotify “Extended streaming history” export imported in ListenBrainz → Settings → Import.
+
 ## Open ideas / follow-ups
+- Unify “Saved”/“Deleted” toasts across all forms (some show them, some don’t).
 - Native Android companion (not started): app time limits, home-screen widget (shopping + tasks), screen time → habit. Needs Android SDK on the owner's PC; APK installed from file. iPhone out of scope.
 - Optional dictation alternative for Opera.
 - A custom email domain would keep mail out of spam.
