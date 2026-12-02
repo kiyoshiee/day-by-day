@@ -41,6 +41,7 @@ function syncCard() {
   return `<section class="card">${h}
     <p class="small">${L('Zalogowano jako', 'Signed in as')} <b>${esc(s.user.email)}</b></p>
     <p class="muted small">${esc(status)}${s.lastSync ? ` · ${L('ostatnio', 'last')} ${new Date(s.lastSync).toLocaleTimeString(getLang() === 'pl' ? 'pl-PL' : 'en-GB', { hour: '2-digit', minute: '2-digit' })}` : ''}${s.pending ? ` · ${L('plików w kolejce', 'files queued')}: ${s.pending}` : ''}</p>
+    <p class="muted small" data-usage>${L('Liczę zajęte miejsce…', 'Counting used space…')}</p>
     <div class="form-actions left"><button class="btn sm" data-action="sync">${icon('sync', 16)} ${L('Synchronizuj', 'Sync now')}</button><button class="btn ghost sm" data-action="newpass">${L('Zmień hasło', 'Change password')}</button><button class="btn ghost sm" data-action="logout">${L('Wyloguj', 'Sign out')}</button></div>
   </section>`;
 }
@@ -111,7 +112,7 @@ function aboutCard() {
         ${A(`${gh}/actions`, L('Publikacje', 'Deployments'), L('czy nowa wersja już wyszła', 'is the new version live yet'))}</div>
       <div><h4>Supabase</h4>
         ${A(`${sb}/editor`, L('Tabela z danymi', 'Data table'), L('wszystkie wpisy (records)', 'all entries (records)'))}
-        ${A(`${sb}/storage/buckets`, L('Pliki', 'Files'), L('zdjęcia i klatki (media)', 'photos and frames (media)'))}
+        ${A(`${sb}/storage/buckets`, L('Pliki', 'Files'), L('zdjęcia (media)', 'photos (media)'))}
         ${A(`${sb}/auth/users`, L('Użytkownicy', 'Users'), L('konto, reset hasła', 'account, password reset'))}
         ${A(`${sb}/auth/providers`, L('Logowanie', 'Sign-in'), L('rejestracja nowych kont', 'new account sign-ups'))}</div>
       <div><h4>${L('Co gdzie w kodzie', 'Where things are')}</h4>
@@ -282,6 +283,9 @@ function habitForm(i, ctx) {
 }
 
 export function mount(el, p, ctx) {
+  // Zajęte miejsce w chmurze (pliki + wpisy); limit konta: 300 MB plików (supabase/schema.sql, sekcja 6)
+  const us = el.querySelector('[data-usage]');
+  if (us) db.storageUsage().then((u) => { if (!u) { us.remove(); return; } const mb = (b) => (b / 1048576).toLocaleString(getLang() === 'pl' ? 'pl-PL' : 'en-GB', { maximumFractionDigits: 1 }); us.innerHTML = L(`Zajęte miejsce: <b>${mb(u.bytes)} MB</b> zdjęć (${u.files}) z limitu 300 MB · wpisy: ${u.records} (${mb(u.recordsBytes)} MB)`, `Used space: <b>${mb(u.bytes)} MB</b> of photos (${u.files}) of the 300 MB limit · entries: ${u.records} (${mb(u.recordsBytes)} MB)`); }).catch(() => us.remove());
   bindPills(el);
   el.addEventListener('click', async (e) => {
     const navPill = e.target.closest('[data-pill="nav"]');

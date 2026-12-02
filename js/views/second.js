@@ -62,7 +62,7 @@ function dayTab(md) {
     const f = db.get(frameId(date));
     return `<article class="frame-card${date === t ? ' is-today' : ''}">
       <div class="frame-img">${f ? `<img data-blob="${esc(f.data.path)}" alt="${date}" data-action="zoom" data-date="${date}">`
-        : `<label class="frame-empty">${icon('camera', 22)}<span>${L('dodaj klatkę', 'add a frame')}</span><input type="file" accept="image/*" hidden data-action="upload" data-date="${date}"></label>`}</div>
+        : `<label class="frame-empty">${icon('camera', 22)}<span>${L('dodaj zdjęcie', 'add a photo')}</span><input type="file" accept="image/*" hidden data-action="upload" data-date="${date}"></label>`}</div>
       <div class="frame-meta"><b>${y}</b><span class="muted small">${cap(new Date(date + 'T12:00').toLocaleDateString(locale(), { weekday: 'long' }))}${f ? ` · <a href="#/sekunda?tab=rok&y=${y}">${L('cały rok →', 'whole year →')}</a>` : ''}</span></div>
       ${daySummary(date, idx)}
     </article>`;
@@ -138,7 +138,7 @@ export function render(p) {
   const tab = ['rok', 'import'].includes(p.tab) ? p.tab : 'dzien';
   const md = /^\d{2}-\d{2}$/.test(p.d || '') ? p.d : today().slice(5);
   const y = Number(p.y) || yearsWithFrames()[0] || new Date().getFullYear();
-  return `<header class="page-head"><div><p class="eyebrow">${L('1 sekunda dziennie', '1 second a day')}</p><h1>${esc(M.pageTitle('sekunda', L('Ten dzień w historii', 'This day in history')))}</h1></div>
+  return `<header class="page-head"><div><p class="eyebrow">${L('zdjęcie dnia', 'a photo a day')}</p><h1>${esc(M.pageTitle('sekunda', L('Ten dzień w historii', 'This day in history')))}</h1></div>
     <div class="seg"><a href="#/sekunda?d=${md}" class="${tab === 'dzien' ? 'on' : ''}">${L('Dzień', 'Day')}</a><a href="#/sekunda?tab=rok&y=${y}" class="${tab === 'rok' ? 'on' : ''}">${L('Rok', 'Year')}</a><a href="#/sekunda?tab=import" class="${tab === 'import' ? 'on' : ''}">${L('Import filmu', 'Video import')}</a></div></header>
     ${tab === 'dzien' ? dayTab(md) : tab === 'rok' ? yearTab(y) : importTab(Number(p.y) || new Date().getFullYear() - 1)}`;
 }
@@ -171,7 +171,7 @@ async function saveFrame(date, file) {
   const blob = await compressImage(file, 720, 0.78);
   await db.putBlob(framePath(date), blob);
   await db.save('frame', { date, path: framePath(date) }, frameId(date));
-  toast(L('Zapisano klatkę', 'Frame saved'));
+  toast(L('Zapisano zdjęcie', 'Photo saved'));
   ctxRef?.rerender();
 }
 

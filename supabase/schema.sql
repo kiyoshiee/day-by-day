@@ -1,4 +1,4 @@
--- "Dzień po dniu": schemat bazy dla Supabase.
+-- "Day by day": schemat bazy dla Supabase.
 -- Wklej całość w Supabase -> SQL Editor -> New query -> Run.
 -- Można uruchomić ponownie, nic się nie zepsuje.
 
@@ -90,3 +90,25 @@ create table if not exists public.google_tokens (
 alter table public.google_tokens enable row level security;
 revoke all on public.google_tokens from anon, authenticated;
 grant select, insert, update, delete on public.google_tokens to service_role;
+
+-- 6. Limity plików: najwyżej 2 MB na plik, tylko obrazki, i najwyżej 300 MB plików na konto
+--    (darmowy plan ma 1 GB na wszystkich – jedna osoba nie zajmie całego miejsca).
+update storage.buckets
+   set file_size_limit = 2097152,
+       allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp']
+ where id = 'media';
+
+create or replace function public.media_used_bytes(uid uuid) returns bigint
+language sql stable security definer set search_path = '' as $$
+  select coalesce(sum((metadata->>'size')::bigint), 0)
+    from storage.objects
+   where bucket_id = 'media' and (storage.foldername(name))[1] = uid::text
+$$;
+revoke all on function public.media_used_bytes(uuid) from public, anon;
+grant execute on function public.media_used_bytes(uuid) to authenticated;
+
+drop policy if exists "media_insert_own" on storage.objects;
+create policy "media_insert_own" on storage.objects for insert to authenticated
+  with check (bucket_id = 'media'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+    and public.media_used_bytes((select auth.uid())) < 300 * 1024 * 1024);

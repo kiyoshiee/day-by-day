@@ -1,7 +1,7 @@
 # Day by day – notes for continuing work
 
 Private habit and life tracker. Owner-facing UI: English by default, Polish via switch. Code comments are in Polish.
-Live: https://kiyoshiee.github.io/dzien-po-dniu (GitHub Pages from `main`), installed as a PWA on the phone.
+Live: https://kiyoshiee.github.io/day-by-day/ (GitHub Pages from `main`; repo renamed from dzien-po-dniu – the old URL redirects), installed as a PWA on the phone.
 
 ## Stack
 - Vanilla JS ES modules, no build step. Hash routing in `js/app.js` (`ROUTES`); each view in `js/views/*.js` exports `render(p)` and `mount(el, p, ctx)`.

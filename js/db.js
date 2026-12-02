@@ -18,7 +18,7 @@ function loadSupabase() {
     document.head.appendChild(s);
   });
 }
-const DB_NAME = 'dzien-po-dniu';
+const DB_NAME = 'dzien-po-dniu'; // wewnętrzna nazwa bazy w przeglądarce – NIE zmieniać (odcięłoby zapisane dane)
 const BUCKET = 'media';
 
 let idb = null;
@@ -131,7 +131,11 @@ export async function updateDay(date, patch) {
 }
 
 // ---------- Pliki (zdjęcia, klatki) ----------
+// Twardy limit pliku (zdjęcia są wcześniej zmniejszane do kilkuset KB, więc to tylko zabezpieczenie).
+// Ten sam limit (2 MB) i tylko obrazki ustawia też Supabase dla kubełka „media” (supabase/schema.sql, sekcja 6).
+export const MAX_FILE = 2 * 1024 * 1024;
 export async function putBlob(path, blob) {
+  if (blob?.size > MAX_FILE) throw new Error(document.documentElement.lang === 'pl' ? 'Plik jest za duży (limit 2 MB).' : 'The file is too big (2 MB limit).');
   await req(store('blobs', 'readwrite').put(blob, path));
   await req(store('queue', 'readwrite').put('up', path));
   const old = blobUrls.get(path);
@@ -424,4 +428,24 @@ export async function importJSON(text) {
   emit('remote');
   scheduleSync();
   return n;
+}
+
+// Ile miejsca zajmuje konto w chmurze: pliki w kubełku „media” (folder użytkownika) i wpisy w bazie.
+export async function storageUsage() {
+  if (!sb || !sync.user) return null;
+  let bytes = 0, files = 0;
+  const walk = async (prefix) => {
+    for (let offset = 0; ; offset += 1000) {
+      const { data, error } = await sb.storage.from(BUCKET).list(prefix, { limit: 1000, offset });
+      if (error) throw error;
+      for (const it of data || []) {
+        if (it.id === null) await walk(`${prefix}/${it.name}`); // folder
+        else { bytes += Number(it.metadata?.size) || 0; files++; }
+      }
+      if (!data || data.length < 1000) break;
+    }
+  };
+  await walk(sync.user.id);
+  const recordsBytes = new Blob([JSON.stringify([...mem.values()].map((r) => r.data))]).size;
+  return { bytes, files, records: mem.size, recordsBytes };
 }

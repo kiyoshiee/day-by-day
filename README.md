@@ -1,4 +1,4 @@
-# Day by day (Dzień po dniu)
+# Day by day
 
 Interfejs po angielsku (domyślnie) albo po polsku: Ustawienia → Wygląd i język. Teksty w kodzie są parami L('pl', 'en'), patrz js/i18n.js.
 

@@ -67,7 +67,7 @@ function onThisDay(d, mmdd, frames) {
   const head = `<div class="row-between"><h3>${L('Tego dnia kiedyś', 'On this day')}</h3>${sec ? icon('film', 18) : ''}</div>`;
   const pics = frames.length ? `<div class="mini-frames">${frames.map((f) => `<figure><img data-blob="${esc(f.data.path)}" alt=""><figcaption>${f.date.slice(0, 4)}</figcaption></figure>`).join('')}</div>` : '';
   const lines = notes.length ? `<ul class="otd-notes">${notes.map((r) => `<li><b>${r.data.date.slice(0, 4)}</b><span>${r.data.note ? esc(r.data.note) : ''}${r.data.gratitude ? `<small>🙏 ${esc(r.data.gratitude)}</small>` : ''}</span></li>`).join('')}</ul>` : '';
-  const empty = !pics && !lines ? `<p class="muted small">${L('Tu pojawią się klatki z filmów i Twoje zdania dnia z poprzednich lat.', 'Frames from your videos and your lines of the day from past years will show up here.')}</p>` : '';
+  const empty = !pics && !lines ? `<p class="muted small">${L('Tu pojawią się Twoje zdjęcia dnia i zdania dnia z poprzednich lat.', 'Your daily photos and lines of the day from past years will show up here.')}</p>` : '';
   return sec ? `<a class="card history-card" href="#/sekunda?d=${mmdd}">${head}${pics}${lines}${empty}</a>` : `<div class="card history-card">${head}${lines}</div>`;
 }
 

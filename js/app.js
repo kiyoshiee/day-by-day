@@ -36,7 +36,7 @@ const ROUTES = {
   jezyk: { label: 'Język', icon: 'lang', view: language },
   geo: { label: 'Geocaching', icon: 'geo', view: geo },
   podroze: { label: 'Podróże', icon: 'globe', view: travel },
-  sekunda: { label: 'Sekunda', icon: 'film', view: second },
+  sekunda: { label: 'Migawki', icon: 'film', view: second },
   ustawienia: { label: 'Ustawienia', icon: 'settings', view: settingsView },
 };
 // Zakładki z wyłączonych modułów znikają z menu.

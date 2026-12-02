@@ -23,7 +23,7 @@ export const MODULES = {
   jezyk: mod('Język', 'Language', 'Anki i nauka każdego dnia, słówka, powtórki, słówko dnia', 'daily Anki and study log, word bank, reviews, word of the day'),
   geo: mod('Geocaching', 'Geocaching', 'wyjścia, znalezione skrytki, ulubione (FP), zdjęcia, kamienie milowe', 'outings, finds, favourites (FP), photos, milestones'),
   podroze: mod('Podróże', 'Travel', 'miasta i kraje na mapie świata, statystyki, ciekawostki', 'cities and countries on a world map, stats, fun facts'),
-  sekunda: mod('Sekunda dziennie', 'Second a day', 'klatki z rocznych filmów, „ten dzień w historii”', 'frames from yearly videos, “this day in history”'),
+  sekunda: mod('Migawki', 'Daily Snippets', 'zdjęcie z każdego dnia, „ten dzień w historii”, import z filmu', 'a photo for every day, “this day in history”, import from a video'),
 };
 const SOURCE_MODULE = { run: 'bieganie', ride: 'rower', act: 'aktywnosci', magic: 'magia', meal: 'kuchnia', lang: 'jezyk', geo: 'geo' };
 export const habitModule = (h) => h.module || (h.type === 'auto' ? SOURCE_MODULE[h.source] : null);
@@ -32,7 +32,7 @@ export const habitModule = (h) => h.module || (h.type === 'auto' ? SOURCE_MODULE
 const HABIT_NAMES = {
   medytacja: ['Medytacja', 'Meditation'], czytanie: ['Czytanie', 'Reading'], witaminy: ['Witaminy', 'Vitamins'],
   telefon: ['Czas ekranowy', 'Screen time'], 'bez-telefonu-w-lozku': ['Bez telefonu w łóżku', 'No phone in bed'], sen: ['Sen', 'Sleep'],
-  rozciaganie: ['Rozciąganie', 'Stretching'], sekunda: ['Sekunda dnia nagrana', 'Second of the day recorded'], bieganie: ['Bieganie', 'Running'],
+  rozciaganie: ['Rozciąganie', 'Stretching'], sekunda: ['Migawka dnia', 'Daily snippet', 'Sekunda dnia nagrana', 'Second of the day recorded'], bieganie: ['Bieganie', 'Running'],
   rower: ['Rower', 'Cycling'], magia: ['Magia karciana', 'Card magic'], gotowanie: ['Gotowanie', 'Cooking'], woda: ['Woda', 'Water'],
   jezyk: ['Nauka języka', 'Language study'], geo: ['Geocaching', 'Geocaching'],
 };
@@ -51,7 +51,7 @@ export const DEFAULT_SETTINGS = {
     { id: 'bez-telefonu-w-lozku', name: 'Bez telefonu w łóżku', type: 'check', color: '#14b8a6', active: true },
     { id: 'sen', name: 'Sen', type: 'number', unit: 'h', goal: 7.5, color: '#a855f7', active: true },
     { id: 'rozciaganie', name: 'Rozciąganie', type: 'check', color: '#ec4899', active: true },
-    { id: 'sekunda', name: 'Sekunda dnia nagrana', type: 'check', module: 'sekunda', color: '#e11d48', active: true },
+    { id: 'sekunda', name: 'Migawka dnia', type: 'check', module: 'sekunda', color: '#e11d48', active: true },
     { id: 'bieganie', name: 'Bieganie', type: 'auto', source: 'run', unit: 'km', perWeek: 3, color: '#22c55e', active: true },
     { id: 'rower', name: 'Rower', type: 'auto', source: 'ride', unit: 'km', perWeek: 2, color: '#0ea5e9', active: true },
     { id: 'magia', name: 'Magia karciana', type: 'auto', source: 'magic', unit: 'min', color: '#f5a524', active: true },
@@ -106,7 +106,7 @@ export function settings() {
     const unit = h.unit === 'str.' || h.unit === 'pages' ? L('str.', 'pages') : h.unit;
     // Nawyk z modułu z niezmienioną nazwą nosi nazwę zakładki, jeśli ją zmieniono (np. Magia → „Cardistry”).
     const tabName = h.type === 'auto' ? (s.names?.[habitModule(h)] || '').trim() : '';
-    return n && (h.name === n[0] || h.name === n[1]) ? { ...h, name: tabName || L(n[0], n[1]), unit } : { ...h, unit };
+    return n && n.includes(h.name) ? { ...h, name: tabName || L(n[0], n[1]), unit } : { ...h, unit };
   });
   return s;
 }
@@ -118,7 +118,7 @@ export const TABS = {
   get rower() { return L('Rower', 'Cycling'); }, get aktywnosci() { return L('Aktywności', 'Activities'); }, get magia() { return L('Magia', 'Magic'); }, get kuchnia() { return L('Kuchnia', 'Kitchen'); },
   get zadania() { return L('Zadania', 'Tasks'); }, get kalendarz() { return L('Kalendarz', 'Calendar'); }, get zakupy() { return L('Zakupy', 'Shopping'); }, get jezyk() { return L('Język', 'Language'); }, get geo() { return 'Geocaching'; },
   get podroze() { return L('Podróże', 'Travel'); },
-  get sekunda() { return L('Sekunda', 'Second'); },
+  get sekunda() { return L('Migawki', 'Daily Snippets'); },
 };
 export const tabName = (k, s = settings()) => (s.names?.[k] || '').trim() || TABS[k] || k;
 // Tytuł strony: własna nazwa, jeśli ustawiona, inaczej domyślny (dłuższy) tytuł widoku.
