@@ -184,22 +184,26 @@ function mealForm(m = {}, ctx) {
 }
 
 // ---------- Przepisy ----------
-// ---------- Minutnik gotowania: „Zaczynam gotować” na przepisie → „Gotowe” zapisuje danie z czasem ----------
-// Stan trzymamy na tym urządzeniu (dpd.cook = { id, title, start }), więc przetrwa przeładowanie strony.
+// ---------- Minutnik gotowania: „Zaczynam gotować” na przepisie → pauza/wznów → „Gotowe” zapisuje danie z czasem ----------
+// Stan na tym urządzeniu: dpd.cook = { id, title, start, pausedAt?, pausedMs } – przetrwa przeładowanie strony.
 const cookGet = () => { try { return JSON.parse(localStorage.getItem('dpd.cook') || 'null'); } catch { return null; } };
 const cookSet = (v) => { try { v ? localStorage.setItem('dpd.cook', JSON.stringify(v)) : localStorage.removeItem('dpd.cook'); } catch { /* brak */ } };
+const cookMs = (c) => (c ? (c.pausedAt || Date.now()) - c.start - (c.pausedMs || 0) : 0);
 const hms = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return `${h ? h + ':' : ''}${String(m).padStart(h ? 2 : 1, '0')}:${String(s % 60).padStart(2, '0')}`; };
 function cookBar(rec) {
   const c = cookGet();
-  if (c?.id === rec.id) return `<div class="cook-bar on" data-cookbar><span class="cook-dot"></span><span>${L('Gotujesz', 'Cooking')} <b data-cooktime>${hms(Date.now() - c.start)}</b></span>
-    <button type="button" class="btn ghost sm" data-cook="cancel">${L('Anuluj', 'Cancel')}</button><button type="button" class="btn sm" data-cook="stop">${icon('check', 16)} ${L('Gotowe', 'Done')}</button></div>`;
+  if (c?.id === rec.id) {
+    const paused = !!c.pausedAt;
+    return `<div class="cook-bar on${paused ? ' paused' : ''}" data-cookbar><span class="cook-dot"></span><span>${paused ? L('Pauza', 'Paused') : L('Gotujesz', 'Cooking')} <b data-cooktime>${hms(cookMs(c))}</b></span>
+    <span class="cook-btns"><button type="button" class="btn ghost sm" data-cook="cancel">${L('Anuluj', 'Cancel')}</button><button type="button" class="btn ghost sm" data-cook="pause">${paused ? `▶ ${L('Wznów', 'Resume')}` : `❚❚ ${L('Pauza', 'Pause')}`}</button><button type="button" class="btn sm" data-cook="stop">${icon('check', 16)} ${L('Gotowe', 'Done')}</button></span></div>`;
+  }
   return `<div class="cook-bar" data-cookbar>${c ? `<span class="muted small">${L(`Trwa gotowanie: ${esc(c.title)}`, `Already cooking: ${esc(c.title)}`)}</span>` : ''}
     <button type="button" class="btn sm" data-cook="start">▶ ${L('Zaczynam gotować', 'Start cooking')}</button></div>`;
 }
 // Baner w zakładce Kuchnia, gdy coś się gotuje
 function cookBanner() {
   const c = cookGet(); if (!c) return '';
-  return `<button class="cook-banner" data-action="recipe" data-id="${esc(c.id)}"><span class="cook-dot"></span><span>${L('Gotujesz', 'Cooking')}: <b>${esc(c.title)}</b></span><b data-cooktime data-start="${c.start}">${hms(Date.now() - c.start)}</b></button>`;
+  return `<button class="cook-banner${c.pausedAt ? ' paused' : ''}" data-action="recipe" data-id="${esc(c.id)}"><span class="cook-dot"></span><span>${c.pausedAt ? L('Pauza', 'Paused') : L('Gotujesz', 'Cooking')}: <b>${esc(c.title)}</b></span><b data-cooktime>${hms(cookMs(c))}</b></button>`;
 }
 let cookTick = null;
 function startCookTick() {
@@ -207,7 +211,7 @@ function startCookTick() {
   cookTick = setInterval(() => {
     const els = document.querySelectorAll('[data-cooktime]'); const c = cookGet();
     if (!els.length || !c) { clearInterval(cookTick); cookTick = null; return; }
-    els.forEach((e) => { e.textContent = hms(Date.now() - c.start); });
+    els.forEach((e) => { e.textContent = hms(cookMs(c)); });
   }, 1000);
 }
 function bindCook(m, rec, ctx) {
@@ -218,12 +222,16 @@ function bindCook(m, rec, ctx) {
     const c = cookGet();
     if (b.dataset.cook === 'start') {
       if (c && c.id !== rec.id && !confirm(L(`Trwa gotowanie „${c.title}”. Zacząć to zamiast niego?`, `“${c.title}” is already cooking. Start this one instead?`))) return;
-      cookSet({ id: rec.id, title: r.title, start: Date.now() }); redraw(); ctx.rerender?.();
+      cookSet({ id: rec.id, title: r.title, start: Date.now(), pausedMs: 0 }); redraw(); ctx.rerender?.();
+    } else if (b.dataset.cook === 'pause' && c) {
+      if (c.pausedAt) cookSet({ ...c, pausedMs: (c.pausedMs || 0) + (Date.now() - c.pausedAt), pausedAt: null });
+      else cookSet({ ...c, pausedAt: Date.now() });
+      redraw();
     } else if (b.dataset.cook === 'cancel') {
       if (!confirm(L('Anulować minutnik? Nic nie zostanie zapisane.', 'Cancel the timer? Nothing will be saved.'))) return;
       cookSet(null); redraw();
     } else if (b.dataset.cook === 'stop' && c) {
-      const minutes = Math.max(1, Math.round((Date.now() - c.start) / 60000));
+      const minutes = Math.max(1, Math.round(cookMs(c) / 60000));
       cookSet(null);
       mealForm({ name: r.title, recipeId: rec.id, cat: r.cat, tags: r.tags, link: /^https?:/.test(r.source || '') ? r.source : '', minutes, date: today() }, ctx);
     }
