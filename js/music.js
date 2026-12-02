@@ -10,7 +10,7 @@ import { icon } from './ui.js';
 export const cfg = () => M.settings().musicCfg || {};
 export const dayRec = (d) => db.get(`music:${d}`)?.data || null;
 // Piosenka dnia: wybrana ręcznie, inaczej najczęściej słuchana
-export const songOf = (r) => (r ? r.pick || r.rnd || r.tracks?.[0] || null : null);
+export const songOf = (r) => (r ? r.pick || r.tracks?.[0] || null : null); // piosenka dnia: najczęściej słuchana (albo wybrana)
 
 export const ready = () => !!cfg().user;
 
@@ -91,7 +91,7 @@ export async function rate(d, rating) {
 }
 export async function pick(d, track) {
   const r = dayRec(d) || { date: d, plays: 0, tracks: [] };
-  await db.save('music', { ...r, pick: track, rating: null }, `music:${d}`);
+  await db.save('music', { ...r, pick: track }, `music:${d}`);
 }
 
 export const starsHtml = (d, rating) => `<span class="mu-score" role="group" aria-label="${L('Ocena 1–10', 'Rating 1–10')}">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => `<button type="button" class="mu-sc${rating >= i ? ' on' : ''}${rating === i ? ' cur' : ''}" data-mrate="${i}" data-d="${d}" aria-label="${i}">${i}</button>`).join('')}</span>`;
@@ -102,8 +102,9 @@ export function songCard(d, { link = false } = {}) {
   const head = `<div class="row-between"><h2>${icon('music', 18)} ${L('Piosenka dnia', 'Song of the day')}</h2>${link ? `<a href="#/muzyka" class="muted small">${L('muzyka', 'music')}</a>` : ''}</div>`;
   if (!ready()) return `<section class="card mu-day">${head}<p class="muted small">${L('Połącz ListenBrainz w zakładce Muzyka, a piosenka dnia uzupełni się sama.', 'Connect ListenBrainz in the Music tab and the song of the day fills itself in.')}</p></section>`;
   if (!s) return `<section class="card mu-day">${head}<p class="muted small">${L('Jeszcze nic tego dnia nie słuchane.', 'Nothing played on this day yet.')}</p></section>`;
-  return `<section class="card mu-day">${head}<div class="mu-song">${coverHtml(s)}<div class="mu-meta"><b>${esc(s.t)}</b><span class="muted small">${esc(s.a)}${s.n ? ` · ${s.n}×` : ''}</span>${starsHtml(d, r?.rating || 0)}</div></div>
-    <p class="muted small mu-foot">${r.pick ? L('wybrana przez Ciebie', 'picked by you') : L('wylosowana z utworów słuchanych tego dnia', 'picked at random from that day’s tracks')} · ${r.plays} ${plural(r.plays, 'odsłuch', 'odsłuchy', 'odsłuchań', ['play', 'plays'])}</p></section>`;
+  const q = rateOf(r); // losowa piosenka z tego dnia – do oceny
+  return `<section class="card mu-day">${head}<div class="mu-song">${coverHtml(s)}<div class="mu-meta"><b>${esc(s.t)}</b><span class="muted small">${esc(s.a)}${s.n ? ` · ${s.n}×` : ''}</span></div></div>
+    <p class="muted small mu-foot">${r.pick ? L('wybrana przez Ciebie', 'picked by you') : L('najczęściej słuchana tego dnia', 'most played that day')} · ${r.plays} ${plural(r.plays, 'odsłuch', 'odsłuchy', 'odsłuchań', ['play', 'plays'])}</p>${q ? `<div class="mu-rate"><h4 class="mu-h">${L('Oceń piosenkę z tego dnia', 'Rate a song from this day')}</h4><div class="mu-song">${coverHtml(q, 44)}<div class="mu-meta"><b>${esc(q.t)}</b><span class="muted small">${esc(q.a)}${q.n ? ` · ${q.n}×` : ''}</span>${starsHtml(d, r?.rating || 0)}</div></div></div>` : ''}</section>`;
 }
 // Obsługa kliknięć gwiazdek (wspólna dla widoków)
 export function bindRating(el, after) {
@@ -112,3 +113,5 @@ export function bindRating(el, after) {
     await rate(b.dataset.d, Number(b.dataset.mrate)); after?.();
   });
 }
+// Piosenka do oceny: losowa spośród słuchanych tego dnia (wylosowana raz przy pobieraniu)
+export const rateOf = (r) => (r ? r.rnd || null : null);

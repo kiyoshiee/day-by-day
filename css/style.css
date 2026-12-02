@@ -1336,3 +1336,5 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 .mu-badge { display: inline-grid; place-items: center; min-width: 30px; height: 24px; border-radius: 8px; font: 800 13px var(--display); color: #fff;
   background: color-mix(in srgb, var(--accent) calc(var(--s) * 10%), var(--muted-2)); }
 .mu-dpick { display: inline-flex; align-items: center; gap: 8px; }
+.mu-rate { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.mu-rate .mu-h { margin-top: 0; }
