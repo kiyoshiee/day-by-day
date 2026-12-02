@@ -531,6 +531,7 @@ function countryModal(cc, ctx) {
       ${!vis ? `<button class="btn" data-mark>${icon('flag', 16)} ${L('Zaznacz jako odwiedzony', 'Mark as visited')}</button>` : ''}
       <button class="btn ghost" data-zoomto>${icon('map', 16)} ${L('Przybliż na mapie', 'Zoom in on the map')}</button>
       <button class="btn ghost" data-addcity>${icon('plus', 16)} ${L('Dodaj miasto', 'Add city')}</button></div>`);
+  m.classList.add('tv-cmodal'); // szersza karta – znaczniki mieszczą się w jednym rzędzie
   // Ciekawostka o kraju (js/data/facts.js) – wczytywana dopiero przy otwarciu karty
   import('../data/facts.js').then(({ FACTS }) => { const f = FACTS[cc]; const el = m.querySelector('[data-fun]'); if (f && el) { el.innerHTML = `<b>💡 ${L('Ciekawostka', 'Did you know?')}</b> ${esc(L(f[0], f[1]))}`; el.hidden = false; } }).catch(() => {});
   m.addEventListener('click', async (e) => {
