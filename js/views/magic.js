@@ -4,7 +4,7 @@ import * as db from '../db.js';
 import { pageTitle } from '../model.js';
 import { barChart } from '../charts.js';
 import { icon, openModal, closeModal, formData, toast, pills, bindPills, emptyState } from '../ui.js';
-import { today, addDays, weekStart, fmtDate, esc, num, sum, fmtMinutes } from '../util.js';
+import { today, addDays, weekStart, fmtDate, esc, num, sum, fmtMinutes, cap, MONTHS } from '../util.js';
 import { L, plural, locale } from '../i18n.js';
 
 // Nazwy jak w środowisku magików: trick = efekt dla widza, sleight = technika (pass, double lift),
@@ -44,10 +44,22 @@ export function render(p) {
   const qs = (o) => new URLSearchParams(Object.entries({ tab: 'triki', s: filter, c: cat, ...o }).filter(([, v]) => v)).toString();
   const trickById = Object.fromEntries(tricks.map((x) => [x.id, x]));
 
-  const sessionsHtml = sessions.length ? `<ul class="session-list">${sessions.slice(0, 80).map((s) => `<li><button data-action="session" data-id="${s.id}">
+  // Wszystkie sesje, pogrupowane: rok → miesiąc (zwijany; dwa najnowsze miesiące otwarte), z sumą minut.
+  const sessRow = (s) => `<li><button data-action="session" data-id="${s.id}">
       <span class="run-date">${Number(s.data.date.slice(8))}<small>${fmtDate(s.data.date, false).split(' ')[1].slice(0, 3)}</small></span>
       <span class="run-main"><span><b>${fmtMinutes(Number(s.data.minutes) || 0)}</b>${(s.data.tricks || []).length ? ' · ' + (s.data.tricks || []).map((id) => esc(trickById[id]?.data.name || '')).filter(Boolean).join(', ') : ''}</span>
-      <small class="muted">${esc((s.data.learned || '').slice(0, 140))}</small></span></button></li>`).join('')}</ul>`
+      <small class="muted">${esc((s.data.learned || '').slice(0, 140))}</small></span></button></li>`;
+  const byMonth = [];
+  for (const s of sessions) { const k = s.data.date.slice(0, 7); const g = byMonth[byMonth.length - 1]; if (g && g.k === k) g.list.push(s); else byMonth.push({ k, list: [s] }); }
+  const minOf = (list) => sum(list.map((s) => Number(s.data.minutes) || 0));
+  const sessionsHtml = sessions.length ? `<p class="muted small ms-note">${L(`Wszystkie sesje (${sessions.length}), od najnowszych, pogrupowane po miesiącach. Kliknij miesiąc, żeby go zwinąć lub rozwinąć.`, `All sessions (${sessions.length}), newest first, grouped by month. Click a month to collapse or expand it.`)}</p>
+    ${byMonth.map((g, i) => {
+      const y = g.k.slice(0, 4), newYear = i === 0 || byMonth[i - 1].k.slice(0, 4) !== y;
+      const yearList = sessions.filter((s) => s.data.date.startsWith(y));
+      return `${newYear ? `<h3 class="ms-year">${y}<span class="muted small">${yearList.length} ${plural(yearList.length, 'sesja', 'sesje', 'sesji', ['session', 'sessions'])} · ${fmtMinutes(minOf(yearList))}</span></h3>` : ''}
+      <details class="ms-month"${i < 2 ? ' open' : ''}><summary><b>${cap(MONTHS[Number(g.k.slice(5)) - 1])}</b><span class="muted small">${g.list.length} ${plural(g.list.length, 'sesja', 'sesje', 'sesji', ['session', 'sessions'])} · ${fmtMinutes(minOf(g.list))}</span></summary>
+        <ul class="session-list">${g.list.map(sessRow).join('')}</ul></details>`;
+    }).join('')}`
     : emptyState(L('Zapisz pierwszą sesję: czas i co było ćwiczone.', 'Log your first session: how long and what you practised.'));
 
   const trickList = tricks.filter((x) => (!filter || x.data.status === filter) && (!cat || (x.data.cat || 'trick') === cat));

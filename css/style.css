@@ -1171,3 +1171,35 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 .shop-item .tick { border-radius: 9px; }
 .shop-name { transition: color .15s; }
 .shop-name:hover { color: var(--mc); }
+
+/* Historia nawyku – najlepsze serie */
+.hist-runs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.hist-runs li { display: grid; grid-template-columns: 30px minmax(0, 1.2fr) minmax(80px, 1fr); align-items: center; gap: 12px; padding: 8px 4px; border-bottom: 1px solid var(--line); }
+.hist-runs li:last-child { border-bottom: 0; }
+.hr-rank { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; font: 800 14px var(--display); color: var(--muted); background: var(--track); }
+.hist-runs li:first-child .hr-rank { background: var(--c); color: #fff; }
+.hr-main { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.hr-main b { font: 800 17px var(--display); }
+.hr-main small { flex-basis: 100%; }
+.hr-tag { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; padding: 2px 8px; border-radius: 99px; color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); }
+.hr-tag.live { color: #16a34a; background: rgba(22, 163, 74, .14); }
+.hr-bar { height: 8px; border-radius: 99px; background: var(--track); overflow: hidden; }
+.hr-bar > span { display: block; height: 100%; border-radius: 99px; background: var(--c); }
+
+/* Magia – sesje pogrupowane po latach i miesiącach */
+.ms-note { margin: 0 0 6px; }
+.ms-year { display: flex; align-items: baseline; gap: 10px; margin: 18px 0 6px; font: 900 22px var(--display); }
+.ms-year:first-of-type { margin-top: 6px; }
+.ms-month { border-top: 1px solid var(--line); }
+.ms-month > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 11px 4px; }
+.ms-month > summary::-webkit-details-marker { display: none; }
+.ms-month > summary::before { content: '▸'; color: var(--mc, var(--muted)); transition: transform .15s; }
+.ms-month[open] > summary::before { transform: rotate(90deg); }
+.ms-month > summary span { margin-left: auto; }
+.ms-month .session-list { max-height: none; margin-bottom: 8px; }
+
+/* Easter egg: ledwo widoczne słuchawki obok logo */
+.sidebar .egg { position: absolute; top: 22px; left: 118px; }
+.egg { font-size: 15px; line-height: 1; text-decoration: none; opacity: .18; filter: grayscale(1); transition: opacity .25s, filter .25s, transform .25s; }
+.egg:hover, .egg:focus-visible { opacity: 1; filter: none; transform: rotate(-12deg) scale(1.25); }
+.mobile-top .egg { margin-left: 6px; font-size: 13px; }

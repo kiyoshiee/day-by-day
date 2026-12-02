@@ -159,22 +159,43 @@ function historyView(sel) {
   const fmtD = (d) => fmtDate(d, true);
 
   // serie: dzienne nawyki – dni z rzędu; tygodniowe – tygodnie z rzędu z wykonanym celem
-  let cur = 0, best = 0, unit;
+  // Serie: dzienne nawyki – dni z rzędu; tygodniowe – tygodnie z rzędu z wykonanym celem.
+  // runs = wszystkie serie { from, to, n }; bieżący dzień/tydzień jeszcze trwa, więc jego brak nie przerywa serii.
+  let unit;
+  const runs = [];
+  const push = (from, to, n) => { if (n > 0) runs.push({ from, to, n }); };
   if (h.perWeek) {
     unit = (n) => plural(n, 'tydzień', 'tygodnie', 'tygodni', ['week', 'weeks']);
     const weeks = {};
     for (const d of dates) { const w = addDays(d, -dowMon(parseISO(d))); weeks[w] = (weeks[w] || 0) + (M.isDone(h, val(d)) ? 1 : 0); }
     const ws = Object.keys(weeks).sort(), thisWeek = addDays(t, -dowMon(parseISO(t)));
-    let run = 0;
-    for (const w of ws) { if (weeks[w] >= h.perWeek) { run++; best = Math.max(best, run); } else if (w !== thisWeek) run = 0; }
-    cur = run;
+    let from = null, n = 0, last = null;
+    for (const w of ws) {
+      if (weeks[w] >= h.perWeek) { if (!n) from = w; n++; last = w; }
+      else if (w !== thisWeek) { push(from, addDays(last, 6), n); n = 0; }
+    }
+    push(from, last ? addDays(last, 6) : null, n);
   } else {
     unit = (n) => plural(n, 'dzień', 'dni', 'dni', ['day', 'days']);
-    const st = M.streaks(h, idx, start, t);
-    best = st.best;
-    // dzisiejszy brak nie przerywa jeszcze serii
-    cur = st.current || (M.isDone(h, val(t)) ? 0 : M.streaks(h, idx, start, addDays(t, -1)).current);
+    let from = null, n = 0, last = null;
+    for (const d of dates) {
+      if (M.isDone(h, val(d))) { if (!n) from = d; n++; last = d; }
+      else if (d !== t) { push(from, last, n); n = 0; }
+    }
+    push(from, last, n);
   }
+  const lastRun = runs[runs.length - 1];
+  const ongoing = lastRun && (h.perWeek ? lastRun.to >= addDays(t, -dowMon(parseISO(t)) - 1) : lastRun.to >= addDays(t, -1));
+  const cur = ongoing ? lastRun.n : 0;
+  const best = Math.max(0, ...runs.map((x) => x.n));
+  const topRuns = [...runs].sort((a, b) => b.n - a.n || b.to.localeCompare(a.to)).slice(0, 5);
+  const runsHtml = topRuns.length ? `<section class="card"><h3>${L('Najlepsze serie', 'Best streaks')}</h3>
+    <ol class="hist-runs" style="--c:${h.color}">${topRuns.map((x, i) => `<li>
+      <span class="hr-rank">${i + 1}</span>
+      <span class="hr-main"><b>${x.n} ${unit(x.n)}</b>${i === 0 ? `<span class="hr-tag">${L('rekord', 'record')}</span>` : ''}${ongoing && x === lastRun ? `<span class="hr-tag live">${L('trwa', 'ongoing')}</span>` : ''}
+        <small class="muted">${fmtD(x.from)} – ${ongoing && x === lastRun ? L('dziś', 'today') : fmtD(x.to > t ? t : x.to)}</small></span>
+      <span class="hr-bar"><span style="width:${Math.max(4, Math.round((x.n / best) * 100))}%"></span></span>
+    </li>`).join('')}</ol></section>` : '';
   const total = totalFor(h, dates, idx);
   const kind = h.type === 'auto' ? L('automatyczny', 'automatic') : h.type === 'limit' ? L(`limit: ${h.goal} ${h.unit || ''}`, `limit: ${h.goal} ${h.unit || ''}`) : h.type === 'number' ? L(`cel: ${h.goal || '–'} ${h.unit || ''}`, `goal: ${h.goal || '–'} ${h.unit || ''}`) : L('odhaczany', 'tick-off');
   const freq = h.perWeek ? L(`${h.perWeek}× w tygodniu`, `${h.perWeek}× a week`) : L('codziennie', 'every day');
@@ -221,6 +242,7 @@ function historyView(sel) {
     <div class="card"><h3>${L('Skuteczność miesiąc po miesiącu', 'Success month by month')}</h3>${barChart({ values: months.map((m) => Math.round(m.rate * 100)), labels: months.map((m) => MONTHS_SHORT[Number(m.key.slice(5)) - 1]), color: h.color, fmt: (v) => v + '%', height: 170, highlightLast: true, labelEvery: months.length > 12 ? 2 : 1, tips: months.map((m) => `${MONTHS[Number(m.key.slice(5)) - 1]} ${m.key.slice(0, 4)}: ${Math.round(m.rate * 100)}%`) })}</div>
     ${trend || `<div class="card"><h3>${L('Dni tygodnia', 'Days of the week')}</h3>${(() => { const dw = [0, 0, 0, 0, 0, 0, 0], all = [0, 0, 0, 0, 0, 0, 0]; for (const d of dates) { const i = dowMon(parseISO(d)); all[i]++; if (M.isDone(h, val(d))) dw[i]++; } return barChart({ values: dw.map((v, i) => (all[i] ? Math.round((v / all[i]) * 100) : 0)), labels: DOW_SHORT, color: h.color, fmt: (v) => v + '%', height: 170 }); })()}</div>`}
   </div>
+  ${runsHtml}
   <section class="card"><h3>${L('Ostatnie wpisy', 'Recent entries')}</h3>
     <ul class="hist-list">${recent.map((d) => { const v = val(d), ok = M.isDone(h, v); return `<li><button data-action="goto-day" data-date="${d}"><span class="hist-mark${ok ? ' ok' : ''}" style="--c:${h.color}">${ok ? icon('check', 14) : ''}</span><span>${fmtD(d)}</span><b>${h.type === 'check' ? `<span class="muted">${DOW_SHORT[dowMon(parseISO(d))]}</span>` : esc(M.displayValue(h, v) || '')}</b></button></li>`; }).join('')}</ul>
   </section>`;
