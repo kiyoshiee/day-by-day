@@ -1010,3 +1010,4 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 .tv-gbody .tv-csort { margin: 10px 0 2px; }
 .tv-gbody .tv-ctiles { max-height: none; }
 .tv-ctile.home { border-color: color-mix(in srgb, #f5a524 55%, transparent); background: color-mix(in srgb, #f5a524 8%, var(--card)); }
+.modal.tv-cmodal { width: min(700px, 100%); }
