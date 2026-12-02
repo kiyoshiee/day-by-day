@@ -1011,3 +1011,8 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 .tv-gbody .tv-ctiles { max-height: none; }
 .tv-ctile.home { border-color: color-mix(in srgb, #f5a524 55%, transparent); background: color-mix(in srgb, #f5a524 8%, var(--card)); }
 .modal.tv-cmodal { width: min(700px, 100%); }
+.tv-region { margin-top: 14px; }
+.tv-region h5 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font: 700 13px var(--display); color: var(--text); }
+.tv-region h5 span { font: 600 11px var(--body, inherit); padding: 1px 8px; border-radius: 99px; background: var(--card-2); color: var(--muted); }
+.tv-region .tv-ctiles { margin: 0; }
+.tv-region .tv-ctile small { display: none; } /* region jest już w nagłówku */
