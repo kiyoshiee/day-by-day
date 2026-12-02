@@ -1,49 +1,66 @@
 # Day by day – notes for continuing work
 
-Private habit and life tracker. Owner-facing UI: English by default, Polish via switch. Code comments are in Polish.
-Live: https://kiyoshiee.github.io/day-by-day/ (GitHub Pages from `main`; repo renamed from dzien-po-dniu – the old URL redirects), installed as a PWA on the phone.
+Private habit and life tracker for the owner and invited friends. UI in English by default, Polish via a switch. Code comments are in Polish.
+Live: https://kiyoshiee.github.io/day-by-day/ (GitHub Pages from `main`). Installed as a PWA on phones.
+Last updated: 2026-12-03.
 
 ## Stack
 - Vanilla JS ES modules, no build step. Hash routing in `js/app.js` (`ROUTES`); each view in `js/views/*.js` exports `render(p)` and `mount(el, p, ctx)`.
-- Data: IndexedDB local-first (`js/db.js`), synced to Supabase table `records` (last-write-wins). The first sync on a new device takes the server's data. Settings snapshots are kept as `settingsbak:YYYY-MM-DD` (restore in Settings → Backup).
-- Supabase client is vendored (`js/vendor/supabase.js`). `.github/workflows/keepalive.yml` pings Supabase every 3 days and makes a monthly commit, so **always `git fetch && git merge origin/main` before pushing**.
-- Service worker `sw.js`: bump `CACHE = 'dpd-vN'` on each deploy (currently v34). It fetches with no-cache and reloads the page on update.
 - i18n: `L(pl, en)` from `js/i18n.js`.
-- Config (`js/config.js`): Supabase URL + anon key, Google Client ID (Calendar), the owner email stored only as a SHA-256 hash (owner-only About links). Never put secret or service_role keys in the client.
+- Data: IndexedDB local-first (`js/db.js`; the DB name stays `dzien-po-dniu` on purpose), synced to the Supabase table `records` (last-write-wins, RLS per user). The first sync on a new device takes the server's data. Settings snapshots are kept as `settingsbak:YYYY-MM-DD` (restore in Settings → Backup).
+- Supabase client is vendored (`js/vendor/supabase.js`). `.github/workflows/keepalive.yml` pings Supabase every 3 days and makes a monthly commit, so **always `git fetch && git merge origin/main` before pushing**.
+- Service worker `sw.js`: bump `CACHE = 'dpd-vN'` on each deploy (v55 as of this note) and list new JS files in its precache array.
+- Config (`js/config.js`): Supabase URL + public anon key, Google Client ID, GitHub repo name, the owner email stored only as a SHA-256 hash. Never put secret or service_role keys in the client.
 
 ## Modules (`js/model.js` MODULES / TABS)
-Today, Habits (month/year), Running, Cycling, Activities (other Strava sports), Card magic, Cooking (meals, half-star ratings, recipe book with Markdown import/export + chat prompt in `js/recipes.js`, ingredients → shopping), Tasks, Shopping (voice dictation, smart splitting; dictation is unavailable in Opera), Calendar (Google Calendar + .ics fallback), Language (Anki, word bank, word of the day, meme), Geocaching (GPX/ZIP import, stats, map, owned caches, FP), Travel (`js/views/travel.js`: cities via OpenStreetMap Nominatim search, countries marked or derived from geocaching finds, Equal Earth SVG world map + country facts in `js/data/world.js`, generated from Natural Earth + mledoze/countries), Second of the day.
-Extras (`js/extras.js`): quick add, week summary, optional yearly goals, reminders, auto backup. Settings has a phone menu mode (bottom bar or side drawer).
+Today, Habits, Running, Cycling, Activities (other Strava sports), Card magic, Kitchen (meals, recipe book with staged method, shopping list, PDF; prompt in `js/recipes.js`), Tasks, Shopping (dictation), Calendar (Google Calendar + .ics fallback), Language, Geocaching (GPX/ZIP import, stats, map, FP; log dates in Pacific time), Travel (`js/views/travel.js`: Equal Earth map, countries from marks + cache finds, cities via Nominatim, city cards with timeline and photos; shapes and country data in `js/data/world.js`, facts in `js/data/facts.js`), Daily Snippets (`sekunda`; "Migawki" in Polish).
+Tab names can be renamed per user; `M.customName()` keeps default names language-aware.
+Extras (`js/extras.js`): quick add, week summary, yearly goals, reminders, weekly auto backup.
+
+## Owner-only Admin tab
+- `js/owner.js` decides ownership from the email hash; `js/views/admin.js` is the tab. It is appended after Settings only for the owner and is not in MODULES, so it cannot be turned off or moved. Anyone else opening `#/admin` sees "No access".
+- Real protection is in the database: `is_owner()`, `admin_users()`, `admin_stats()`, `admin_set_quota()` (schema.sql sections 7–8) refuse anyone else.
+- Contents: space totals (files vs 1 GB, database vs 500 MB, accounts, sum of limits), sortable collapsible accounts table with per-account limit editing, "Publish my setup", reminders, a troubleshooting FAQ with direct links, and a link list. Update the FAQ/reminders there when something here changes.
+
+## Supabase (SQL in `supabase/schema.sql`, all sections run)
+1–3. `records` table, RLS, storage bucket `media`.
+4. `app_defaults`: starting setup published by the owner (`db.template()`), used by anyone without their own settings.
+5. `google_tokens` for the Edge Function `supabase/functions/google-token` (Google refresh tokens; secrets GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET live only in Supabase).
+6. Storage limits: 1 MB per file, images only; `media_used_bytes()`.
+7. Admin: `is_owner()`, `app_quota` (per-account limit), `quota_mb()`, upload policy using it, `admin_users()`, `admin_set_quota()`. Default 150 MB per account, owner 900 MB.
+8. `admin_stats()`: database size and total file storage.
+- Free plan limits: 500 MB database, 1 GB file storage, 5 GB egress/month. Entries are tiny; photos will run out first. The sum of assigned limits may exceed 1 GB – fine unless everyone fills theirs.
+
+## Accounts and email
+- Local data belongs to one account (`dpd.localOwner`); guest data is adopted by the first sign-in; sign-out syncs then wipes the device.
+- Forgot/change password in Settings; recovery links open the new-password modal (`settingsView.newPassModal`).
+- Supabase Auth sends mail through custom SMTP via **Brevo** (free; sender = owner's Gmail, verified). Templates in `supabase/email-templates.md` switch language with `{{ .Data.lang }}` (set by `db.setUserLang`).
+- **Brevo SMTP keys expire after 90 days without use** (and at their set date). Symptom: no confirmation/reset emails. Fix: Brevo → SMTP & API → SMTP → new key → Supabase → Auth → SMTP Settings → Password → Save.
+- Auth → URL Configuration: Site URL and Redirect URLs = the live URL above.
+
+## Google Calendar
+- OAuth app "In production" but unverified: max 100 users, a warning screen on connect (Advanced → Go to …). Tokens lapse after 6 months unused.
+
+## Imports
+- Strava `activities.csv` (Running/Cycling/Activities) and geocaching Pocket Query ZIP/GPX. The time of the last import is stored in settings `imports: { strava, geo }` (`js/imports.js`); a badge next to the import buttons turns orange after 30 days.
 
 ## Habit logic worth knowing
-- Habit types: `check`, `number` (goal), `limit` (max), `auto` (from a module: run, ride, act, magic, meal, lang, geo, sekunda).
-- A number habit may hold `true` = ticked without a number (Loop import). It counts as done but is excluded from sums/trends.
-- Percentages and day score count a habit only from its **first entry** (or the `created` date set when the habit is added), via `M.habitStart` / `M.started`.
-- Loop Habit Tracker import: `js/habitimport.js` (ZIP or CSV, root `Checkmarks.csv`, YES_MANUAL = done).
+- Types: `check`, `number` (goal), `limit` (max), `auto` (from a module). Frequency `daily` or `weekly` (N times a week).
+- Percentages count a habit only from its first entry (`M.habitStart`).
+- Loop Habit Tracker import: `js/habitimport.js`.
+
+## Sport records
+- `records()` in `js/views/sport.js`: general tiles (longest, fastest, most climbing, longest moving time, best week, best month) and best times per distance (`cfg.distances`; run 5–42 km, ride 10–150 km). Times marked * are estimates from a whole longer workout (the Strava export has no best efforts).
+
+## Repos and URLs
+- `kiyoshiee/day-by-day`: the app. `kiyoshiee/dzien-po-dniu`: only redirect pages from the old URL (keeps the hash) – don't delete.
 
 ## Workflow used so far
-1. Edit, test locally (`serve.ps1` static server on port 5173, or open the live site).
-2. Bump SW cache version, commit (`Co-Authored-By` trailer), fetch + merge, push, poll the live file with curl until the change shows up.
-3. The owner signs in themselves; never type passwords or secrets.
+1. Edit, test locally (`serve.ps1` static server on port 5173).
+2. Bump the SW cache version, commit, fetch + merge, push, poll the live `sw.js` until the new version shows.
+3. The owner does console work (GitHub, Supabase, Google, Brevo) and signs in themselves; never type passwords or secrets.
 
 ## Open ideas / follow-ups
-- Feedback on the phone install and side drawer.
-- Optional dictation alternative for Opera (e.g. a cloud speech API) – not chosen yet.
-- Habit names imported from Loop can be renamed in Settings → Habits.
-
-## Multiple accounts (added 2026-12-01)
-- Local data belongs to one account (`dpd.localOwner`). Guest data is adopted by the first account that signs in; another account's local data is wiped before sync. Sign-out syncs first, then wipes this device (data stays in the cloud).
-- Starting setup for new people: the owner publishes habits/modules/tab names+order/theme/lang to table `app_defaults` (Settings → About → "Publish my setup"). Anyone without their own `settings` record starts from it (`db.template()`, cached in localStorage). SQL: `supabase/schema.sql` section 4.
-- Google Calendar lasting access: Edge Function `supabase/functions/google-token` (exchange/refresh/disconnect) keeps Google refresh tokens in table `google_tokens` (schema.sql section 5, no client access). Secrets GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET live only in Supabase. Without the function the calendar falls back to the 1-hour browser token.
-
-## Later: native Android companion (agreed plan, not started)
-- PWA cannot block other apps or add home-screen widgets; needs a small native Android app (Kotlin).
-- Scope: app time limits (UsageStatsManager + AccessibilityService overlay, e.g. Instagram after 5 min), a widget (shopping + tasks, quick add task/event), and pushing daily screen time to Supabase so the "Screen time" habit fills itself.
-- Build on the owner's PC: Java and Git present; Android SDK command-line tools not installed (~3–5 GB). Ship as an APK installed from file; testing rounds on the owner's phone.
-- iPhone would need the Screen Time API (paid Apple account + entitlement + Mac) – out of scope.
-
-## Next session (agreed 2026-12-02)
-- DONE 2026-12-03: repo renamed to `day-by-day` (git remote updated); repo `kiyoshiee/dzien-po-dniu` now holds only the redirect pages (needs Pages enabled). Code already points to the new name (GITHUB_REPO). Then: create a new repo `dzien-po-dniu` with the redirect `index.html` + `404.html` (old URL → /day-by-day/, keeps hash), enable Pages on it; update Google Cloud branding URLs (home page, privacy) and Supabase Auth → URL Configuration (Site URL + Redirect URLs); reinstall the phone PWA from the new URL. IndexedDB name stays `dzien-po-dniu` on purpose.
-- Email for friends: Supabase built-in SMTP only mails project members → set custom SMTP (Resend/Brevo) in Auth → SMTP Settings; check URL Configuration.
-- Storage limits: run `supabase/schema.sql` section 6 (1 MB per file, images only, 150 MB per account, owner 900 MB). Owner used 117.8 MB (2924 photos) on 2026-12-02.
-- Email (2026-12-03): Supabase Auth uses custom SMTP via Brevo (free plan, no card; sender = owner's Gmail, verified). Brevo SMTP keys expire after their set expiry AND after 90 days without use – if friends say confirmation/reset emails don't arrive, generate a new SMTP key in Brevo (SMTP & API → SMTP) and paste it into Supabase → Auth → SMTP Settings. Gmail-as-sender may land in spam; a custom domain fixes that.
+- Native Android companion (not started): app time limits, home-screen widget (shopping + tasks), screen time → habit. Needs Android SDK on the owner's PC; APK installed from file. iPhone out of scope.
+- Optional dictation alternative for Opera.
+- A custom email domain would keep mail out of spam.

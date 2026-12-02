@@ -176,3 +176,17 @@ begin
 end $$;
 revoke all on function public.admin_set_quota(uuid, integer) from public, anon;
 grant execute on function public.admin_set_quota(uuid, integer) to authenticated;
+
+-- 8. Panel administratora: łączne zajęte miejsce (baza i pliki) – tylko dla właściciela.
+create or replace function public.admin_stats()
+returns table (db_bytes bigint, storage_bytes bigint, storage_files bigint)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.is_owner() then raise exception 'forbidden'; end if;
+  return query
+  select pg_database_size(current_database())::bigint,
+         coalesce((select sum((o.metadata ->> 'size')::bigint) from storage.objects o), 0)::bigint,
+         (select count(*) from storage.objects o)::bigint;
+end $$;
+revoke all on function public.admin_stats() from public, anon;
+grant execute on function public.admin_stats() to authenticated;
