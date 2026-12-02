@@ -991,3 +991,18 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 .tv-csort { margin: 6px 0 4px; }
 .tv-finds li { padding: 8px 4px; }
 .tv-finds a { color: var(--text); text-decoration: none; border-bottom: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); }
+.tv-tip { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; display: flex; flex-direction: column; gap: 2px; max-width: 240px; padding: 8px 11px; border-radius: 10px; background: rgba(20, 18, 34, .94); color: #fff; font-size: 12.5px; line-height: 1.35; box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
+.tv-tip b { font-size: 13.5px; }
+.tv-tip .muted { color: rgba(255, 255, 255, .65); }
+.tv-dot { transition: fill .1s; }
+.tv-dot:hover { fill: #ffd27a; }
+.tv-tags { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.tv-tags::-webkit-scrollbar { display: none; }
+.tv-tag { white-space: nowrap; flex: none; font-size: 12.5px; padding: 4px 9px; }
+.tv-ctiles { list-style: none; margin: 8px 0 4px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; max-height: 360px; overflow-y: auto; }
+.tv-ctile { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; height: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: border-color .15s, transform .15s; }
+.tv-ctile:hover { border-color: #7c6cf2; transform: translateY(-1px); }
+.tv-ctile b { font-size: 14.5px; }
+.tv-ctile small { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.tv-cmeta { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; margin-top: auto; padding-top: 6px; font-size: 12px; color: var(--muted); }
+.tv-badge { font-weight: 700; font-size: 11.5px; padding: 1px 7px; border-radius: 99px; background: color-mix(in srgb, #7c6cf2 22%, transparent); color: var(--text); }
