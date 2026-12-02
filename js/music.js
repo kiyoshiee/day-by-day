@@ -16,13 +16,30 @@ export const ready = () => !!cfg().user;
 
 // ListenBrainz: publiczne API, do odczytu wystarczy nazwa użytkownika (bez klucza).
 const LB = 'https://api.listenbrainz.org/1';
-export async function api(path, params = {}) {
-  const q = new URLSearchParams(params).toString();
-  const r = await fetch(`${LB}${path}${q ? '?' + q : ''}`);
-  if (r.status === 204) return null; // statystyki jeszcze nie policzone
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || `ListenBrainz ${r.status}`);
-  return j;
+// ListenBrainz ogranicza liczbę zapytań; odpowiedź „za dużo zapytań” przychodzi bez nagłówków CORS, więc przeglądarka
+// widzi ją jako „Failed to fetch”. Dlatego: zapytania po kolei, pauza, gdy limit się kończy, i ponowienie po błędzie sieci.
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let queue = Promise.resolve(), waitUntil = 0;
+export function api(path, params = {}) {
+  const run = async () => {
+    const q = new URLSearchParams(params).toString();
+    for (let attempt = 0; ; attempt++) {
+      const wait = waitUntil - Date.now(); if (wait > 0) await sleep(wait);
+      let r;
+      try { r = await fetch(`${LB}${path}${q ? '?' + q : ''}`); }
+      catch (err) { if (attempt < 5) { await sleep(3000 * (attempt + 1)); continue; } throw new Error(L('brak połączenia z ListenBrainz (spróbuj za chwilę)', 'can’t reach ListenBrainz (try again in a moment)')); }
+      const left = Number(r.headers.get('X-RateLimit-Remaining')), reset = Number(r.headers.get('X-RateLimit-Reset-In'));
+      if (Number.isFinite(left) && left <= 2 && reset) waitUntil = Date.now() + (reset + 1) * 1000;
+      if (r.status === 429 && attempt < 5) { waitUntil = Date.now() + ((reset || 10) + 1) * 1000; continue; }
+      if (r.status === 204) return null; // statystyki jeszcze nie policzone
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || `ListenBrainz ${r.status}`);
+      return j;
+    }
+  };
+  const p = queue.then(run, run);
+  queue = p.catch(() => {});
+  return p;
 }
 const user = () => encodeURIComponent(cfg().user);
 export const listenCount = async () => (await api(`/user/${user()}/listen-count`))?.payload?.count ?? 0;
