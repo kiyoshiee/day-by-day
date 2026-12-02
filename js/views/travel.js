@@ -468,8 +468,8 @@ function placeModal(id, ctx) {
     <p class="muted small tv-sub">${esc([regionName(p.region), cName(p.cc)].filter(Boolean).join(', '))}</p>
     <div class="tv-tags">${tags}</div>
     ${p.note ? `<p class="tv-fun tv-pnote">${esc(p.note)}</p>` : ''}
-    ${visits.length ? `<details class="tv-cities" open><summary>${L('Co tu robiłeś', 'What you did here')} <span class="muted small">(${visits.length})</span></summary><div class="tv-days" data-days>${dayTimeline(visits, caches, 15)}</div>${visits.length > 15 ? `<button class="btn ghost sm" data-alldays>${L(`Pokaż wszystkie dni (${visits.length})`, `Show all days (${visits.length})`)}</button>` : ''}</details>` : ''}
-    ${caches.length ? `<details class="tv-cities" ${caches.length <= 8 ? 'open' : ''}><summary>${L(`Skrytki (${caches.length})`, `Caches (${caches.length})`)}</summary><ul class="tv-list tv-finds">${caches.map((f) => `<li><span class="tv-main"><a href="https://coord.info/${esc(f.gc)}" target="_blank" rel="noopener"><b>${esc(f.name || f.gc)}</b></a><small class="muted">${fmtDate(f.date)} · ${esc(f.gc)}${f.d ? ` · D${f.d}/T${f.t}` : ''}</small></span></li>`).join('')}</ul></details>` : ''}
+    ${visits.length ? `<details class="tv-cities" open><summary>${L('Co tu robiłeś', 'What you did here')} <span class="muted small">(${visits.length})</span></summary><div class="tv-days" data-days>${dayTimeline(visits, caches, 3)}</div>${visits.length > 3 ? `<button class="btn ghost sm" data-alldays>${L(`Pokaż wszystkie dni (${visits.length})`, `Show all days (${visits.length})`)}</button>` : ''}</details>` : ''}
+    ${caches.length ? `<details class="tv-cities"><summary>${L(`Skrytki (${caches.length})`, `Caches (${caches.length})`)}</summary><ul class="tv-list tv-finds">${caches.map((f) => `<li><span class="tv-main"><a href="https://coord.info/${esc(f.gc)}" target="_blank" rel="noopener"><b>${esc(f.name || f.gc)}</b></a><small class="muted">${fmtDate(f.date)} · ${esc(f.gc)}${f.d ? ` · D${f.d}/T${f.t}` : ''}</small></span></li>`).join('')}</ul></details>` : ''}
     <details class="tv-cities tv-edit"><summary>${L('Edytuj', 'Edit')}</summary>
     <form class="form">
       <label>${L('Pobyty', 'Stays')}</label>
@@ -806,7 +806,6 @@ function dayTimeline(visits, caches, limit) {
   const days = [...visits].sort().reverse().slice(0, limit);
   return days.map((d) => {
     const day = db.getDay(d);
-    const frame = db.get(`frame:${d}`)?.data;
     const chips = [
       cacheBy[d] ? `<span class="tv-dchip geo">🧭 ${cacheBy[d].length} ${plural(cacheBy[d].length, 'skrytka', 'skrytki', 'skrytek', ['cache', 'caches'])}</span>` : '',
       ...(runs[d] || []).map((x) => `<span class="tv-dchip">🏃 ${fmtNum(Number(x.km) || 0, 1)} km</span>`),
@@ -816,6 +815,6 @@ function dayTimeline(visits, caches, limit) {
       (magic[d] || []).length ? `<span class="tv-dchip">🃏 ${fmtMinutes((magic[d] || []).reduce((s, x) => s + (Number(x.minutes) || 0), 0))}</span>` : '',
     ].filter(Boolean).join('');
     const note = day.note ? `<p class="tv-dnote">${L('„', '“')}${esc(day.note)}”</p>` : '';
-    return `<div class="tv-day">${frame?.path ? `<img class="tv-dframe" data-blob="${esc(frame.path)}" alt="">` : ''}<div class="tv-dbody"><b>${fmtDate(d)}</b>${chips ? `<div class="tv-dchips">${chips}</div>` : ''}${note}${!chips && !note ? `<span class="muted small">${L('brak innych wpisów z tego dnia', 'no other entries that day')}</span>` : ''}</div></div>`;
+    return `<div class="tv-day"><div class="tv-dbody"><b>${fmtDate(d)}</b>${chips ? `<div class="tv-dchips">${chips}</div>` : ''}${note}${!chips && !note ? `<span class="muted small">${L('brak innych wpisów z tego dnia', 'no other entries that day')}</span>` : ''}</div></div>`;
   }).join('');
 }
