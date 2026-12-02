@@ -1028,3 +1028,5 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 .tv-dchip.geo { border-color: color-mix(in srgb, #84cc16 45%, transparent); }
 .tv-dnote { margin: 0; font-size: 13.5px; font-style: italic; color: var(--muted); overflow-wrap: anywhere; }
 .tv-edit { margin-top: 10px; }
+/* znaczniki zawijają się do kolejnego wiersza zamiast się ucinać */
+.tv-tags { flex-wrap: wrap; overflow: visible; }
