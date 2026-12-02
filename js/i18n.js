@@ -27,7 +27,7 @@ export const getLang = () => lang;
 export const isPL = () => lang === 'pl';
 export const L = (pl, en) => (lang === 'pl' ? pl : en);
 export const locale = () => (lang === 'pl' ? 'pl-PL' : 'en-GB');
-export const APP_NAME = () => L('Dzień po dniu', 'Day by day');
+export const APP_NAME = () => 'Day by day'; // jedna nazwa w obu językach
 
 export function setLang(l) {
   l = l === 'pl' ? 'pl' : 'en';
@@ -37,7 +37,7 @@ export function setLang(l) {
   document.documentElement.lang = l;
   document.title = APP_NAME();
   document.querySelectorAll('.logo').forEach((el) => {
-    el.innerHTML = `<span class="logo-mark"></span>${el.classList.contains('sm') ? L('dzień po dniu.', 'day by day.') : L('dzień<br>po dniu.', 'day<br>by day.')}`;
+    el.innerHTML = `<span class="logo-mark"></span>${el.classList.contains('sm') ? 'day by day.' : 'day<br>by day.'}`;
   });
   return true;
 }
