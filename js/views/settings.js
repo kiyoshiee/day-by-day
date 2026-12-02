@@ -283,9 +283,9 @@ function habitForm(i, ctx) {
 }
 
 export function mount(el, p, ctx) {
-  // Zajęte miejsce w chmurze (pliki + wpisy); limit konta: 300 MB plików (supabase/schema.sql, sekcja 6)
+  // Zajęte miejsce w chmurze (pliki + wpisy); limit: 150 MB plików na konto, właściciel 900 MB (supabase/schema.sql, sekcja 6)
   const us = el.querySelector('[data-usage]');
-  if (us) db.storageUsage().then((u) => { if (!u) { us.remove(); return; } const mb = (b) => (b / 1048576).toLocaleString(getLang() === 'pl' ? 'pl-PL' : 'en-GB', { maximumFractionDigits: 1 }); us.innerHTML = L(`Zajęte miejsce: <b>${mb(u.bytes)} MB</b> zdjęć (${u.files}) z limitu 300 MB · wpisy: ${u.records} (${mb(u.recordsBytes)} MB)`, `Used space: <b>${mb(u.bytes)} MB</b> of photos (${u.files}) of the 300 MB limit · entries: ${u.records} (${mb(u.recordsBytes)} MB)`); }).catch(() => us.remove());
+  if (us) db.storageUsage().then((u) => { if (!u) { us.remove(); return; } const mb = (b) => (b / 1048576).toLocaleString(getLang() === 'pl' ? 'pl-PL' : 'en-GB', { maximumFractionDigits: 1 }); us.innerHTML = L(`Zajęte miejsce: <b>${mb(u.bytes)} MB</b> zdjęć (${u.files}) z limitu ${isOwner ? 900 : 150} MB · wpisy: ${u.records} (${mb(u.recordsBytes)} MB)`, `Used space: <b>${mb(u.bytes)} MB</b> of photos (${u.files}) of the ${isOwner ? 900 : 150} MB limit · entries: ${u.records} (${mb(u.recordsBytes)} MB)`); }).catch(() => us.remove());
   bindPills(el);
   el.addEventListener('click', async (e) => {
     const navPill = e.target.closest('[data-pill="nav"]');

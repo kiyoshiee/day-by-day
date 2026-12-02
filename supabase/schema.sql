@@ -91,10 +91,10 @@ alter table public.google_tokens enable row level security;
 revoke all on public.google_tokens from anon, authenticated;
 grant select, insert, update, delete on public.google_tokens to service_role;
 
--- 6. Limity plików: najwyżej 2 MB na plik, tylko obrazki, i najwyżej 300 MB plików na konto
---    (darmowy plan ma 1 GB na wszystkich – jedna osoba nie zajmie całego miejsca).
+-- 6. Limity plików: najwyżej 1 MB na plik, tylko obrazki, i najwyżej 150 MB plików na konto
+--    (właściciel aplikacji – 900 MB). Darmowy plan ma 1 GB na wszystkich.
 update storage.buckets
-   set file_size_limit = 2097152,
+   set file_size_limit = 1048576,
        allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp']
  where id = 'media';
 
@@ -111,4 +111,6 @@ drop policy if exists "media_insert_own" on storage.objects;
 create policy "media_insert_own" on storage.objects for insert to authenticated
   with check (bucket_id = 'media'
     and (storage.foldername(name))[1] = (select auth.uid())::text
-    and public.media_used_bytes((select auth.uid())) < 300 * 1024 * 1024);
+    and public.media_used_bytes((select auth.uid())) < (case
+      when encode(sha256(convert_to(lower(auth.jwt() ->> 'email'), 'UTF8')), 'hex') = 'dd30865cb73ca0e70215d2c3f599cedbae1a15b8c6060787f50db295031abd3b'
+      then 900 else 150 end) * 1024 * 1024);

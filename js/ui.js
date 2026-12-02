@@ -154,7 +154,10 @@ export async function compressImage(file, maxSide = 1600, quality = 0.82) {
   const c = document.createElement('canvas');
   c.width = Math.round(w * s); c.height = Math.round(h * s);
   c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-  return new Promise((res) => c.toBlob(res, 'image/jpeg', quality));
+  // limit pliku to 1 MB – przy bardzo szczegółowych zdjęciach obniżamy jakość, aż się zmieści
+  let q = quality, blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', q));
+  while (blob && blob.size > 900 * 1024 && q > 0.45) { q -= 0.1; blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', q)); }
+  return blob;
 }
 
 export function downloadText(filename, text, type = 'text/markdown') {

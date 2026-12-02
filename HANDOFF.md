@@ -41,3 +41,8 @@ Extras (`js/extras.js`): quick add, week summary, optional yearly goals, reminde
 - Scope: app time limits (UsageStatsManager + AccessibilityService overlay, e.g. Instagram after 5 min), a widget (shopping + tasks, quick add task/event), and pushing daily screen time to Supabase so the "Screen time" habit fills itself.
 - Build on the owner's PC: Java and Git present; Android SDK command-line tools not installed (~3–5 GB). Ship as an APK installed from file; testing rounds on the owner's phone.
 - iPhone would need the Screen Time API (paid Apple account + entitlement + Mac) – out of scope.
+
+## Next session (agreed 2026-12-02)
+- Rename the GitHub repo `dzien-po-dniu` → `day-by-day` (owner does it in GitHub Settings; no gh CLI here). Code already points to the new name (GITHUB_REPO). Then: create a new repo `dzien-po-dniu` with the redirect `index.html` + `404.html` (old URL → /day-by-day/, keeps hash), enable Pages on it; update Google Cloud branding URLs (home page, privacy) and Supabase Auth → URL Configuration (Site URL + Redirect URLs); reinstall the phone PWA from the new URL. IndexedDB name stays `dzien-po-dniu` on purpose.
+- Email for friends: Supabase built-in SMTP only mails project members → set custom SMTP (Resend/Brevo) in Auth → SMTP Settings; check URL Configuration.
+- Storage limits: run `supabase/schema.sql` section 6 (1 MB per file, images only, 150 MB per account, owner 900 MB). Owner used 117.8 MB (2924 photos) on 2026-12-02.
