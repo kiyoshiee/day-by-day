@@ -162,6 +162,7 @@ export function render() {
   const s = M.settings();
   return `<header class="page-head"><div><p class="eyebrow">${L('Konfiguracja', 'Configuration')}</p><h1>${L('Ustawienia', 'Settings')}</h1></div></header>
   <div class="settings-top">
+      ${aboutCard()}
       ${syncCard()}
       <section class="card"><h2>${icon('download', 20)} ${L('Kopia zapasowa', 'Backup')}</h2>
         <p class="muted small">${L('Plik JSON ze wszystkimi wpisami (bez zdjęć). Dane są też w chmurze i na każdym urządzeniu, ale własna kopia raz w miesiącu to dobry pomysł.', 'A JSON file with all entries (no photos). Your data also lives in the cloud and on each device, but a copy of your own once a month is a good idea.')}</p>
@@ -174,7 +175,6 @@ export function render() {
       <section class="card"><h2>${icon('settings', 20)} ${L('Wygląd i język', 'Look and language')}</h2>
 <div class="opt-row"><span>${L('Motyw', 'Theme')}</span>${pills('theme', { auto: L('Jak system', 'System'), light: L('Jasny', 'Light'), dark: L('Ciemny', 'Dark') }, s.theme, { toggleable: false })}</div>        <div class="opt-row"><span>${L('Język', 'Language')}</span>${langPills(s.lang || 'en')}</div>        <div class="opt-row"><span>${L('Menu w telefonie', 'Phone menu')}</span>${pills('nav', { bottom: L('Pasek na dole', 'Bottom bar'), drawer: L('Wysuwane z boku', 'Side drawer') }, navMode(), { toggleable: false })}</div>
       </section>
-      ${aboutCard()}
       <section class="card strava-tile"><h2><span class="strava-mark">S</span> Strava</h2>
         <p class="muted small">${L('Import z pliku activities.csv (z archiwum konta Strava): biegi → Bieganie, jazdy → Rower, reszta → Aktywności. Ponowny import niczego nie dubluje.', 'Import activities.csv (from your Strava account archive): runs → Running, rides → Cycling, the rest → Activities. Re-importing never duplicates.')}</p>
         <div class="form-actions left"><button class="btn sm" data-action="strava">${icon('upload', 16)} ${L('Import ze Stravy', 'Import from Strava')}</button>${stravaBadge()}</div>
@@ -239,7 +239,7 @@ function habitForm(i, ctx) {
 export function mount(el, p, ctx) {
   // Zajęte miejsce w chmurze (pliki + wpisy); limit: 150 MB plików na konto, właściciel 900 MB (supabase/schema.sql, sekcja 6)
   const us = el.querySelector('[data-usage]');
-  if (us) db.storageUsage().then((u) => { if (!u) { us.remove(); return; } const mb = (b) => (b / 1048576).toLocaleString(getLang() === 'pl' ? 'pl-PL' : 'en-GB', { maximumFractionDigits: 1 }); us.innerHTML = L(`Zajęte miejsce: <b>${mb(u.bytes)} MB</b> zdjęć (${u.files}) z limitu ${isOwner() ? 900 : 150} MB · wpisy: ${u.records} (${mb(u.recordsBytes)} MB)`, `Used space: <b>${mb(u.bytes)} MB</b> of photos (${u.files}) of the ${isOwner() ? 900 : 150} MB limit · entries: ${u.records} (${mb(u.recordsBytes)} MB)`); }).catch(() => us.remove());
+  if (us) Promise.all([db.storageUsage(), db.rpc('quota_mb', { uid: db.sync.user?.id }).catch(() => null)]).then(([u, q]) => { if (!u) { us.remove(); return; } const lim = q || (isOwner() ? 900 : 150); const mb = (b) => (b / 1048576).toLocaleString(getLang() === 'pl' ? 'pl-PL' : 'en-GB', { maximumFractionDigits: 1 }); us.innerHTML = L(`Zajęte miejsce: <b>${mb(u.bytes)} MB</b> zdjęć (${u.files}) z limitu ${lim} MB · wpisy: ${u.records} (${mb(u.recordsBytes)} MB)`, `Used space: <b>${mb(u.bytes)} MB</b> of photos (${u.files}) of the ${lim} MB limit · entries: ${u.records} (${mb(u.recordsBytes)} MB)`); }).catch(() => us.remove());
   bindPills(el);
   el.addEventListener('click', async (e) => {
     const navPill = e.target.closest('[data-pill="nav"]');
