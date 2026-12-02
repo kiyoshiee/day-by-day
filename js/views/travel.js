@@ -7,9 +7,9 @@
 
 import * as db from '../db.js';
 import * as M from '../model.js';
-import { icon, openModal, closeModal, toast, emptyState, formData } from '../ui.js';
+import { icon, openModal, closeModal, toast, emptyState, formData, hydrateImages } from '../ui.js';
 import { progressBar } from '../charts.js';
-import { today, esc, fmtDate, fmtNum } from '../util.js';
+import { today, esc, fmtDate, fmtNum, fmtMinutes } from '../util.js';
 import { L, plural, locale, isPL } from '../i18n.js';
 
 let WORLD = null;
@@ -452,8 +452,25 @@ function placeModal(id, ctx) {
   const r = db.get(id); if (!r) return;
   const p = r.data;
   const visits = [...(p.visits || [])].sort();
+  const home = homeCity(), isHome = home && home.name === p.name && home.cc === p.cc;
+  // Skrytki w tym mieście (przypisane przy imporcie; przy mieście dodanym ręcznie – w promieniu 3 km)
+  const caches = assignFinds().filter(({ f, a }) => (a && !a.none && a.cc === p.cc && a.n.toLowerCase() === p.name.toLowerCase()) || (p.src !== 'geo' && km(f, p) < 3)).map(({ f }) => f).sort((a, b) => b.date.localeCompare(a.date));
+  const tag = (ic, txt, cls = '') => `<span class="tv-tag ${cls}">${ic} ${txt}</span>`;
+  const tags = [
+    isHome ? tag('🏠', L('dom', 'home'), 'home') : '',
+    visits.length ? tag('📅', `<b>${visits.length}</b> ${plural(visits.length, 'dzień', 'dni', 'dni', ['day', 'days'])}`) : '',
+    !isHome && visits[0] ? tag('✈️', `${L('pierwszy raz', 'first time')} <b>${fmtDate(visits[0])}</b>`) : '',
+    visits.length > 1 ? tag('🕓', `${L('ostatnio', 'last')} <b>${fmtDate(visits.at(-1))}</b>`) : '',
+    caches.length ? tag('🧭', `<b>${caches.length}</b> ${plural(caches.length, 'skrytka', 'skrytki', 'skrytek', ['cache', 'caches'])}`, 'geo') : '',
+    home && !isHome ? tag('📏', `<b>${fmtNum(km(home, p), 0)} km</b> ${L('od domu', 'from home')}`) : '',
+  ].filter(Boolean).join('');
   const m = openModal(`<h2>${flag(p.cc)} ${esc(p.name)}</h2>
-    <p class="muted small">${esc([p.region, cName(p.cc)].filter(Boolean).join(', '))}${homeCity() && !(homeCity().name === p.name && homeCity().cc === p.cc) ? ` · ${fmtNum(km(homeCity(), p), 0)} km ${L('od domu', 'from home')}` : ''}</p>
+    <p class="muted small tv-sub">${esc([regionName(p.region), cName(p.cc)].filter(Boolean).join(', '))}</p>
+    <div class="tv-tags">${tags}</div>
+    ${p.note ? `<p class="tv-fun tv-pnote">${esc(p.note)}</p>` : ''}
+    ${visits.length ? `<details class="tv-cities" open><summary>${L('Co tu robiłeś', 'What you did here')} <span class="muted small">(${visits.length})</span></summary><div class="tv-days" data-days>${dayTimeline(visits, caches, 15)}</div>${visits.length > 15 ? `<button class="btn ghost sm" data-alldays>${L(`Pokaż wszystkie dni (${visits.length})`, `Show all days (${visits.length})`)}</button>` : ''}</details>` : ''}
+    ${caches.length ? `<details class="tv-cities" ${caches.length <= 8 ? 'open' : ''}><summary>${L(`Skrytki (${caches.length})`, `Caches (${caches.length})`)}</summary><ul class="tv-list tv-finds">${caches.map((f) => `<li><span class="tv-main"><a href="https://coord.info/${esc(f.gc)}" target="_blank" rel="noopener"><b>${esc(f.name || f.gc)}</b></a><small class="muted">${fmtDate(f.date)} · ${esc(f.gc)}${f.d ? ` · D${f.d}/T${f.t}` : ''}</small></span></li>`).join('')}</ul></details>` : ''}
+    <details class="tv-cities tv-edit"><summary>${L('Edytuj', 'Edit')}</summary>
     <form class="form">
       <label>${L('Pobyty', 'Stays')}</label>
       <ul class="tv-visits">${visits.map((v, i) => `<li><span>${fmtDate(v)}</span><button type="button" class="icon-btn sm" data-rm="${i}" aria-label="${L('Usuń', 'Delete')}">${icon('close', 14)}</button></li>`).join('') || `<li class="muted small">${L('bez daty', 'no date')}</li>`}</ul>
@@ -463,7 +480,9 @@ function placeModal(id, ctx) {
         <button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button>
         <button type="button" class="btn ghost" data-home>${icon('today', 16)} ${L('To mój dom', 'This is home')}</button>
         <button class="btn">${L('Zapisz', 'Save')}</button></div>
-    </form>`);
+    </form></details>`);
+  m.classList.add('tv-cmodal');
+  m.querySelector('[data-alldays]')?.addEventListener('click', (e) => { m.querySelector('[data-days]').innerHTML = dayTimeline(visits, caches, Infinity); e.target.remove(); hydrateImages(m); });
   const save = async (patch) => { await db.save('place', { ...p, visits, ...patch }, id); };
   m.querySelector('[data-add]').onclick = async () => { const v = m.querySelector('[name=date]').value; if (!v) return; await save({ visits: [...new Set([...visits, v])].sort() }); placeModal(id, ctx); ctx.rerender(); };
   m.querySelectorAll('[data-rm]').forEach((b) => { b.onclick = async () => { await save({ visits: visits.filter((_, i) => i !== Number(b.dataset.rm)) }); placeModal(id, ctx); ctx.rerender(); }; });
@@ -776,4 +795,27 @@ function groupList(pl, sort, last) {
   const homeReg = home ? regionName(places().find((p) => p.name === home.name && p.cc === home.cc)?.region) : '';
   const order = Object.keys(by).sort((a, b) => (b === homeReg) - (a === homeReg) || by[b].length - by[a].length || a.localeCompare(b, locale()));
   return order.map((r) => `<section class="tv-region"><h5>${esc(r)}<span>${by[r].length}</span></h5><ul class="tv-ctiles">${cardCities(by[r], 'most', last)}</ul></section>`).join('');
+}
+
+// Oś dni pobytu w mieście: co aplikacja wie o każdym dniu (skrytki w tym mieście, sport, dania,
+// zdanie dnia, klatka z Sekund). Wpisy poza skrytkami nie mają miejsca – to „ten dzień”.
+function dayTimeline(visits, caches, limit) {
+  const by = (kind) => { const m = {}; for (const r of db.list(kind)) (m[r.data.date] ||= []).push(r.data); return m; };
+  const runs = by('run'), rides = by('ride'), acts = by('act'), meals = by('meal'), magic = by('magic');
+  const cacheBy = {}; for (const c of caches) (cacheBy[c.date] ||= []).push(c);
+  const days = [...visits].sort().reverse().slice(0, limit);
+  return days.map((d) => {
+    const day = db.getDay(d);
+    const frame = db.get(`frame:${d}`)?.data;
+    const chips = [
+      cacheBy[d] ? `<span class="tv-dchip geo">🧭 ${cacheBy[d].length} ${plural(cacheBy[d].length, 'skrytka', 'skrytki', 'skrytek', ['cache', 'caches'])}</span>` : '',
+      ...(runs[d] || []).map((x) => `<span class="tv-dchip">🏃 ${fmtNum(Number(x.km) || 0, 1)} km</span>`),
+      ...(rides[d] || []).map((x) => `<span class="tv-dchip">🚴 ${fmtNum(Number(x.km) || 0, 1)} km</span>`),
+      ...(acts[d] || []).map((x) => `<span class="tv-dchip">✨ ${esc(x.name || x.sport || L('aktywność', 'activity'))}${x.sec ? ` · ${fmtMinutes(Math.round(x.sec / 60))}` : ''}</span>`),
+      ...(meals[d] || []).map((x) => `<span class="tv-dchip">🍳 ${esc(x.name || '')}</span>`),
+      (magic[d] || []).length ? `<span class="tv-dchip">🃏 ${fmtMinutes((magic[d] || []).reduce((s, x) => s + (Number(x.minutes) || 0), 0))}</span>` : '',
+    ].filter(Boolean).join('');
+    const note = day.note ? `<p class="tv-dnote">${L('„', '“')}${esc(day.note)}”</p>` : '';
+    return `<div class="tv-day">${frame?.path ? `<img class="tv-dframe" data-blob="${esc(frame.path)}" alt="">` : ''}<div class="tv-dbody"><b>${fmtDate(d)}</b>${chips ? `<div class="tv-dchips">${chips}</div>` : ''}${note}${!chips && !note ? `<span class="muted small">${L('brak innych wpisów z tego dnia', 'no other entries that day')}</span>` : ''}</div></div>`;
+  }).join('');
 }

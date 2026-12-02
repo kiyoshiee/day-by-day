@@ -1016,3 +1016,15 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 .tv-region h5 span { font: 600 11px var(--body, inherit); padding: 1px 8px; border-radius: 99px; background: var(--card-2); color: var(--muted); }
 .tv-region .tv-ctiles { margin: 0; }
 .tv-region .tv-ctile small { display: none; } /* region jest już w nagłówku */
+.tv-sub { margin: -6px 0 10px; }
+.tv-pnote { margin: 12px 0 0; }
+.tv-days { display: grid; gap: 8px; margin: 8px 0 10px; }
+.tv-day { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: var(--card-2); }
+.tv-dframe { width: 88px; height: 56px; object-fit: cover; border-radius: 8px; flex: none; background: var(--track); }
+.tv-dbody { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.tv-dbody > b { font-size: 14px; }
+.tv-dchips { display: flex; flex-wrap: wrap; gap: 5px; }
+.tv-dchip { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--card); border: 1px solid var(--line); white-space: nowrap; }
+.tv-dchip.geo { border-color: color-mix(in srgb, #84cc16 45%, transparent); }
+.tv-dnote { margin: 0; font-size: 13.5px; font-style: italic; color: var(--muted); overflow-wrap: anywhere; }
+.tv-edit { margin-top: 10px; }
