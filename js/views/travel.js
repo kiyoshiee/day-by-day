@@ -104,7 +104,7 @@ function mapSvg(vis, pl, view) {
   const hasShape = new Set(WORLD.shapes.map((s) => s.id));
   const paths = WORLD.shapes.map((s) => `<path d="${s.d}" class="tv-c${vis[s.id] ? ' on' : ''}" data-cc="${s.id}"><title>${esc(cName(s.id))}${vis[s.id] ? ' ✓' : ''}</title></path>`).join('');
   // małe państwa bez kształtu w tej skali (Malta, Singapur…) – kropka, jeśli odwiedzone
-  const tiny = Object.keys(vis).filter((cc) => WORLD.countries[cc]?.ll && (!hasShape.has(cc) || (WORLD.countries[cc].area || 0) < 2500)).map((cc) => { const [x, y] = proj(WORLD.countries[cc].ll[1], WORLD.countries[cc].ll[0]); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.2" class="tv-tiny" data-cc="${cc}"><title>${esc(cName(cc))}</title></circle>`; }).join('');
+  const tiny = Object.keys(vis).filter((cc) => WORLD.countries[cc]?.ll && (!hasShape.has(cc) || (WORLD.countries[cc].area || 0) < 2500)).map((cc) => { const [x, y] = proj(WORLD.countries[cc].ll[1], WORLD.countries[cc].ll[0]); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.2" class="tv-tiny${hasShape.has(cc) ? ' has-shape' : ''}" data-cc="${cc}"><title>${esc(cName(cc))}</title></circle>`; }).join('');
   const dots = pl.map((p) => { const [x, y] = proj(p.lon, p.lat); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.6" class="tv-dot" data-place="${p.id}"></circle>`; }).join('');
   return `<div class="tv-mapbox"><svg class="tv-map" viewBox="${view}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${L('Mapa odwiedzonych krajów', 'Map of visited countries')}">${paths}${tiny}<g class="tv-dots">${dots}</g></svg>
     <div class="tv-zoom"><button type="button" data-zoom="in" aria-label="${L('Przybliż', 'Zoom in')}">+</button><button type="button" data-zoom="out" aria-label="${L('Oddal', 'Zoom out')}">−</button></div></div>`;
@@ -120,7 +120,8 @@ function setVB(svg, vb) {
   svg.setAttribute('viewBox', v.map((n) => n.toFixed(2)).join(' '));
   const k = w / 1000; // kropki mają stały rozmiar na ekranie (nie puchną przy przybliżaniu)
   // przy przybliżaniu kropki rosną na ekranie, ale wolniej niż mapa (łatwo w nie trafić, a nie zasłaniają)
-  const rd = (3.4 * Math.pow(k, 0.7)).toFixed(3), rt = (3.8 * Math.pow(k, 0.7)).toFixed(3);
+  const rd = (2.6 * Math.pow(k, 0.7)).toFixed(3), rt = (3.4 * Math.pow(k, 0.7)).toFixed(3);
+  svg.classList.toggle('zoomed', w < 160); // przybliżone: małe kraje widać już po kształcie, więc bez dodatkowej kropki
   svg.querySelectorAll('.tv-dot').forEach((c) => c.setAttribute('r', rd));
   svg.querySelectorAll('.tv-tiny').forEach((c) => c.setAttribute('r', rt));
   if (savedView) savedView.vb = v;

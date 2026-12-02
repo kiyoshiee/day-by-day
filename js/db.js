@@ -455,3 +455,11 @@ export async function setUserLang(lang) {
   if (!sb || !sync.user || !['pl', 'en'].includes(lang) || sync.user.user_metadata?.lang === lang) return;
   try { const { data } = await sb.auth.updateUser({ data: { lang } }); if (data?.user) sync.user = data.user; } catch { /* spróbujemy przy następnym logowaniu */ }
 }
+
+// Wywołanie funkcji w bazie (np. panel administratora)
+export async function rpc(name, args = {}) {
+  if (!sb) throw new Error('offline');
+  const { data, error } = await sb.rpc(name, args);
+  if (error) throw error;
+  return data;
+}

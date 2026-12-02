@@ -14,6 +14,7 @@ import { icon, openModal, closeModal, formData, toast, pills, bindPills, compres
 import { today, fmtNum, addDays, fmtDate, esc, num, uid, sum, MONTHS_SHORT, DOW_SHORT, parseISO } from '../util.js';
 import { L, plural, locale } from '../i18n.js';
 import { readGpxFiles, parseFinds, parseCaches } from '../gpx.js';
+import { markImported, importBadge } from '../imports.js';
 
 const TYPES = () => ({
   trad: [L('Tradycyjna', 'Traditional'), '#16a34a'], multi: ['Multi', '#d97706'], mystery: [L('Zagadka (Mystery)', 'Mystery'), '#2563eb'],
@@ -111,7 +112,7 @@ export function render(p) {
     : `<div class="card">${emptyState(L('Mapa pokazuje skrytki z importu. Zaimportuj historię z geocaching.com.', 'The map shows imported caches. Import your history from geocaching.com.'), `<button class="btn" data-action="import">${icon('upload', 16)} Import</button>`)}</div>`;
 
   return `<header class="page-head"><div><p class="eyebrow">${L('Skarby w terenie', 'Treasure in the wild')}</p><h1>${esc(M.pageTitle('geo', 'Geocaching'))}</h1></div>
-    <div class="head-actions"><button class="btn ghost" data-action="import">${icon('upload', 18)} Import</button><button class="btn ghost" data-action="new-cache">${icon('star', 18)} ${L('Zapamiętaj skrytkę', 'Save a cache')}</button><button class="btn" data-action="new-out">${icon('plus', 18)} ${L('Dodaj wyjście', 'Add outing')}</button></div></header>
+    <div class="head-actions">${importBadge('geo', db.list('find').length > 0)}<button class="btn ghost" data-action="import">${icon('upload', 18)} Import</button><button class="btn ghost" data-action="new-cache">${icon('star', 18)} ${L('Zapamiętaj skrytkę', 'Save a cache')}</button><button class="btn" data-action="new-out">${icon('plus', 18)} ${L('Dodaj wyjście', 'Add outing')}</button></div></header>
   <div class="grid-4 kpis">
     <div class="card kpi"><small>${L('Wszystkie znalezione', 'Total finds')}</small><strong>${total}</strong><span class="muted small"><a href="#" data-action="cfg" class="link-btn">${cfg().before ? L(`w tym ${cfg().before} sprzed aplikacji`, `incl. ${cfg().before} before the app`) : imported.length ? L(`${imported.length} z importu${labs ? ` + ${labs} Labów` : ''}`, `${imported.length} imported${labs ? ` + ${labs} Labs` : ''}`) : L('ustaw stan początkowy', 'set starting count')}</a></span></div>
     <div class="card kpi"><small>${L('W tym roku', 'This year')}</small><strong>${yearFinds}</strong><span class="muted small">${yearDays.length} ${plural(yearDays.length, 'dzień', 'dni', 'dni', ['day', 'days'])} ${L('w terenie', 'out caching')}</span></div>
@@ -322,6 +323,7 @@ function importModal(ctx) {
         const btn = m.querySelector('[data-go]'); btn.disabled = true; btn.textContent = L('Importuję…', 'Importing…');
         const items = parsed.finds.map((x) => { const old = db.get(`find:${x.gc}`)?.data; return { kind: 'find', id: `find:${x.gc}`, data: { ...(old || {}), ...x, fav: fav || !!old?.fav } }; });
         for (let i = 0; i < items.length; i += 500) await db.saveMany(items.slice(i, i + 500));
+        await markImported('geo');
         if (m.querySelector('[data-reset]').checked) await db.saveSettings({ ...M.settings(), geoCfg: { ...cfg(), before: 0 } });
         closeModal(); ctx.go('geo', { tab: 'statystyki' });
         toast(L(`Zaimportowano ${items.length} ${plural(items.length, 'skrytkę', 'skrytki', 'skrytek')}`, `Imported ${items.length} caches`), 3500);

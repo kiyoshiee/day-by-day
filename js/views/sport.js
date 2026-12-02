@@ -7,6 +7,7 @@ import { barChart, lineChart } from '../charts.js';
 import { icon, openModal, closeModal, toast, pills, bindPills, emptyState, formData, pickYear, yearChips } from '../ui.js';
 import { today, addDays, weekStart, fmtDate, esc, num, fmtNum, fmtDuration, parseDuration, fmtPace, fmtMinutes, sum, parseCSV, iso, pad, MONTHS_SHORT, MONTHS } from '../util.js';
 import { L, plural } from '../i18n.js';
+import { markImported, stravaBadge } from '../imports.js';
 
 const FEEL = {
   get 1() { return L('ciężko', 'hard'); },
@@ -113,7 +114,7 @@ export function makeSport(cfg) {
     const speedVals = recent.map((r) => (cfg.speed === 'pace' ? Math.round(pace(r)) : Math.round(kmh(r) * 10) / 10));
 
     return `<header class="page-head"><div><p class="eyebrow">${L('Aktywność', 'Activity')}</p><h1>${esc(pageTitle(cfg.route, cfg.title))}</h1></div>
-      <div class="head-actions"><button class="btn ghost" data-action="import" title="${L('Import z pliku activities.csv', 'Import from activities.csv')}">${icon('upload', 18)} ${L('Import ze Stravy', 'Import from Strava')}</button><button class="btn" data-action="add">${icon('plus', 18)} ${cfg.addLabel}</button></div></header>
+      <div class="head-actions">${stravaBadge()}<button class="btn ghost" data-action="import" title="${L('Import z pliku activities.csv', 'Import from activities.csv')}">${icon('upload', 18)} ${L('Import ze Stravy', 'Import from Strava')}</button><button class="btn" data-action="add">${icon('plus', 18)} ${cfg.addLabel}</button></div></header>
     ${all.length ? yearChips(cfg.route, years, sel) : ''}
     <div class="grid-4 kpis">
       <div class="card kpi"><small>${selLabel}</small><strong>${fmtNum(yrKm, 0)} <span class="unit-s">km</span></strong><span class="muted small">${items.length} ${countNoun(cfg, items.length)}</span></div>
@@ -272,6 +273,7 @@ export function stravaImportModal(ctx) {
         try {
           const { items, counts } = importStravaCSV(await file.text());
           await db.saveMany(items);
+          await markImported('strava');
           m.querySelector('.import-result').innerHTML = L(
             `<b>Zaimportowano: ${counts.run} ${plural(counts.run, 'bieg', 'biegi', 'biegów')}, ${counts.ride} ${plural(counts.ride, 'jazdę', 'jazdy', 'jazd')} rowerem i ${counts.act} innych aktywności.</b>${counts.skipped ? ` <span class="muted">(pominięto ${counts.skipped} bez daty)</span>` : ''}`,
             `<b>Imported ${counts.run} ${counts.run === 1 ? 'run' : 'runs'}, ${counts.ride} ${counts.ride === 1 ? 'ride' : 'rides'} and ${counts.act} other ${counts.act === 1 ? 'activity' : 'activities'}.</b>${counts.skipped ? ` <span class="muted">(skipped ${counts.skipped} without a date)</span>` : ''}`);
