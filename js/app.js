@@ -19,6 +19,8 @@ import * as calendar from './views/calendar.js';
 import * as shopping from './views/shopping.js';
 import * as second from './views/second.js';
 import * as settingsView from './views/settings.js';
+// Link „zresetuj hasło” z e-maila wraca z #...type=recovery – po zalogowaniu pokażemy okno nowego hasła
+let RECOVERY = /type=recovery/.test(location.hash);
 
 const ROUTES = {
   dzis: { label: 'Dziś', icon: 'today', view: today },
@@ -147,7 +149,7 @@ async function start() {
   });
   db.onChange((src) => {
     if (src === 'remote') rerenderSafely();
-    else if (src === 'auth') render();
+    else if (src === 'auth') { render(); if (db.sync.recovery || RECOVERY) { RECOVERY = false; db.sync.recovery = false; settingsView.newPassModal(); } }
     else document.querySelectorAll('.sync-slot').forEach((el) => (el.innerHTML = syncBadge()));
   });
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);

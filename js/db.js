@@ -200,7 +200,8 @@ export async function initRemote() {
     const { data } = await sb.auth.getSession();
     sync.user = data.session?.user || null;
     if (sync.user) await claimLocal(sync.user.id);
-    sb.auth.onAuthStateChange(async (_e, session) => {
+    sb.auth.onAuthStateChange(async (ev, session) => {
+      if (ev === 'PASSWORD_RECOVERY') sync.recovery = true; // wejście z linku „zresetuj hasło” z e-maila
       const was = sync.user?.id;
       sync.user = session?.user || null;
       if (sync.user && sync.user.id !== was) { await claimLocal(sync.user.id); syncNow(); }
@@ -218,6 +219,16 @@ export async function initRemote() {
 export async function signIn(email, password) {
   const { error } = await sb.auth.signInWithPassword({ email, password });
   if (error) throw error;
+}
+// Reset hasła: e-mail z linkiem wraca do aplikacji (Supabase → Auth → URL Configuration musi znać ten adres)
+export async function resetPassword(email) {
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+  if (error) throw error;
+}
+export async function updatePassword(password) {
+  const { error } = await sb.auth.updateUser({ password });
+  if (error) throw error;
+  sync.recovery = false;
 }
 export async function signUp(email, password) {
   const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } });

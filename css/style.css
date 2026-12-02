@@ -1035,3 +1035,4 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 .tv-zoomimg { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; background: rgba(0, 0, 0, .85); cursor: zoom-out; animation: tvfade .15s; }
 .tv-zoomimg img { max-width: 100%; max-height: 100%; border-radius: 12px; box-shadow: 0 10px 40px rgba(0, 0, 0, .5); }
 @keyframes tvfade { from { opacity: 0; } }
+.tv-flc { display: inline-block; font: 700 10px/1 var(--body, system-ui); padding: 3px 4px; border-radius: 3px; background: var(--track); color: var(--muted); vertical-align: middle; }
