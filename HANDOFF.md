@@ -9,7 +9,7 @@ Last updated: 2026-12-03.
 - i18n: `L(pl, en)` from `js/i18n.js`.
 - Data: IndexedDB local-first (`js/db.js`; the DB name stays `dzien-po-dniu` on purpose), synced to the Supabase table `records` (last-write-wins, RLS per user). The first sync on a new device takes the server's data. Settings snapshots are kept as `settingsbak:YYYY-MM-DD` (restore in Settings → Backup).
 - Supabase client is vendored (`js/vendor/supabase.js`). `.github/workflows/keepalive.yml` pings Supabase every 3 days and makes a monthly commit, so **always `git fetch && git merge origin/main` before pushing**.
-- Service worker `sw.js`: bump `CACHE = 'dpd-vN'` on each deploy (v63 as of this note) and list new JS files in its precache array.
+- Service worker `sw.js`: bump `CACHE = 'dpd-vN'` on each deploy (v64 as of this note) and list new JS files in its precache array.
 - Config (`js/config.js`): Supabase URL + public anon key, Google Client ID, GitHub repo name, the owner email stored only as a SHA-256 hash. Never put secret or service_role keys in the client.
 
 ## Modules (`js/model.js` MODULES / TABS)

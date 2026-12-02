@@ -48,7 +48,7 @@ function topCards(d) {
   return `
     <div class="card stat-card">
       ${donut(sc.pct, { size: 112, label: `${Math.round(sc.pct * 100)}%`, sub: L(`${sc.done} z ${sc.total}`, `${sc.done} of ${sc.total}`) })}
-      <div><h3>${L('Ten dzień', 'This day')}</h3><p class="muted">${sc.done === sc.total && sc.total ? L('Wszystko odhaczone. Pięknie.', 'All done. Lovely.') : sc.done ? L('Dobrze idzie.', 'Going well.') : L('Każdy ptaszek się liczy.', 'Every tick counts.')}</p></div>
+      <div><h3>${L('Ten dzień', 'This day')}</h3><p class="muted">${sc.done === sc.total && sc.total ? L('Wszystko odhaczone. Pięknie.', 'All done. Lovely.') : sc.done ? L(`Dobrze idzie – jeszcze ${sc.total - sc.done} do pełnego dnia.`, `Going well – ${sc.total - sc.done} more for a full day.`) : L('Każdy ptaszek się liczy.', 'Every tick counts.')}</p></div>
     </div>
     <div class="card">
       <div class="row-between"><h3>${L('Tydzień', 'Week')}</h3><strong class="big-num">${Math.round(wk.pct * 100)}%</strong></div>
@@ -113,22 +113,22 @@ export function render(params) {
   ${weekSummaryHtml(d)}${goalsHtml()}
   <div class="grid-2 today-main">
     <section class="card">
-      <div class="row-between"><h2>${L('Nawyki', 'Habits')}</h2><a href="#/ustawienia" class="muted small">${L('edytuj listę', 'edit list')}</a></div>
+      <div class="row-between"><h2>${icon('grid', 18)} ${L('Nawyki', 'Habits')}</h2><a href="#/ustawienia" class="muted small">${L('edytuj listę', 'edit list')}</a></div>
       <div class="habit-list">${rows || `<p class="muted">${L('Brak aktywnych nawyków. Dodaj je w ustawieniach.', 'No active habits. Add some in Settings.')}</p>`}</div>
     </section>
     <div class="stack">
       <section class="card">
-        <h2>${L('Samopoczucie', 'Wellbeing')}</h2>
+        <h2>${icon('star', 18)} ${L('Samopoczucie', 'Wellbeing')}</h2>
         <div class="mood-row"><span class="muted small">${L('Nastrój', 'Mood')}</span><div class="moods">${MOODS.map((m, i) => `<button class="mood${day.mood === i + 1 ? ' on' : ''}" data-action="mood" data-key="mood" data-v="${i + 1}">${m}</button>`).join('')}</div></div>
         <div class="mood-row"><span class="muted small">${L('Energia', 'Energy')}</span><div class="moods">${[1, 2, 3, 4, 5].map((i) => `<button class="mood num${day.energy === i ? ' on' : ''}" data-action="mood" data-key="energy" data-v="${i}">${i}</button>`).join('')}</div></div>
       </section>
       <section class="card">
-        <h2>${L('Zdanie dnia', 'Line of the day')}</h2>
+        <h2>${icon('edit', 18)} ${L('Zdanie dnia', 'Line of the day')}</h2>
         <textarea class="note" data-action="note" rows="2" placeholder="${L('Jak minął dzień?', 'How was the day?')}">${esc(day.note || '')}</textarea>
         <label class="muted small grat"><span>${L('Wdzięczność', 'Grateful for')}</span><input data-action="gratitude" value="${esc(day.gratitude || '')}" placeholder="${L('Jedna dobra rzecz z dzisiaj', 'One good thing from today')}"></label>
       </section>
       ${M.moduleOn('zadania') ? `<section class="card">
-        <div class="row-between"><h2>${L('Zadania', 'Tasks')}</h2><a href="#/zadania" class="muted small">${L('wszystkie', 'all')}</a></div>
+        <div class="row-between"><h2>${icon('tasks', 18)} ${L('Zadania', 'Tasks')}</h2><a href="#/zadania" class="muted small">${L('wszystkie', 'all')}</a></div>
         <div id="today-tasks">${tasksHtml(d)}</div>
       </section>` : ''}
     </div>
