@@ -104,7 +104,7 @@ function mapSvg(vis, pl, view) {
   const paths = WORLD.shapes.map((s) => `<path d="${s.d}" class="tv-c${vis[s.id] ? ' on' : ''}" data-cc="${s.id}"><title>${esc(cName(s.id))}${vis[s.id] ? ' ✓' : ''}</title></path>`).join('');
   // małe państwa bez kształtu w tej skali (Malta, Singapur…) – kropka, jeśli odwiedzone
   const tiny = Object.keys(vis).filter((cc) => WORLD.countries[cc]?.ll && (!hasShape.has(cc) || (WORLD.countries[cc].area || 0) < 2500)).map((cc) => { const [x, y] = proj(WORLD.countries[cc].ll[1], WORLD.countries[cc].ll[0]); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.2" class="tv-tiny" data-cc="${cc}"><title>${esc(cName(cc))}</title></circle>`; }).join('');
-  const dots = pl.map((p) => { const [x, y] = proj(p.lon, p.lat); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.6" class="tv-dot" data-place="${p.id}"><title>${esc(p.name)}</title></circle>`; }).join('');
+  const dots = pl.map((p) => { const [x, y] = proj(p.lon, p.lat); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.6" class="tv-dot" data-place="${p.id}"></circle>`; }).join('');
   return `<div class="tv-mapbox"><svg class="tv-map" viewBox="${view}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${L('Mapa odwiedzonych krajów', 'Map of visited countries')}">${paths}${tiny}<g class="tv-dots">${dots}</g></svg>
     <div class="tv-zoom"><button type="button" data-zoom="in" aria-label="${L('Przybliż', 'Zoom in')}">+</button><button type="button" data-zoom="out" aria-label="${L('Oddal', 'Zoom out')}">−</button></div></div>`;
 }
@@ -118,7 +118,8 @@ function setVB(svg, vb) {
   const v = [x, y, w, h];
   svg.setAttribute('viewBox', v.map((n) => n.toFixed(2)).join(' '));
   const k = w / 1000; // kropki mają stały rozmiar na ekranie (nie puchną przy przybliżaniu)
-  const rd = (2.4 * k).toFixed(3), rt = (3 * k).toFixed(3);
+  // przy przybliżaniu kropki rosną na ekranie, ale wolniej niż mapa (łatwo w nie trafić, a nie zasłaniają)
+  const rd = (3.4 * Math.pow(k, 0.7)).toFixed(3), rt = (3.8 * Math.pow(k, 0.7)).toFixed(3);
   svg.querySelectorAll('.tv-dot').forEach((c) => c.setAttribute('r', rd));
   svg.querySelectorAll('.tv-tiny').forEach((c) => c.setAttribute('r', rt));
   if (savedView) savedView.vb = v;
@@ -169,6 +170,24 @@ function bindMap(el) {
   svg.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(svg, e.deltaY < 0 ? 1.25 : 0.8, e.clientX, e.clientY); }, { passive: false });
   svg.addEventListener('dblclick', (e) => { e.preventDefault(); zoomAt(svg, 2, e.clientX, e.clientY); });
   el.querySelectorAll('[data-zoom]').forEach((b) => { b.onclick = () => zoomAt(svg, b.dataset.zoom === 'in' ? 1.6 : 1 / 1.6); });
+  // Podpowiedź po najechaniu na kropkę miasta: nazwa, kraj, ostatnia wizyta, liczba pobytów
+  const box = svg.closest('.tv-mapbox');
+  const tip = document.createElement('div'); tip.className = 'tv-tip'; tip.hidden = true; box.appendChild(tip);
+  const byId = new Map(places().map((p) => [p.id, p]));
+  const home = homeCity();
+  const show = (e) => {
+    const d = e.target.closest?.('.tv-dot'); if (!d || svg.classList.contains('dragging')) { tip.hidden = true; return; }
+    const p = byId.get(d.dataset.place); if (!p) return;
+    const isHome = home && home.name === p.name && home.cc === p.cc;
+    tip.innerHTML = `<b>${flag(p.cc)} ${esc(p.name)}</b><span class="muted">${esc([p.region, cName(p.cc)].filter(Boolean).join(', '))}</span>
+      <span>${isHome ? L('🏠 dom', '🏠 home') : p.visits.length ? `${L('ostatnio', 'last visited')} <b>${fmtDate(p.visits.at(-1))}</b>${p.visits.length > 1 ? ` · ${p.visits.length} ${plural(p.visits.length, 'pobyt', 'pobyty', 'pobytów', ['stay', 'stays'])}` : ''}` : L('bez daty', 'no date')}</span>`;
+    const r = box.getBoundingClientRect();
+    tip.hidden = false;
+    const x = Math.min(r.width - tip.offsetWidth - 6, Math.max(6, e.clientX - r.left + 12)), y = Math.max(6, e.clientY - r.top - tip.offsetHeight - 10);
+    tip.style.transform = `translate(${x}px, ${y}px)`;
+  };
+  svg.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') show(e); });
+  svg.addEventListener('pointerleave', () => { tip.hidden = true; });
 }
 // Przybliż mapę do kraju (z okna kraju)
 function zoomToCountry(cc) {
@@ -260,7 +279,6 @@ function citiesHtml(pl) {
       <select data-f="y"><option value="">${L('Wszystkie lata', 'All years')}</option>${years.map((y) => `<option ${FL.cy === y ? 'selected' : ''}>${y}</option>`).join('')}</select>
       <select data-f="s"><option value="recent" ${FL.cs === 'recent' ? 'selected' : ''}>${L('Ostatnio odwiedzone', 'Recently visited')}</option><option value="az" ${FL.cs === 'az' ? 'selected' : ''}>${L('Alfabetycznie', 'A–Z')}</option><option value="most" ${FL.cs === 'most' ? 'selected' : ''}>${L('Najwięcej pobytów', 'Most stays')}</option></select>
       <select data-f="cont"><option value="">${L('Wszystkie kontynenty', 'All continents')}</option>${[...new Set(pl.map((p) => WORLD.countries[p.cc] && contOf(WORLD.countries[p.cc])).filter(Boolean))].map((k) => `<option value="${k}" ${FL.ccont === k ? 'selected' : ''}>${CONT[k]}</option>`).join('')}</select>
-      <select data-f="src"><option value="">${L('Wszystkie źródła', 'All sources')}</option><option value="geo" ${FL.csrc === 'geo' ? 'selected' : ''}>${L('Ze skrytek', 'From caches')}</option><option value="manual" ${FL.csrc === 'manual' ? 'selected' : ''}>${L('Dodane ręcznie', 'Added by hand')}</option></select>
       <button type="button" class="btn ghost sm" data-toggle-all>${L('Rozwiń / zwiń', 'Expand / collapse')}</button>
     </div>
     <div data-list="cities">${cityGroups(pl)}</div>`;
@@ -272,7 +290,7 @@ function cityGroups(pl) {
   const isHome = (p) => home && home.cc === p.cc && home.name === p.name;
   const q = FL.cq.trim().toLowerCase();
   const rows = pl.filter((p) => (!q || p.name.toLowerCase().includes(q) || cName(p.cc).toLowerCase().includes(q) || (p.region || '').toLowerCase().includes(q)) && (!FL.cy || p.visits.some((v) => v.startsWith(FL.cy)))
-    && (!FL.csrc || (FL.csrc === 'geo' ? p.src === 'geo' : p.src !== 'geo')) && (!FL.ccont || (WORLD.countries[p.cc] && contOf(WORLD.countries[p.cc]) === FL.ccont)));
+    && (!FL.ccont || (WORLD.countries[p.cc] && contOf(WORLD.countries[p.cc]) === FL.ccont)));
   if (!rows.length) return `<div class="card"><p class="muted center">${L('Nic nie pasuje do filtrów.', 'Nothing matches the filters.')}</p></div>`;
   const last = (p) => (FL.cy ? p.visits.filter((v) => v.startsWith(FL.cy)) : p.visits).at(-1) || '';
   const cmp = { recent: (a, b) => last(b).localeCompare(last(a)), az: (a, b) => a.name.localeCompare(b.name, locale()), most: (a, b) => b.visits.length - a.visits.length || a.name.localeCompare(b.name, locale()) }[FL.cs];
@@ -500,11 +518,11 @@ function countryModal(cc, ctx) {
       return `<div class="tv-yours"><h4>${L('Twoje', 'Yours')}</h4><div class="tv-tags">${tags}</div>
       ${pl.length ? `<details class="tv-cities" ${pl.length <= 6 ? 'open' : ''}><summary>${L(`Miasta (${pl.length})`, `Cities (${pl.length})`)}</summary>
         ${pl.length > 3 ? `<div class="seg sm tv-csort"><a href="#" data-csort="most" class="on">${L('Najczęściej', 'Most')}</a><a href="#" data-csort="recent">${L('Ostatnio', 'Recent')}</a><a href="#" data-csort="az">A–Z</a></div>` : ''}
-        <ul class="tv-list" data-clist>${cardCities(pl, 'most')}</ul></details>` : ''}
+        <ul class="tv-ctiles" data-clist>${cardCities(pl, 'most')}</ul></details>` : ''}
       ${geo && !vis.home ? (() => {
         // Skrytki w tym kraju i miejscowość, do której trafiły (żeby było widać, skąd biorą się miasta)
         const rows = assignFinds().filter(({ f }) => ccFromName(f.country) === cc).sort((a, b) => a.f.date.localeCompare(b.f.date));
-        return `<details class="tv-cities"><summary>${L(`Skrytki (${rows.length})`, `Caches (${rows.length})`)}</summary><ul class="tv-list tv-finds">${rows.map(({ f, a }) => `<li><span class="tv-main"><a href="https://coord.info/${esc(f.gc)}" target="_blank" rel="noopener"><b>${esc(f.name || f.gc)}</b></a><small class="muted">${fmtDate(f.date)} · ${a && !a.none ? `📍 ${esc(a.n)}` : L('miejscowość jeszcze nieustalona', 'town not looked up yet')}</small></span></li>`).join('')}</ul></details>`;
+        return `<details class="tv-cities"><summary>${L(`Skrytki (${rows.length})`, `Caches (${rows.length})`)}</summary><ul class="tv-list tv-finds">${rows.map(({ f, a }) => `<li><span class="tv-main"><a href="https://coord.info/${esc(f.gc)}" target="_blank" rel="noopener"><b>${esc(f.name || f.gc)}</b></a><small class="muted">${fmtDate(f.date)} · ${a && !a.none ? `📍 ${esc(a.n)}` : a?.none ? L('brak miejscowości w tym punkcie (np. na wodzie)', 'no town at this point (e.g. on water)') : L('miejscowość jeszcze nieustalona', 'town not looked up yet')}</small></span></li>`).join('')}</ul></details>`;
       })() : ''}</div>`;
     })() : `<p class="muted">${L('Tego kraju nie ma jeszcze na Twojej liście.', 'This country isn’t on your list yet.')}</p>`}
     <div class="form-actions">
@@ -600,8 +618,19 @@ const rgList = () => { try { return JSON.parse(localStorage.getItem(RG_KEY)) || 
 // „Gmina Bojanowo”, „Municipal Unit of X”, „Δημοτική Ενότητα X” → „Bojanowo”, „X”
 const ADMIN_PREFIX = /^(gmina|miasto|powiat|municipality of|municipal unit of|municipality|δημοτική ενότητα|δήμος|dimotiki enotita|dimos|comune di|commune de|landkreis|kreis|okres|obec|mestská časť|městská část|rajon|raion|district of)\s+/i;
 const cleanName = (s) => String(s || '').replace(ADMIN_PREFIX, '').replace(/\s+(municipality|municipal unit|district|county|gmina|commune)$/i, '').trim();
+// Najpierw poziom miejscowości; gdy w tym punkcie żadnej nie ma (skrytka na molo, wyspie, nad wodą),
+// pytamy o najbliższy obiekt (np. samo molo ma adres „Batumi”), a na końcu o szerszy obszar.
 async function reverse(lat, lon) {
-  const u = new URLSearchParams({ lat, lon, format: 'jsonv2', zoom: '13', addressdetails: '1', 'accept-language': isPL() ? 'pl,en,fr' : 'en,fr' });
+  let last = null;
+  for (const zoom of ['13', '18', '10']) {
+    last = await reverseAt(lat, lon, zoom);
+    if (!last.none) return last;
+    await new Promise((res) => setTimeout(res, 1150)); // limit usługi
+  }
+  return { ...last, z: 3 }; // sprawdzone wszystkimi sposobami
+}
+async function reverseAt(lat, lon, zoom) {
+  const u = new URLSearchParams({ lat, lon, format: 'jsonv2', zoom, addressdetails: '1', 'accept-language': isPL() ? 'pl,en,fr' : 'en,fr' });
   for (let attempt = 0; attempt < 4; attempt++) {
     let r;
     try { r = await fetch(`https://nominatim.openstreetmap.org/reverse?${u}`); } catch { await new Promise((res) => setTimeout(res, 5000)); continue; }
@@ -631,7 +660,17 @@ function areaFor(list, lat, lon) {
 const geoPoints = () => realFinds().filter((f) => Number.isFinite(f.lat) && Number.isFinite(f.lon) && f.date);
 // Przypisanie skrytek do miejscowości (też do podglądu w karcie kraju)
 function assignFinds(list = rgList()) {
-  return geoPoints().map((f) => ({ f, a: areaFor(list, f.lat, f.lon) }));
+  const named = list.filter((x) => !x.none && x.cc);
+  return geoPoints().map((f) => {
+    let a = areaFor(list, f.lat, f.lon);
+    // brak miejscowości w tym punkcie (np. woda) → najbliższa znana miejscowość w tym kraju, do 20 km
+    if (a?.none) {
+      const cc = ccFromName(f.country);
+      const near = named.filter((x) => !cc || x.cc === cc).map((x) => ({ x, d: km({ lat: (x.b[0] + x.b[1]) / 2, lon: (x.b[2] + x.b[3]) / 2 }, f) })).sort((p, q) => p.d - q.d)[0];
+      if (near && near.d < 20) a = near.x;
+    }
+    return { f, a };
+  });
 }
 async function applyGeoCities() {
   const byCity = {};
@@ -661,10 +700,11 @@ async function applyGeoCities() {
   return { added, updated };
 }
 // Czy są miasta ze starszej wersji importu – wtedy proponujemy poprawkę
-const oldGeoImport = () => places().some((p) => p.src === 'geo' && p.v !== RG_VER);
+const oldGeoImport = () => places().some((p) => p.src === 'geo' && p.v !== RG_VER)
+  || (places().some((p) => p.src === 'geo') && rgList().some((x) => x.none && x.z !== 3)); // skrytki „na wodzie” do ponownego sprawdzenia
 function geoCitiesModal(ctx) {
   const pts = geoPoints();
-  const uncovered = () => { const list = rgList(); return pts.filter((f) => !areaFor(list, f.lat, f.lon)); };
+  const uncovered = () => { const list = rgList().filter((x) => !x.none || x.z === 3); return pts.filter((f) => !areaFor(list, f.lat, f.lon)); };
   const left0 = uncovered().length;
   const m = openModal(`<h2>${L('Miasta ze skrytek', 'Cities from caches')}</h2>
     <p class="muted small">${L(`Dla każdej z <b>${pts.length}</b> skrytek (bez locationless) ustalę, w jakiej miejscowości leży, i dodam miejscowości z datami znalezień. Pytam OpenStreetMap tylko o skrytki spoza już znanych miejscowości.`, `For each of your <b>${pts.length}</b> caches (without locationless) I’ll find the town it lies in and add the towns with your find dates. I only ask OpenStreetMap about caches outside already known towns.`)}
@@ -676,7 +716,8 @@ function geoCitiesModal(ctx) {
     e.target.disabled = true;
     const prog = m.querySelector('.tv-progress'), st = m.querySelector('[data-st]'), bar = prog.querySelector('.pbar span');
     prog.hidden = false;
-    const list = rgList();
+    // „nic tu nie ma” ze starszej wersji (sprawdzone tylko jednym sposobem) – sprawdzamy jeszcze raz
+    const list = rgList().filter((x) => !x.none || x.z === 3);
     let asked = 0, failed = 0;
     const skip = new Set(); // skrytki, przy których zapytanie się nie udało (w tej sesji)
     // po kolei: skrytka spoza znanych obszarów → zapytanie → jej obszar obejmuje kolejne skrytki
@@ -714,5 +755,5 @@ function homeCity() {
 // Lista miast w karcie kraju – z własnym sortowaniem (najczęściej / ostatnio / A–Z)
 function cardCities(pl, sort) {
   const cmp = { most: (a, b) => b.visits.length - a.visits.length || a.name.localeCompare(b.name, locale()), recent: (a, b) => (b.visits.at(-1) || '').localeCompare(a.visits.at(-1) || ''), az: (a, b) => a.name.localeCompare(b.name, locale()) }[sort];
-  return [...pl].sort(cmp).map((p) => `<li><button data-place="${p.id}"><span class="tv-main"><b>${esc(p.name)}</b>${p.region ? `<small class="muted">${esc(p.region)}</small>` : ''}</span><span class="tv-side">${p.visits.length ? `${fmtDate(p.visits.at(-1))}${p.visits.length > 1 ? `<small class="muted">${p.visits.length} ${plural(p.visits.length, 'pobyt', 'pobyty', 'pobytów', ['stay', 'stays'])}</small>` : ''}` : `<small class="muted">${L('bez daty', 'no date')}</small>`}</span></button></li>`).join('');
+  return [...pl].sort(cmp).map((p) => `<li><button class="tv-ctile" data-place="${p.id}"><b>${esc(p.name)}</b>${p.region ? `<small class="muted">${esc(p.region)}</small>` : ''}<span class="tv-cmeta"><span>${p.visits.length ? fmtDate(p.visits.at(-1)) : L('bez daty', 'no date')}</span>${p.visits.length > 1 ? `<span class="tv-badge">${p.visits.length}×</span>` : ''}</span></button></li>`).join('');
 }
