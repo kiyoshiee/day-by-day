@@ -1,4 +1,4 @@
-// Widok "Muzyka": Last.fm – piosenka dnia z oceną, mapa słuchania, statystyki, top wykonawcy/utwory, ocenione piosenki.
+// Widok "Muzyka": ListenBrainz – piosenka dnia z oceną, mapa słuchania, statystyki, top wykonawcy/utwory, ocenione piosenki.
 import * as db from '../db.js';
 import * as M from '../model.js';
 import * as MU from '../music.js';
@@ -8,13 +8,13 @@ import { today, addDays, weekStart, fmtDate, esc, sum } from '../util.js';
 import { L, plural } from '../i18n.js';
 
 const plays = (n) => `${n.toLocaleString()} ${plural(n, 'odsłuch', 'odsłuchy', 'odsłuchań', ['play', 'plays'])}`;
-const PERIODS = () => [['7day', L('7 dni', '7 days')], ['1month', L('Miesiąc', 'Month')], ['12month', L('Rok', 'Year')], ['overall', L('Zawsze', 'All time')]];
+const PERIODS = () => [['week', L('Tydzień', 'Week')], ['month', L('Miesiąc', 'Month')], ['year', L('Rok', 'Year')], ['all_time', L('Zawsze', 'All time')]];
 
 export function render(p) {
   const t = today();
   const d = /^\d{4}-\d{2}-\d{2}$/.test(p.d || '') && p.d <= t ? p.d : t;
-  const head = `<header class="page-head"><div><p class="eyebrow">Last.fm</p><h1>${esc(M.pageTitle('muzyka', L('Muzyka', 'Music')))}</h1></div>
-    <div class="head-actions">${MU.ready() ? `<button class="btn ghost" data-action="sync">${icon('sync', 18)} ${L('Odśwież', 'Refresh')}</button>` : ''}<button class="btn ghost" data-action="cfg">${icon('settings', 18)} Last.fm</button></div></header>`;
+  const head = `<header class="page-head"><div><p class="eyebrow">ListenBrainz</p><h1>${esc(M.pageTitle('muzyka', L('Muzyka', 'Music')))}</h1></div>
+    <div class="head-actions">${MU.ready() ? `<button class="btn ghost" data-action="sync">${icon('sync', 18)} ${L('Odśwież', 'Refresh')}</button>` : ''}<button class="btn ghost" data-action="cfg">${icon('settings', 18)} ListenBrainz</button></div></header>`;
   if (!MU.ready()) return head + setupCard();
   const recs = db.list('music').map((r) => r.data).filter((r) => r.date).sort((a, b) => b.date.localeCompare(a.date));
   const byDate = Object.fromEntries(recs.map((r) => [r.date, r]));
@@ -50,29 +50,33 @@ export function render(p) {
 }
 
 function setupCard() {
-  return `<section class="card"><h2>${icon('music', 20)} ${L('Połącz Last.fm', 'Connect Last.fm')}</h2>
+  const A = (href, text) => `<a href="${href}" target="_blank" rel="noopener">${text}</a>`;
+  return `<section class="card"><h2>${icon('music', 20)} ${L('Połącz ListenBrainz', 'Connect ListenBrainz')}</h2>
+    <p class="muted small">${L('ListenBrainz to darmowy, otwarty odpowiednik Last.fm. Zapisuje, czego słuchasz na Spotify, a ta zakładka robi z tego piosenkę dnia, mapę i statystyki. Klucz API nie jest potrzebny.', 'ListenBrainz is a free, open alternative to Last.fm. It records what you play on Spotify, and this tab turns it into a song of the day, a map and stats. No API key needed.')}</p>
     <ol class="steps">
-      <li>${L('Na <a href="https://www.last.fm/settings/applications" target="_blank" rel="noopener">last.fm → Ustawienia → Aplikacje</a> połącz Spotify (scrobblowanie) – od tej chwili Last.fm zapisuje, czego słuchasz.', 'On <a href="https://www.last.fm/settings/applications" target="_blank" rel="noopener">last.fm → Settings → Applications</a> connect Spotify (scrobbling) – from then on Last.fm records what you play.')}</li>
-      <li>${L('Utwórz klucz API: <a href="https://www.last.fm/api/account/create" target="_blank" rel="noopener">last.fm/api/account/create</a> (nazwa dowolna, pola „Callback” nie trzeba wypełniać). Skopiuj „API key”.', 'Create an API key: <a href="https://www.last.fm/api/account/create" target="_blank" rel="noopener">last.fm/api/account/create</a> (any name, “Callback” can stay empty). Copy the “API key”.')}</li>
-      <li>${L('Kliknij „Last.fm” powyżej, wpisz nazwę użytkownika i klucz. Pierwsze pobranie całej historii może potrwać kilka minut.', 'Click “Last.fm” above, enter your username and the key. The first download of your whole history can take a few minutes.')}</li>
-    </ol></section>`;
+      <li>${L(`Załóż konto na ${A('https://listenbrainz.org/login/', 'listenbrainz.org')} (logowanie przez MusicBrainz – „Create account”, potem potwierdź e-mail).`, `Create an account at ${A('https://listenbrainz.org/login/', 'listenbrainz.org')} (sign-in goes through MusicBrainz – “Create account”, then confirm the email).`)}</li>
+      <li>${L(`Wejdź w ${A('https://listenbrainz.org/settings/music-services/details/', 'Settings → Connect services')} i przy Spotify wybierz <b>Record listening history</b>, potem zaloguj się do Spotify. Od teraz każdy utwór zapisze się sam.`, `Go to ${A('https://listenbrainz.org/settings/music-services/details/', 'Settings → Connect services')} and for Spotify choose <b>Record listening history</b>, then sign in to Spotify. From now on every track is saved automatically.`)}</li>
+      <li>${L(`Starsza historia (opcjonalnie): ${A('https://listenbrainz.org/settings/import/', 'Settings → Import')} – z Last.fm (wystarczy nazwa użytkownika) albo z pliku z danymi Spotify („Extended streaming history” z ustawień prywatności Spotify).`, `Older history (optional): ${A('https://listenbrainz.org/settings/import/', 'Settings → Import')} – from Last.fm (just the username) or from your Spotify data file (“Extended streaming history” from Spotify’s privacy settings).`)}</li>
+      <li>${L('Kliknij „ListenBrainz” powyżej i wpisz swoją nazwę użytkownika. Pierwsze pobranie całej historii może potrwać kilka minut.', 'Click “ListenBrainz” above and enter your username. The first download of your whole history can take a few minutes.')}</li>
+    </ol>
+    <p class="muted small">${L('Spotify wysyła do ListenBrainz utwory z kilkuminutowym opóźnieniem. Statystyki „Najczęściej” ListenBrainz liczy raz na dobę.', 'Spotify sends tracks to ListenBrainz with a few minutes’ delay. The “Top” stats are computed by ListenBrainz once a day.')}</p></section>`;
 }
 
 function cfgModal(ctx) {
   const c = MU.cfg();
-  openModal(`<h2>Last.fm</h2><form class="form">
-    <label>${L('Nazwa użytkownika', 'Username')}<input name="user" value="${esc(c.user || '')}" required autocomplete="off"></label>
-    <label>API key<input name="key" value="${esc(c.key || '')}" required autocomplete="off" spellcheck="false"></label>
-    <p class="muted small">${L('To publiczny klucz do odczytu (nie hasło). „Shared secret” nie jest potrzebny – nie wpisuj go.', 'This is a public read-only key (not a password). The “Shared secret” isn’t needed – don’t enter it.')}</p>
+  openModal(`<h2>ListenBrainz</h2><form class="form">
+    <label>${L('Nazwa użytkownika ListenBrainz', 'ListenBrainz username')}<input name="user" value="${esc(c.user || '')}" required autocomplete="off" spellcheck="false" placeholder="${L('np. jan_kowalski', 'e.g. jane_doe')}"></label>
+    <p class="muted small">${L('Wystarczy nazwa – odsłuchy na ListenBrainz są publiczne, więc hasło ani klucz nie są potrzebne.', 'The username is enough – listens on ListenBrainz are public, so no password or key is needed.')}</p>
     <div class="form-actions">${c.user ? `<button type="button" class="btn ghost danger" data-off>${L('Odłącz', 'Disconnect')}</button>` : ''}<button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {
     onMount(m) {
       m.querySelector('[data-off]')?.addEventListener('click', async () => { await db.saveSettings({ ...M.settings(), musicCfg: null }); closeModal(); ctx.rerender(); });
       m.querySelector('form').onsubmit = async (e) => {
         e.preventDefault();
-        const f = e.target.elements, user = f.user.value.trim(), key = f.key.value.trim();
-        const same = c.user === user;
-        await db.saveSettings({ ...M.settings(), musicCfg: { user, key, syncedTo: same ? c.syncedTo || 0 : 0 } });
-        try { await MU.api('user.getinfo'); } catch (err) { toast(L(`Last.fm: ${err.message}`, `Last.fm: ${err.message}`), 6000); return; }
+        const user = e.target.elements.user.value.trim().replace(/^.*listenbrainz\.org\/user\//, '').replace(/\/.*$/, '');
+        const prev = M.settings().musicCfg;
+        await db.saveSettings({ ...M.settings(), musicCfg: { user, syncedTo: c.user === user ? c.syncedTo || 0 : 0 } });
+        try { await MU.listenCount(); }
+        catch (err) { await db.saveSettings({ ...M.settings(), musicCfg: prev }); toast(L(`Nie znalazłem użytkownika „${user}” na ListenBrainz.`, `Couldn’t find user “${user}” on ListenBrainz.`), 6000); return; }
         closeModal(); runSync(ctx);
       };
     },
@@ -80,11 +84,11 @@ function cfgModal(ctx) {
 }
 
 async function runSync(ctx) {
-  const t = toast(L('Pobieram z Last.fm…', 'Fetching from Last.fm…'), 600000);
+  const t = toast(L('Pobieram z ListenBrainz…', 'Fetching from ListenBrainz…'), 600000);
   try {
-    const n = await MU.sync((pg, pages) => { if (t?.querySelector) t.textContent = L(`Pobieram z Last.fm… ${pg}/${pages}`, `Fetching from Last.fm… ${pg}/${pages}`); });
+    const n = await MU.sync((pg, got) => { if (t) t.textContent = L(`Pobieram z ListenBrainz… ${got.toLocaleString()} odsłuchań`, `Fetching from ListenBrainz… ${got.toLocaleString()} listens`); });
     t?.remove?.(); toast(L(`Gotowe: zaktualizowano dni: ${n}`, `Done: ${n} days updated`));
-  } catch (err) { t?.remove?.(); toast(`Last.fm: ${err.message}`, 6000); }
+  } catch (err) { t?.remove?.(); toast(`ListenBrainz: ${err.message}`, 6000); }
   ctx.rerender();
 }
 
@@ -94,22 +98,22 @@ async function loadTop(el, per) {
   try {
     const key = per;
     if (!topCache[key]) {
-      const [a, t] = await Promise.all([MU.api('user.gettopartists', { period: per, limit: 8 }), MU.api('user.gettoptracks', { period: per, limit: 8 })]);
-      topCache[key] = { a: a.topartists?.artist || [], t: t.toptracks?.track || [] };
+      const [a, t] = await Promise.all([MU.top('artists', per), MU.top('recordings', per)]);
+      topCache[key] = { a: a.map((x) => ({ name: x.artist_name, playcount: x.listen_count })), t: t.map((x) => ({ name: x.track_name, artist: { name: x.artist_name }, playcount: x.listen_count })) };
     }
     const { a, t } = topCache[key];
-    const max = (l) => Math.max(1, ...l.map((x) => Number(x.playcount) || 0));
+    if (!a.length && !t.length) { box.innerHTML = `<p class="muted small">${L('ListenBrainz liczy statystyki raz na dobę – pojawią się tu najpóźniej jutro.', 'ListenBrainz computes stats once a day – they’ll show up here by tomorrow.')}</p>`; return; } const max = (l) => Math.max(1, ...l.map((x) => Number(x.playcount) || 0));
     const row = (name, sub, n, m) => `<li><span class="mu-meta"><b>${esc(name)}</b>${sub ? `<small class="muted">${esc(sub)}</small>` : ''}</span><span class="mu-bar"><span style="width:${Math.round((n / m) * 100)}%"></span></span><small class="mu-n">${Number(n).toLocaleString()}</small></li>`;
     box.innerHTML = `<h4 class="mu-h">${L('Wykonawcy', 'Artists')}</h4><ul class="mu-top-list">${a.map((x) => row(x.name, '', x.playcount, max(a))).join('') || `<li class="muted small">–</li>`}</ul>
       <h4 class="mu-h">${L('Utwory', 'Tracks')}</h4><ul class="mu-top-list">${t.map((x) => row(x.name, x.artist?.name, x.playcount, max(t))).join('') || `<li class="muted small">–</li>`}</ul>`;
-  } catch (err) { box.innerHTML = `<p class="small late">Last.fm: ${esc(err.message)}</p>`; }
+  } catch (err) { box.innerHTML = `<p class="small late">ListenBrainz: ${esc(err.message)}</p>`; }
 }
 
 export function mount(el, p, ctx) {
   const t = today();
   const d = /^\d{4}-\d{2}-\d{2}$/.test(p.d || '') && p.d <= t ? p.d : t;
   if (MU.ready()) {
-    loadTop(el, '7day');
+    loadTop(el, 'week');
     MU.syncIfStale().then((n) => { if (n) ctx.rerender(); });
   }
   MU.bindRating(el, () => ctx.rerender());
