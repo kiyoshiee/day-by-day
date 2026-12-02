@@ -983,3 +983,11 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 .tv-cities > summary::after { content: ' ›'; color: var(--muted); }
 .tv-cities[open] > summary::after { content: ' ⌄'; }
 .tv-cities .tv-list { max-height: 320px; overflow-y: auto; }
+.tv-yours h4 { margin: 0 0 8px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.tv-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.tv-tag { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 99px; font-size: 13px; background: color-mix(in srgb, #7c6cf2 16%, var(--card)); border: 1px solid color-mix(in srgb, #7c6cf2 35%, transparent); }
+.tv-tag.geo { background: color-mix(in srgb, #84cc16 16%, var(--card)); border-color: color-mix(in srgb, #84cc16 40%, transparent); }
+.tv-tag.home { background: color-mix(in srgb, #f5a524 16%, var(--card)); border-color: color-mix(in srgb, #f5a524 40%, transparent); }
+.tv-csort { margin: 6px 0 4px; }
+.tv-finds li { padding: 8px 4px; }
+.tv-finds a { color: var(--text); text-decoration: none; border-bottom: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); }
