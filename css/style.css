@@ -1406,3 +1406,4 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 .cook-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
 .cook-bar.paused .cook-dot, .cook-banner.paused .cook-dot { animation: none; background: var(--muted); }
 @media (max-width: 560px) { .cook-bar.on > span:nth-child(2) { flex-basis: calc(100% - 30px); } .cook-btns { width: 100%; } .cook-btns .btn { flex: 1; justify-content: center; } }
+.mu-cnt { flex: none; min-width: 26px; font-weight: 700; color: var(--muted); font-size: 13px; }
