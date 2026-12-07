@@ -110,21 +110,24 @@ function localTop(per) {
     for (const tr of x.tracks || []) {
       const tk = `${tr.a}\u0000${tr.t}`;
       const tt = T.get(tk) || { name: tr.t, artist: tr.a, playcount: 0, img: tr.img || '', url: tr.url || '' }; tt.playcount += tr.n; if (!tt.img && tr.img) tt.img = tr.img; if (!tt.url && tr.url) tt.url = tr.url; T.set(tk, tt);
-      for (const a of String(tr.a).split(/,\s*|\s+&\s+|\s+feat\.?\s+/i).filter(Boolean)) { const aa = A.get(a) || { name: a, playcount: 0 }; aa.playcount += tr.n; A.set(a, aa); }
+      if (!x.arts) for (const a of MU.splitArtists(tr.a)) { const aa = A.get(a) || { name: a, playcount: 0 }; aa.playcount += tr.n; A.set(a, aa); }
     }
+    // dokładny licznik wykonawców dnia (nowsze dane) – liczy też utwory spoza 8 najczęstszych
+    if (x.arts) for (const [a, n] of Object.entries(x.arts)) { const aa = A.get(a) || { name: a, playcount: 0 }; aa.playcount += n; A.set(a, aa); }
   }
   const top = (m) => [...m.values()].sort((p, q) => q.playcount - p.playcount).slice(0, 8);
   return { a: top(A), t: top(T) };
 }
 const hue = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 const initials = (s) => String(s).split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
-const avatar = (name, size = 40) => `<span class="tp-av" style="--h:${hue(name)};width:${size}px;height:${size}px">${esc(initials(name))}</span>`;
-const thumb = (x, size = 40) => (x.img ? `<span class="tp-cover" style="width:${size}px;height:${size}px"><img src="${esc(x.img)}" alt="" loading="lazy" onerror="this.remove()">${icon('music', Math.round(size / 2.4))}</span>` : `<span class="tp-cover" style="--h:${hue(x.name + x.artist)};width:${size}px;height:${size}px">${icon('music', Math.round(size / 2.4))}</span>`);
+const avatar = (name, size = 40) => { const u = MU.cachedImg('a', name); return `<span class="tp-av" data-art="${esc(name)}" style="--h:${hue(name)};width:${size}px;height:${size}px">${u ? `<img src="${esc(u)}" alt="" loading="lazy" onerror="this.remove()">` : ''}${esc(initials(name))}</span>`; };
+const artistLink = (name) => `<a class="mu-sp" href="${esc(MU.artistSpotifyUrl(name))}" target="_blank" rel="noopener" title="${L('Wykonawca w Spotify', 'Artist on Spotify')}" aria-label="Spotify"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#1db954"/><path d="M6.5 9.3c3.6-1.1 7.9-.8 11.1 1M7.2 12.5c3-.9 6.4-.6 9.2.9M7.9 15.5c2.4-.6 4.9-.4 7.1.8" stroke="#000" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg></a>`;
+const thumb = (x, size = 40) => { const u = x.img || MU.cachedImg('t', `${x.artist}\u0000${x.name}`) || ''; return `<span class="tp-cover" data-trk="${encodeURIComponent(`${x.artist}\u0000${x.name}`)}" style="--h:${hue(x.name + x.artist)};width:${size}px;height:${size}px">${u ? `<img src="${esc(u)}" alt="" loading="lazy" onerror="this.remove()">` : ''}${icon('music', Math.round(size / 2.4))}</span>`; };
 function topHtml(a, t) {
   const col = (list, isTrack) => {
     if (!list.length) return `<p class="muted small">–</p>`;
     const max = Math.max(1, ...list.map((x) => Number(x.playcount) || 0)), [h, ...rest] = list;
-    const sp = (x) => (isTrack ? MU.spotifyHtml({ t: x.name, a: x.artist, url: x.url }) : '');
+    const sp = (x) => (isTrack ? MU.spotifyHtml({ t: x.name, a: x.artist, url: x.url }) : artistLink(x.name));
     return `<div class="tp-hero" style="--h:${hue(isTrack ? h.name + h.artist : h.name)}">
         <span class="tp-rank1">1</span>${isTrack ? thumb(h, 64) : avatar(h.name, 64)}
         <span class="tp-hmeta"><b>${esc(h.name)}</b>${isTrack ? `<small>${esc(h.artist)}</small>` : ''}<span class="tp-plays">${Number(h.playcount).toLocaleString()} ${L('odsłuchań', 'plays')}</span></span>${sp(h)}</div>
@@ -148,9 +151,15 @@ async function loadTop(el, per) {
   }
   const loc = localTop(per);
   const total = (x) => sum(x.t.map((y) => Number(y.playcount) || 0));
-  const { a, t } = total(lb) >= total(loc) ? lb : loc;
+  const fromLb = total(lb) >= total(loc) && total(lb) > 0;
+  const { a, t } = fromLb ? lb : loc;
   if (!a.length && !t.length) { box.innerHTML = `<p class="muted small">${err ? `ListenBrainz: ${esc(err.message)}` : L('Brak danych w tym okresie. ListenBrainz liczy statystyki raz na dobę.', 'No data for this period yet. ListenBrainz computes stats once a day.')}</p>`; return; }
-  box.innerHTML = topHtml(a, t);
+  box.innerHTML = `<p class="tp-src">${fromLb ? L('dane: ListenBrainz', 'data: ListenBrainz') : L('dane: Twoja historia (import / dzienne podsumowania)', 'data: your history (import / daily summaries)')}</p>${topHtml(a, t)}`;
+  // zdjęcia wykonawców i brakujące okładki – dociągnięte w tle, zapamiętane na urządzeniu
+  MU.fetchImages(a.map((x) => x.name), t.filter((x) => !x.img).map((x) => ({ a: x.artist, t: x.name }))).then((c) => {
+    box.querySelectorAll('[data-art]').forEach((el) => { const u = c.a[el.dataset.art]; if (u && !el.querySelector('img')) el.insertAdjacentHTML('afterbegin', `<img src="${esc(u)}" alt="" loading="lazy" onerror="this.remove()">`); });
+    box.querySelectorAll('[data-trk]').forEach((el) => { const u = c.t[decodeURIComponent(el.dataset.trk)]; if (u && !el.querySelector('img')) el.insertAdjacentHTML('afterbegin', `<img src="${esc(u)}" alt="" loading="lazy" onerror="this.remove()">`); });
+  });
 }
 
 // Okno importu historii ze Spotify (instrukcja + wybór plików)

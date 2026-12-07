@@ -61,7 +61,7 @@ export function sync(onProgress) {
     const c = cfg();
     let from = 0;
     // v2: losowa piosenka dnia – jednorazowo pobieramy całą historię jeszcze raz (oceny i wybory zostają)
-    if (c.syncedTo && c.v === 3) { const dt = new Date(c.syncedTo * 1000); dt.setHours(0, 0, 0, 0); from = Math.floor(dt / 1000); }
+    if (c.syncedTo && c.v === 4) { const dt = new Date(c.syncedTo * 1000); dt.setHours(0, 0, 0, 0); from = Math.floor(dt / 1000); }
     const days = {};
     let maxUts = c.syncedTo || 0, maxTs = Math.floor(Date.now() / 1000) + 60, page = 0, got = 0;
     for (;;) {
@@ -76,9 +76,10 @@ export function sync(onProgress) {
         maxUts = Math.max(maxUts, uts);
         const m = l.track_metadata || {};
         const d = iso(new Date(uts * 1000));
-        const day = (days[d] ||= { plays: 0, map: {} });
+        const day = (days[d] ||= { plays: 0, map: {}, arts: {} });
         day.plays++;
         const a = m.artist_name || '', n = m.track_name || '';
+        for (const ar of splitArtists(a)) day.arts[ar] = (day.arts[ar] || 0) + 1; // wszyscy wykonawcy dnia (nie tylko z 8 najczęstszych utworów)
         const k = `${a}\u0000${n}`;
         const e = (day.map[k] ||= { a, t: n, n: 0, img: img(m), url: spUrl(m) }); e.n++; if (!e.url) e.url = spUrl(m);
         if (!e.img) e.img = img(m);
@@ -94,10 +95,10 @@ export function sync(onProgress) {
       const old = dayRec(d) || {};
       const all = Object.values(v.map), tracks = [...all].sort((x, y) => y.n - x.n).slice(0, 8);
       const keep = old.rnd && all.find((x) => x.a === old.rnd.a && x.t === old.rnd.t); // raz wylosowana zostaje
-      return { kind: 'music', id: `music:${d}`, data: { ...old, date: d, plays: v.plays, tracks, rnd: keep || drawFrom(all, used) } };
+      return { kind: 'music', id: `music:${d}`, data: { ...old, date: d, plays: v.plays, tracks, arts: topArts(v.arts), rnd: keep || drawFrom(all, used) } };
     });
     for (let i = 0; i < items.length; i += 400) await db.saveMany(items.slice(i, i + 400));
-    await db.saveSettings({ ...M.settings(), musicCfg: { ...cfg(), syncedTo: maxUts, syncedAt: Date.now(), v: 3 } });
+    await db.saveSettings({ ...M.settings(), musicCfg: { ...cfg(), syncedTo: maxUts, syncedAt: Date.now(), v: 4 } });
     return items.length;
   })().finally(() => { running = null; });
   return running;
@@ -171,8 +172,9 @@ export async function importSpotify(files) {
       if (!t || !a || !ts || ms < 30000) continue; // podcasty, pominięte (<30 s)
       const dt = new Date(ts); if (isNaN(dt)) continue;
       const d = iso(dt);
-      const day = (days[d] ||= { plays: 0, map: {} });
+      const day = (days[d] ||= { plays: 0, map: {}, arts: {} });
       day.plays++; counted++;
+      for (const ar of splitArtists(a)) day.arts[ar] = (day.arts[ar] || 0) + 1; // wszyscy wykonawcy dnia (nie tylko z 8 najczęstszych utworów)
       const k = `${a}\u0000${t}`;
       const id = String(x.spotify_track_uri || '').split(':')[2];
       const e = (day.map[k] ||= { a, t, n: 0, img: '', url: id ? `https://open.spotify.com/track/${id}` : '' }); e.n++;
@@ -188,8 +190,30 @@ export async function importSpotify(files) {
     // okładki z ListenBrainz zostają, jeśli utwór się powtarza
     for (const tr of tracks) { const o = old?.tracks?.find((z) => z.a === tr.a && z.t === tr.t); if (o?.img) tr.img = o.img; }
     const keep = old?.rnd && all.find((x) => x.a === old.rnd.a && x.t === old.rnd.t);
-    items.push({ kind: 'music', id: `music:${d}`, data: { ...(old || {}), date: d, plays: v.plays, tracks, rnd: keep || drawFrom(all, used) } });
+    items.push({ kind: 'music', id: `music:${d}`, data: { ...(old || {}), date: d, plays: v.plays, tracks, arts: topArts(v.arts), rnd: keep || drawFrom(all, used) } });
   }
   for (let i = 0; i < items.length; i += 400) await db.saveMany(items.slice(i, i + 400));
   return { rows, counted, days: items.length, from: Object.keys(days).sort()[0] || null };
 }
+
+// Wykonawcy z zapisu typu „A, B feat. C” (osobno liczony każdy)
+export const splitArtists = (s) => String(s || '').split(/,\s*|\s+&\s+|\s+(?:feat\.?|ft\.?|x)\s+/i).map((x) => x.trim()).filter(Boolean);
+// Licznik wykonawców dnia – najwyżej 40 najczęstszych, żeby rekord dnia był mały
+const topArts = (m) => Object.fromEntries(Object.entries(m || {}).sort((x, y) => y[1] - x[1]).slice(0, 40));
+
+// ---------- Zdjęcia wykonawców i okładki (Deezer przez funkcję music-img na Supabase), pamiętane na urządzeniu ----------
+let imgCache = null;
+const loadImgCache = () => { if (!imgCache) { try { imgCache = JSON.parse(localStorage.getItem('dpd.mimg') || '{}'); } catch { imgCache = {}; } imgCache.a ||= {}; imgCache.t ||= {}; } return imgCache; };
+export function cachedImg(kind, key) { const c = loadImgCache(); return kind === 'a' ? c.a[key] : c.t[key]; }
+let imgOff = false; // funkcja niewdrożona – nie pytamy ponownie w tej sesji
+export async function fetchImages(artists = [], tracks = []) {
+  const c = loadImgCache();
+  const na = artists.filter((n) => !(n in c.a)).slice(0, 20), nt = tracks.filter((x) => !(`${x.a}\u0000${x.t}` in c.t)).slice(0, 20);
+  if (imgOff || (!na.length && !nt.length)) return c;
+  const { data, status } = await db.callFunction('music-img', { artists: na, tracks: nt }).catch(() => ({ data: null, status: 0 }));
+  if (!data || status >= 400) { if (status === 404) imgOff = true; return c; }
+  Object.assign(c.a, data.artists || {}); Object.assign(c.t, data.tracks || {});
+  try { localStorage.setItem('dpd.mimg', JSON.stringify(c)); } catch { /* pełny storage */ }
+  return c;
+}
+export const artistSpotifyUrl = (name) => `https://open.spotify.com/search/${encodeURIComponent(name)}/artists`;
