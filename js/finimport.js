@@ -76,7 +76,7 @@ export const cleanDesc = (parts) => {
 // Z wierszy CSV robi propozycje do „Oczekujących” (bez duplikatów z wcześniejszych importów)
 export async function bankToPending(parsed, map) {
   const r = rules();
-  const seen = new Set([...db.list('txp'), ...db.list('tx')].map((x) => x.data.h).filter(Boolean).concat(M.settings().finCfg?.rejected || []));
+  const seen = new Set([...db.list('txp'), ...db.list('tx')].flatMap((x) => [x.data.h, x.data.orig]).filter(Boolean).concat(M.settings().finCfg?.rejected || []));
   const receipts = db.list('tx').filter((x) => x.data.rcpt).map((x) => x.data.rcpt).concat(db.list('txp').filter((x) => x.data.rcpt).map((x) => x.data.rcpt));
   const items = []; let skipped = 0, dup = 0;
   for (const row of parsed.rows) {
@@ -163,6 +163,7 @@ export async function approve(ids, catFor) {
     const cat = catFor?.(p) || p.data.cat; if (!cat) continue;
     const { desc, by, src, covered, ...rest } = p.data;
     out.push({ kind: 'tx', id: `tx:${p.data.h}`, data: { ...rest, cat, note: desc, src, created: Date.now() } });
+    if (p.data.split) continue;
     const k = src === 'receipt' ? ruleKey(desc.split(' · ')[0]) : ruleKey(desc);
     if (k && k.length >= 4) newRules[k] = cat;
   }

@@ -1626,7 +1626,7 @@ form .catpick { display: flex; }
 .cp-pop.sheet .cp-opts { grid-template-columns: 1fr 1fr; }
 .cp-pop.sheet .cp-opt { padding: 11px 10px; font-size: 14.5px; white-space: normal; }
 @media (max-width: 760px) { .pend-row .catpick { grid-column: 2 / 3; width: 100%; } }
-.cp-pop { max-height: 400px; }
+.cp-pop { max-height: 520px; }
 .cp-body { padding: 4px 8px 10px; }
 .cp-gh { margin: 8px 4px 4px; font-size: 11px; }
 .cp-opts { grid-template-columns: 1fr 1fr; gap: 2px 4px; }
@@ -1711,3 +1711,11 @@ form .catpick { display: flex; }
 .fr-n { display: flex; flex-direction: column; min-width: 0; font-weight: 600; font-size: 14px; }
 .fr-n, .fr-n small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fr-n small { font-weight: 400; font-size: 12px; }
+.sp-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 8px; }
+.sp-head > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.sp-list { list-style: none; margin: 14px 0 10px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.sp-row { display: grid; grid-template-columns: minmax(0, 1fr) 110px 32px; gap: 8px; align-items: center; }
+.sp-row .catpick { display: flex; }
+.sp-row input { text-align: right; padding: 9px 10px; }
+.sp-rest { text-align: right; font-weight: 700; padding-right: 10px; }
+.pr-btns [data-psplit] { color: var(--muted); }
