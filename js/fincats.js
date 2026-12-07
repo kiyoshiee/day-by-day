@@ -77,9 +77,9 @@ export const isSpecial = (key) => SPECIAL.some((x) => x[0] === canon(key));
 export function catSelect(type, value, attrs = '') {
   const opt = (k, e, n) => `<option value="${k}"${canon(value) === k ? ' selected' : ''}>${e} ${n}</option>`;
   const note = L('↩️ Zwrot części wydatku – np. znajomy oddał Ci połowę za obiad. Wybierz kategorię wydatku, a kwota odejmie się od niej zamiast liczyć się jako przychód.', '↩️ Paid back for an expense – e.g. a friend returned half of a dinner. Pick the expense category and the amount is subtracted from it instead of counting as income.');
-  const out = GROUPS.map((g, i) => `<optgroup label="${g[1]} ${L(g[2], g[3])}"${type === 'in' && i === 0 ? ` data-note="${note}"` : ''}>${OUT.filter((c) => c[1] === g[0]).map((c) => opt(c[0], c[2], L(c[3], c[4]))).join('')}</optgroup>`).join('');
-  const inc = `<optgroup label="💰 ${L('Przychody', 'Income')}">${IN.map((c) => opt(c[0], c[1], L(c[2], c[3]))).join('')}</optgroup>`;
-  const sp = `<optgroup label="↔️ ${L('Poza wydatkami', 'Not spending')}">${SPECIAL.map((c) => opt(c[0], c[1], L(c[2], c[3]))).join('')}</optgroup>`;
+  const out = GROUPS.map((g, i) => `<optgroup data-c="${g[4]}" label="${g[1]} ${L(g[2], g[3])}"${type === 'in' && i === 0 ? ` data-note="${note}"` : ''}>${OUT.filter((c) => c[1] === g[0]).map((c) => opt(c[0], c[2], L(c[3], c[4]))).join('')}</optgroup>`).join('');
+  const inc = `<optgroup data-c="#16a34a" label="💰 ${L('Przychody', 'Income')}">${IN.map((c) => opt(c[0], c[1], L(c[2], c[3]))).join('')}</optgroup>`;
+  const sp = `<optgroup data-c="#94a3b8" label="↔️ ${L('Poza wydatkami', 'Not spending')}">${SPECIAL.map((c) => opt(c[0], c[1], L(c[2], c[3]))).join('')}</optgroup>`;
   const sel = `<select ${attrs} tabindex="-1"><option value="">${L('— wybierz kategorię —', '— pick a category —')}</option>${type === 'in' ? inc + out : out + inc}${sp}</select>`;
   return `<span class="catpick${/ selected>/.test(sel) ? "" : " cp-empty"}">${sel}<button type="button" class="catpick-btn">${pickLabel(sel)}</button></span>`;
 }
@@ -100,7 +100,7 @@ function openPick(btn) {
   const recent = (JSON.parse(localStorage.getItem('dpd-catrecent') || '[]')).map((k) => sel.querySelector(`option[value="${k}"]`)).filter(Boolean).slice(0, 6);
   const optBtn = (o) => `<button type="button" class="cp-opt${o.value === sel.value ? ' on' : ''}" data-v="${o.value}">${o.textContent}</button>`;
   const groups = (recent.length ? `<div class="cp-group cp-recent"><p class="cp-gh">⏱ ${L('Ostatnio', 'Recent')}</p><div class="cp-opts">${recent.map(optBtn).join('')}</div></div>` : '')
-    + [...sel.querySelectorAll('optgroup')].map((g) => `<div class="cp-group">${g.dataset.note ? `<p class="cp-note">${g.dataset.note}</p>` : ''}<p class="cp-gh">${g.label}</p><div class="cp-opts">${[...g.querySelectorAll('option')].map(optBtn).join('')}</div></div>`).join('');
+    + [...sel.querySelectorAll('optgroup')].map((g) => `<div class="cp-group" style="--gc:${g.dataset.c || "var(--muted)"}">${g.dataset.note ? `<p class="cp-note">${g.dataset.note}</p>` : ''}<p class="cp-gh">${g.label}</p><div class="cp-opts">${[...g.querySelectorAll('option')].map(optBtn).join('')}</div></div>`).join('');
   pop = document.createElement('div'); pop.className = 'cp-pop';
   pop.innerHTML = `<div class="cp-head"><input type="search" placeholder="${L('Szukaj kategorii…', 'Search categories…')}" class="cp-search">${sel.value ? `<button type="button" class="cp-clear" data-v="">${L('Wyczyść', 'Clear')}</button>` : ''}</div><div class="cp-body">${groups}</div>`;
   document.body.appendChild(pop);
