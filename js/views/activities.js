@@ -134,3 +134,4 @@ export function mount(el, p, ctx) {
     else if (a === 'open') { const r = db.get(t.dataset.id); form({ id: r.id, ...r.data }, ctx); }
   });
 }
+export { form as actForm }; // formularz otwierany też z „Dziś”

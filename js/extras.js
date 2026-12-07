@@ -73,18 +73,18 @@ export function weekSummaryHtml(d, force = false) {
   const cur = weekStats(ws), prev = weekStats(addDays(ws, -7));
   const delta = (a, b, fmt = (x) => fmtNum(x, 0)) => (a === b ? '' : `<small class="${a > b ? 'up' : 'down'}">${a > b ? '▲' : '▼'} ${fmt(Math.abs(a - b))}</small>`);
   const rows = [
-    [L('Nawyki', 'Habits'), `${cur.habits}%`, delta(cur.habits, prev.habits, (x) => `${fmtNum(x, 0)} pp`)],
-    M.moduleOn('bieganie') && cur.runKm + prev.runKm ? [M.pageTitle('bieganie', L('Bieganie', 'Running')), `${fmtNum(cur.runKm, 1)} km`, delta(cur.runKm, prev.runKm, (x) => `${fmtNum(x, 1)} km`)] : null,
-    M.moduleOn('rower') && cur.rideKm + prev.rideKm ? [M.pageTitle('rower', L('Rower', 'Cycling')), `${fmtNum(cur.rideKm, 0)} km`, delta(cur.rideKm, prev.rideKm, (x) => `${fmtNum(x, 0)} km`)] : null,
-    M.moduleOn('aktywnosci') && cur.actMin + prev.actMin ? [L('Aktywności', 'Activities'), fmtMinutes(cur.actMin), delta(cur.actMin, prev.actMin, fmtMinutes)] : null,
-    M.moduleOn('jezyk') && cur.langMin + cur.anki + prev.langMin + prev.anki ? [L('Język', 'Language'), `${cur.anki}× Anki · ${fmtMinutes(cur.langMin)}`, delta(cur.langMin, prev.langMin, fmtMinutes)] : null,
-    M.moduleOn('geo') && cur.finds + prev.finds ? ['Geocaching', `${cur.finds}`, delta(cur.finds, prev.finds)] : null,
-    M.moduleOn('magia') && cur.magic + prev.magic ? [M.pageTitle('magia', L('Magia', 'Magic')), fmtMinutes(cur.magic), delta(cur.magic, prev.magic, fmtMinutes)] : null,
-    M.moduleOn('kuchnia') && cur.meals + prev.meals ? [L('Ugotowane', 'Cooked'), `${cur.meals}`, delta(cur.meals, prev.meals)] : null,
-    M.moduleOn('zadania') && cur.tasks + prev.tasks ? [L('Zadania zrobione', 'Tasks done'), `${cur.tasks}`, delta(cur.tasks, prev.tasks)] : null,
+    [L('Nawyki', 'Habits'), `${cur.habits}%`, delta(cur.habits, prev.habits, (x) => `${fmtNum(x, 0)} pp`), '#7c6cf2', 'grid'],
+    M.moduleOn('bieganie') && cur.runKm + prev.runKm ? [M.pageTitle('bieganie', L('Bieganie', 'Running')), `${fmtNum(cur.runKm, 1)} km`, delta(cur.runKm, prev.runKm, (x) => `${fmtNum(x, 1)} km`), '#22c55e', 'run'] : null,
+    M.moduleOn('rower') && cur.rideKm + prev.rideKm ? [M.pageTitle('rower', L('Rower', 'Cycling')), `${fmtNum(cur.rideKm, 0)} km`, delta(cur.rideKm, prev.rideKm, (x) => `${fmtNum(x, 0)} km`), '#0ea5e9', 'bike'] : null,
+    M.moduleOn('aktywnosci') && cur.actMin + prev.actMin ? [L('Aktywności', 'Activities'), fmtMinutes(cur.actMin), delta(cur.actMin, prev.actMin, fmtMinutes), '#14b8a6', 'act'] : null,
+    M.moduleOn('jezyk') && cur.langMin + prev.langMin ? [M.pageTitle('jezyk', L('Język', 'Language')), fmtMinutes(cur.langMin), delta(cur.langMin, prev.langMin, fmtMinutes), '#e879f9', 'lang'] : null,
+    M.moduleOn('geo') && cur.finds + prev.finds ? ['Geocaching', `${cur.finds}`, delta(cur.finds, prev.finds), '#84cc16', 'geo'] : null,
+    M.moduleOn('magia') && cur.magic + prev.magic ? [M.pageTitle('magia', L('Magia', 'Magic')), fmtMinutes(cur.magic), delta(cur.magic, prev.magic, fmtMinutes), '#f5a524', 'magic'] : null,
+    M.moduleOn('kuchnia') && cur.meals + prev.meals ? [L('Ugotowane', 'Cooked'), `${cur.meals}`, delta(cur.meals, prev.meals), '#f97316', 'cook'] : null,
+    M.moduleOn('zadania') && cur.tasks + prev.tasks ? [L('Zadania zrobione', 'Tasks done'), `${cur.tasks}`, delta(cur.tasks, prev.tasks), '#6366f1', 'tasks'] : null,
   ].filter(Boolean);
   return `<section class="card week-sum"><div class="card-head"><h2>${L('Tydzień w skrócie', 'Week in review')}</h2><span class="muted small">${fmtDate(ws, false)} – ${fmtDate(addDays(ws, 6), false)}</span></div>
-    <div class="ws-grid">${rows.map(([l, v, dl]) => `<div class="ws-item"><small>${l}</small><b>${v}</b>${dl}</div>`).join('')}</div>
+    <div class="ws-grid">${rows.map(([l, v, dl, c, ic]) => `<div class="ws-item" style="--c:${c}"><span class="ws-ic">${icon(ic, 16)}</span><small>${esc(l)}</small><b>${v}</b>${dl || '<small class="same">=</small>'}</div>`).join('')}</div>
     <p class="muted small">${L('▲▼ w porównaniu z poprzednim tygodniem.', '▲▼ compared with the week before.')}</p></section>`;
 }
 

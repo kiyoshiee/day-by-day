@@ -30,7 +30,11 @@ function habitControl(h, v, d) {
   if (h.type === 'check') return `<button class="tick${v ? ' on' : ''}" data-action="toggle" data-id="${h.id}" aria-label="${esc(h.name)}">${icon('check', 18)}</button>`;
   if (h.type === 'auto') {
     const route = { run: 'bieganie', ride: 'rower', act: 'aktywnosci', magic: 'magia', meal: 'kuchnia', lang: 'jezyk', geo: 'geo' }[h.source];
-    return `<span class="auto-val">${v ? esc(M.displayValue(h, v)) : '—'}</span><a class="icon-btn sm" href="#/${route}?add=1&d=${d}" title="${L('Dodaj', 'Add')}">${icon('plus', 16)}</a>`;
+    // Język: zwykłe odhaczenie (Anki zrobione) – zapisuje się też w zakładce Język
+    if (h.source === 'lang') { const on = !!db.get(`lang:${d}`)?.data?.anki; return `${v && !on ? `<span class="auto-val">${esc(M.displayValue(h, v))}</span>` : ''}<button class="tick${on ? ' on' : ''}" data-action="lang-anki" data-id="${h.id}" title="${L('Anki zrobione', 'Anki done')}" aria-label="${esc(h.name)}">${icon('check', 18)}</button>`; }
+    // pozostałe moduły: formularz otwiera się tu, na „Dziś”, dla wybranego dnia (geocaching – w swojej zakładce)
+    const inPlace = ['magic', 'meal', 'run', 'ride', 'act'].includes(h.source);
+    return `<span class="auto-val">${v ? esc(M.displayValue(h, v)) : '—'}</span>${inPlace ? `<button class="icon-btn sm" data-action="mod-add" data-src="${h.source}" title="${L('Dodaj', 'Add')}">${icon('plus', 16)}</button>` : `<a class="icon-btn sm" href="#/${route}?add=1&d=${d}" title="${L('Dodaj', 'Add')}">${icon('plus', 16)}</a>`}`;
   }
   return `<span class="hnum"><input class="hinput" data-habit="${h.id}" inputmode="${h.unit === 'min' && h.type === 'limit' ? 'numeric' : 'decimal'}" value="${esc(inputValue(h, v))}" placeholder="0" aria-label="${esc(h.name)}">${h.unit ? `<small class="unit">${esc(h.unit)}</small>` : ''}</span>`;
 }
@@ -164,6 +168,14 @@ export function render(params) {
   </div>`;
 }
 
+// Formularz modułu (sesja magii, danie, trening, aktywność) otwierany bez wychodzenia z „Dziś”; po zapisie odświeża się „Dziś”
+async function openModuleForm(src, d, ctx) {
+  if (src === 'magic') (await import('./magic.js')).sessionForm({ date: d }, ctx);
+  else if (src === 'meal') (await import('./cooking.js')).mealForm({ date: d }, ctx);
+  else if (src === 'act') (await import('./activities.js')).actForm({ date: d }, ctx);
+  else if (src === 'run' || src === 'ride') { const sp = await import('./sport.js'); sp.makeSport(sp.SPORTS[src]).form({ date: d }, ctx); }
+}
+
 export function mount(el, params, ctx) {
   const d = params.d && /^\d{4}-\d{2}-\d{2}$/.test(params.d) ? params.d : today();
   const habits = M.activeHabits();
@@ -184,6 +196,12 @@ export function mount(el, params, ctx) {
     const t = e.target.closest('[data-action]');
     if (!t) return;
     if (t.dataset.action === 'quick-add') { quickAddModal(ctx); return; }
+    if (t.dataset.action === 'mod-add') { openModuleForm(t.dataset.src, d, ctx); return; }
+    if (t.dataset.action === 'lang-anki') {
+      const cur = db.get(`lang:${d}`)?.data || { date: d, anki: false, minutes: null, acts: [], note: '' };
+      await db.save('lang', { ...cur, date: d, anki: !cur.anki }, `lang:${d}`);
+      t.classList.toggle('on', !cur.anki); refreshRow(t.dataset.id); refreshTop(); return;
+    }
     const a = t.dataset.action;
     if (a === 'toggle') {
       const cur = !!db.getDay(d).h?.[t.dataset.id];

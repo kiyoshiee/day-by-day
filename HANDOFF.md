@@ -2,14 +2,14 @@
 
 Private habit and life tracker for the owner and invited friends. UI in English by default, Polish via a switch. Code comments are in Polish.
 Live: https://kiyoshiee.github.io/day-by-day/ (GitHub Pages from `main`). Installed as a PWA on phones.
-Last updated: 2026-12-03 (end of a long session; everything committed and live as dpd-v87, all views render in PL and EN).
+Last updated: 2026-12-03 (end of a long session; everything committed and live as dpd-v88, all views render in PL and EN).
 
 ## Stack
 - Vanilla JS ES modules, no build step. Hash routing in `js/app.js` (`ROUTES`); each view in `js/views/*.js` exports `render(p)` and `mount(el, p, ctx)`.
 - i18n: `L(pl, en)` from `js/i18n.js`.
 - Data: IndexedDB local-first (`js/db.js`; the DB name stays `dzien-po-dniu` on purpose), synced to the Supabase table `records` (last-write-wins, RLS per user). The first sync on a new device takes the server's data. Settings snapshots are kept as `settingsbak:YYYY-MM-DD` (restore in Settings → Backup).
 - Supabase client is vendored (`js/vendor/supabase.js`). `.github/workflows/keepalive.yml` pings Supabase every 3 days and makes a monthly commit, so **always `git fetch && git merge origin/main` before pushing**.
-- Service worker `sw.js`: bump `CACHE = 'dpd-vN'` on each deploy (v87 as of this note) and list new JS files in its precache array.
+- Service worker `sw.js`: bump `CACHE = 'dpd-vN'` on each deploy (v88 as of this note) and list new JS files in its precache array.
 - Config (`js/config.js`): Supabase URL + public anon key, Google Client ID, GitHub repo name, the owner email stored only as a SHA-256 hash. Never put secret or service_role keys in the client.
 
 ## Modules (`js/model.js` MODULES / TABS)
@@ -18,6 +18,7 @@ Running, Cycling and Activities are one menu entry "Activities" (`js/views/sport
 Tab names can be renamed per user; `M.customName()` keeps default names language-aware.
 Extras (`js/extras.js`): quick add, week summary, yearly goals, reminders, weekly auto backup.
 Shopping: adding an item that is already on the list (same text) raises its `qty` (×N sticker, sources merged) instead of skipping it; items starting with an amount also show the total (`qtyTotal`, 1200 g → 1,2 kg). The count is editable in the item window.
+Today: module habits open their form in place for the chosen day (`openModuleForm` in today.js: magic, meal, run, ride, act; geocaching still links to its tab); the language habit is a plain tick that sets `anki` on `lang:YYYY-MM-DD`.
 Kitchen cooking timer: "Start cooking" on a recipe (with Pause/Resume; state in localStorage `dpd.cook` incl. pausedAt/pausedMs, survives reloads; banner on the Kitchen tab), "Done" opens the new-dish form with the recipe and the measured minutes. Recipe stage headers use a grid so long stage times wrap (under the title on phones).
 
 ## Owner-only Admin tab
