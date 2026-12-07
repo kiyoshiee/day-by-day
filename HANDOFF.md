@@ -2,14 +2,14 @@
 
 Private habit and life tracker for the owner and invited friends. UI in English by default, Polish via a switch. Code comments are in Polish.
 Live: https://kiyoshiee.github.io/day-by-day/ (GitHub Pages from `main`). Installed as a PWA on phones.
-Last updated: 2026-12-03 (end of a long session; everything committed and live as dpd-v91, all views render in PL and EN).
+Last updated: 2026-12-03 (end of a long session; everything committed and live as dpd-v92, all views render in PL and EN).
 
 ## Stack
 - Vanilla JS ES modules, no build step. Hash routing in `js/app.js` (`ROUTES`); each view in `js/views/*.js` exports `render(p)` and `mount(el, p, ctx)`.
 - i18n: `L(pl, en)` from `js/i18n.js`.
 - Data: IndexedDB local-first (`js/db.js`; the DB name stays `dzien-po-dniu` on purpose), synced to the Supabase table `records` (last-write-wins, RLS per user). The first sync on a new device takes the server's data. Settings snapshots are kept as `settingsbak:YYYY-MM-DD` (restore in Settings → Backup).
 - Supabase client is vendored (`js/vendor/supabase.js`). `.github/workflows/keepalive.yml` pings Supabase every 3 days and makes a monthly commit, so **always `git fetch && git merge origin/main` before pushing**.
-- Service worker `sw.js`: bump `CACHE = 'dpd-vN'` on each deploy (v91 as of this note) and list new JS files in its precache array.
+- Service worker `sw.js`: bump `CACHE = 'dpd-vN'` on each deploy (v92 as of this note) and list new JS files in its precache array.
 - Config (`js/config.js`): Supabase URL + public anon key, Google Client ID, GitHub repo name, the owner email stored only as a SHA-256 hash. Never put secret or service_role keys in the client.
 
 ## Modules (`js/model.js` MODULES / TABS)
@@ -52,6 +52,8 @@ Kitchen cooking timer: "Start cooking" on a recipe (with Pause/Resume; state in 
 - Two separate things: song of the day = `pick` (chosen by hand) or the most played track (`songOf`); the song to rate = `rnd`, a random track from that day drawn once at sync and kept, preferring songs never rated before (`rateOf`, `drawFrom`), rated 1–10 (`rating`) on Today and in Music; Music shows a rated-songs table and score histogram. `musicCfg.v` (now 3) forces a one-time full resync when the stored data shape changes (v2 added `rnd`, v3 added Spotify `url` per track; songs without one link to Spotify search). Shown in "On this day" and in Snippets day cards.
 
 - Manual Spotify import (`importSpotify` in music.js, “Import from Spotify” in Music): Extended streaming history ZIP/JSON (or Account data), plays ≥ 30 s, podcasts skipped; per day the version with more plays wins (no double counting with ListenBrainz), ratings/picks kept. Music works without ListenBrainz when there is imported data. “Top” uses ListenBrainz stats or, if they have fewer plays, local daily data (`localTop`); #1 as a hero tile, the rest as ranked rows with bars.
+
+- Day records also keep `arts` (per-day artist tally, top 40) so artist rankings count every play, not just the top 8 tracks; `musicCfg.v = 4` forced the LB resync for it. Artist photos and missing covers come from Deezer via the Edge Function `supabase/functions/music-img` (no secrets), cached per device in localStorage `dpd.mimg`; artists link to Spotify search.
 
 ## Reminders
 - `settings.reminder = { on, time, tasks }`: evening banner + notification about unticked habits; `tasks` adds a morning (after 8:00) notification about overdue and today’s tasks (`checkTasks` in sw.js, once a day). Background notifications need the installed app (periodic background sync, Chrome on Android).
