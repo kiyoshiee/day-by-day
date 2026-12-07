@@ -241,7 +241,7 @@ export function makeSport(cfg) {
       else if (t.dataset.action === 'open') { const r = db.get(t.dataset.id); form({ id: r.id, ...r.data }, ctx); }
     });
   }
-  return { render, mount };
+  return { render, mount, form };
 }
 
 // ---------- Import Strava (biegi + rower z jednego pliku) ----------

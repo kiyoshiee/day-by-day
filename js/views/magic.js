@@ -93,7 +93,7 @@ export function render(p) {
   ${tab === 'sesje' ? `<section class="card">${sessionsHtml}</section>` : tricksHtml}`;
 }
 
-function sessionForm(s = {}, ctx) {
+export function sessionForm(s = {}, ctx) {
   const tricks = db.list('trick').filter((x) => x.data.status !== 'want' || (s.tricks || []).includes(x.id)).sort((a, b) => a.data.name.localeCompare(b.data.name, locale()));
   const sel = new Set(s.tricks || []);
   openModal(`<h2>${s.id ? L('Sesja', 'Session') : L('Nowa sesja', 'New session')}</h2><form class="form">

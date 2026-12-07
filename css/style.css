@@ -1428,3 +1428,15 @@ textarea.grow { resize: none; overflow: hidden; min-height: 42px; line-height: 1
 #side-nav::-webkit-scrollbar-thumb { background: var(--line); border-radius: 99px; }
 .sidebar > .sync-slot { flex: none; }
 .sport-tabs a { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Tydzień w skrócie: kafelki w kolorach modułów, jak reszta aplikacji */
+.week-sum .ws-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 6px; }
+.week-sum .ws-item { position: relative; display: flex; flex-direction: column; gap: 3px; padding: 14px 14px 12px; border-radius: 16px; min-width: 0;
+  border: 1px solid color-mix(in srgb, var(--c) 22%, var(--line));
+  background: radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--c) 16%, transparent) 0%, transparent 60%), var(--card-2); }
+.week-sum .ws-ic { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; margin-bottom: 4px; color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); }
+.week-sum .ws-item > small:not(.up):not(.down):not(.same) { color: var(--muted); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.week-sum .ws-item b { font: 900 22px/1.15 var(--display); letter-spacing: -.01em; overflow-wrap: anywhere; }
+.week-sum .ws-item .up, .week-sum .ws-item .down, .week-sum .ws-item .same { font-size: 12px; font-weight: 700; text-transform: none; letter-spacing: 0; }
+.week-sum .ws-item .same { color: var(--muted-2); }
+.week-sum > .muted.small { margin: 12px 2px 0; }

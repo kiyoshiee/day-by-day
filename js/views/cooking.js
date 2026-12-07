@@ -109,7 +109,7 @@ function recipesTab(p, recipes, meals) {
 }
 
 // ---------- Dziennik: formularz dania ----------
-function mealForm(m = {}, ctx) {
+export function mealForm(m = {}, ctx) {
   let photos = [...(m.photos || [])];
   const newBlobs = new Map(); // ścieżka -> blob (jeszcze niezapisane)
   const removed = [];
