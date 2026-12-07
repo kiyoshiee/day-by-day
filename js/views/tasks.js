@@ -100,7 +100,7 @@ export function render(p) {
     <div class="stack">
       <form class="card quick-add big" data-form="add">
         <div class="qa-row">
-          <input name="title" placeholder="${L('Nowe zadanie…', 'New task…')}" autocomplete="off" required>
+          <textarea name="title" rows="1" class="grow" placeholder="${L('Nowe zadanie…', 'New task…')}" autocomplete="off" enterkeyhint="done" required></textarea>
           <input name="due" type="date" value="" aria-label="${L('Termin', 'Due date')}">
           <button class="btn">${icon('plus', 18)} ${L('Dodaj', 'Add')}</button>
         </div>
@@ -129,14 +129,16 @@ function editModal(t, ctx) {
   const x = t.data;
   const lists = [...new Set(db.list('task').map((r) => r.data.list).filter(Boolean))];
   openModal(`<h2>${L('Zadanie', 'Task')}</h2><form class="form" data-form="edit">
-    <label>${L('Treść', 'Task')}<input name="title" value="${esc(x.title)}" placeholder="${L('Co trzeba zrobić?', 'What needs doing?')}" required></label>
-    <div class="row2"><label>${L('Termin', 'Due date')}<input type="date" name="due" value="${x.due || ''}"></label>
+    <label>${L('Treść', 'Task')}<textarea name="title" rows="2" class="grow" placeholder="${L('Co trzeba zrobić?', 'What needs doing?')}" required>${esc(x.title)}</textarea></label>
+    <div class="row2"><label>${L('Termin', 'Due date')}<span class="due-row"><input type="date" name="due" value="${x.due || ''}"><button type="button" class="icon-btn sm" data-due="" title="${L('Usuń termin', 'Remove the due date')}" aria-label="${L('Usuń termin', 'Remove the due date')}">${icon('close', 16)}</button></span><span class="due-chips">${[[today(), L('Dziś', 'Today')], [addDays(today(), 1), L('Jutro', 'Tomorrow')], [addDays(today(), 7), L('Za tydzień', 'In a week')], ['', L('Bez terminu', 'No date')]].map(([v, l]) => `<button type="button" class="chip sm" data-due="${v}">${l}</button>`).join('')}</span></label>
     <label>${L('Priorytet', 'Priority')}<select name="prio">${Object.entries(PRIOS).map(([v, l]) => `<option value="${v}"${(x.prio || 0) == v ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>
     <label>${L('Lista', 'List')}<input name="list" value="${esc(x.list || '')}" list="task-lists" placeholder="${L('np. dom, praca, zakupy', 'e.g. home, work, shopping')}"><datalist id="task-lists">${lists.map((l) => `<option value="${esc(l)}">`).join('')}</datalist></label>
     <label>${L('Notatka', 'Note')}<textarea name="note" rows="3" placeholder="${L('Szczegóły, linki, kolejne kroki…', 'Details, links, next steps…')}">${esc(x.note || '')}</textarea></label>
     <div class="form-actions"><button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button><button class="btn">${L('Zapisz', 'Save')}</button></div>
   </form>`, {
     onMount(m) {
+      bindGrow(m);
+      m.querySelectorAll('[data-due]').forEach((b) => (b.onclick = () => { m.querySelector('[name=due]').value = b.dataset.due; }));
       m.querySelector('form').onsubmit = async (e) => {
         e.preventDefault();
         const f = formData(e.target);
@@ -148,8 +150,19 @@ function editModal(t, ctx) {
   });
 }
 
+// Pole treści rośnie razem z tekstem (zamiast przewijać w bok); Enter zapisuje, Shift+Enter = nowa linia
+function bindGrow(root) {
+  root.querySelectorAll('textarea.grow').forEach((t) => {
+    const fit = () => { t.style.height = 'auto'; t.style.height = `${t.scrollHeight + 2}px`; };
+    t.addEventListener('input', fit);
+    t.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); t.form?.requestSubmit(); } });
+    requestAnimationFrame(fit);
+  });
+}
+
 export function mount(el, p, ctx) {
   const form = el.querySelector('[data-form="add"]');
+  bindGrow(form);
   const hint = el.querySelector('[data-hint]');
   const titleIn = form.elements.namedItem('title');
   const hint0 = hint.innerHTML;
@@ -165,7 +178,7 @@ export function mount(el, p, ctx) {
     if (!q.title) return;
     await db.save('task', { title: q.title, due: q.due || f.due || null, done: false, prio: q.prio, list: q.list || p.l || null, created: today() });
     ctx.rerender();
-    document.querySelector('#view input[name=title]')?.focus();
+    document.querySelector('#view [data-form="add"] [name=title]')?.focus();
   });
   el.addEventListener('click', async (e) => {
     const t = e.target.closest('[data-action]');

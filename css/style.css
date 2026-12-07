@@ -1412,3 +1412,11 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 .shop-tot { display: inline-block; margin-left: 6px; font-size: 12px; font-weight: 600; color: #16a34a; }
 .shop-item.done .shop-x { background: var(--muted-2); }
 .shop-line { display: block; }
+
+/* Zadania: pole treści rośnie z tekstem; termin z przyciskiem „usuń” i szybkimi datami */
+textarea.grow { resize: none; overflow: hidden; min-height: 42px; line-height: 1.4; font: inherit; }
+.qa-row textarea.grow { flex: 1; min-width: 0; padding: 10px 12px; }
+.due-row { display: flex; align-items: center; gap: 6px; }
+.due-row input { flex: 1; min-width: 0; }
+.due-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+@media (max-width: 820px) { .quick-add.big textarea[name=title] { flex-basis: 100%; } }
