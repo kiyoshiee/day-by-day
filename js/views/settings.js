@@ -53,11 +53,11 @@ const TAB_DESC = () => ({ dzis: L('podsumowanie dnia, szybkie odhaczanie', 'day 
 function modulesCard() {
   const s = M.settings();
   // Bieganie i Rower to podzakładki „Aktywności” – w ustawieniach jedna pozycja, przełącznik działa na wszystkie trzy
-  const order = M.tabOrder(s).filter((k) => k !== 'bieganie' && k !== 'rower');
-  const desc = { ...TAB_DESC(), aktywnosci: L('bieganie, rower i inne sporty, wspólny import ze Stravy', 'running, cycling and other sports, one Strava import') };
+  const order = M.tabOrder(s).filter((k) => k !== 'bieganie' && k !== 'rower' && k !== 'cialo');
+  const desc = { ...TAB_DESC(), aktywnosci: L('bieganie, rower, inne sporty i waga, wspólny import ze Stravy', 'running, cycling, other sports and weight, one Strava import') };
   return `<section class="card"><div class="card-head"><h2>${icon('grid', 20)} ${L('Zakładki i moduły', 'Tabs and modules')}</h2></div>
     <p class="muted small">${L('Kliknij nazwę, żeby ją zmienić (puste = domyślna). Strzałki zmieniają kolejność (też na dolnym pasku w telefonie). Wyłączony moduł znika, dane zostają.', 'Click a name to rename it (empty = default). Arrows change the order (also in the phone’s bottom bar). A module you turn off disappears, its data stays.')}</p>
-    <ul class="habit-edit-list tabs-edit">${order.map((k, i) => { const m = M.MODULES[k]; const off = k === 'aktywnosci' ? ['bieganie', 'rower', 'aktywnosci'].every((x) => s.modules[x] === false) : m && s.modules[k] === false; return `<li class="${off ? 'off' : ''}">
+    <ul class="habit-edit-list tabs-edit">${order.map((k, i) => { const m = M.MODULES[k]; const off = k === 'aktywnosci' ? ['bieganie', 'rower', 'aktywnosci', 'cialo'].every((x) => s.modules[x] === false) : m && s.modules[k] === false; return `<li class="${off ? 'off' : ''}">
       <span class="he-name"><input class="name-input" data-action="tab-name" data-key="${k}" value="${esc(s.names?.[k] || '')}" placeholder="${esc(M.TABS[k])}" aria-label="${esc(M.TABS[k])}" maxlength="24"><small class="muted">${esc(desc[k] || (m ? m.desc : ''))}</small></span>
       <span class="he-actions">
         <button class="icon-btn sm" data-action="tab-up" data-i="${i}" ${i === 0 ? 'disabled' : ''} aria-label="${L('W górę', 'Up')}">▲</button>
@@ -260,9 +260,9 @@ export function mount(el, p, ctx) {
       [habits[i], habits[j]] = [habits[j], habits[i]];
       await db.saveSettings({ ...s, habits }); ctx.rerender();
     } else if (a === 'tab-up' || a === 'tab-down') {
-      const order = M.tabOrder(s).filter((k) => k !== 'bieganie' && k !== 'rower'); const j = a === 'tab-up' ? i - 1 : i + 1;
+      const order = M.tabOrder(s).filter((k) => k !== 'bieganie' && k !== 'rower' && k !== 'cialo'); const j = a === 'tab-up' ? i - 1 : i + 1;
       [order[i], order[j]] = [order[j], order[i]];
-      order.splice(order.indexOf('aktywnosci') + 1, 0, 'bieganie', 'rower'); // podzakładki trzymamy przy „Aktywnościach”
+      order.splice(order.indexOf('aktywnosci') + 1, 0, 'bieganie', 'rower', 'cialo'); // podzakładki trzymamy przy „Aktywnościach”
       await db.saveSettings({ ...s, order }); ctx.rerender();
     } else if (a === 'sync') { db.syncNow().then(() => ctx.rerender()); toast(L('Synchronizuję…', 'Syncing…')); }
     else if (a === 'logout') {
@@ -340,7 +340,7 @@ export function mount(el, p, ctx) {
       toast(L('Zapisano nazwę', 'Name saved')); ctx.rerender();
     } else if (t.dataset.action === 'module') {
       const s = M.settings();
-      const keys = t.dataset.key === 'aktywnosci' ? ['bieganie', 'rower', 'aktywnosci'] : [t.dataset.key];
+      const keys = t.dataset.key === 'aktywnosci' ? ['bieganie', 'rower', 'aktywnosci', 'cialo'] : [t.dataset.key];
       await db.saveSettings({ ...s, modules: { ...s.modules, ...Object.fromEntries(keys.map((k) => [k, t.checked])) } }); ctx.rerender();
     } else if (t.dataset.action === 'habit-active') {
       const s = M.settings(); const habits = [...s.habits];

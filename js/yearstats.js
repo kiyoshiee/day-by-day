@@ -1,0 +1,118 @@
+// Statystyki całego roku ze wszystkich modułów – dla strony „Twój rok” (mapa ciepła + opowieść).
+import * as db from './db.js';
+import * as M from './model.js';
+import { today, addDays, sum } from './util.js';
+import { outsBetween } from './stats.js';
+import { catInfo, canon, isSpecial, isPayback } from './fincats.js';
+
+const inY = (y) => (d) => !!d && d.slice(0, 4) === String(y);
+const top = (map) => Object.entries(map).sort((a, b) => b[1] - a[1])[0] || null;
+const count = (arr) => arr.reduce((m, k) => { if (k) m[k] = (m[k] || 0) + 1; return m; }, {});
+const fold = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l');
+const GENERIC = /^(sklep|restauracja|bar|pub|cafe|kawiarnia|apteka|stacja|przelew|platnosc|zakup|the|www|pizzeria|piekarnia|kebab|hotel|salon|studio|centrum|firma)$/;
+// „BIEDRONKA NR 123 KRAKOW” → klucz „biedronka”, nazwa „Biedronka”
+function payee(note) {
+  const first = String(note || '').split(' · ')[0].trim();
+  const w = fold(first).replace(/[^a-z0-9& ]+/g, ' ').split(/\s+/).filter((s) => s.length > 1 && !/^\d+$/.test(s));
+  if (!w.length) return null;
+  const key = GENERIC.test(w[0]) && w[1] ? `${w[0]} ${w[1]}` : w[0];
+  const words = first.split(/\s+/).slice(0, key.split(' ').length).join(' ');
+  const name = words === words.toUpperCase() && words.length > 4 ? words.charAt(0) + words.slice(1).toLowerCase() : words;
+  return { key, name };
+}
+
+// Dzień: co się działo (do mapy ciepła i podpowiedzi)
+export function dayMap(y) {
+  const idx = M.buildIndex(), habits = M.activeHabits(), ok = inY(y), t = today();
+  const by = (kind, f) => { const m = {}; for (const r of db.list(kind)) if (ok(r.data.date)) f(m, r.data); return m; };
+  const move = by('run', (m, d) => { (m[d.date] ||= { km: 0, min: 0 }).km += Number(d.km) || 0; m[d.date].min += (Number(d.sec) || 0) / 60; });
+  for (const k of ['ride', 'act']) by(k, (m, d) => { (move[d.date] ||= { km: 0, min: 0 }).min += (Number(d.sec) || 0) / 60; });
+  const meals = by('meal', (m, d) => { (m[d.date] ||= []).push(d.name); });
+  const lang = by('lang', (m, d) => { if (Number(d.minutes) || d.anki) m[d.date] = Number(d.minutes) || 0; });
+  const frames = by('frame', (m, d) => { m[d.date] = 1; });
+  const magic = by('magic', (m, d) => { m[d.date] = (m[d.date] || 0) + (Number(d.minutes) || 0); });
+  const geo = M.geoByDate();
+  const spend = {}; for (const x of outsBetween(`${y}-01-01`, `${y}-12-31`)) spend[x.date] = (spend[x.date] || 0) + x.amount;
+  const out = {};
+  for (let d = `${y}-01-01`; d <= `${y}-12-31` && d <= t; d = addDays(d, 1)) {
+    const hs = M.dayScore(d, idx, habits);
+    const extras = [move[d], meals[d], lang[d] !== undefined, frames[d], magic[d], geo[d]].filter(Boolean).length;
+    const score = hs.total ? 0.65 * hs.pct + 0.35 * Math.min(1, extras / 2) : Math.min(1, extras / 3);
+    out[d] = { d, hs, move: move[d], meals: meals[d] || [], lang: lang[d], frame: !!frames[d], magic: magic[d], geo: geo[d] ? Math.round(geo[d]) : 0, spend: spend[d] || 0, score };
+  }
+  return out;
+}
+
+export function yearSummary(y) {
+  const ok = inY(y), idx = M.buildIndex(), habits = M.activeHabits();
+  const days = dayMap(y), list = Object.values(days);
+  const from = `${y}-01-01`, to = `${y}-12-31` < today() ? `${y}-12-31` : today();
+  const S = { y, days, nDays: list.length };
+  // Nawyki
+  S.activeDays = list.filter((x) => x.score > 0).length;
+  S.perfect = list.filter((x) => x.hs.total && x.hs.done === x.hs.total).length;
+  const daily = habits.filter((h) => !h.perWeek);
+  const per = daily.map((h) => { const ds = list.map((x) => x.d).filter((d) => M.started(h, d, idx)); const done = ds.filter((d) => M.isDone(h, M.habitValue(h, d, idx))).length; return { h, done, rate: ds.length ? done / ds.length : 0, n: ds.length, best: M.streaks(h, idx, from, to).best }; }).filter((x) => x.n >= 14);
+  S.bestHabit = per.slice().sort((a, b) => b.rate - a.rate)[0] || null;
+  S.streak = per.slice().sort((a, b) => b.best - a.best)[0] || null;
+  // najlepszy miesiąc i dzień tygodnia (średni wynik dnia)
+  const mAvg = [...Array(12)].map((_, i) => { const xs = list.filter((x) => Number(x.d.slice(5, 7)) === i + 1); return xs.length ? sum(xs.map((x) => x.score)) / xs.length : null; });
+  S.monthAvg = mAvg;
+  const bm = mAvg.map((v, i) => [i, v]).filter(([, v]) => v !== null).sort((a, b) => b[1] - a[1])[0];
+  S.bestMonth = bm ? bm[0] : null;
+  const wd = [...Array(7)].map((_, i) => { const xs = list.filter((x) => (new Date(x.d).getDay() + 6) % 7 === i); return xs.length ? sum(xs.map((x) => x.score)) / xs.length : 0; });
+  S.bestWeekday = wd.indexOf(Math.max(...wd));
+  // Ruch
+  const runs = db.list('run').filter((r) => ok(r.data.date)), rides = db.list('ride').filter((r) => ok(r.data.date)), acts = db.list('act').filter((r) => ok(r.data.date));
+  S.runKm = sum(runs.map((r) => Number(r.data.km) || 0)); S.runs = runs.length;
+  S.longestRun = Math.max(0, ...runs.map((r) => Number(r.data.km) || 0));
+  S.rideKm = sum(rides.map((r) => Number(r.data.km) || 0)); S.rides = rides.length;
+  S.actMin = sum(acts.map((r) => (Number(r.data.sec) || 0) / 60)); S.acts = acts.length;
+  S.moveMin = sum([...runs, ...rides, ...acts].map((r) => (Number(r.data.sec) || 0) / 60));
+  S.moveDays = new Set([...runs, ...rides, ...acts].map((r) => r.data.date)).size;
+  const sp = top(count(acts.map((r) => r.data.sport)));
+  S.topSport = sp ? { name: sp[0], n: sp[1] } : null;
+  // Kuchnia
+  const meals = db.list('meal').filter((r) => ok(r.data.date));
+  S.meals = meals.length;
+  const fav = top(count(meals.map((r) => (r.data.name || '').trim())));
+  S.favMeal = fav && fav[1] > 1 ? { name: fav[0], n: fav[1] } : null;
+  S.bestMeal = meals.filter((r) => Number(r.data.rating) >= 4.5).map((r) => r.data.name)[0] || null;
+  // Język, magia, geo, migawki, zadania
+  const lang = db.list('lang').filter((r) => ok(r.data.date));
+  S.langMin = sum(lang.map((r) => Number(r.data.minutes) || 0)); S.langDays = lang.filter((r) => Number(r.data.minutes) || r.data.anki).length;
+  S.magicMin = sum(db.list('magic').filter((r) => ok(r.data.date)).map((r) => Number(r.data.minutes) || 0));
+  const geo = M.geoByDate(); S.finds = Math.round(sum(Object.entries(geo).filter(([d]) => ok(d)).map(([, v]) => v)));
+  S.frames = db.list('frame').filter((r) => ok(r.data.date)).length;
+  S.tasks = db.list('task').filter((r) => r.data.done && ok(r.data.doneAt)).length;
+  // Podróże
+  const places = db.list('place').map((r) => ({ ...r.data, visits: [...(r.data.visits || [])].sort() }));
+  S.cities = places.filter((p) => p.visits.some(ok)).length;
+  const firstByCc = {}; for (const p of places) for (const v of p.visits) if (p.cc && (!firstByCc[p.cc] || v < firstByCc[p.cc])) firstByCc[p.cc] = v;
+  S.newCountries = Object.entries(firstByCc).filter(([, d]) => ok(d)).map(([cc]) => cc);
+  // Muzyka
+  const mus = db.list('music').filter((r) => ok(r.data.date));
+  S.plays = sum(mus.map((r) => Number(r.data.plays) || 0));
+  const arts = {}; for (const r of mus) for (const [a, n] of Object.entries(r.data.arts || {})) arts[a] = (arts[a] || 0) + n;
+  const ta = top(arts); S.topArtist = ta ? { name: ta[0], n: ta[1] } : null;
+  // Finanse
+  const outs = outsBetween(from, to);
+  S.spend = sum(outs.map((x) => x.amount));
+  S.income = sum(db.list('tx').map((r) => ({ ...r.data, cat: canon(r.data.cat), amount: Number(r.data.amount) || 0 })).filter((x) => ok(x.date) && x.type === 'in' && !isSpecial(x.cat) && !isPayback(x)).map((x) => x.amount));
+  const gs = {}; for (const x of outs) { const c = catInfo('out', x.cat); (gs[c.group] ||= { name: c.groupName, emoji: c.groupEmoji, v: 0 }).v += x.amount; }
+  S.topGroup = Object.values(gs).sort((a, b) => b.v - a.v)[0] || null;
+  const pk = {}; for (const x of outs) { const p = payee(x.note); if (!p || x.amount <= 0) continue; (pk[p.key] ||= { name: p.name, n: 0, v: 0 }).n++; pk[p.key].v += x.amount; }
+  S.topPayee = Object.values(pk).sort((a, b) => b.n - a.n)[0] || null;
+  // Waga
+  const body = db.list('body').filter((r) => ok(r.data.date) && Number(r.data.kg)).map((r) => r.data).sort((a, b) => a.date.localeCompare(b.date));
+  S.weight = body.length >= 2 ? { from: Number(body[0].kg), to: Number(body[body.length - 1].kg) } : null;
+  return S;
+}
+
+// Lata, dla których jest cokolwiek
+export function yearsWithData() {
+  const ys = new Set();
+  for (const k of ['day', 'run', 'ride', 'act', 'meal', 'lang', 'tx', 'frame', 'music', 'body', 'magic']) for (const r of db.list(k)) { const d = r.data.date; if (d) ys.add(Number(d.slice(0, 4))); }
+  ys.add(Number(today().slice(0, 4)));
+  return [...ys].filter((y) => y > 1990).sort();
+}

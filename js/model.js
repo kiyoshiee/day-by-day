@@ -15,6 +15,7 @@ export const MODULES = {
   bieganie: mod('Bieganie', 'Running', 'dziennik biegów, rekordy, import ze Stravy', 'run log, records, Strava import'),
   rower: mod('Rower', 'Cycling', 'dziennik jazd, prędkość, przewyższenia, import ze Stravy', 'ride log, speed, elevation, Strava import'),
   aktywnosci: mod('Aktywności', 'Activities', 'kajak, squash, siłownia i wszystko inne ze Stravy', 'kayak, squash, gym and everything else from Strava'),
+  cialo: mod('Ciało', 'Body', 'waga, trend, BMI, waga a ruch', 'weight, trend, BMI, weight vs exercise'),
   magia: mod('Magia karciana', 'Card magic', 'sesje ćwiczeń, biblioteka: tricks, sleights, flourishes', 'practice sessions, library: tricks, sleights, flourishes'),
   kuchnia: mod('Kuchnia', 'Kitchen', 'dania ze zdjęciami i ocenami, książka przepisów', 'dishes with photos and ratings, recipe book'),
   zadania: mod('Zadania', 'Tasks', 'lista zadań z terminami', 'to-do list with due dates'),

@@ -93,3 +93,11 @@ Kitchen cooking timer: "Start cooking" on a recipe (with Pause/Resume; state in 
   - Strava sync via Health Connect: the Strava API now needs a paid subscription (checked 2026-12-07), and the archive export is rare, so Running/Cycling lag. Strava can write workouts to Health Connect on the phone; the companion app could read exercise sessions there (distance, duration, type, start time) and push them to Supabase as `run`/`ride`/`act` records (ids that do not clash with `:strava-` CSV ids, or matched by date + distance so a later CSV import does not duplicate them). Not verified in practice yet – first check that Strava actually writes sessions to Health Connect on the owner’s phone. Needs Android SDK on the owner's PC; APK installed from file. iPhone out of scope.
 - Optional dictation alternative for Opera.
 - A custom email domain would keep mail out of spam.
+
+## Added 2026-12 (dpd-v110)
+- **Body** (`js/views/body.js`, route `cialo`, module `cialo`): 4th sub-tab of Activities (hidden from the menu like `bieganie`/`rower`, toggled together with Activities in Settings). Records `body:<date>` → `{ date, kg, waist?, note? }` (one per day). Settings `body = { height, goal }`. 7-day trend, 30/90-day change, pace (regression over 28 days), BMI, goal ETA, weeks table with exercise minutes, "more exercise vs less" insight.
+- **Subscriptions** (`js/subs.js`): records `sub:<id>` → `{ name, amount, cycle w|m|q|y, next, paused?, note? }`; `next` rolls forward automatically. Card at the bottom of Finance → Overview (suggestions from `subs` category transactions), reminder on Today for the next 2 days.
+- **Your year** (`js/views/year.js` + `js/yearstats.js`, route `rok`, not in the menu): whole-app heatmap (habits 65% + other activity 35%), month bars, tiles, full-screen story with a shareable 1080×1350 PNG. Entry: Today card 15 Dec–15 Jan (`wrapCard`), links in Habits → Year and Finance → Year.
+- `js/stats.js`: shared spending helpers (net of transfers/paybacks), used by week summary and year.
+- Week in review: added Spending (with top group) and Weight rows.
+- Transactions list: only newest month open, group bar per month, day headers with day totals, short merchant names (`shortName`).
