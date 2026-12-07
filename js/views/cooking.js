@@ -7,7 +7,7 @@ import { pageTitle } from '../model.js';
 import { addItems } from './shopping.js';
 import { stars } from '../charts.js';
 import { icon, openModal, closeModal, formData, toast, pills, bindPills, bindStars, compressImage, hydrateImages, emptyState, downloadText } from '../ui.js';
-import { today, fmtDate, esc, num, uid, sum, groupBy } from '../util.js';
+import { today, fmtDate, esc, num, uid, sum, groupBy, addDays, cap, MONTHS } from '../util.js';
 import { parseRecipes, toMarkdown, allToMarkdown, linesToList, listToLines, chatPrompt, RECIPE_CATS } from '../recipes.js';
 import { L, isPL, plural, locale } from '../i18n.js';
 
@@ -33,8 +33,22 @@ const mealsOf = (rec, meals = db.list('meal')) => meals.filter((m) => m.data.rec
   .sort((a, b) => b.data.date.localeCompare(a.data.date));
 const avgRating = (ms) => { const r = ms.filter((m) => m.data.rating); return r.length ? sum(r.map((m) => m.data.rating)) / r.length : null; };
 
+// Czas z przepisu („45 min”, „1 h 15 min”, „30–40 min”) w minutach; i Twój średni faktyczny czas z dziennika
+const parseMin = (s) => { s = String(s || '').toLowerCase(); if (!s) return null; const h = s.match(/(\d+(?:[.,]\d+)?)\s*(?:h|godz)/); const m = s.match(/(\d+)\s*(?:min|m\b)/); const v = (h ? Number(h[1].replace(',', '.')) * 60 : 0) + (m ? Number(m[1]) : 0); return v || (/^\s*\d+\s*$/.test(s) ? Number(s) : null); };
+const fmtMin = (m) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`);
+const myMin = (ms) => { const v = ms.map((m) => Number(m.data.minutes)).filter((x) => x > 0); return v.length ? Math.round(sum(v) / v.length) : null; };
+const recipeTime = (r) => parseMin(r.data.time);
+// Dwa czasy bez opisów: książka = z przepisu, patelnia = ile średnio zajęło Tobie
+const timeChips = (r, ms) => {
+  const a = recipeTime(r), b = myMin(ms);
+  return `${a ? `<span class="tm-chip" title="${L('Czas z przepisu', 'Recipe time')}">${icon('book', 13)} ${fmtMin(a)}</span>` : ''}${b ? `<span class="tm-chip mine" title="${L('Twój średni czas gotowania', 'Your average cooking time')}">${icon('cook', 13)} ${fmtMin(b)}</span>` : ''}`;
+};
+const TIMES = () => [['', L('Każdy czas', 'Any time')], ['30', '≤ 30 min'], ['60', '≤ 60 min'], ['61', '60+ min']];
+const timeOk = (min, t) => !t || (min != null && (t === '61' ? min > 60 : min <= Number(t)));
+const planOf = (r) => r.data.plan; // { date?: 'YYYY-MM-DD' } – przepis zaplanowany do ugotowania
+
 export function render(p) {
-  const tab = p.tab === 'przepisy' ? 'przepisy' : 'dziennik';
+  const tab = ['przepisy', 'plan'].includes(p.tab) ? p.tab : 'dziennik';
   const meals = db.list('meal').sort((a, b) => b.data.date.localeCompare(a.data.date));
   const recipes = db.list('recipe').sort((a, b) => a.data.title.localeCompare(b.data.title, locale()));
   const t = today();
@@ -43,6 +57,7 @@ export function render(p) {
   const byName = Object.values(groupBy(meals, (m) => norm(m.data.name))).map((g) => ({ name: g[0].data.name, n: g.length }))
     .sort((a, b) => b.n - a.n);
   const monthN = meals.filter((m) => m.data.date.startsWith(t.slice(0, 7))).length;
+  const planned = recipes.filter(planOf);
   const head = `<header class="page-head"><div><p class="eyebrow">${L('Gotowanie', 'Cooking')}</p><h1>${esc(pageTitle('kuchnia', L('Kuchnia', 'Kitchen')))}</h1></div>
     <div class="head-actions">${tab === 'przepisy'
       ? `<button class="btn ghost" data-action="import">${icon('upload', 18)} ${L('Import', 'Import')}</button><button class="btn ghost" data-action="export-all" ${recipes.length ? '' : 'disabled'}>${icon('download', 18)} ${L('Eksport', 'Export')}</button><button class="btn" data-action="new-recipe">${icon('plus', 18)} ${L('Nowy przepis', 'New recipe')}</button>`
@@ -54,58 +69,115 @@ export function render(p) {
     <div class="card kpi"><small>${L('Przepisy', 'Recipes')}</small><strong>${recipes.length}</strong><span class="muted small">${recipes.filter((r) => !mealsOf(r, meals).length).length} ${L('jeszcze niegotowanych', 'not cooked yet')}</span></div>
   </div>
   ${cookBanner()}
-  <div class="seg block"><a href="#/kuchnia?tab=dziennik" class="${tab === 'dziennik' ? 'on' : ''}">${L('Dziennik', 'Journal')}</a><a href="#/kuchnia?tab=przepisy" class="${tab === 'przepisy' ? 'on' : ''}">${L('Przepisy', 'Recipes')}</a></div>`;
-  return head + (tab === 'przepisy' ? recipesTab(p, recipes, meals) : journalTab(p, meals, byName));
+  <div class="seg block"><a href="#/kuchnia?tab=dziennik" class="${tab === 'dziennik' ? 'on' : ''}">${L('Dziennik', 'Journal')}</a><a href="#/kuchnia?tab=przepisy" class="${tab === 'przepisy' ? 'on' : ''}">${L('Przepisy', 'Recipes')}</a><a href="#/kuchnia?tab=plan" class="${tab === 'plan' ? 'on' : ''}">${L('Zaplanowane', 'Planned')}${planned.length ? ` <span class="seg-n">${planned.length}</span>` : ''}</a></div>`;
+  const fab = tab !== 'przepisy' ? `<button class="fab" data-action="add" aria-label="${L('Dodaj danie', 'Add dish')}">${icon('camera', 22)}<span>${L('Dodaj danie', 'Add dish')}</span></button>` : `<button class="fab" data-action="new-recipe" aria-label="${L('Nowy przepis', 'New recipe')}">${icon('plus', 22)}<span>${L('Przepis', 'Recipe')}</span></button>`;
+  return head + (tab === 'przepisy' ? recipesTab(p, recipes, meals) : tab === 'plan' ? planTab(planned, meals) : journalTab(p, meals, byName)) + fab;
 }
 
 function journalTab(p, meals, byName) {
   const f = p.f || 'all';
   const q = norm(p.q);
+  const tm = p.tm || '';
   const t = today();
   const filtered = meals.filter((m) => {
     if (f === 'top' && !(m.data.rating >= 4)) return false;
     if (VERDICT[f] && m.data.verdict !== f) return false;
+    if (!timeOk(Number(m.data.minutes) || null, tm)) return false;
     if (q && !norm(m.data.name).includes(q) && !norm(m.data.tags).includes(q)) return false;
     return true;
   });
   const favs = byName.filter((x) => x.n > 1).slice(0, 5);
-  const chip = (k, l) => `<a class="chip${f === k ? ' on' : ''}" href="#/kuchnia?f=${k}">${l}</a>`;
+  const qs = (o) => '#/kuchnia?' + new URLSearchParams(Object.entries({ tab: 'dziennik', f: f === 'all' ? '' : f, tm, q: p.q, ...o }).filter(([, v]) => v)).toString();
+  const chip = (k, l) => `<a class="chip${f === k ? ' on' : ''}" href="${qs({ f: k === 'all' ? '' : k })}">${l}</a>`;
+  const tchip = ([k, l]) => `<a class="chip sm${tm === k ? ' on' : ''}" href="${qs({ tm: k })}">${k ? '⏱ ' : ''}${l}</a>`;
+  // miesiące: najnowszy rozwinięty, starsze zwinięte (przy filtrowaniu – wszystkie rozwinięte)
+  const groups = [];
+  for (const m of filtered) { const k = m.data.date.slice(0, 7); const g = groups[groups.length - 1]; if (g && g.k === k) g.list.push(m); else groups.push({ k, list: [m] }); }
+  const searching = !!(q || tm || f !== 'all');
+  const card = (m) => `<button class="meal" data-action="open" data-id="${m.id}">
+      <span class="meal-img">${m.data.photos?.length ? `<img data-blob="${esc(m.data.photos[0])}" alt="">` : `<span class="no-img">${icon('cook', 32)}</span>`}
+        ${m.data.verdict ? `<span class="verdict v-${m.data.verdict}">${VERDICT_SHORT[m.data.verdict]}</span>` : ''}</span>
+      <span class="meal-body"><b>${esc(m.data.name)}</b><span class="row-between">${stars(m.data.rating || 0)}<small class="muted">${m.data.minutes ? `${icon('cook', 12)} ${fmtMin(Number(m.data.minutes))} · ` : ''}${fmtDate(m.data.date, !m.data.date.startsWith(t.slice(0, 4)))}</small></span></span>
+    </button>`;
   return `${favs.length ? `<div class="card"><h3>${L('Najczęściej gotowane', 'Cooked most often')}</h3><div class="fav-row">${favs.map((x) => `<a class="chip" href="#/kuchnia?q=${encodeURIComponent(x.name)}">${esc(x.name)} <b>${x.n}×</b></a>`).join('')}</div></div>` : ''}
   <div class="filter-bar">
     <div class="chips">${chip('all', L('Wszystkie', 'All'))}${chip('top', '★ 4+')}${chip('again', L('Wracam', 'Again'))}${chip('maybe', L('Może', 'Maybe'))}${chip('never', L('Nigdy więcej', 'Never again'))}</div>
     <input class="search" type="search" placeholder="${L('Szukaj dania…', 'Search dishes…')}" value="${esc(p.q || '')}" data-action="search">
   </div>
-  ${filtered.length ? `<div class="meal-grid">${filtered.map((m) => `<button class="meal" data-action="open" data-id="${m.id}">
-      <span class="meal-img">${m.data.photos?.length ? `<img data-blob="${esc(m.data.photos[0])}" alt="">` : `<span class="no-img">${icon('cook', 32)}</span>`}
-        ${m.data.verdict ? `<span class="verdict v-${m.data.verdict}">${VERDICT_SHORT[m.data.verdict]}</span>` : ''}</span>
-      <span class="meal-body"><b>${esc(m.data.name)}</b><span class="row-between">${stars(m.data.rating || 0)}<small class="muted">${fmtDate(m.data.date, !m.data.date.startsWith(t.slice(0, 4)))}</small></span></span>
-    </button>`).join('')}</div>` : `<div class="card">${emptyState(meals.length ? L('Nic nie pasuje do filtra.', 'Nothing matches this filter.') : L('Ugotuj coś, zrób zdjęcie i oceń. Za pół roku będzie wiadomo, do czego wracać.', 'Cook something, snap a photo and rate it. In six months you’ll know what’s worth making again.'))}</div>`}`;
+  <div class="chips cat-chips">${TIMES().map(tchip).join('')}</div>
+  ${groups.length ? groups.map((g, i) => `<details class="month-group"${i === 0 || searching ? ' open' : ''}><summary><b>${cap(MONTHS[Number(g.k.slice(5)) - 1])} ${g.k.slice(0, 4)}</b><span class="muted small">${g.list.length} ${plural(g.list.length, 'danie', 'dania', 'dań', ['dish', 'dishes'])}</span></summary>
+      <div class="meal-grid">${g.list.map(card).join('')}</div></details>`).join('')
+    : `<div class="card">${emptyState(meals.length ? L('Nic nie pasuje do filtra.', 'Nothing matches this filter.') : L('Ugotuj coś, zrób zdjęcie i oceń. Za pół roku będzie wiadomo, do czego wracać.', 'Cook something, snap a photo and rate it. In six months you’ll know what’s worth making again.'))}</div>`}`;
 }
 
 function recipesTab(p, recipes, meals) {
   const q = norm(p.q);
   const c = CATS[p.c] ? p.c : '';
-  const list = recipes.filter((r) => (!c || r.data.cat === c) && (!q || norm(r.data.title).includes(q) || norm(r.data.tags).includes(q) || (r.data.ingredients || []).some((x) => norm(x).includes(q))));
+  const tm = p.tm || '', st = p.st || '', so = p.so || 'az';
+  const info = new Map(recipes.map((r) => { const ms = mealsOf(r, meals); return [r.id, { ms, a: avgRating(ms), last: ms[0]?.data.date || '', min: recipeTime(r) ?? myMin(ms) }]; }));
+  const list = recipes.filter((r) => {
+    const x = info.get(r.id);
+    if (c && r.data.cat !== c) return false;
+    if (!timeOk(x.min, tm)) return false;
+    if (st === 'new' && x.ms.length) return false;
+    if (st === 'fav' && !(x.a >= 4)) return false;
+    if (st === 'plan' && !planOf(r)) return false;
+    if (q && !norm(r.data.title).includes(q) && !norm(r.data.tags).includes(q) && !(r.data.ingredients || []).some((y) => norm(y).includes(q))) return false;
+    return true;
+  });
+  const sorters = { az: () => 0, most: (a, b) => info.get(b.id).ms.length - info.get(a.id).ms.length, recent: (a, b) => info.get(b.id).last.localeCompare(info.get(a.id).last), rating: (a, b) => (info.get(b.id).a || 0) - (info.get(a.id).a || 0), fast: (a, b) => (info.get(a.id).min ?? 9999) - (info.get(b.id).min ?? 9999) };
+  list.sort(sorters[so] || sorters.az);
   const usedCats = Object.keys(CATS).filter((k) => recipes.some((r) => r.data.cat === k));
-  const href = (o) => '#/kuchnia?' + new URLSearchParams(Object.entries({ tab: 'przepisy', c, q: p.q, ...o }).filter(([, v]) => v)).toString();
+  const href = (o) => '#/kuchnia?' + new URLSearchParams(Object.entries({ tab: 'przepisy', c, q: p.q, tm, st, so: so === 'az' ? '' : so, ...o }).filter(([, v]) => v)).toString();
   const cards = list.map((r) => {
-    const ms = mealsOf(r, meals);
+    const { ms, a } = info.get(r.id);
     const photo = ms.find((m) => m.data.photos?.length)?.data.photos[0];
-    const a = avgRating(ms);
     return `<button class="meal recipe" data-action="recipe" data-id="${r.id}">
       <span class="meal-img">${photo ? `<img data-blob="${esc(photo)}" alt="">` : `<span class="no-img">${icon('book', 30)}</span>`}
-        ${ms.length ? `<span class="verdict v-again">${L(`${ms.length}× ugotowane`, `cooked ${ms.length}×`)}</span>` : `<span class="verdict v-new">${L('nowy', 'new')}</span>`}</span>
+        ${ms.length ? `<span class="verdict v-again">${L(`${ms.length}× ugotowane`, `cooked ${ms.length}×`)}</span>` : `<span class="verdict v-new">${L('nowy', 'new')}</span>`}${planOf(r) ? `<span class="plan-badge">${icon('calendar', 12)}</span>` : ''}</span>
       <span class="meal-body"><b>${esc(r.data.title)}</b>
-        <small class="muted">${esc([r.data.time, r.data.servings ? r.data.servings + ' ' + plural(Number(r.data.servings) || 2, 'porcja', 'porcje', 'porcji', ['serving', 'servings']) : '', CATS[r.data.cat]].filter(Boolean).join(' · '))}</small>
+        <span class="tm-row">${timeChips(r, ms)}<small class="muted">${esc([r.data.servings ? r.data.servings + ' ' + plural(Number(r.data.servings) || 2, 'porcja', 'porcje', 'porcji', ['serving', 'servings']) : '', CATS[r.data.cat]].filter(Boolean).join(' · '))}</small></span>
         ${a ? `<span class="row-between">${stars(a, { showNum: true })}</span>` : ''}
         ${r.data.tags ? `<span class="tag-row">${r.data.tags.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 4).map((x) => `<span class="link-tag">${esc(x)}</span>`).join('')}</span>` : ''}</span>
     </button>`;
   }).join('');
+  const stChip = (k, l) => `<a class="chip sm${st === k ? ' on' : ''}" href="${href({ st: st === k ? '' : k })}">${l}</a>`;
   return `<div class="filter-bar">
     <div class="chips">${usedCats.length ? `<a class="chip${!c ? ' on' : ''}" href="${href({ c: '' })}">${L('Wszystkie', 'All')} <b>${recipes.length}</b></a>${usedCats.map((k) => `<a class="chip${c === k ? ' on' : ''}" href="${href({ c: k })}">${CATS[k]}</a>`).join('')}` : ''}</div>
     <input class="search" type="search" placeholder="${L('Szukaj przepisu lub składnika…', 'Search recipes or ingredients…')}" value="${esc(p.q || '')}" data-action="search">
   </div>
-  ${list.length ? `<div class="meal-grid">${cards}</div>` : `<div class="card">${emptyState(recipes.length ? L('Nic nie pasuje do filtra.', 'Nothing matches this filter.') : L('Nie masz jeszcze przepisów. Zaimportuj plik .md z czatu albo wpisz przepis ręcznie.', 'No recipes yet. Import a .md file from a chat or add one by hand.'), `<div class="form-actions"><button class="btn ghost" data-action="import">${icon('upload', 16)} ${L('Import', 'Import')}</button><button class="btn" data-action="new-recipe">${icon('plus', 16)} ${L('Nowy przepis', 'New recipe')}</button></div>`)}</div>`}`;
+  <div class="recipe-filters">
+    <div class="chips">${TIMES().map(([k, l]) => `<a class="chip sm${tm === k ? ' on' : ''}" href="${href({ tm: k })}">${k ? '⏱ ' : ''}${l}</a>`).join('')}</div>
+    <div class="chips">${stChip('new', L('Jeszcze niegotowane', 'Not cooked yet'))}${stChip('fav', '★ 4+')}${stChip('plan', L('Zaplanowane', 'Planned'))}</div>
+    <label class="sort-sel">${L('Sortuj', 'Sort')}<select data-action="sort">${[['az', L('A–Z', 'A–Z')], ['most', L('Najczęściej gotowane', 'Cooked most')], ['recent', L('Ostatnio gotowane', 'Cooked recently')], ['rating', L('Najwyżej oceniane', 'Best rated')], ['fast', L('Najszybsze', 'Quickest')]].map(([k, l]) => `<option value="${k}"${so === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+  </div>
+  ${list.length ? `<div class="meal-grid">${cards}</div>` : `<div class="card">${emptyState(recipes.length ? L('Nic nie pasuje do filtra.', 'Nothing matches this filter.') : L('Nie masz jeszcze przepisów. Zaimportuj plik .md z czatu albo wpisz przepis ręcznie.', 'No recipes yet. Import a .md file from a chat or add one by hand.'), `<button class="btn ghost" data-action="import">${icon('upload', 18)} ${L('Import', 'Import')}</button><button class="btn" data-action="new-recipe">${icon('plus', 18)} ${L('Nowy przepis', 'New recipe')}</button>`)}</div>`}`;
+}
+
+// Zaplanowane: przepisy do ugotowania (z datą albo „kiedyś”); „Ugotowane” zapisuje danie i zdejmuje z planu
+function planTab(planned, meals) {
+  const t = today();
+  const when = (d) => (!d ? L('kiedyś', 'someday') : d === t ? L('dziś', 'today') : d === addDays(t, 1) ? L('jutro', 'tomorrow') : d < t ? `${fmtDate(d, false)} · ${L('zaległe', 'overdue')}` : fmtDate(d, false));
+  const list = [...planned].sort((a, b) => (planOf(a).date || '9999').localeCompare(planOf(b).date || '9999'));
+  if (!list.length) return `<div class="card">${emptyState(L('Nic nie jest zaplanowane. Otwórz przepis i kliknij „Zaplanuj”, żeby trafił tutaj.', 'Nothing planned yet. Open a recipe and click “Plan” to put it here.'))}</div>`;
+  return `<div class="plan-list">${list.map((r) => { const d = planOf(r).date; const ms = mealsOf(r, meals); return `<div class="card plan-item${d && d < t ? ' late' : ''}">
+      <button class="plan-main" data-action="recipe" data-id="${r.id}"><span class="plan-when">${icon('calendar', 14)} ${when(d)}</span><b>${esc(r.data.title)}</b><span class="tm-row">${timeChips(r, ms)}</span></button>
+      <div class="plan-actions"><button class="btn ghost sm" data-action="unplan" data-id="${r.id}">${L('Usuń z planu', 'Remove')}</button><button class="btn sm" data-action="cook-planned" data-id="${r.id}">${icon('check', 16)} ${L('Ugotowane', 'Cooked')}</button></div>
+    </div>`; }).join('')}</div>`;
+}
+// Okno „Zaplanuj”: data (opcjonalnie)
+function planModal(rec, ctx) {
+  const cur = planOf(rec)?.date || '';
+  openModal(`<h2>${L('Zaplanuj', 'Plan')}: ${esc(rec.data.title)}</h2><form class="form">
+    <label>${L('Kiedy (opcjonalnie)', 'When (optional)')}<input type="date" name="date" value="${cur}"></label>
+    <div class="due-chips">${[[today(), L('Dziś', 'Today')], [addDays(today(), 1), L('Jutro', 'Tomorrow')], ['', L('Kiedyś', 'Someday')]].map(([v, l]) => `<button type="button" class="chip sm" data-d="${v}">${l}</button>`).join('')}</div>
+    <div class="form-actions">${planOf(rec) ? `<button type="button" class="btn ghost danger" data-un>${L('Usuń z planu', 'Remove from plan')}</button>` : ''}<button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {
+    onMount(m) {
+      m.querySelectorAll('[data-d]').forEach((b) => (b.onclick = () => { m.querySelector('[name=date]').value = b.dataset.d; }));
+      m.querySelector('[data-un]')?.addEventListener('click', async () => { const { plan, ...rest } = rec.data; await db.save('recipe', rest, rec.id); closeModal(); ctx.rerender(); });
+      m.querySelector('form').onsubmit = async (e) => { e.preventDefault(); const d = e.target.elements.date.value; await db.save('recipe', { ...rec.data, plan: { date: d || null } }, rec.id); closeModal(); ctx.rerender(); toast(L('Zaplanowano', 'Planned')); };
+    },
+  });
 }
 
 // ---------- Dziennik: formularz dania ----------
@@ -258,7 +330,7 @@ function recipeView(rec, ctx) {
   openModal(`<div class="recipe-view">
     <header class="rv-head">
       <p class="eyebrow">${esc(CATS[r.cat] || L('Przepis', 'Recipe'))}</p><h2 class="recipe-title">${esc(r.title)}</h2>
-      <div class="recipe-meta">${r.time ? `<span class="link-tag">⏱ ${esc(r.time)}</span>` : ''}${r.servings ? `<span class="link-tag">🍽 ${esc(r.servings)} ${plural(Number(r.servings) || 2, 'porcja', 'porcje', 'porcji', ['serving', 'servings'])}</span>` : ''}
+      <div class="recipe-meta">${r.time && !parseMin(r.time) ? `<span class="link-tag">⏱ ${esc(r.time)}</span>` : ''}${timeChips(rec, ms)}${r.servings ? `<span class="link-tag">🍽 ${esc(r.servings)} ${plural(Number(r.servings) || 2, 'porcja', 'porcje', 'porcji', ['serving', 'servings'])}</span>` : ''}
       ${(r.tags || '').split(',').map((x) => x.trim()).filter(Boolean).map((x) => `<span class="link-tag">${esc(x)}</span>`).join('')}
       ${r.source ? (isUrl ? `<a class="link-tag" href="${esc(r.source)}" target="_blank" rel="noopener">${icon('link', 12)} ${L('źródło', 'source')}</a>` : `<span class="link-tag">${L('źródło', 'source')}: ${esc(r.source)}</span>`) : ''}
       ${ms.length ? `<span class="link-tag">${L(`ugotowane ${ms.length}×`, `cooked ${ms.length}×`)}${a ? ` · ★ ${fmtR(a)}` : ''}</span>` : ''}</div>
@@ -278,6 +350,7 @@ function recipeView(rec, ctx) {
       <button type="button" class="btn ghost" data-md>${icon('download', 16)} .md</button>
       <button type="button" class="btn ghost" data-pdf>${icon('download', 16)} PDF</button>
       <button type="button" class="btn ghost" data-edit>${icon('edit', 16)} ${L('Edytuj', 'Edit')}</button>
+      <button type="button" class="btn ghost" data-plan>${icon('calendar', 16)} ${planOf(rec) ? L('W planie', 'Planned') : L('Zaplanuj', 'Plan')}</button>
       <button type="button" class="btn" data-cooked>${icon('camera', 16)} ${L('Dodaj danie', 'Add dish')}</button>
     </div></div>`, {
     wide: true,
@@ -287,6 +360,7 @@ function recipeView(rec, ctx) {
       m.addEventListener('change', (e) => { if (e.target.type === 'checkbox') e.target.closest('li').classList.toggle('done', e.target.checked); });
       m.querySelector('[data-edit]').onclick = () => recipeForm(rec, ctx);
       bindCook(m, rec, ctx);
+      m.querySelector('[data-plan]').onclick = () => planModal(rec, ctx);
       m.querySelector('[data-shop]')?.addEventListener('click', () => shopModal(r));
       m.querySelector('[data-cooked]').onclick = () => mealForm({ name: r.title, recipeId: rec.id, cat: r.cat, tags: r.tags, link: /^https?:/.test(r.source || '') ? r.source : '' }, ctx);
       m.querySelector('[data-md]').onclick = () => downloadText(`${slug(r.title)}.md`, toMarkdown(r));
@@ -400,6 +474,11 @@ export function mount(el, p, ctx) {
     if (a === 'add') mealForm({}, ctx);
     else if (a === 'open') { const r = db.get(t.dataset.id); mealForm({ id: r.id, ...r.data }, ctx); }
     else if (a === 'recipe') recipeView(db.get(t.dataset.id), ctx);
+    else if (a === 'unplan') { const r = db.get(t.dataset.id); const { plan, ...rest } = r.data; db.save('recipe', rest, r.id).then(() => ctx.rerender()); }
+    else if (a === 'cook-planned') {
+      const r = db.get(t.dataset.id); const { plan, ...rest } = r.data;
+      db.save('recipe', rest, r.id).then(() => mealForm({ name: r.data.title, recipeId: r.id, cat: r.data.cat, tags: r.data.tags, link: /^https?:/.test(r.data.source || '') ? r.data.source : '', date: today() }, ctx));
+    }
     else if (a === 'new-recipe') recipeForm(null, ctx);
     else if (a === 'import') importModal(ctx);
     else if (a === 'export-all') {
@@ -408,9 +487,10 @@ export function mount(el, p, ctx) {
     }
   });
   const s = el.querySelector('[data-action="search"]');
-  const go = () => ctx.go('kuchnia', p.tab === 'przepisy' ? { tab: 'przepisy', c: p.c, q: s.value.trim() } : { f: p.f, q: s.value.trim() });
-  s.addEventListener('change', go);
-  s.addEventListener('search', go);
+  const go = () => ctx.go('kuchnia', p.tab === 'przepisy' ? { tab: 'przepisy', c: p.c, tm: p.tm, st: p.st, so: p.so, q: s.value.trim() } : { tab: 'dziennik', f: p.f, tm: p.tm, q: s.value.trim() });
+  s?.addEventListener('change', go);
+  s?.addEventListener('search', go);
+  el.querySelector('[data-action="sort"]')?.addEventListener('change', (e) => ctx.go('kuchnia', { tab: 'przepisy', c: p.c, tm: p.tm, st: p.st, q: p.q, so: e.target.value === 'az' ? '' : e.target.value }));
 }
 
 // Składniki przepisu -> lista zakupów. Rzeczy, które zwykle masz (sól, pieprz…), są odznaczone
