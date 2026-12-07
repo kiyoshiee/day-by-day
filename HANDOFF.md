@@ -83,6 +83,7 @@ Kitchen cooking timer: "Start cooking" on a recipe (with Pause/Resume; state in 
 
 ## Open ideas / follow-ups
 - Unify “Saved”/“Deleted” toasts across all forms (some show them, some don’t).
-- Native Android companion (not started): app time limits, home-screen widget (shopping + tasks), screen time → habit. Needs Android SDK on the owner's PC; APK installed from file. iPhone out of scope.
+- Native Android companion (not started): app time limits, home-screen widget (shopping + tasks), screen time → habit.
+  - Strava sync via Health Connect: the Strava API now needs a paid subscription (checked 2026-12-07), and the archive export is rare, so Running/Cycling lag. Strava can write workouts to Health Connect on the phone; the companion app could read exercise sessions there (distance, duration, type, start time) and push them to Supabase as `run`/`ride`/`act` records (ids that do not clash with `:strava-` CSV ids, or matched by date + distance so a later CSV import does not duplicate them). Not verified in practice yet – first check that Strava actually writes sessions to Health Connect on the owner’s phone. Needs Android SDK on the owner's PC; APK installed from file. iPhone out of scope.
 - Optional dictation alternative for Opera.
 - A custom email domain would keep mail out of spam.
