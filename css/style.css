@@ -1407,3 +1407,8 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 .cook-bar.paused .cook-dot, .cook-banner.paused .cook-dot { animation: none; background: var(--muted); }
 @media (max-width: 560px) { .cook-bar.on > span:nth-child(2) { flex-basis: calc(100% - 30px); } .cook-btns { width: 100%; } .cook-btns .btn { flex: 1; justify-content: center; } }
 .mu-cnt { flex: none; min-width: 26px; font-weight: 700; color: var(--muted); font-size: 13px; }
+/* Zakupy: mnożnik ×N i suma ilości */
+.shop-x { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 99px; font: 800 12px var(--display); color: #fff; background: #16a34a; vertical-align: 1px; }
+.shop-tot { display: inline-block; margin-left: 6px; font-size: 12px; font-weight: 600; color: #16a34a; }
+.shop-item.done .shop-x { background: var(--muted-2); }
+.shop-line { display: block; }
