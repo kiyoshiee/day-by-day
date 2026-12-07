@@ -1,0 +1,141 @@
+// Kategorie finansów: grupy (do wykresów) i kategorie w nich (do przypisywania). Wspólne dla widoku i importów.
+import { L } from './i18n.js';
+
+// [klucz, emoji, PL, EN, kolor]
+export const GROUPS = [
+  ['groc', '🛒', 'Zakupy spożywcze', 'Groceries', '#22c55e'],
+  ['eatout', '🍽', 'Jedzenie na mieście', 'Eating out', '#f97316'],
+  ['home', '🏠', 'Dom', 'Home', '#6366f1'],
+  ['transport', '🚗', 'Transport', 'Transport', '#14b8a6'],
+  ['health', '💊', 'Zdrowie i uroda', 'Health & beauty', '#ef4444'],
+  ['fun', '🎉', 'Rozrywka i hobby', 'Fun & hobbies', '#ec4899'],
+  ['shop', '🛍', 'Zakupy osobiste', 'Personal shopping', '#f5a524'],
+  ['travel', '✈️', 'Podróże', 'Travel', '#06b6d4'],
+  ['subs', '📺', 'Subskrypcje', 'Subscriptions', '#a855f7'],
+];
+// [klucz, grupa, emoji, PL, EN]
+export const OUT = [
+  ['daily', 'groc', '🥖', 'Zakupy codzienne', 'Everyday groceries'],
+  ['cooking', 'groc', '🥩', 'Składniki do gotowania', 'Cooking ingredients'],
+  ['alcohol', 'groc', '🍷', 'Alkohol i używki', 'Alcohol & tobacco'],
+  ['restaurants', 'eatout', '🍽', 'Restauracje i bary', 'Restaurants & bars'],
+  ['delivery', 'eatout', '🛵', 'Jedzenie z dowozem', 'Food delivery'],
+  ['cafes', 'eatout', '☕', 'Kawiarnie i jedzenie na mieście', 'Cafés & snacks out'],
+  ['rent', 'home', '🔑', 'Czynsz / rata', 'Rent / mortgage'],
+  ['utilities', 'home', '💡', 'Media (prąd, gaz, woda)', 'Utilities'],
+  ['internet', 'home', '📶', 'Internet i telefon', 'Internet & phone'],
+  ['furnish', 'home', '🛋', 'Wyposażenie i naprawy', 'Furnishing & repairs'],
+  ['cleaning', 'home', '🧴', 'Chemia i środki czystości', 'Cleaning supplies'],
+  ['fuel', 'transport', '⛽', 'Paliwo', 'Fuel'],
+  ['transit', 'transport', '🚆', 'Komunikacja (MPK, PKP)', 'Public transport'],
+  ['taxi', 'transport', '🚕', 'Taxi i przejazdy', 'Taxi & rides'],
+  ['car', 'transport', '🚗', 'Samochód (serwis, parking)', 'Car (service, parking)'],
+  ['pharmacy', 'health', '💊', 'Apteka', 'Pharmacy'],
+  ['doctor', 'health', '🩺', 'Lekarz i badania', 'Doctor & tests'],
+  ['cosmetics', 'health', '🧼', 'Higiena i kosmetyki', 'Hygiene & cosmetics'],
+  ['hair', 'health', '💇', 'Fryzjer i uroda', 'Hair & beauty'],
+  ['outings', 'fun', '🎟', 'Wyjścia (kino, koncerty)', 'Outings (cinema, gigs)'],
+  ['hobby', 'fun', '🃏', 'Hobby', 'Hobbies'],
+  ['games', 'fun', '🎮', 'Gry i aplikacje', 'Games & apps'],
+  ['books', 'fun', '📚', 'Książki', 'Books'],
+  ['sport', 'fun', '🏃', 'Sport', 'Sport'],
+  ['clothes', 'shop', '👕', 'Ubrania i buty', 'Clothes & shoes'],
+  ['electronics', 'shop', '💻', 'Elektronika', 'Electronics'],
+  ['gifts', 'shop', '🎁', 'Prezenty', 'Gifts'],
+  ['other', 'shop', '📦', 'Inne zakupy', 'Other shopping'],
+  ['lodging', 'travel', '🛏', 'Noclegi', 'Lodging'],
+  ['tickets', 'travel', '🎫', 'Bilety (samolot, pociąg)', 'Tickets (plane, train)'],
+  ['trip', 'travel', '🧳', 'Wydatki na wyjeździe', 'Spending on trips'],
+  ['subs', 'subs', '📺', 'Subskrypcje', 'Subscriptions'],
+];
+// Poza wydatkami (nie liczą się do sum wydatków/przychodów)
+export const SPECIAL = [
+  ['transfer', '🔁', 'Przelew własny / oszczędności', 'Own transfer / savings', '#64748b'],
+  ['friends', '🤝', 'Rozliczenia ze znajomymi', 'Settling up with friends', '#94a3b8'],
+];
+export const IN = [
+  ['salary', '💼', 'Wynagrodzenie', 'Salary', '#22c55e'], ['bonus', '⭐', 'Premia', 'Bonus', '#84cc16'], ['side', '🧰', 'Zlecenia / freelance', 'Side income', '#14b8a6'],
+  ['refund', '↩️', 'Zwroty', 'Refunds', '#0ea5e9'], ['sale', '🏷', 'Sprzedaż (Vinted, OLX)', 'Sales', '#f5a524'], ['gift_in', '🎁', 'Prezenty', 'Gifts', '#ec4899'],
+  ['interest', '📈', 'Odsetki i dywidendy', 'Interest & dividends', '#6366f1'], ['other_in', '📦', 'Inne', 'Other', '#94a3b8'],
+];
+// stare klucze z pierwszej wersji modułu
+const ALIAS = { food: 'daily', eat: 'restaurants', home: 'rent', bills: 'utilities', health: 'pharmacy', fun: 'outings', house: 'furnish', travel: 'trip', edu: 'other' };
+export const canon = (k) => ALIAS[k] || k;
+const groupOf = (g) => GROUPS.find((x) => x[0] === g) || GROUPS[6];
+// Opis kategorii: { key, emoji, name, color, group, groupName, special }
+export function catInfo(type, key) {
+  key = canon(key);
+  const s = SPECIAL.find((x) => x[0] === key);
+  if (s) return { key, emoji: s[1], name: L(s[2], s[3]), color: s[4], group: 'special', groupName: L('Poza wydatkami', 'Not spending'), special: true };
+  if (type === 'in') { const c = IN.find((x) => x[0] === key) || IN[IN.length - 1]; return { key: c[0], emoji: c[1], name: L(c[2], c[3]), color: c[4], group: 'in', groupName: L('Przychody', 'Income') }; }
+  const c = OUT.find((x) => x[0] === key) || OUT.find((x) => x[0] === 'other'); const g = groupOf(c[1]);
+  return { key: c[0], emoji: c[2], name: L(c[3], c[4]), color: g[4], group: g[0], groupName: L(g[2], g[3]), groupEmoji: g[1] };
+}
+export const isSpecial = (key) => SPECIAL.some((x) => x[0] === canon(key));
+// <select> z kategoriami w grupach (dla wydatku albo przychodu); pusta opcja = „wybierz”
+export function catSelect(type, value, attrs = '') {
+  const opt = (k, e, n) => `<option value="${k}"${canon(value) === k ? ' selected' : ''}>${e} ${n}</option>`;
+  const out = GROUPS.map((g) => `<optgroup label="${g[1]} ${L(g[2], g[3])}">${OUT.filter((c) => c[1] === g[0]).map((c) => opt(c[0], c[2], L(c[3], c[4]))).join('')}</optgroup>`).join('');
+  const inc = `<optgroup label="${L('Przychody', 'Income')}">${IN.map((c) => opt(c[0], c[1], L(c[2], c[3]))).join('')}</optgroup>`;
+  const sp = `<optgroup label="${L('Poza wydatkami', 'Not spending')}">${SPECIAL.map((c) => opt(c[0], c[1], L(c[2], c[3]))).join('')}</optgroup>`;
+  return `<select ${attrs}><option value="">${L('— wybierz kategorię —', '— pick a category —')}</option>${type === 'in' ? inc + out : out + inc}${sp}</select>`;
+}
+
+// ---------- Podpowiedzi kategorii ----------
+// Kolejność ma znaczenie (pierwsze dopasowanie wygrywa). Dopasowanie po opisie transakcji / nazwie produktu, bez wielkości liter i polskich znaków.
+const fold = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l');
+const MERCHANTS = [
+  [/przelew wlasny|przelew na rachunek wlasny|lokata|oszczednosc|xtb|revolut .*(save|savings)|na cele|skarbonk/, 'transfer'],
+  [/wynagrodzenie|pensja|salary|payroll|wyplata za/, 'salary', 'in'],
+  [/vinted|olx/, 'sale', 'in'],
+  [/zwrot|refund/, 'refund', 'in'],
+  [/odsetki|dywidend|interest/, 'interest', 'in'],
+  [/pyszne|glovo|uber ?eats|wolt|bolt food/, 'delivery'],
+  [/bolt|uber|free ?now|itaxi|taxi/, 'taxi'],
+  [/orlen|bp |\bbp\b|shell|circle ?k|moya|amic|lotos|stacja paliw/, 'fuel'],
+  [/mpk|ztm|zdtm|pkp|intercity|koleo|jakdojade|skycash|koleje|polregio|flixbus|bilet/, 'transit'],
+  [/parking|myjnia|autoserwis|warsztat|oc |ubezpieczenie samoch/, 'car'],
+  [/biedronka|lidl|auchan|kaufland|carrefour|zabka|netto|dino|stokrotka|lewiatan|polomarket|intermarche|spolem|freshmarket|delikatesy|piekarnia|frisco|aldi/, 'daily'],
+  [/rossmann|hebe|douglas|sephora|natura|super-?pharm/, 'cosmetics'],
+  [/apteka|doz|gemini|ziko|dr\.? max/, 'pharmacy'],
+  [/medicover|luxmed|lux med|enel|diagnostyka|alab|synevo|stomatolog|dentyst|przychodnia|lekarz/, 'doctor'],
+  [/fryzjer|barber|kosmetycz/, 'hair'],
+  [/netflix|spotify|youtube|apple\.com|icloud|google (one|storage)|hbo|max\.com|disney|canal\+|player\.pl|chatgpt|openai|patreon|audible|storytel/, 'subs'],
+  [/steam|playstation|psn|nintendo|xbox|epic games|google play|app store/, 'games'],
+  [/empik|bookbeat|legimi|taniaksiazka|ksiegarn/, 'books'],
+  [/kino|cinema city|helios|multikino|ebilet|biletyna|eventim|going\.|teatr|koncert|muzeum/, 'outings'],
+  [/zdrofit|calypso|multisport|silownia|fitness|decathlon|basen/, 'sport'],
+  [/ikea|castorama|leroy|obi\b|jysk|bricomarche|agata|black red white|pepco|action/, 'furnish'],
+  [/zalando|reserved|h&m|hm\.com|sinsay|cropp|house|ccc|deichmann|eobuwie|zara|bershka|pull&bear|mohito|answear|vinted pay/, 'clothes'],
+  [/media ?expert|rtv ?euro|x-kom|morele|komputronik|mediamarkt|apple store/, 'electronics'],
+  [/pge|tauron|enea|energa|pgnig|fortum|veolia|wodociag|mpwik|gazownia|innogy|e\.on|eon /, 'utilities'],
+  [/orange|play |\bplay\b|t-mobile|plus |\bplus\b|upc|netia|vectra|inea|multimedia|heyah|nju/, 'internet'],
+  [/czynsz|spoldzielni|wspolnota|najem|rata kredytu|hipote/, 'rent'],
+  [/booking|airbnb|hotel|hostel|apartament|nocleg/, 'lodging'],
+  [/ryanair|wizz|lot\b|easyjet|lufthansa|airlines|lotnisko/, 'tickets'],
+  [/starbucks|costa|green caffe|kawiarnia|cafe|coffee|lody|cukiernia|bakery|piekarnia na/, 'cafes'],
+  [/mcdonald|kfc|burger|pizza|restauracja|bistro|sushi|kebab|bar |pub|ramen|pierogarnia|trattoria/, 'restaurants'],
+  [/allegro|amazon|aliexpress|temu|shein/, 'other'],
+];
+// produkty z paragonu
+const PRODUCTS = [
+  [/piwo|wino|wodka|whisk|gin\b|rum\b|likier|nalewk|papieros|tyton|iqos|glo\b|cydr|prosecco/, 'alcohol'],
+  [/papier toal|recznik papier|plyn do|proszek|kapsulk|domestos|ludwik|worki na smiec|gabk|zmywak|odplamiacz|plyn wc|mydlo w plyn do/, 'cleaning'],
+  [/szampon|zel pod|pasta do zeb|dezodor|krem|balsam|zyletk|maszynk|chusteczki|wacik|patyczk/, 'cosmetics'],
+  [/piers|kurcz|filet|indyk|wolow|wieprz|schab|karkow|mielone|boczek|ryba|losos|krewet|dorsz|tunczyk|pomidor|ogorek|cebul|czosnek|papryk|marchew|ziemniak|brokul|cukini|pieczark|kapust|makaron|spaghetti|ryz\b|kasza|maka|smietan|smietank|passata|koncentrat|przyprawa|bulion|oliwa|olej|imbir|limonk|cytryn|kolendr|bazyli|pietruszk|szpinak|fasol|ciecierzyc|soczewic|mleko kokos|sos sojow|tofu|parmezan|mozzarell/, 'cooking'],
+  [/chleb|bulk|bagiet|pieczyw|rogal|mleko|jogurt|ser\b|serek|maslo|margaryn|jaj|szynk|kielbas|parowk|dzem|miod|platki|musli|owsian|herbat|kawa|kakao|sok|woda|napoj|cola|baton|czekolad|ciastk|chips|orzech|banan|jablk|owoc|gruszk|winogr|mandaryn|pomarancz|jogobell|kefir|maslank/, 'daily'],
+];
+export function suggestCat(text, { type = 'out', rules = {}, product = false } = {}) {
+  const t = fold(text);
+  if (!t) return null;
+  // własne reguły (z zatwierdzonych pozycji) mają pierwszeństwo – najdłuższe dopasowanie
+  const hit = Object.entries(rules).filter(([k]) => k && t.includes(k)).sort((a, b) => b[0].length - a[0].length)[0];
+  if (hit) return { cat: hit[1], by: 'rule' };
+  for (const [re, cat, ty] of product ? PRODUCTS : MERCHANTS) if (re.test(t) && (!ty || ty === type)) return { cat, by: 'auto' };
+  return null;
+}
+// Klucz reguły z opisu: nazwa sklepu/kontrahenta bez numerów, dat i śmieci z banku
+export function ruleKey(text) {
+  return fold(text).replace(/\b(platnosc|zakup|transakcja|karta|kartą|karty|blik|przy uzyciu|nr|ref|pos|visa|mastercard|operacja|w dniu|kwota|pln|eur|usd)\b/g, ' ')
+    .replace(/[0-9]+[0-9.,:/-]*/g, ' ').replace(/[^a-z& ]+/g, ' ').replace(/\s+/g, ' ').trim().split(' ').filter((w) => w.length > 2).slice(0, 3).join(' ');
+}

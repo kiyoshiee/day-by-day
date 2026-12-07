@@ -1,43 +1,40 @@
-// Widok "Finanse": wydatki i przychody (ręcznie), kategorie, budżety, wykresy; podzakładka Inwestycje.
-// Rekordy:  tx:<id>     -> { date, type: 'out'|'in', amount, cat, note }
+// Widok "Finanse": wydatki i przychody, kategorie w grupach, budżety, wykresy; import z banku (CSV) i ze zdjęcia paragonu
+// trafia do „Oczekujących”, gdzie zatwierdzasz kategorie; podzakładka Inwestycje.
+// Rekordy:  tx:<id>     -> { date, type: 'out'|'in', amount, cat, note, h?, src?, rcpt? }
+//           txp:<hash>  -> { date, type, amount, desc, cat (propozycja), by: 'rule'|'auto'|'', src: 'bank'|'receipt', h, covered? }
 //           asset:<id>  -> { name, kind, value, valueDate, note }       (pozycja inwestycyjna, aktualna wartość)
 //           invop:<id>  -> { date, asset, amount, note }                 (wpłata > 0, wypłata < 0)
-// Ustawienia: finCfg = { budgets: { cat: kwota }, investGoal: kwota miesięcznie }
+// Ustawienia: finCfg = { budgets: { grupa: kwota }, investGoal, rules: { klucz: kategoria }, rejected: [hash] }
 import * as db from '../db.js';
 import * as M from '../model.js';
 import { barChart, lineChart, progressBar } from '../charts.js';
 import { icon, openModal, closeModal, toast, pills, bindPills, emptyState } from '../ui.js';
-import { today, addDays, esc, num, sum, fmtDate, cap, MONTHS, MONTHS_SHORT, dm } from '../util.js';
+import { today, esc, num, sum, fmtDate, cap, MONTHS, MONTHS_SHORT, dm } from '../util.js';
 import { L, plural, isPL } from '../i18n.js';
+import { GROUPS, OUT, catInfo, catSelect, isSpecial, canon } from '../fincats.js';
+import * as FI from '../finimport.js';
 
-// Kategorie: [klucz, emoji, PL, EN, kolor]
-const OUT = [['food', '🛒', 'Spożywcze', 'Groceries', '#22c55e'], ['eat', '🍽', 'Restauracje i jedzenie na mieście', 'Eating out', '#f97316'], ['home', '🏠', 'Mieszkanie', 'Housing', '#6366f1'],
-  ['bills', '💡', 'Rachunki i media', 'Bills & utilities', '#0ea5e9'], ['transport', '🚗', 'Transport', 'Transport', '#14b8a6'], ['health', '💊', 'Zdrowie', 'Health', '#ef4444'],
-  ['fun', '🎉', 'Rozrywka', 'Entertainment', '#ec4899'], ['subs', '📺', 'Subskrypcje', 'Subscriptions', '#a855f7'], ['clothes', '👕', 'Ubrania', 'Clothes', '#f5a524'],
-  ['house', '🛋', 'Dom i wyposażenie', 'Home & furniture', '#84cc16'], ['travel', '✈️', 'Podróże', 'Travel', '#06b6d4'], ['sport', '🏃', 'Sport i hobby', 'Sport & hobbies', '#10b981'],
-  ['gifts', '🎁', 'Prezenty', 'Gifts', '#e11d48'], ['edu', '📚', 'Edukacja', 'Education', '#3b82f6'], ['other', '📦', 'Inne', 'Other', '#94a3b8']];
-const IN = [['salary', '💼', 'Wynagrodzenie', 'Salary', '#22c55e'], ['bonus', '⭐', 'Premia', 'Bonus', '#84cc16'], ['side', '🧰', 'Dodatkowe zlecenia', 'Side income', '#14b8a6'],
-  ['refund', '↩️', 'Zwroty', 'Refunds', '#0ea5e9'], ['sale', '🏷', 'Sprzedaż', 'Sales', '#f5a524'], ['gift_in', '🎁', 'Prezenty', 'Gifts', '#ec4899'], ['other_in', '📦', 'Inne', 'Other', '#94a3b8']];
 const KINDS = () => ({ etf: 'ETF', stock: L('Akcje', 'Stocks'), bond: L('Obligacje', 'Bonds'), deposit: L('Lokata / konto oszcz.', 'Savings'), crypto: L('Krypto', 'Crypto'), ppk: L('IKE / IKZE / PPK', 'Retirement'), other: L('Inne', 'Other') });
-const cats = (type) => (type === 'in' ? IN : OUT);
-const catOf = (type, k) => cats(type).find((c) => c[0] === k) || cats(type)[cats(type).length - 1];
-const catName = (type, k) => { const c = catOf(type, k); return L(c[2], c[3]); };
 const money = (v, dec = 0) => `${Number(v || 0).toLocaleString(isPL() ? 'pl-PL' : 'en-GB', { minimumFractionDigits: dec, maximumFractionDigits: dec })} zł`;
 const cfg = () => M.settings().finCfg || {};
-const txs = () => db.list('tx').map((r) => ({ id: r.id, ...r.data, amount: Number(r.data.amount) || 0 })).filter((x) => x.date);
+const txs = () => db.list('tx').map((r) => ({ id: r.id, ...r.data, cat: canon(r.data.cat), amount: Number(r.data.amount) || 0 })).filter((x) => x.date);
+// do sum wydatków/przychodów nie liczą się przelewy własne i rozliczenia ze znajomymi
+const real = (x) => !isSpecial(x.cat);
 const monthKey = (d) => d.slice(0, 7);
 const shiftMonth = (m, n) => { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
 const monthLabel = (m) => `${cap(MONTHS[Number(m.slice(5)) - 1])} ${m.slice(0, 4)}`;
 
 export function render(p) {
-  const tab = p.tab === 'inwestycje' ? 'inwestycje' : p.tab === 'lista' ? 'lista' : 'przeglad';
+  const tab = ['inwestycje', 'lista', 'oczekujace'].includes(p.tab) ? p.tab : 'przeglad';
+  const pend = db.list('txp').length;
   const head = `<header class="page-head"><div><p class="eyebrow">${L('Pieniądze', 'Money')}</p><h1>${esc(M.pageTitle('finanse', L('Finanse', 'Finances')))}</h1></div>
     <div class="head-actions">${tab === 'inwestycje'
       ? `<button class="btn ghost" data-action="new-asset">${icon('plus', 18)} ${L('Pozycja', 'Holding')}</button><button class="btn" data-action="new-invop">${icon('plus', 18)} ${L('Wpłata', 'Contribution')}</button>`
-      : `<button class="btn ghost" data-action="add-in">${icon('plus', 18)} ${L('Przychód', 'Income')}</button><button class="btn" data-action="add-out">${icon('plus', 18)} ${L('Wydatek', 'Expense')}</button>`}</div></header>
-  <div class="seg block"><a href="#/finanse?tab=przeglad" class="${tab === 'przeglad' ? 'on' : ''}">${L('Przegląd', 'Overview')}</a><a href="#/finanse?tab=lista" class="${tab === 'lista' ? 'on' : ''}">${L('Transakcje', 'Transactions')}</a><a href="#/finanse?tab=inwestycje" class="${tab === 'inwestycje' ? 'on' : ''}">${L('Inwestycje', 'Investments')}</a></div>`;
-  const fab = `<button class="fab fin-fab" data-action="${tab === 'inwestycje' ? 'new-invop' : 'add-out'}" aria-label="${L('Dodaj', 'Add')}">${icon('plus', 22)}<span>${tab === 'inwestycje' ? L('Wpłata', 'Contribution') : L('Wydatek', 'Expense')}</span></button>`;
-  return head + (tab === 'inwestycje' ? investTab() : tab === 'lista' ? listTab(p) : overviewTab(p)) + fab;
+      : `<button class="btn ghost" data-action="import-bank">${icon('upload', 18)} ${L('Z banku', 'From bank')}</button><button class="btn ghost" data-action="import-receipt">${icon('camera', 18)} ${L('Paragon', 'Receipt')}</button><button class="btn ghost fin-hd-add" data-action="add-in">${icon('plus', 18)} ${L('Przychód', 'Income')}</button><button class="btn fin-hd-add" data-action="add-out">${icon('plus', 18)} ${L('Wydatek', 'Expense')}</button>`}</div></header>
+  <div class="seg block"><a href="#/finanse?tab=przeglad" class="${tab === 'przeglad' ? 'on' : ''}">${L('Przegląd', 'Overview')}</a><a href="#/finanse?tab=lista" class="${tab === 'lista' ? 'on' : ''}">${L('Transakcje', 'Transactions')}</a><a href="#/finanse?tab=oczekujace" class="${tab === 'oczekujace' ? 'on' : ''}">${L('Oczekujące', 'Pending')}${pend ? ` <span class="seg-n">${pend}</span>` : ''}</a><a href="#/finanse?tab=inwestycje" class="${tab === 'inwestycje' ? 'on' : ''}">${L('Inwestycje', 'Investments')}</a></div>`;
+  const fab = tab === 'oczekujace' ? '' : `<button class="fab fin-fab" data-action="${tab === 'inwestycje' ? 'new-invop' : 'add-out'}" aria-label="${L('Dodaj', 'Add')}">${icon('plus', 22)}<span>${tab === 'inwestycje' ? L('Wpłata', 'Contribution') : L('Wydatek', 'Expense')}</span></button>`;
+  const body = tab === 'inwestycje' ? investTab() : tab === 'lista' ? listTab(p) : tab === 'oczekujace' ? pendingTab(p) : overviewTab(p);
+  return head + (pend && tab !== 'oczekujace' ? `<a class="fin-pend-banner" href="#/finanse?tab=oczekujace">${icon('alert', 16)} ${L(`${pend} ${plural(pend, 'pozycja czeka', 'pozycje czekają', 'pozycji czeka')} na zatwierdzenie`, `${pend} ${pend === 1 ? 'item is' : 'items are'} waiting for review`)} →</a>` : '') + body + fab;
 }
 
 // ---------- Przegląd miesiąca ----------
@@ -45,37 +42,42 @@ function overviewTab(p) {
   const t = today();
   const m = /^\d{4}-\d{2}$/.test(p.m || '') ? p.m : t.slice(0, 7);
   const all = txs();
-  if (!all.length) return `<div class="card">${emptyState(L('Zapisuj wydatki i przychody – tu zobaczysz, na co idą pieniądze, bilans miesiąca, budżety i trendy.', 'Log expenses and income – here you’ll see where the money goes, the monthly balance, budgets and trends.'), `<button class="btn" data-action="add-out">${icon('plus', 18)} ${L('Pierwszy wydatek', 'First expense')}</button>`)}</div>`;
-  const cur = all.filter((x) => monthKey(x.date) === m), prev = all.filter((x) => monthKey(x.date) === shiftMonth(m, -1));
+  if (!all.length) return `<div class="card">${emptyState(L('Zapisuj wydatki i przychody albo zaimportuj historię z banku – tu zobaczysz, na co idą pieniądze, bilans miesiąca, budżety i trendy.', 'Log expenses and income or import your bank history – here you’ll see where the money goes, the monthly balance, budgets and trends.'), `<button class="btn ghost" data-action="import-bank">${icon('upload', 18)} ${L('Import z banku', 'Bank import')}</button><button class="btn" data-action="add-out">${icon('plus', 18)} ${L('Pierwszy wydatek', 'First expense')}</button>`)}</div>`;
+  const cur = all.filter((x) => monthKey(x.date) === m && real(x)), prev = all.filter((x) => monthKey(x.date) === shiftMonth(m, -1) && real(x));
   const tot = (list, type) => sum(list.filter((x) => x.type === type).map((x) => x.amount));
   const inc = tot(cur, 'in'), out = tot(cur, 'out'), bal = inc - out, pOut = tot(prev, 'out');
   const rate = inc ? Math.round((bal / inc) * 100) : null;
   const daysIn = new Date(Number(m.slice(0, 4)), Number(m.slice(5)), 0).getDate();
   const isCur = m === t.slice(0, 7), dayNow = isCur ? Number(t.slice(8)) : daysIn;
   const perDay = out / Math.max(1, dayNow), forecast = isCur ? perDay * daysIn : out;
-  // kategorie wydatków z budżetami
+  // grupy wydatków (z budżetami), po kliknięciu – kategorie w grupie
   const budgets = cfg().budgets || {};
-  const byCat = OUT.map((c) => ({ c, v: sum(cur.filter((x) => x.type === 'out' && x.cat === c[0]).map((x) => x.amount)), b: Number(budgets[c[0]]) || 0 })).filter((x) => x.v || x.b).sort((a, b) => b.v - a.v);
-  const maxCat = Math.max(1, ...byCat.map((x) => Math.max(x.v, x.b)));
-  // wydatki dzienne w miesiącu
+  const outs = cur.filter((x) => x.type === 'out');
+  const groups = GROUPS.map((g) => {
+    const list = outs.filter((x) => catInfo('out', x.cat).group === g[0]);
+    const cats = OUT.filter((c) => c[1] === g[0]).map((c) => ({ c, v: sum(list.filter((x) => x.cat === c[0]).map((x) => x.amount)) })).filter((x) => x.v).sort((a, b) => b.v - a.v);
+    return { g, v: sum(list.map((x) => x.amount)), b: Number(budgets[g[0]]) || 0, cats };
+  }).filter((x) => x.v || x.b).sort((a, b) => b.v - a.v);
+  const maxG = Math.max(1, ...groups.map((x) => Math.max(x.v, x.b)));
   const days = [...Array(daysIn)].map((_, i) => `${m}-${String(i + 1).padStart(2, '0')}`);
-  const daily = days.map((d) => (d > t ? 0 : Math.round(sum(cur.filter((x) => x.type === 'out' && x.date === d).map((x) => x.amount)))));
-  // 12 miesięcy: przychody vs wydatki
+  const daily = days.map((d) => (d > t ? 0 : Math.round(sum(outs.filter((x) => x.date === d).map((x) => x.amount)))));
   const ms = [...Array(12)].map((_, i) => shiftMonth(m, i - 11));
-  const mIn = ms.map((k) => Math.round(tot(all.filter((x) => monthKey(x.date) === k), 'in'))), mOut = ms.map((k) => Math.round(tot(all.filter((x) => monthKey(x.date) === k), 'out')));
-  const big = cur.filter((x) => x.type === 'out').sort((a, b) => b.amount - a.amount).slice(0, 5);
+  const mIn = ms.map((k) => Math.round(tot(all.filter((x) => monthKey(x.date) === k && real(x)), 'in'))), mOut = ms.map((k) => Math.round(tot(all.filter((x) => monthKey(x.date) === k && real(x)), 'out')));
+  const big = [...outs].sort((a, b) => b.amount - a.amount).slice(0, 5);
   const delta = pOut ? Math.round(((out - pOut) / pOut) * 100) : null;
   return `<div class="toolbar fin-month"><a class="icon-btn" href="#/finanse?tab=przeglad&m=${shiftMonth(m, -1)}">${icon('left')}</a><h2 class="month-title">${monthLabel(m)}</h2><a class="icon-btn${m >= t.slice(0, 7) ? ' disabled' : ''}" href="#/finanse?tab=przeglad&m=${shiftMonth(m, 1)}">${icon('right')}</a></div>
   <div class="grid-4 kpis">
-    <div class="card kpi fin-in"><small>${L('Przychody', 'Income')}</small><strong>${money(inc)}</strong><span class="muted small">${cur.filter((x) => x.type === 'in').length} ${L('wpływów', 'entries')}</span></div>
-    <div class="card kpi fin-out"><small>${L('Wydatki', 'Expenses')}</small><strong>${money(out)}</strong><span class="muted small">${delta === null ? '&nbsp;' : `<span class="${delta > 0 ? 'late' : 'ok-txt'}">${delta > 0 ? '▲' : '▼'} ${Math.abs(delta)}%</span> ${L('vs poprzedni miesiąc', 'vs last month')}`}</span></div>
+    <div class="card kpi"><small>${L('Przychody', 'Income')}</small><strong>${money(inc)}</strong><span class="muted small">${cur.filter((x) => x.type === 'in').length} ${L('wpływów', 'entries')}</span></div>
+    <div class="card kpi"><small>${L('Wydatki', 'Expenses')}</small><strong>${money(out)}</strong><span class="muted small">${delta === null ? '&nbsp;' : `<span class="${delta > 0 ? 'late' : 'ok-txt'}">${delta > 0 ? '▲' : '▼'} ${Math.abs(delta)}%</span> ${L('vs poprzedni miesiąc', 'vs last month')}`}</span></div>
     <div class="card kpi"><small>${L('Bilans', 'Balance')}</small><strong class="${bal < 0 ? 'neg' : 'pos'}">${bal < 0 ? '−' : '+'}${money(Math.abs(bal))}</strong><span class="muted small">${rate === null ? '&nbsp;' : L(`oszczędzasz ${rate}% przychodów`, `saving ${rate}% of income`)}</span></div>
     <div class="card kpi"><small>${isCur ? L('Prognoza wydatków', 'Spending forecast') : L('Średnio dziennie', 'Per day')}</small><strong>${money(isCur ? forecast : perDay)}</strong><span class="muted small">${isCur ? L(`${money(perDay)} dziennie`, `${money(perDay)} a day`) : '&nbsp;'}</span></div>
   </div>
   <div class="grid-2 fin-grid">
     <section class="card"><div class="row-between"><h3>${L('Na co idą pieniądze', 'Where the money goes')}</h3><button class="link-btn small" data-action="budgets">${L('Budżety', 'Budgets')}</button></div>
-      ${byCat.length ? `<ul class="fin-cats">${byCat.map(({ c, v, b }) => `<li style="--c:${c[4]}"><span class="fc-ic">${c[1]}</span><span class="fc-main"><span class="row-between"><b>${esc(L(c[2], c[3]))}</b><span class="fc-v">${money(v)}${b ? ` <small class="muted">/ ${money(b)}</small>` : ''}</span></span>
-        <span class="fc-bar"><span style="width:${Math.round((v / maxCat) * 100)}%"></span>${b ? `<i style="left:${Math.min(100, Math.round((b / maxCat) * 100))}%"></i>` : ''}</span>${b && v > b ? `<small class="late">${L(`ponad budżet o ${money(v - b)}`, `${money(v - b)} over budget`)}</small>` : ''}</span></li>`).join('')}</ul>` : `<p class="muted small">${L('Brak wydatków w tym miesiącu.', 'No expenses this month.')}</p>`}
+      ${groups.length ? `<ul class="fin-cats">${groups.map(({ g, v, b, cats }) => `<li style="--c:${g[4]}"><details><summary><span class="fc-ic">${g[1]}</span><span class="fc-main"><span class="row-between"><b>${esc(L(g[2], g[3]))}</b><span class="fc-v">${money(v)}${b ? ` <small class="muted">/ ${money(b)}</small>` : ''}</span></span>
+        <span class="fc-bar"><span style="width:${Math.round((v / maxG) * 100)}%"></span>${b ? `<i style="left:${Math.min(100, Math.round((b / maxG) * 100))}%"></i>` : ''}</span>${b && v > b ? `<small class="late">${L(`ponad budżet o ${money(v - b)}`, `${money(v - b)} over budget`)}</small>` : ''}</span></summary>
+        ${cats.length ? `<ul class="fc-sub">${cats.map(({ c, v: cv }) => `<li><span>${c[2]} ${esc(L(c[3], c[4]))}</span><span class="fc-subbar"><span style="width:${Math.round((cv / Math.max(1, v)) * 100)}%"></span></span><b>${money(cv)}</b></li>`).join('')}</ul>` : ''}</details></li>`).join('')}</ul>
+        <p class="muted small">${L('Kliknij grupę, żeby zobaczyć kategorie.', 'Click a group to see its categories.')}</p>` : `<p class="muted small">${L('Brak wydatków w tym miesiącu.', 'No expenses this month.')}</p>`}
     </section>
     <div class="stack">
       <section class="card"><h3>${L('Wydatki dzień po dniu', 'Spending day by day')}</h3>${barChart({ values: daily, labels: days.map((d) => String(Number(d.slice(8)))), color: '#ef4444', fmt: (v) => (v ? Math.round(v) : ''), height: 150, labelEvery: 5, tips: daily.map((v, i) => `${dm(days[i])}: ${money(v)}`) })}</section>
@@ -87,22 +89,153 @@ function overviewTab(p) {
   </section>`;
 }
 
-const txRow = (x) => { const c = catOf(x.type, x.cat); return `<li><button data-action="edit-tx" data-id="${x.id}"><span class="fl-ic" style="--c:${c[4]}">${c[1]}</span><span class="fl-main"><b>${esc(x.note || L(c[2], c[3]))}</b><small class="muted">${esc(L(c[2], c[3]))} · ${fmtDate(x.date, false)}</small></span><b class="fl-amt ${x.type}">${x.type === 'in' ? '+' : '−'}${money(x.amount, 2)}</b></button></li>`; };
+const txRow = (x) => { const c = catInfo(x.type, x.cat); return `<li><button data-action="edit-tx" data-id="${x.id}"><span class="fl-ic" style="--c:${c.color}">${c.emoji}</span><span class="fl-main"><b>${esc(x.note || c.name)}</b><small class="muted">${esc(c.name)} · ${fmtDate(x.date, false)}</small></span><b class="fl-amt ${c.special ? 'sp' : x.type}">${x.type === 'in' ? '+' : '−'}${money(x.amount, 2)}</b></button></li>`; };
 
 // ---------- Lista transakcji ----------
 function listTab(p) {
   const q = (p.q || '').trim().toLowerCase(), ty = p.ty || '', c = p.c || '';
   const all = txs().sort((a, b) => b.date.localeCompare(a.date) || (b.created || 0) - (a.created || 0));
-  const list = all.filter((x) => (!ty || x.type === ty) && (!c || x.cat === c) && (!q || (x.note || '').toLowerCase().includes(q) || catName(x.type, x.cat).toLowerCase().includes(q)));
+  const list = all.filter((x) => (!ty || x.type === ty) && (!c || x.cat === c) && (!q || (x.note || '').toLowerCase().includes(q) || catInfo(x.type, x.cat).name.toLowerCase().includes(q)));
   const groups = [];
   for (const x of list) { const k = monthKey(x.date); const g = groups[groups.length - 1]; if (g && g.k === k) g.list.push(x); else groups.push({ k, list: [x] }); }
   const href = (o) => '#/finanse?' + new URLSearchParams(Object.entries({ tab: 'lista', ty, c, q: p.q, ...o }).filter(([, v]) => v)).toString();
   const usedCats = [...new Set(all.filter((x) => !ty || x.type === ty).map((x) => `${x.type}:${x.cat}`))];
   return `<div class="filter-bar"><div class="chips"><a class="chip${!ty ? ' on' : ''}" href="${href({ ty: '', c: '' })}">${L('Wszystko', 'All')}</a><a class="chip${ty === 'out' ? ' on' : ''}" href="${href({ ty: 'out', c: '' })}">${L('Wydatki', 'Expenses')}</a><a class="chip${ty === 'in' ? ' on' : ''}" href="${href({ ty: 'in', c: '' })}">${L('Przychody', 'Income')}</a></div>
     <input class="search" type="search" placeholder="${L('Szukaj w opisach…', 'Search notes…')}" value="${esc(p.q || '')}" data-action="search"></div>
-  ${usedCats.length > 1 ? `<div class="chips cat-chips">${usedCats.map((k) => { const [t, cc] = k.split(':'); const cat = catOf(t, cc); return `<a class="chip sm${c === cc ? ' on' : ''}" href="${href({ c: c === cc ? '' : cc })}">${cat[1]} ${esc(L(cat[2], cat[3]))}</a>`; }).join('')}</div>` : ''}
-  ${groups.length ? groups.map((g, i) => { const o = sum(g.list.filter((x) => x.type === 'out').map((x) => x.amount)), n = sum(g.list.filter((x) => x.type === 'in').map((x) => x.amount)); return `<details class="month-group"${i < 2 || q || c ? ' open' : ''}><summary><b>${monthLabel(g.k)}</b><span class="muted small">${n ? `<span class="ok-txt">+${money(n)}</span> · ` : ''}<span class="late">−${money(o)}</span></span></summary><ul class="fin-list">${g.list.map(txRow).join('')}</ul></details>`; }).join('')
-    : `<div class="card">${emptyState(all.length ? L('Nic nie pasuje do filtra.', 'Nothing matches this filter.') : L('Jeszcze nic tu nie ma – dodaj pierwszy wydatek albo przychód.', 'Nothing here yet – add your first expense or income.'))}</div>`}`;
+  ${usedCats.length > 1 ? `<div class="chips cat-chips">${usedCats.map((k) => { const [t, cc] = k.split(':'); const ci = catInfo(t, cc); return `<a class="chip sm${c === cc ? ' on' : ''}" href="${href({ c: c === cc ? '' : cc })}">${ci.emoji} ${esc(ci.name)}</a>`; }).join('')}</div>` : ''}
+  ${groups.length ? groups.map((g, i) => { const r = g.list.filter(real), o = sum(r.filter((x) => x.type === 'out').map((x) => x.amount)), n = sum(r.filter((x) => x.type === 'in').map((x) => x.amount)); return `<details class="month-group"${i < 2 || q || c ? ' open' : ''}><summary><b>${monthLabel(g.k)}</b><span class="muted small">${n ? `<span class="ok-txt">+${money(n)}</span> · ` : ''}<span class="late">−${money(o)}</span></span></summary><ul class="fin-list">${g.list.map(txRow).join('')}</ul></details>`; }).join('')
+    : `<div class="card">${emptyState(all.length ? L('Nic nie pasuje do filtra.', 'Nothing matches this filter.') : L('Jeszcze nic tu nie ma – dodaj pierwszy wydatek albo zaimportuj historię z banku.', 'Nothing here yet – add your first expense or import your bank history.'))}</div>`}`;
+}
+
+// ---------- Oczekujące: propozycje z importów do zatwierdzenia ----------
+function pendingTab(p) {
+  const f = p.f || '';
+  const all = db.list('txp').map((r) => ({ id: r.id, ...r.data })).sort((a, b) => b.date.localeCompare(a.date));
+  if (!all.length) return `<div class="card">${emptyState(L('Nic nie czeka. Zaimportuj historię z banku (plik CSV) albo zrób zdjęcie paragonu – pozycje pojawią się tu z propozycją kategorii do zatwierdzenia.', 'Nothing waiting. Import your bank history (CSV) or snap a receipt – items show up here with a suggested category to confirm.'), `<button class="btn ghost" data-action="import-receipt">${icon('camera', 18)} ${L('Paragon', 'Receipt')}</button><button class="btn" data-action="import-bank">${icon('upload', 18)} ${L('Import z banku', 'Bank import')}</button>`)}</div>`;
+  const list = all.filter((x) => (f === 'none' ? !x.cat : f === 'sug' ? x.cat : f === 'cov' ? x.covered : true));
+  const n = { none: all.filter((x) => !x.cat).length, sug: all.filter((x) => x.cat).length, cov: all.filter((x) => x.covered).length };
+  const chip = (k, l, c) => `<a class="chip sm${f === k ? ' on' : ''}" href="#/finanse?tab=oczekujace${k ? `&f=${k}` : ''}">${l} <b>${c}</b></a>`;
+  return `<div class="pend-head card">
+      <p class="muted small">${L('Sprawdź propozycje: zmień kategorię, gdzie trzeba, zaznacz pozycje i zatwierdź. Bez kategorii nie da się zatwierdzić. Zapamiętuję Twoje wybory, więc kolejne importy rozpoznają więcej.', 'Check the suggestions: change categories where needed, select items and approve. Items without a category can’t be approved. I remember your choices, so later imports recognise more.')}</p>
+      <div class="chips">${chip('', L('Wszystkie', 'All'), all.length)}${chip('sug', L('Z propozycją', 'Suggested'), n.sug)}${chip('none', L('Bez kategorii', 'No category'), n.none)}${n.cov ? chip('cov', L('Już z paragonu', 'Covered by a receipt'), n.cov) : ''}</div>
+      <div class="pend-bulk"><label class="inline"><input type="checkbox" data-pall> ${L('Zaznacz wszystkie', 'Select all')}</label><span class="muted small" data-pcount>0</span>
+        ${catSelect('out', '', 'data-pbulkcat class="pend-sel"')}<button class="btn ghost sm" data-paction="setcat">${L('Ustaw kategorię', 'Set category')}</button>
+        <button class="btn ghost sm danger" data-paction="reject">${L('Odrzuć', 'Reject')}</button><button class="btn sm" data-paction="approve">${icon('check', 16)} ${L('Zatwierdź', 'Approve')}</button></div>
+    </div>
+    <ul class="pend-list">${list.map((x) => `<li class="pend-row${x.covered ? ' covered' : ''}" data-pid="${x.id}">
+      <input type="checkbox" data-pcheck aria-label="${L('Zaznacz', 'Select')}">
+      <span class="pr-main"><b>${esc(x.desc || '–')}</b><small class="muted">${fmtDate(x.date, true)} · ${x.src === 'receipt' ? `🧾 ${L('paragon', 'receipt')}` : `🏦 ${L('bank', 'bank')}`}${x.by === 'rule' ? ` · ${L('Twoja reguła', 'your rule')}` : x.by === 'auto' ? ` · ${L('propozycja', 'suggestion')}` : ''}${x.covered ? ` · <span class="late">${L('ta kwota jest już rozpisana z paragonu – raczej odrzuć', 'already itemised from a receipt – probably reject')}</span>` : ''}</small></span>
+      <b class="pr-amt ${x.type}">${x.type === 'in' ? '+' : '−'}${money(x.amount, 2)}</b>
+      ${catSelect(x.type, x.cat, `data-pcat class="pend-sel${x.cat ? '' : ' empty'}"`)}
+      <span class="pr-btns"><button class="icon-btn sm" data-pone="reject" title="${L('Odrzuć', 'Reject')}">${icon('close', 15)}</button><button class="icon-btn sm ok" data-pone="approve" title="${L('Zatwierdź', 'Approve')}" ${x.cat ? '' : 'disabled'}>${icon('check', 15)}</button></span>
+    </li>`).join('')}</ul>`;
+}
+function bindPending(el, ctx) {
+  const box = el.querySelector('.pend-list'); if (!box) return;
+  const checked = () => [...el.querySelectorAll('[data-pcheck]:checked')].map((c) => c.closest('[data-pid]').dataset.pid);
+  const upd = () => { const n = checked().length; el.querySelector('[data-pcount]').textContent = L(`zaznaczone: ${n}`, `selected: ${n}`); };
+  upd();
+  el.querySelector('[data-pall]').onchange = (e) => { el.querySelectorAll('[data-pcheck]').forEach((c) => (c.checked = e.target.checked)); upd(); };
+  box.addEventListener('change', async (e) => {
+    if (e.target.matches('[data-pcheck]')) return upd();
+    if (e.target.matches('[data-pcat]')) {
+      const id = e.target.closest('[data-pid]').dataset.pid, r = db.get(id); const cat = e.target.value;
+      await db.save('txp', { ...r.data, cat, by: cat ? 'you' : '' }, id);
+      e.target.classList.toggle('empty', !cat); e.target.closest('[data-pid]').querySelector('[data-pone="approve"]').disabled = !cat;
+    }
+  });
+  // klik w wiersz z tym samym opisem: zaznacz wszystkie podobne (np. całą Biedronkę)
+  box.addEventListener('dblclick', (e) => { const row = e.target.closest('[data-pid]'); if (!row || e.target.closest('select,button,input')) return; const k = row.querySelector('.pr-main b').textContent.split(' · ')[0].toLowerCase().slice(0, 18); el.querySelectorAll('[data-pid]').forEach((r) => { if (r.querySelector('.pr-main b').textContent.toLowerCase().startsWith(k)) r.querySelector('[data-pcheck]').checked = true; }); upd(); });
+  box.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-pone]'); if (!b) return;
+    const id = b.closest('[data-pid]').dataset.pid;
+    if (b.dataset.pone === 'approve') await FI.approve([id]); else await FI.reject([id]);
+    ctx.rerender();
+  });
+  el.querySelector('.pend-bulk').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-paction]'); if (!b) return;
+    const ids = checked(); if (!ids.length) { toast(L('Najpierw zaznacz pozycje', 'Select some items first')); return; }
+    if (b.dataset.paction === 'setcat') {
+      const cat = el.querySelector('[data-pbulkcat]').value; if (!cat) { toast(L('Wybierz kategorię', 'Pick a category')); return; }
+      for (const id of ids) {
+        const r = db.get(id); await db.save('txp', { ...r.data, cat, by: 'you' }, id);
+        const row = el.querySelector(`[data-pid="${id}"]`), s = row?.querySelector('[data-pcat]');
+        if (s) { s.value = cat; s.classList.remove('empty'); row.querySelector('[data-pone="approve"]').disabled = false; }
+      }
+      toast(L(`Ustawiono kategorię: ${ids.length}`, `Category set: ${ids.length}`));
+    } else if (b.dataset.paction === 'approve') {
+      const n = await FI.approve(ids), miss = ids.length - n;
+      ctx.rerender(); toast(L(`Zatwierdzono: ${n}${miss ? ` (bez kategorii pominięto: ${miss})` : ''}`, `Approved: ${n}${miss ? ` (skipped without a category: ${miss})` : ''}`), 3500);
+    } else if (b.dataset.paction === 'reject') {
+      if (!confirm(L(`Odrzucić ${ids.length} poz.? Nie wrócą przy kolejnym imporcie.`, `Reject ${ids.length} items? They won’t come back on the next import.`))) return;
+      await FI.reject(ids); ctx.rerender();
+    }
+  });
+}
+
+// ---------- Okna importu ----------
+function bankModal(ctx) {
+  openModal(`<h2>${L('Import z banku', 'Bank import')}</h2>
+  <ol class="steps">
+    <li>${L('W serwisie banku (PKO: iPKO → <b>Historia</b>) wybierz okres i pobierz historię jako <b>CSV</b>.', 'In your bank (PKO: iPKO → <b>History</b>) pick the period and download it as <b>CSV</b>.')}</li>
+    <li>${L('Wybierz tu ten plik. Rozpoznaję PKO BP, mBank, ING, Santander, Pekao i Revolut; inny bank – wskażesz kolumny.', 'Pick that file here. PKO BP, mBank, ING, Santander, Pekao and Revolut are recognised; for another bank you point out the columns.')}</li>
+  </ol>
+  <p class="muted small">🔒 ${L('Plik jest czytany tylko w Twojej przeglądarce i nigdzie nie jest wysyłany. Zapisuję tylko datę, kwotę i opis każdej operacji – bez numerów kont i kart.', 'The file is read only in your browser and is never uploaded. Only the date, amount and description of each transaction are saved – no account or card numbers.')}</p>
+  <label class="btn file-btn">${icon('upload', 18)} ${L('Wybierz plik CSV', 'Choose CSV file')}<input type="file" accept=".csv,text/csv,.txt" hidden></label>
+  <div data-bprev></div>`, {
+    wide: true,
+    onMount(m) {
+      m.querySelector('input[type=file]').onchange = async (e) => {
+        const file = e.target.files[0]; if (!file) return;
+        const parsed = await FI.readBankFile(file);
+        const box = m.querySelector('[data-bprev]');
+        const sel = (name, v, multi) => `<select data-col="${name}"${multi ? ' multiple size="4"' : ''}>${multi ? '' : `<option value="-1">–</option>`}${parsed.head.map((h, i) => `<option value="${i}"${(multi ? v.includes(i) : v === i) ? ' selected' : ''}>${h.replace(/</g, '&lt;')}</option>`).join('')}</select>`;
+        const sample = parsed.rows.slice(0, 3).map((r) => `<li>${FI.parseDate(r[parsed.map.date]) || '?'} · ${FI.parseAmount(r[parsed.map.amount]) ?? '?'} zł · ${FI.scrub(parsed.map.desc.map((i) => r[i]).filter(Boolean).join(' ')).slice(0, 80).replace(/</g, '&lt;')}</li>`).join('');
+        box.innerHTML = `<p class="small">${parsed.bank ? `✓ ${L('Rozpoznano format', 'Recognised format')}: <b>${parsed.bank}</b>. ` : ''}${L(`Wierszy: ${parsed.rows.length}.`, `Rows: ${parsed.rows.length}.`)}</p>
+          <div class="row3 bank-map"><label>${L('Data', 'Date')}${sel('date', parsed.map.date)}</label><label>${L('Kwota', 'Amount')}${sel('amount', parsed.map.amount)}</label><label>${L('Opis (Ctrl – kilka)', 'Description (Ctrl – several)')}${sel('desc', parsed.map.desc, true)}</label></div>
+          ${sample ? `<p class="muted small">${L('Podgląd:', 'Preview:')}</p><ul class="small bank-sample">${sample}</ul>` : ''}
+          <div class="form-actions"><button class="btn" data-bgo>${L('Dodaj do oczekujących', 'Add to pending')}</button></div>`;
+        box.querySelector('[data-bgo]').onclick = async () => {
+          const map = { date: Number(box.querySelector('[data-col=date]').value), amount: Number(box.querySelector('[data-col=amount]').value), desc: [...box.querySelector('[data-col=desc]').selectedOptions].map((o) => Number(o.value)) };
+          if (map.date < 0 || map.amount < 0) { toast(L('Wskaż kolumny daty i kwoty', 'Pick the date and amount columns')); return; }
+          const r = await FI.bankToPending(parsed, map);
+          closeModal(); ctx.go('finanse', { tab: 'oczekujace' });
+          toast(L(`Dodano do oczekujących: ${r.added}${r.dup ? ` · już były: ${r.dup}` : ''}${r.skipped ? ` · pominięte: ${r.skipped}` : ''}`, `Added to pending: ${r.added}${r.dup ? ` · already there: ${r.dup}` : ''}${r.skipped ? ` · skipped: ${r.skipped}` : ''}`), 4500);
+        };
+      };
+    },
+  });
+}
+function receiptModal(ctx) {
+  openModal(`<h2>${L('Paragon ze zdjęcia', 'Receipt from a photo')}</h2>
+  <p class="muted small">${L('Zrób zdjęcie płasko leżącego paragonu, z bliska i przy dobrym świetle. Tekst odczytuję w przeglądarce (bez wysyłania zdjęcia) i rozpisuję pozycje z propozycją kategorii. Odczyt nie zawsze jest idealny – wszystko sprawdzisz w „Oczekujących”.', 'Take a close, well-lit photo of the receipt lying flat. I read the text in your browser (the photo isn’t uploaded) and split it into items with suggested categories. Reading isn’t always perfect – you check everything in “Pending”.')}</p>
+  <label class="btn file-btn">${icon('camera', 18)} ${L('Zrób zdjęcie / wybierz', 'Take / choose a photo')}<input type="file" accept="image/*" capture="environment" hidden></label>
+  <div data-rprev></div>`, {
+    wide: true,
+    onMount(m) {
+      m.querySelector('input[type=file]').onchange = async (e) => {
+        const file = e.target.files[0]; if (!file) return;
+        const box = m.querySelector('[data-rprev]');
+        box.innerHTML = `<p class="small">${L('Odczytuję paragon… (za pierwszym razem pobieram moduł OCR, kilka MB)', 'Reading the receipt… (the first time I download the OCR module, a few MB)')} <b data-rp>0%</b></p>`;
+        try {
+          const text = await FI.ocrReceipt(file, (pr) => { const el = box.querySelector('[data-rp]'); if (el) el.textContent = `${Math.round(pr * 100)}%`; });
+          const rc = FI.parseReceipt(text);
+          const sumItems = Math.round(rc.items.reduce((s, x) => s + x.amount, 0) * 100) / 100;
+          box.innerHTML = `<div class="row3"><label>${L('Sklep', 'Shop')}<input data-rshop value="${esc(rc.shop)}"></label><label>${L('Data', 'Date')}<input type="date" data-rdate value="${rc.date || today()}"></label><label>${L('Suma', 'Total')}<input data-rtotal inputmode="decimal" value="${rc.total ?? sumItems}"></label></div>
+            ${rc.items.length ? `<p class="small">${L(`Rozpoznane pozycje: ${rc.items.length}`, `Items found: ${rc.items.length}`)} · ${L('suma pozycji', 'items total')} ${money(sumItems, 2)}${rc.total && Math.abs(rc.total - sumItems) > 0.05 ? ` <span class="late">(${L('różni się od sumy paragonu – sprawdź w Oczekujących', 'differs from the receipt total – check in Pending')})</span>` : ''}</p>
+              <ul class="small bank-sample">${rc.items.map((x) => `<li>${esc(x.name)} – ${money(x.amount, 2)}</li>`).join('')}</ul>`
+              : `<p class="small late">${L('Nie udało się rozpoznać pozycji – dodam jedną pozycję z sumą paragonu.', 'Couldn’t recognise the items – I’ll add one item with the receipt total.')}</p>`}
+            <details class="small"><summary class="muted">${L('Odczytany tekst', 'Recognised text')}</summary><pre class="ocr-text">${esc(text)}</pre></details>
+            <div class="form-actions"><button class="btn" data-rgo>${L('Dodaj do oczekujących', 'Add to pending')}</button></div>`;
+          box.querySelector('[data-rgo]').onclick = async () => {
+            rc.shop = box.querySelector('[data-rshop]').value.trim(); rc.date = box.querySelector('[data-rdate]').value || today(); rc.total = num(box.querySelector('[data-rtotal]').value) || sumItems;
+            const n = await FI.receiptToPending(rc);
+            closeModal(); ctx.go('finanse', { tab: 'oczekujace' }); toast(L(`Dodano do oczekujących: ${n}`, `Added to pending: ${n}`));
+          };
+        } catch (err) { box.innerHTML = `<p class="small late">${esc(err.message)}</p>`; }
+      };
+    },
+  });
 }
 
 // ---------- Inwestycje ----------
@@ -136,25 +269,26 @@ function investTab() {
   </div>`;
 }
 
+
 // ---------- Formularze ----------
 export function txForm(x = {}, ctx) {
   let type = x.type || 'out';
-  const catPills = (t, v) => `<div class="pills fin-catpills"><input type="hidden" name="cat" value="${esc(v || '')}">${cats(t).map((c) => `<button type="button" class="pill${v === c[0] ? ' on' : ''}" data-pill="cat" data-value="${c[0]}">${c[1]} ${esc(L(c[2], c[3]))}</button>`).join('')}</div>`;
   openModal(`<h2>${x.id ? L('Transakcja', 'Transaction') : type === 'in' ? L('Nowy przychód', 'New income') : L('Nowy wydatek', 'New expense')}</h2><form class="form">
     ${pills('type', { out: L('Wydatek', 'Expense'), in: L('Przychód', 'Income') }, type, { toggleable: false })}
     <div class="row2"><label>${L('Kwota (zł)', 'Amount (zł)')}<input name="amount" inputmode="decimal" value="${x.amount ? String(x.amount).replace('.', isPL() ? ',' : '.') : ''}" placeholder="${L('np. 42,50', 'e.g. 42.50')}" required autofocus></label>
     <label>${L('Data', 'Date')}<input type="date" name="date" value="${x.date || today()}" required></label></div>
-    <label>${L('Kategoria', 'Category')}</label><div data-cats>${catPills(type, x.cat || (type === 'in' ? 'salary' : ''))}</div>
+    <label>${L('Kategoria', 'Category')}<span data-cats>${catSelect(type, x.cat || (type === 'in' ? 'salary' : ''), 'name="cat" required')}</span></label>
     <label>${L('Opis', 'Note')}<input name="note" value="${esc(x.note || '')}" placeholder="${L('np. Biedronka, czynsz, kino', 'e.g. supermarket, rent, cinema')}"></label>
     <div class="form-actions">${x.id ? `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button>` : ''}<button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {
     onMount(m) {
       bindPills(m);
-      m.addEventListener('click', (e) => { const b = e.target.closest('[data-pill="type"]'); if (!b || b.dataset.value === type) return; type = b.dataset.value; m.querySelector('[data-cats]').innerHTML = catPills(type, type === 'in' ? 'salary' : ''); m.querySelector('h2').textContent = type === 'in' ? L('Nowy przychód', 'New income') : L('Nowy wydatek', 'New expense'); });
+      m.addEventListener('click', (e) => { const b = e.target.closest('[data-pill="type"]'); if (!b || b.dataset.value === type) return; type = b.dataset.value; m.querySelector('[data-cats]').innerHTML = catSelect(type, type === 'in' ? 'salary' : '', 'name="cat" required'); m.querySelector('h2').textContent = type === 'in' ? L('Nowy przychód', 'New income') : L('Nowy wydatek', 'New expense'); });
       m.querySelector('form').onsubmit = async (e) => {
         e.preventDefault();
         const f = e.target.elements, amount = num(f.amount.value);
         if (!(amount > 0)) { toast(L('Podaj kwotę większą od zera', 'Enter an amount above zero')); return; }
-        await db.save('tx', { ...x, id: undefined, type, amount, date: f.date.value, cat: f.cat.value || (type === 'in' ? 'other_in' : 'other'), note: f.note.value.trim(), created: x.created || Date.now() }, x.id || null);
+        const { id, ...rest } = x;
+        await db.save('tx', { ...rest, type, amount, date: f.date.value, cat: f.cat.value, note: f.note.value.trim(), created: x.created || Date.now() }, id || null);
         closeModal(); ctx.rerender(); toast(L('Zapisano', 'Saved'));
       };
       m.querySelector('[data-del]')?.addEventListener('click', async () => { if (!confirm(L('Usunąć tę transakcję?', 'Delete this transaction?'))) return; await db.remove(x.id); closeModal(); ctx.rerender(); toast(L('Usunięto', 'Deleted')); });
@@ -165,13 +299,13 @@ export function txForm(x = {}, ctx) {
 function budgetsModal(ctx) {
   const b = cfg().budgets || {};
   openModal(`<h2>${L('Budżety miesięczne', 'Monthly budgets')}</h2><form class="form fin-budgets">
-    <p class="muted small">${L('Ile chcesz najwyżej wydawać miesięcznie w danej kategorii. Puste = bez budżetu.', 'The most you want to spend per month in each category. Empty = no budget.')}</p>
-    ${OUT.map((c) => `<label class="fb-row"><span>${c[1]} ${esc(L(c[2], c[3]))}</span><input name="${c[0]}" inputmode="decimal" value="${b[c[0]] || ''}" placeholder="–"></label>`).join('')}
+    <p class="muted small">${L('Ile chcesz najwyżej wydawać miesięcznie w danej grupie. Puste = bez budżetu.', 'The most you want to spend per month in each group. Empty = no budget.')}</p>
+    ${GROUPS.map((g) => `<label class="fb-row"><span>${g[1]} ${esc(L(g[2], g[3]))}</span><input name="${g[0]}" inputmode="decimal" value="${b[g[0]] || ''}" placeholder="–"></label>`).join('')}
     <div class="form-actions"><button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {
     onMount(m) {
       m.querySelector('form').onsubmit = async (e) => {
         e.preventDefault();
-        const budgets = Object.fromEntries(OUT.map((c) => [c[0], num(e.target.elements[c[0]].value) || 0]).filter(([, v]) => v > 0));
+        const budgets = Object.fromEntries(GROUPS.map((g) => [g[0], num(e.target.elements[g[0]].value) || 0]).filter(([, v]) => v > 0));
         await db.saveSettings({ ...M.settings(), finCfg: { ...cfg(), budgets } }); closeModal(); ctx.rerender(); toast(L('Zapisano budżety', 'Budgets saved'));
       };
     },
@@ -224,7 +358,9 @@ function invopForm(o = {}, ctx) {
   });
 }
 
+
 export function mount(el, p, ctx) {
+  bindPending(el, ctx);
   el.addEventListener('click', (e) => {
     const t = e.target.closest('[data-action]'); if (!t) return;
     const a = t.dataset.action;
@@ -232,6 +368,8 @@ export function mount(el, p, ctx) {
     else if (a === 'add-in') txForm({ type: 'in' }, ctx);
     else if (a === 'edit-tx') { const r = db.get(t.dataset.id); txForm({ id: r.id, ...r.data }, ctx); }
     else if (a === 'budgets') budgetsModal(ctx);
+    else if (a === 'import-bank') bankModal(ctx);
+    else if (a === 'import-receipt') receiptModal(ctx);
     else if (a === 'new-asset') assetForm({}, ctx);
     else if (a === 'edit-asset') { const r = db.get(t.dataset.id); assetForm({ id: r.id, ...r.data }, ctx); }
     else if (a === 'new-invop') invopForm({}, ctx);
