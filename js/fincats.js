@@ -76,9 +76,57 @@ export const isSpecial = (key) => SPECIAL.some((x) => x[0] === canon(key));
 export function catSelect(type, value, attrs = '') {
   const opt = (k, e, n) => `<option value="${k}"${canon(value) === k ? ' selected' : ''}>${e} ${n}</option>`;
   const out = GROUPS.map((g) => `<optgroup label="${g[1]} ${L(g[2], g[3])}">${OUT.filter((c) => c[1] === g[0]).map((c) => opt(c[0], c[2], L(c[3], c[4]))).join('')}</optgroup>`).join('');
-  const inc = `<optgroup label="${L('Przychody', 'Income')}">${IN.map((c) => opt(c[0], c[1], L(c[2], c[3]))).join('')}</optgroup>`;
-  const sp = `<optgroup label="${L('Poza wydatkami', 'Not spending')}">${SPECIAL.map((c) => opt(c[0], c[1], L(c[2], c[3]))).join('')}</optgroup>`;
-  return `<select ${attrs}><option value="">${L('— wybierz kategorię —', '— pick a category —')}</option>${type === 'in' ? inc + out : out + inc}${sp}</select>`;
+  const inc = `<optgroup label="💰 ${L('Przychody', 'Income')}">${IN.map((c) => opt(c[0], c[1], L(c[2], c[3]))).join('')}</optgroup>`;
+  const sp = `<optgroup label="↔️ ${L('Poza wydatkami', 'Not spending')}">${SPECIAL.map((c) => opt(c[0], c[1], L(c[2], c[3]))).join('')}</optgroup>`;
+  const sel = `<select ${attrs} tabindex="-1"><option value="">${L('— wybierz kategorię —', '— pick a category —')}</option>${type === 'in' ? inc + out : out + inc}${sp}</select>`;
+  return `<span class="catpick${/ selected>/.test(sel) ? "" : " cp-empty"}">${sel}<button type="button" class="catpick-btn">${pickLabel(sel)}</button></span>`;
+}
+const PH = () => L('Wybierz kategorię', 'Pick a category');
+function pickLabel(html) { const m = html.match(/<option value="([^"]+)" selected>([^<]*)</); return m ? `<span>${m[2]}</span>` : `<span class="cp-ph">${PH()}</span>`; }
+// Odświeża przycisk po programowej zmianie wartości selecta
+export function syncCatPick(sel) {
+  const b = sel?.parentElement?.querySelector('.catpick-btn'); if (!b) return;
+  const o = sel.selectedOptions[0]; b.innerHTML = sel.value && o ? `<span>${o.textContent}</span>` : `<span class="cp-ph">${PH()}</span>`;
+  b.closest('.catpick').classList.toggle("cp-empty", !sel.value);
+}
+// Własna lista zamiast natywnej (natywna na Windows/Androidzie wygląda różnie i się rozjeżdża)
+let pop = null;
+function closePick() { pop?.remove(); pop = null; document.removeEventListener('keydown', onKey, true); }
+function onKey(e) { if (e.key === 'Escape') { e.stopPropagation(); closePick(); } }
+function openPick(btn) {
+  const sel = btn.parentElement.querySelector('select'); closePick();
+  const groups = [...sel.querySelectorAll('optgroup')].map((g) => `<div class="cp-group"><p class="cp-gh">${g.label}</p><div class="cp-opts">${[...g.querySelectorAll('option')].map((o) => `<button type="button" class="cp-opt${o.value === sel.value ? ' on' : ''}" data-v="${o.value}">${o.textContent}</button>`).join('')}</div></div>`).join('');
+  pop = document.createElement('div'); pop.className = 'cp-pop';
+  pop.innerHTML = `<div class="cp-head"><input type="search" placeholder="${L('Szukaj kategorii…', 'Search categories…')}" class="cp-search">${sel.value ? `<button type="button" class="cp-clear" data-v="">${L('Wyczyść', 'Clear')}</button>` : ''}</div><div class="cp-body">${groups}</div>`;
+  document.body.appendChild(pop);
+  const phone = innerWidth < 640;
+  if (phone) pop.classList.add('sheet');
+  else {
+    const r = btn.getBoundingClientRect(), w = Math.min(470, innerWidth - 24);
+    pop.style.width = `${w}px`; pop.style.left = `${Math.max(12, Math.min(r.left, innerWidth - w - 12))}px`;
+    const below = innerHeight - r.bottom - 12, above = r.top - 12;
+    if (below >= 320 || below >= above) { pop.style.top = `${r.bottom + 6}px`; pop.style.maxHeight = `${Math.max(220, below - 6)}px`; }
+    else { pop.style.bottom = `${innerHeight - r.top + 6}px`; pop.style.maxHeight = `${above - 6}px`; }
+  }
+  const s = pop.querySelector('.cp-search'); if (!phone) s.focus();
+  pop.querySelector('.cp-on, .cp-opt.on')?.scrollIntoView({ block: 'center' });
+  const fold = (t) => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l');
+  s.addEventListener('input', () => { const q = fold(s.value.trim()); pop.querySelectorAll('.cp-group').forEach((g) => { let any = false; g.querySelectorAll('.cp-opt').forEach((o) => { const hit = !q || fold(o.textContent).includes(q) || fold(g.querySelector('.cp-gh').textContent).includes(q); o.hidden = !hit; any ||= hit; }); g.hidden = !any; }); });
+  s.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); pop.querySelector('.cp-opt:not([hidden])')?.click(); } });
+  pop.addEventListener('click', (e) => {
+    const o = e.target.closest('[data-v]'); if (!o) return;
+    sel.value = o.dataset.v; syncCatPick(sel); sel.dispatchEvent(new Event('change', { bubbles: true })); closePick(); btn.focus();
+  });
+  document.addEventListener('keydown', onKey, true);
+}
+if (typeof document !== 'undefined' && !window.__catpick) {
+  window.__catpick = true;
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('.catpick-btn');
+    if (b) { e.preventDefault(); if (pop && pop.__btn === b) closePick(); else { openPick(b); pop.__btn = b; } return; }
+    if (pop && !e.target.closest('.cp-pop')) closePick();
+  });
+  addEventListener('hashchange', closePick); addEventListener('resize', () => innerWidth >= 640 && closePick());
 }
 
 // ---------- Podpowiedzi kategorii ----------

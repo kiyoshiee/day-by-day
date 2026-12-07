@@ -11,7 +11,7 @@ import { barChart, lineChart, progressBar } from '../charts.js';
 import { icon, openModal, closeModal, toast, pills, bindPills, emptyState } from '../ui.js';
 import { today, esc, num, sum, fmtDate, cap, MONTHS, MONTHS_SHORT, dm } from '../util.js';
 import { L, plural, isPL } from '../i18n.js';
-import { GROUPS, OUT, catInfo, catSelect, isSpecial, canon } from '../fincats.js';
+import { GROUPS, OUT, catInfo, catSelect, syncCatPick, isSpecial, canon } from '../fincats.js';
 import * as FI from '../finimport.js';
 
 const KINDS = () => ({ etf: 'ETF', stock: L('Akcje', 'Stocks'), bond: L('Obligacje', 'Bonds'), deposit: L('Lokata / konto oszcz.', 'Savings'), crypto: L('Krypto', 'Crypto'), ppk: L('IKE / IKZE / PPK', 'Retirement'), other: L('Inne', 'Other') });
@@ -126,7 +126,7 @@ function pendingTab(p) {
       <input type="checkbox" data-pcheck aria-label="${L('Zaznacz', 'Select')}">
       <span class="pr-main"><b>${esc(x.desc || '–')}</b><small class="muted">${fmtDate(x.date, true)} · ${x.src === 'receipt' ? `🧾 ${L('paragon', 'receipt')}` : `🏦 ${L('bank', 'bank')}`}${x.by === 'rule' ? ` · ${L('Twoja reguła', 'your rule')}` : x.by === 'auto' ? ` · ${L('propozycja', 'suggestion')}` : ''}${x.covered ? ` · <span class="late">${L('ta kwota jest już rozpisana z paragonu – raczej odrzuć', 'already itemised from a receipt – probably reject')}</span>` : ''}</small></span>
       <b class="pr-amt ${x.type}">${x.type === 'in' ? '+' : '−'}${money(x.amount, 2)}</b>
-      ${catSelect(x.type, x.cat, `data-pcat class="pend-sel${x.cat ? '' : ' empty'}"`)}
+      ${catSelect(x.type, x.cat, `data-pcat class="pend-sel"`)}
       <span class="pr-btns"><button class="icon-btn sm" data-pone="reject" title="${L('Odrzuć', 'Reject')}">${icon('close', 15)}</button><button class="icon-btn sm ok" data-pone="approve" title="${L('Zatwierdź', 'Approve')}" ${x.cat ? '' : 'disabled'}>${icon('check', 15)}</button></span>
     </li>`).join('')}</ul>`;
 }
@@ -141,7 +141,7 @@ function bindPending(el, ctx) {
     if (e.target.matches('[data-pcat]')) {
       const id = e.target.closest('[data-pid]').dataset.pid, r = db.get(id); const cat = e.target.value;
       await db.save('txp', { ...r.data, cat, by: cat ? 'you' : '' }, id);
-      e.target.classList.toggle('empty', !cat); e.target.closest('[data-pid]').querySelector('[data-pone="approve"]').disabled = !cat;
+      e.target.closest('[data-pid]').querySelector('[data-pone="approve"]').disabled = !cat;
     }
   });
   // klik w wiersz z tym samym opisem: zaznacz wszystkie podobne (np. całą Biedronkę)
@@ -160,7 +160,7 @@ function bindPending(el, ctx) {
       for (const id of ids) {
         const r = db.get(id); await db.save('txp', { ...r.data, cat, by: 'you' }, id);
         const row = el.querySelector(`[data-pid="${id}"]`), s = row?.querySelector('[data-pcat]');
-        if (s) { s.value = cat; s.classList.remove('empty'); row.querySelector('[data-pone="approve"]').disabled = false; }
+        if (s) { s.value = cat; syncCatPick(s); row.querySelector('[data-pone="approve"]').disabled = false; }
       }
       toast(L(`Ustawiono kategorię: ${ids.length}`, `Category set: ${ids.length}`));
     } else if (b.dataset.paction === 'approve') {
