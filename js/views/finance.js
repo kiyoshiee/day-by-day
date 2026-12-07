@@ -189,14 +189,20 @@ function bankModal(ctx) {
         const file = e.target.files[0]; if (!file) return;
         const parsed = await FI.readBankFile(file);
         const box = m.querySelector('[data-bprev]');
-        const sel = (name, v, multi) => `<select data-col="${name}"${multi ? ' multiple size="4"' : ''}>${multi ? '' : `<option value="-1">–</option>`}${parsed.head.map((h, i) => `<option value="${i}"${(multi ? v.includes(i) : v === i) ? ' selected' : ''}>${h.replace(/</g, '&lt;')}</option>`).join('')}</select>`;
-        const sample = parsed.rows.slice(0, 3).map((r) => `<li>${FI.parseDate(r[parsed.map.date]) || '?'} · ${FI.parseAmount(r[parsed.map.amount]) ?? '?'} zł · ${FI.scrub(parsed.map.desc.map((i) => r[i]).filter(Boolean).join(' ')).slice(0, 80).replace(/</g, '&lt;')}</li>`).join('');
-        box.innerHTML = `<p class="small">${parsed.bank ? `✓ ${L('Rozpoznano format', 'Recognised format')}: <b>${parsed.bank}</b>. ` : ''}${L(`Wierszy: ${parsed.rows.length}.`, `Rows: ${parsed.rows.length}.`)}</p>
-          <div class="row3 bank-map"><label>${L('Data', 'Date')}${sel('date', parsed.map.date)}</label><label>${L('Kwota', 'Amount')}${sel('amount', parsed.map.amount)}</label><label>${L('Opis (Ctrl – kilka)', 'Description (Ctrl – several)')}${sel('desc', parsed.map.desc, true)}</label></div>
-          ${sample ? `<p class="muted small">${L('Podgląd:', 'Preview:')}</p><ul class="small bank-sample">${sample}</ul>` : ''}
+        const sel = (name, v) => `<select data-col="${name}"><option value="-1">–</option>${parsed.head.map((h, i) => `<option value="${i}"${v === i ? ' selected' : ''}>${esc(h || L(`kolumna ${i + 1}`, `column ${i + 1}`))}</option>`).join('')}</select>`;
+        const chips = parsed.head.map((h, i) => (i === parsed.map.date || i === parsed.map.amount) ? '' : `<label class="chip-check"><input type="checkbox" data-dcol value="${i}"${parsed.map.desc.includes(i) ? ' checked' : ''}><span>${esc(h || L(`kolumna ${i + 1}`, `column ${i + 1}`))}</span></label>`).join('');
+        const getMap = () => ({ date: Number(box.querySelector('[data-col=date]').value), amount: Number(box.querySelector('[data-col=amount]').value), desc: [...box.querySelectorAll('[data-dcol]:checked')].map((c) => Number(c.value)) });
+        const preview = () => { const mp = getMap(); box.querySelector('.bank-sample').innerHTML = parsed.rows.slice(0, 4).map((r) => `<li><span>${FI.parseDate(r[mp.date]) || '?'}</span><b>${FI.parseAmount(r[mp.amount]) ?? '?'} zł</b><span>${esc(FI.cleanDesc(mp.desc.map((i) => r[i])) || '–')}</span></li>`).join(''); };
+        box.innerHTML = `<p class="bank-ok">${parsed.bank ? `✓ ${L('Rozpoznano format', 'Recognised format')}: <b>${parsed.bank}</b> · ` : ''}${L(`wierszy: ${parsed.rows.length}`, `rows: ${parsed.rows.length}`)}</p>
+          <details class="bank-cols"${parsed.bank ? '' : ' open'}><summary>${parsed.bank ? L('Kolumny – ustawione automatycznie, zwykle nie trzeba nic zmieniać', 'Columns – set automatically, usually nothing to change') : L('Wskaż kolumny', 'Point out the columns')}</summary>
+          <div class="row2 bank-map"><label>${L('Data', 'Date')}${sel('date', parsed.map.date)}</label><label>${L('Kwota', 'Amount')}${sel('amount', parsed.map.amount)}</label></div>
+          <p class="small bank-lbl">${L('Z czego składać opis (zaznacz kolumny z nazwą sklepu, odbiorcy i tytułem):', 'What to build the description from (tick the columns with the shop, recipient and title):')}</p>
+          <div class="chip-checks">${chips}</div></details>
+          <p class="muted small bank-lbl">${L('Podgląd – tak zapiszą się opisy:', 'Preview – descriptions will be saved like this:')}</p><ul class="small bank-sample"></ul>
           <div class="form-actions"><button class="btn" data-bgo>${L('Dodaj do oczekujących', 'Add to pending')}</button></div>`;
+        preview(); box.addEventListener('change', preview);
         box.querySelector('[data-bgo]').onclick = async () => {
-          const map = { date: Number(box.querySelector('[data-col=date]').value), amount: Number(box.querySelector('[data-col=amount]').value), desc: [...box.querySelector('[data-col=desc]').selectedOptions].map((o) => Number(o.value)) };
+          const map = getMap();
           if (map.date < 0 || map.amount < 0) { toast(L('Wskaż kolumny daty i kwoty', 'Pick the date and amount columns')); return; }
           const r = await FI.bankToPending(parsed, map);
           closeModal(); ctx.go('finanse', { tab: 'oczekujace' });
