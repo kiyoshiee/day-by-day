@@ -217,13 +217,44 @@ export function render(p) {
   <div class="card cal-body">${body}</div>`;
 }
 
+// ---------- Wybór godziny: pełne godziny + :15/:30/:45 (natywne pole wstawia bieżące minuty, np. 14:26) ----------
+const pad2 = (n) => String(n).padStart(2, '0');
+const timeBtn = (name, v, ph) => `<span class="tp"><input type="hidden" name="${name}" value="${v || ''}"><button type="button" class="tp-btn${v ? '' : ' empty'}" data-tp="${name}" data-ph="${ph}">${icon('clock', 16)}<span>${v || ph}</span></button></span>`;
+let tpPop = null;
+const tpClose = () => { tpPop?.remove(); tpPop = null; };
+function tpOpen(btn, onPick) {
+  tpClose();
+  const inp = btn.parentElement.querySelector('input'), cur = inp.value || '';
+  const [ch, cm] = cur ? cur.split(':') : ['', '00'];
+  const hours = [...Array(24)].map((_, i) => (i + 6) % 24);
+  tpPop = document.createElement('div'); tpPop.className = 'tp-pop';
+  tpPop.innerHTML = `<p class="tp-lbl">${L('Godzina', 'Hour')}</p><div class="tp-hours">${hours.map((h) => `<button type="button" data-h="${pad2(h)}" class="${pad2(h) === ch ? 'on' : ''}">${h}</button>`).join('')}</div>
+    <p class="tp-lbl">${L('Minuty', 'Minutes')}</p><div class="tp-mins">${['00', '15', '30', '45'].map((mi) => `<button type="button" data-m="${mi}" class="${mi === (cm || '00') ? 'on' : ''}">:${mi}</button>`).join('')}</div>
+    <div class="tp-foot"><button type="button" class="link-btn small" data-tpclear>${L('Bez godziny', 'No time')}</button><button type="button" class="btn sm" data-tpok>OK</button></div>`;
+  document.body.appendChild(tpPop);
+  const r = btn.getBoundingClientRect(), vw = document.documentElement.clientWidth, w = Math.min(300, vw - 24);
+  tpPop.style.width = `${w}px`; tpPop.style.left = `${Math.max(12, Math.min(r.left, vw - w - 12))}px`;
+  const below = innerHeight - r.bottom - 16;
+  if (below >= 300 || below > r.top) tpPop.style.top = `${r.bottom + 6}px`; else tpPop.style.bottom = `${innerHeight - r.top + 6}px`;
+  let h = ch, mi = cm || '00';
+  const set = (v) => { inp.value = v; btn.classList.toggle('empty', !v); btn.querySelector('span').textContent = v || btn.dataset.ph; onPick?.(inp.name, v); };
+  tpPop.addEventListener('click', (e) => {
+    const hb = e.target.closest('[data-h]'), mb = e.target.closest('[data-m]');
+    if (hb) { h = hb.dataset.h; tpPop.querySelectorAll('[data-h]').forEach((b) => b.classList.toggle('on', b === hb)); set(`${h}:${mi}`); }
+    else if (mb) { mi = mb.dataset.m; tpPop.querySelectorAll('[data-m]').forEach((b) => b.classList.toggle('on', b === mb)); if (!h) { h = '12'; tpPop.querySelector('[data-h="12"]').classList.add('on'); } set(`${h}:${mi}`); }
+    else if (e.target.closest('[data-tpclear]')) { set(''); tpClose(); }
+    else if (e.target.closest('[data-tpok]')) tpClose();
+  });
+}
+if (!window.__tp) { window.__tp = true; document.addEventListener('click', (e) => { if (tpPop && !e.target.closest('.tp-pop, .tp-btn')) tpClose(); }, true); addEventListener('hashchange', tpClose); }
+
 function eventForm(e = {}, ctx) {
   const google = connected();
   openModal(`<h2>${e.id || e.gid ? esc(e.title) : L('Nowe wydarzenie', 'New event')}</h2><form class="form">
     <label>${L('Co', 'What')}<input name="title" value="${esc(e.title || '')}" required placeholder="${L('np. Kawa z Kubą', 'e.g. Coffee with Alex')}"></label>
-    <div class="row3"><label>${L('Data', 'Date')}<input type="date" name="date" value="${e.date || today()}" required></label>
-      <label>${L('Od', 'From')}<input type="time" name="time" value="${e.time || ''}"></label><label>${L('Do', 'To')}<input type="time" name="end" value="${e.end || ''}"></label></div>
-    <p class="muted small">${L('Bez godziny = wydarzenie na cały dzień.', 'No time = all-day event.')}</p>
+    <div class="ev-when"><label>${L('Data', 'Date')}<input type="date" name="date" value="${e.date || today()}" required></label>
+      <div class="ev-chips"><button type="button" class="chip sm" data-day="0">${L('Dziś', 'Today')}</button><button type="button" class="chip sm" data-day="1">${L('Jutro', 'Tomorrow')}</button><button type="button" class="chip sm" data-day="2">${L('Pojutrze', 'In 2 days')}</button></div>
+      <div class="ev-times"><span class="muted small">${L('Godzina', 'Time')}</span>${timeBtn('time', e.time, L('Od', 'From'))}<span class="muted">–</span>${timeBtn('end', e.end, L('Do', 'To'))}<span class="muted small ev-allday">${L('bez godziny = cały dzień', 'no time = all day')}</span></div></div>
     <label>${L('Gdzie', 'Where')}<input name="location" value="${esc(e.location || '')}" placeholder="${L('np. kawiarnia na rynku', 'e.g. café on the square')}"></label>
     <label>${L('Notatka', 'Note')}<textarea name="notes" rows="2" placeholder="${L('Co zabrać, link, szczegóły…', 'What to bring, link, details…')}">${esc(e.notes || '')}</textarea></label>
     <p class="small ${google ? 'ok-line' : 'muted'}">${google ? L('Zapisze się w Twoim Kalendarzu Google.', 'Will be saved to your Google Calendar.') : L('Zapisze się w aplikacji. Potem „Do kalendarza telefonu”, żeby dodać je też tam.', 'Saved in the app. Then use “Add to phone calendar” to put it there too.')}</p>
@@ -234,6 +265,12 @@ function eventForm(e = {}, ctx) {
   </form>`, {
     onMount(m) {
       const f = m.querySelector('form');
+      m.addEventListener('click', (ev) => {
+        const tb = ev.target.closest('[data-tp]');
+        if (tb) { ev.preventDefault(); tpOpen(tb, (name, v) => { if (name !== 'time') return; const endIn = f.elements.end, endBtn = m.querySelector('[data-tp="end"]'); const nv = v ? (!endIn.value || endIn.value <= v ? addHour(v) : endIn.value) : ''; endIn.value = nv; endBtn.classList.toggle('empty', !nv); endBtn.querySelector('span').textContent = nv || endBtn.dataset.ph; }); return; }
+        const db_ = ev.target.closest('[data-day]');
+        if (db_) { const d = new Date(); d.setDate(d.getDate() + Number(db_.dataset.day)); f.elements.date.value = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; }
+      });
       const read = () => { const d = formData(f); return { title: d.title.trim(), date: d.date, time: d.time, end: d.end, allDay: !d.time, location: d.location.trim(), notes: d.notes.trim() }; };
       m.querySelector('[data-ics]')?.addEventListener('click', () => downloadIcs({ ...e, ...read() }));
       f.onsubmit = async (ev) => {
