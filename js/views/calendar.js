@@ -112,12 +112,12 @@ async function gapi(url, opts = {}, retry = true) {
 // Treść wydarzenia w formacie Google Calendar API
 const gBody = (x) => ({ summary: x.title, location: x.location || '', description: x.notes || '',
   start: x.allDay || !x.time ? { date: x.date } : { dateTime: `${x.date}T${x.time}:00`, timeZone: tz() },
-  end: x.allDay || !x.time ? { date: addDays(x.date, 1) } : { dateTime: `${x.date}T${x.end || addHour(x.time)}:00`, timeZone: tz() } });
+  end: x.allDay || !x.time ? { date: addDays(x.endDate || x.date, 1) } : { dateTime: `${x.endDate || x.date}T${x.end || addHour(x.time)}:00`, timeZone: tz() } });
 
 // Wydarzenia dodane w aplikacji bez połączenia z Google (od dziś w przód) wysyłamy do Google,
 // a lokalną kopię usuwamy – od teraz żyją w Kalendarzu Google (i na telefonie).
 async function pushLocal() {
-  const pending = db.list('event').filter((r) => !r.data.gid && r.data.date >= today());
+  const pending = db.list('event').filter((r) => !r.data.gid && (r.data.endDate || r.data.date) >= today());
   let n = 0;
   for (const r of pending) {
     try { await gapi(API, { method: 'POST', body: JSON.stringify(gBody(r.data)) }); await db.remove(r.id); n++; } catch { /* spróbujemy następnym razem */ }
@@ -136,6 +136,7 @@ async function fetchGoogle(ctx) {
       gid: e.id, kind: e.eventType || '', title: e.summary || L('(bez tytułu)', '(no title)'), location: e.location || '', notes: e.description || '', link: e.htmlLink,
       allDay: !!e.start?.date, date: (e.start?.date || e.start?.dateTime || '').slice(0, 10),
       time: e.start?.dateTime ? e.start.dateTime.slice(11, 16) : '', end: e.end?.dateTime ? e.end.dateTime.slice(11, 16) : '',
+      endDate: e.end?.date ? addDays(e.end.date, -1) : (e.end?.dateTime || '').slice(0, 10),
     }));
     gAt = Date.now(); fresh = true;
     ls.set('dpd.gcal.cache', JSON.stringify({ events: gEvents, at: gAt }));
@@ -149,10 +150,10 @@ async function fetchGoogle(ctx) {
 const icsDate = (d, t) => (t ? `${d.replace(/-/g, '')}T${t.replace(':', '')}00` : d.replace(/-/g, ''));
 const icsEsc = (s) => String(s || '').replace(/[\\;,]/g, (c) => `\\${c}`).replace(/\n/g, '\\n');
 function downloadIcs(e) {
-  const end = e.allDay || !e.time ? addDays(e.date, 1) : e.date;
+  const end = addDays(e.endDate || e.date, 1);
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Day by day//EN', 'BEGIN:VEVENT', `UID:${e.id || Date.now()}@daybyday`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`,
     e.allDay || !e.time ? `DTSTART;VALUE=DATE:${icsDate(e.date)}` : `DTSTART;TZID=${tz()}:${icsDate(e.date, e.time)}`,
-    e.allDay || !e.time ? `DTEND;VALUE=DATE:${icsDate(end)}` : `DTEND;TZID=${tz()}:${icsDate(e.date, e.end || addHour(e.time))}`,
+    e.allDay || !e.time ? `DTEND;VALUE=DATE:${icsDate(end)}` : `DTEND;TZID=${tz()}:${icsDate(e.endDate || e.date, e.end || addHour(e.time))}`,
     `SUMMARY:${icsEsc(e.title)}`, e.location ? `LOCATION:${icsEsc(e.location)}` : '', e.notes ? `DESCRIPTION:${icsEsc(e.notes)}` : '', 'END:VEVENT', 'END:VCALENDAR'].filter(Boolean);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/calendar' }));
@@ -162,6 +163,11 @@ function downloadIcs(e) {
 const addHour = (t) => { const [h, m] = t.split(':').map(Number); return `${pad(Math.min(23, h + 1))}:${pad(m)}`; };
 
 const hidden = () => new Set(M.settings().calendar?.hidden || []);
+// Wydarzenie trwa od date do endDate (włącznie); bez endDate – jeden dzień
+const endOf = (e) => (e.endDate && e.endDate > e.date ? e.endDate : e.date);
+const onDay = (e, d) => e.date <= d && d <= endOf(e);
+const multi = (e) => endOf(e) > e.date;
+const span = (e) => { const a = e.date, b = endOf(e); const s = (d) => `${Number(d.slice(8))} ${MONTHS_SHORT[Number(d.slice(5, 7)) - 1]}`; return a.slice(0, 7) === b.slice(0, 7) ? `${Number(a.slice(8))}–${s(b)}` : `${s(a)} – ${s(b)}`; };
 const evSort = (a, b) => (a.date + (a.allDay ? '' : a.time || '99')).localeCompare(b.date + (b.allDay ? '' : b.time || '99'));
 
 export function render(p) {
@@ -184,17 +190,17 @@ export function render(p) {
         <span class="cal-links"><button class="btn sm" data-action="connect">${icon('calendar', 16)} ${expired ? L('Połącz ponownie', 'Reconnect') : L('Połącz', 'Connect')}</button><button class="link-btn small" data-action="setup">${L('ustawienia', 'settings')}</button></span>`;
 
   const item = (e) => `<li class="ev${e.gid ? ' g' : ''}${e.kind === 'birthday' ? ' bday' : ''}"><button data-action="open" data-id="${esc(e.id || '')}" data-gid="${esc(e.gid || '')}">
-      <span class="ev-time">${e.allDay || !e.time ? (e.kind === 'birthday' ? '🎂' : L('cały dzień', 'all day')) : `${e.time}${e.end ? `<small>${e.end}</small>` : ''}`}</span>
+      <span class="ev-time${multi(e) ? ' multi' : ''}">${multi(e) ? span(e) : e.allDay || !e.time ? (e.kind === 'birthday' ? '🎂' : L('cały dzień', 'all day')) : `${e.time}${e.end ? `<small>${e.end}</small>` : ''}`}</span>
       <span class="ev-main"><b>${esc(e.title)}</b>${e.location ? `<small class="muted">📍 ${esc(e.location)}</small>` : ''}</span></button></li>`;
   const taskItem = (r) => `<li class="ev task"><a href="#/zadania"><span class="ev-time">✓</span><span class="ev-main">${esc(r.data.title)}</span></a></li>`;
 
   let body;
   if (view === 'list') {
-    const up = all.filter((e) => e.date >= t);
-    const days = [...new Set([...up.map((e) => e.date), ...tasks.filter((r) => r.data.due >= t && r.data.due <= addDays(t, 30)).map((r) => r.data.due)])].sort().slice(0, 45);
+    const up = all.filter((e) => endOf(e) >= t).map((e) => (e.date < t ? { ...e, shown: t } : { ...e, shown: e.date }));
+    const days = [...new Set([...up.map((e) => e.shown), ...tasks.filter((r) => r.data.due >= t && r.data.due <= addDays(t, 30)).map((r) => r.data.due)])].sort().slice(0, 45);
     body = days.length ? days.map((d) => `<section class="ev-day${d === t ? ' is-today' : ''}"><div class="ev-date"><b>${Number(d.slice(8))}</b><small>${esc(MONTHS_SHORT[Number(d.slice(5, 7)) - 1])}</small></div>
       <div class="ev-col"><h3>${d === t ? L('Dziś', 'Today') : d === addDays(t, 1) ? L('Jutro', 'Tomorrow') : cap(fmtDow(d))}</h3>
-      <ul class="ev-list">${up.filter((e) => e.date === d).map(item).join('')}${tasks.filter((r) => r.data.due === d).map(taskItem).join('')}</ul></div></section>`).join('')
+      <ul class="ev-list">${up.filter((e) => e.shown === d).map(item).join('')}${tasks.filter((r) => r.data.due === d).map(taskItem).join('')}</ul></div></section>`).join('')
       : emptyState(L('Nic zaplanowanego na najbliższe tygodnie.', 'Nothing planned for the coming weeks.'));
   } else {
     const m = /^\d{4}-\d{2}$/.test(p.m || '') ? p.m : t.slice(0, 7);
@@ -204,11 +210,11 @@ export function render(p) {
     const sel = /^\d{4}-\d{2}-\d{2}$/.test(p.d || '') ? p.d : (t.startsWith(m) ? t : first);
     body = `<div class="toolbar cal-nav"><a class="icon-btn" href="#/kalendarz?v=month&m=${prevM}">${icon('left')}</a><h2 class="month-title">${cap(MONTHS[Number(m.slice(5)) - 1])} ${m.slice(0, 4)}</h2><a class="icon-btn" href="#/kalendarz?v=month&m=${nextM}">${icon('right')}</a>${m !== t.slice(0, 7) ? `<a class="btn ghost sm" href="#/kalendarz?v=month">${L('Dziś', 'Today')}</a>` : ''}</div>
       <div class="cal-grid">${DOW_SHORT.map((w) => `<span class="cal-h">${w}</span>`).join('')}${cells.map((d) => {
-        const evs = all.filter((e) => e.date === d), tk = tasks.filter((r) => r.data.due === d);
-        return `<a class="cal-cell${d.startsWith(m) ? '' : ' out'}${d === t ? ' today' : ''}${d === sel ? ' sel' : ''}" href="#/kalendarz?v=month&m=${m}&d=${d}"><span class="cal-n">${Number(d.slice(8))}</span>${evs.slice(0, 3).map((e) => `<span class="cal-ev${e.gid ? ' g' : ''}">${e.kind === 'birthday' ? '🎂 ' : ''}${esc(e.title)}</span>`).join('')}${evs.length > 3 ? `<span class="cal-more">+${evs.length - 3}</span>` : ''}${tk.length ? '<i class="cal-dot"></i>' : ''}</a>`;
+        const evs = all.filter((e) => onDay(e, d)), tk = tasks.filter((r) => r.data.due === d);
+        return `<a class="cal-cell${d.startsWith(m) ? '' : ' out'}${d === t ? ' today' : ''}${d === sel ? ' sel' : ''}" href="#/kalendarz?v=month&m=${m}&d=${d}"><span class="cal-n">${Number(d.slice(8))}</span>${evs.slice(0, 3).map((e) => `<span class="cal-ev${e.gid ? ' g' : ''}${multi(e) ? ` multi${e.date === d ? ' first' : ''}${endOf(e) === d ? ' last' : ''}` : ''}">${e.kind === 'birthday' ? '🎂 ' : ''}${esc(e.title)}</span>`).join('')}${evs.length > 3 ? `<span class="cal-more">+${evs.length - 3}</span>` : ''}${tk.length ? '<i class="cal-dot"></i>' : ''}</a>`;
       }).join('')}</div>
       <section class="ev-day sel-day"><div class="ev-col"><h3>${cap(fmtDow(sel))} <span class="muted">${fmtDate(sel)}</span> <button class="link-btn small" data-action="add-on" data-date="${sel}">+ ${L('dodaj', 'add')}</button></h3>
-        <ul class="ev-list">${all.filter((e) => e.date === sel).map(item).join('')}${tasks.filter((r) => r.data.due === sel).map(taskItem).join('')}</ul>${!all.some((e) => e.date === sel) && !tasks.some((r) => r.data.due === sel) ? `<p class="muted small">${L('Nic tego dnia.', 'Nothing on this day.')}</p>` : ''}</div></section>`;
+        <ul class="ev-list">${all.filter((e) => onDay(e, sel)).map(item).join('')}${tasks.filter((r) => r.data.due === sel).map(taskItem).join('')}</ul>${!all.some((e) => onDay(e, sel)) && !tasks.some((r) => r.data.due === sel) ? `<p class="muted small">${L('Nic tego dnia.', 'Nothing on this day.')}</p>` : ''}</div></section>`;
   }
 
   return `<header class="page-head"><div><p class="eyebrow">${L('Plan', 'Plan')}</p><h1>${esc(M.pageTitle('kalendarz', L('Kalendarz', 'Calendar')))}</h1></div>
@@ -252,7 +258,7 @@ function eventForm(e = {}, ctx) {
   const google = connected();
   openModal(`<h2>${e.id || e.gid ? esc(e.title) : L('Nowe wydarzenie', 'New event')}</h2><form class="form">
     <label>${L('Co', 'What')}<input name="title" value="${esc(e.title || '')}" required placeholder="${L('np. Kawa z Kubą', 'e.g. Coffee with Alex')}"></label>
-    <div class="ev-when"><label>${L('Data', 'Date')}<input type="date" name="date" value="${e.date || today()}" required></label>
+    <div class="ev-when"><div class="row2"><label>${L('Od dnia', 'From')}<input type="date" name="date" value="${e.date || today()}" required></label><label>${L('Do dnia', 'Until')}<input type="date" name="endDate" value="${(e.endDate && e.endDate > e.date ? e.endDate : e.date) || today()}"></label></div>
       <div class="ev-chips"><button type="button" class="chip sm" data-day="0">${L('Dziś', 'Today')}</button><button type="button" class="chip sm" data-day="1">${L('Jutro', 'Tomorrow')}</button><button type="button" class="chip sm" data-day="2">${L('Pojutrze', 'In 2 days')}</button></div>
       <div class="ev-times"><span class="muted small">${L('Godzina', 'Time')}</span>${timeBtn('time', e.time, L('Od', 'From'))}<span class="muted">–</span>${timeBtn('end', e.end, L('Do', 'To'))}<span class="muted small ev-allday">${L('bez godziny = cały dzień', 'no time = all day')}</span></div></div>
     <label>${L('Gdzie', 'Where')}<input name="location" value="${esc(e.location || '')}" placeholder="${L('np. kawiarnia na rynku', 'e.g. café on the square')}"></label>
@@ -265,13 +271,16 @@ function eventForm(e = {}, ctx) {
   </form>`, {
     onMount(m) {
       const f = m.querySelector('form');
+      let prevStart = f.elements.date.value;
+      f.elements.date.addEventListener('change', () => { const s = f.elements.date.value, en = f.elements.endDate; if (!en.value || en.value < s || en.value === prevStart) en.value = s; en.min = s; prevStart = s; });
+      f.elements.endDate.min = f.elements.date.value;
       m.addEventListener('click', (ev) => {
         const tb = ev.target.closest('[data-tp]');
         if (tb) { ev.preventDefault(); tpOpen(tb, (name, v) => { if (name !== 'time') return; const endIn = f.elements.end, endBtn = m.querySelector('[data-tp="end"]'); const nv = v ? (!endIn.value || endIn.value <= v ? addHour(v) : endIn.value) : ''; endIn.value = nv; endBtn.classList.toggle('empty', !nv); endBtn.querySelector('span').textContent = nv || endBtn.dataset.ph; }); return; }
         const db_ = ev.target.closest('[data-day]');
-        if (db_) { const d = new Date(); d.setDate(d.getDate() + Number(db_.dataset.day)); f.elements.date.value = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; }
+        if (db_) { const d = new Date(); d.setDate(d.getDate() + Number(db_.dataset.day)); const v = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; f.elements.date.value = v; f.elements.endDate.value = v; }
       });
-      const read = () => { const d = formData(f); return { title: d.title.trim(), date: d.date, time: d.time, end: d.end, allDay: !d.time, location: d.location.trim(), notes: d.notes.trim() }; };
+      const read = () => { const d = formData(f); return { title: d.title.trim(), date: d.date, endDate: d.endDate > d.date ? d.endDate : '', time: d.time, end: d.end, allDay: !d.time, location: d.location.trim(), notes: d.notes.trim() }; };
       m.querySelector('[data-ics]')?.addEventListener('click', () => downloadIcs({ ...e, ...read() }));
       f.onsubmit = async (ev) => {
         ev.preventDefault();

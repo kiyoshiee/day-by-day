@@ -1754,3 +1754,10 @@ form .catpick { display: flex; }
 .yr-groups small { text-align: right; }
 .yr-cats { margin-top: 8px; }
 .yr-cats li { grid-template-columns: minmax(0, 1.4fr) minmax(40px, 1fr) auto !important; gap: 10px; } .yr-cats li > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev-time.multi { font-size: 12px; white-space: nowrap; }
+.cal-ev.multi { background: color-mix(in srgb, var(--accent) 22%, transparent); border-radius: 0; margin-inline: -4px; padding-inline: 6px; }
+.cal-ev.multi.first { border-radius: 6px 0 0 6px; margin-left: 0; }
+.cal-ev.multi.last { border-radius: 0 6px 6px 0; margin-right: 0; }
+.cal-ev.multi.first.last { border-radius: 6px; }
+.cal-ev.multi:not(.first) { color: transparent; }
+.cal-cell:nth-child(7n + 1) .cal-ev.multi:not(.first) { color: inherit; }
