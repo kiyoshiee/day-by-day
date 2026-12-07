@@ -19,6 +19,7 @@ import * as calendar from './views/calendar.js';
 import * as shopping from './views/shopping.js';
 import * as second from './views/second.js';
 import * as music from './views/music.js';
+import * as finance from './views/finance.js';
 import * as settingsView from './views/settings.js';
 import * as adminView from './views/admin.js';
 import { isOwner, refreshOwner } from './owner.js';
@@ -40,6 +41,7 @@ const ROUTES = {
   jezyk: { label: 'Język', icon: 'lang', view: language },
   geo: { label: 'Geocaching', icon: 'geo', view: geo },
   podroze: { label: 'Podróże', icon: 'globe', view: travel },
+  finanse: { label: 'Finanse', icon: 'wallet', view: finance },
   muzyka: { label: 'Muzyka', icon: 'music', view: music },
   sekunda: { label: 'Migawki', icon: 'film', view: second },
   ustawienia: { label: 'Ustawienia', icon: 'settings', view: settingsView },
@@ -117,7 +119,7 @@ function renderNav() {
 
 // Zapamiętana podzakładka: wejście z menu (sam #/kuchnia) otwiera tę, która była ostatnio (np. Przepisy, Biblioteka).
 // [parametr, domyślna wartość] – linki do domyślnej podzakładki mają ją jawnie w adresie (?tab=...).
-const SUBTAB = { magia: ['tab', 'sesje'], kuchnia: ['tab', 'dziennik'], geo: ['tab', 'wyjscia'], podroze: ['tab', 'staty'], nawyki: ['v', 'miesiac'], kalendarz: ['v', 'list'], sekunda: ['tab', 'dzien'] };
+const SUBTAB = { magia: ['tab', 'sesje'], kuchnia: ['tab', 'dziennik'], geo: ['tab', 'wyjscia'], podroze: ['tab', 'staty'], nawyki: ['v', 'miesiac'], kalendarz: ['v', 'list'], sekunda: ['tab', 'dzien'], finanse: ['tab', 'przeglad'] };
 function rememberSubtab(cur) {
   const st = SUBTAB[cur.route];
   if (!st) return;
