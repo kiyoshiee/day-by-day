@@ -14,8 +14,8 @@ export function render(p) {
   const t = today();
   const d = /^\d{4}-\d{2}-\d{2}$/.test(p.d || '') && p.d <= t ? p.d : t;
   const head = `<header class="page-head"><div><p class="eyebrow">ListenBrainz</p><h1>${esc(M.pageTitle('muzyka', L('Muzyka', 'Music')))}</h1></div>
-    <div class="head-actions">${MU.ready() ? `<button class="btn ghost" data-action="sync">${icon('sync', 18)} ${L('Odśwież', 'Refresh')}</button>` : ''}<button class="btn ghost" data-action="cfg">${icon('settings', 18)} ListenBrainz</button></div></header>`;
-  if (!MU.ready()) return head + setupCard();
+    <div class="head-actions">${MU.ready() ? `<button class="btn ghost" data-action="sync">${icon('sync', 18)} ${L('Odśwież', 'Refresh')}</button>` : ''}<button class="btn ghost" data-action="spotify-import">${icon('upload', 18)} ${L('Import ze Spotify', 'Import from Spotify')}</button><button class="btn ghost" data-action="cfg">${icon('settings', 18)} ListenBrainz</button></div></header>`;
+  if (!MU.ready() && !db.list('music').length) return head + setupCard();
   const recs = db.list('music').map((r) => r.data).filter((r) => r.date).sort((a, b) => b.date.localeCompare(a.date));
   const byDate = Object.fromEntries(recs.map((r) => [r.date, r]));
   const sumFrom = (from) => sum(recs.filter((r) => r.date >= from).map((r) => r.plays || 0));
@@ -41,7 +41,7 @@ export function render(p) {
       ${MU.songCard(d)}
       ${r?.tracks?.length > 1 ? `<details class="card mu-played"><summary><h3>${L('Tego dnia słuchane', 'Played that day')} <span class="muted">${r.tracks.length}</span></h3></summary><ul class="mu-list">${r.tracks.map((s, i) => `<li>${MU.coverHtml(s, 38)}<span class="mu-meta"><b>${esc(s.t)}</b><small class="muted">${esc(s.a)}</small></span>${MU.spotifyHtml(s)}<small class="mu-cnt">${s.n}×</small><button class="btn ghost sm" data-pick="${i}">${L('Piosenka dnia', 'Song of the day')}</button></li>`).join('')}</ul></details>` : ''}
     </div>
-    <section class="card"><div class="row-between"><h3>${L('Najczęściej', 'Top')}</h3><div class="seg sm" data-period>${PERIODS().map(([k, l], i) => `<a href="#" data-per="${k}" class="${i === 0 ? 'on' : ''}">${l}</a>`).join('')}</div></div>
+    <section class="card tp-card"><div class="row-between"><h3>${L('Najczęściej', 'Top')}</h3><div class="seg sm" data-period>${PERIODS().map(([k, l], i) => `<a href="#" data-per="${k}" class="${i === 0 ? 'on' : ''}">${l}</a>`).join('')}</div></div>
       <div data-top><p class="muted small">${L('Wczytuję…', 'Loading…')}</p></div></section>
   </div>
   <section class="panel-dark heat-wrap"><div class="heat-head"><h3>${L('Mapa słuchania', 'Listening map')} ${y}</h3>${years.length > 1 ? `<div class="year-chips">${years.map((yy) => `<a class="chip sm${Number(yy) === y ? ' on' : ''}" href="#/muzyka?y=${yy}">${yy}</a>`).join('')}</div>` : ''}</div>
@@ -99,27 +99,98 @@ async function runSync(ctx) {
 }
 
 const topCache = {};
+// Najczęściej słuchani: z ListenBrainz (dokładne) albo z własnych danych dziennych (np. po imporcie ze Spotify) –
+// bierzemy to źródło, które ma więcej odsłuchań w danym okresie.
+const PERIOD_DAYS = { week: 7, month: 30, year: 365, all_time: 100000 };
+function localTop(per) {
+  const from = per === 'all_time' ? '' : addDays(today(), -PERIOD_DAYS[per] + 1);
+  const A = new Map(), T = new Map();
+  for (const r of db.list('music')) {
+    const x = r.data; if (!x.date || x.date < from) continue;
+    for (const tr of x.tracks || []) {
+      const tk = `${tr.a}\u0000${tr.t}`;
+      const tt = T.get(tk) || { name: tr.t, artist: tr.a, playcount: 0, img: tr.img || '', url: tr.url || '' }; tt.playcount += tr.n; if (!tt.img && tr.img) tt.img = tr.img; if (!tt.url && tr.url) tt.url = tr.url; T.set(tk, tt);
+      for (const a of String(tr.a).split(/,\s*|\s+&\s+|\s+feat\.?\s+/i).filter(Boolean)) { const aa = A.get(a) || { name: a, playcount: 0 }; aa.playcount += tr.n; A.set(a, aa); }
+    }
+  }
+  const top = (m) => [...m.values()].sort((p, q) => q.playcount - p.playcount).slice(0, 8);
+  return { a: top(A), t: top(T) };
+}
+const hue = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+const initials = (s) => String(s).split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+const avatar = (name, size = 40) => `<span class="tp-av" style="--h:${hue(name)};width:${size}px;height:${size}px">${esc(initials(name))}</span>`;
+const thumb = (x, size = 40) => (x.img ? `<span class="tp-cover" style="width:${size}px;height:${size}px"><img src="${esc(x.img)}" alt="" loading="lazy" onerror="this.remove()">${icon('music', Math.round(size / 2.4))}</span>` : `<span class="tp-cover" style="--h:${hue(x.name + x.artist)};width:${size}px;height:${size}px">${icon('music', Math.round(size / 2.4))}</span>`);
+function topHtml(a, t) {
+  const col = (list, isTrack) => {
+    if (!list.length) return `<p class="muted small">–</p>`;
+    const max = Math.max(1, ...list.map((x) => Number(x.playcount) || 0)), [h, ...rest] = list;
+    const sp = (x) => (isTrack ? MU.spotifyHtml({ t: x.name, a: x.artist, url: x.url }) : '');
+    return `<div class="tp-hero" style="--h:${hue(isTrack ? h.name + h.artist : h.name)}">
+        <span class="tp-rank1">1</span>${isTrack ? thumb(h, 64) : avatar(h.name, 64)}
+        <span class="tp-hmeta"><b>${esc(h.name)}</b>${isTrack ? `<small>${esc(h.artist)}</small>` : ''}<span class="tp-plays">${Number(h.playcount).toLocaleString()} ${L('odsłuchań', 'plays')}</span></span>${sp(h)}</div>
+      <ol class="tp-rows">${rest.map((x, i) => `<li style="--w:${Math.max(6, Math.round((x.playcount / max) * 100))}%">
+        <span class="tp-rk">${i + 2}</span>${isTrack ? thumb(x, 36) : avatar(x.name, 36)}
+        <span class="tp-nm"><b>${esc(x.name)}</b>${isTrack ? `<small>${esc(x.artist)}</small>` : ''}</span>${sp(x)}<span class="tp-ct">${Number(x.playcount).toLocaleString()}</span></li>`).join('')}</ol>`;
+  };
+  return `<div class="tp-grid"><div><h4 class="mu-h">${L('Wykonawcy', 'Artists')}</h4>${col(a, false)}</div><div><h4 class="mu-h">${L('Utwory', 'Tracks')}</h4>${col(t, true)}</div></div>`;
+}
 async function loadTop(el, per) {
   const box = el.querySelector('[data-top]'); if (!box) return;
-  try {
-    const key = per;
-    if (!topCache[key]) {
-      const [a, t] = await Promise.all([MU.top('artists', per), MU.top('recordings', per)]);
-      topCache[key] = { a: a.map((x) => ({ name: x.artist_name, playcount: x.listen_count })), t: t.map((x) => ({ name: x.track_name, artist: { name: x.artist_name }, playcount: x.listen_count })) };
-    }
-    const { a, t } = topCache[key];
-    if (!a.length && !t.length) { box.innerHTML = `<p class="muted small">${L('ListenBrainz liczy statystyki raz na dobę – pojawią się tu najpóźniej jutro.', 'ListenBrainz computes stats once a day – they’ll show up here by tomorrow.')}</p>`; return; } const max = (l) => Math.max(1, ...l.map((x) => Number(x.playcount) || 0));
-    const row = (name, sub, n, m) => `<li><span class="mu-meta"><b>${esc(name)}</b>${sub ? `<small class="muted">${esc(sub)}</small>` : ''}</span><span class="mu-bar"><span style="width:${Math.round((n / m) * 100)}%"></span></span><small class="mu-n">${Number(n).toLocaleString()}</small></li>`;
-    box.innerHTML = `<h4 class="mu-h">${L('Wykonawcy', 'Artists')}</h4><ul class="mu-top-list">${a.map((x) => row(x.name, '', x.playcount, max(a))).join('') || `<li class="muted small">–</li>`}</ul>
-      <h4 class="mu-h">${L('Utwory', 'Tracks')}</h4><ul class="mu-top-list">${t.map((x) => row(x.name, x.artist?.name, x.playcount, max(t))).join('') || `<li class="muted small">–</li>`}</ul>`;
-  } catch (err) { box.innerHTML = `<p class="small late">ListenBrainz: ${esc(err.message)}</p>`; }
+  let lb = { a: [], t: [] }, err = null;
+  if (MU.ready()) {
+    try {
+      if (!topCache[per]) {
+        const [a, t] = await Promise.all([MU.top('artists', per), MU.top('recordings', per)]);
+        topCache[per] = { a: a.map((x) => ({ name: x.artist_name, playcount: x.listen_count })), t: t.map((x) => ({ name: x.track_name, artist: x.artist_name, playcount: x.listen_count, img: MU.coverUrl(x.caa_release_mbid, x.caa_id) })) };
+      }
+      lb = topCache[per];
+    } catch (e) { err = e; }
+  }
+  const loc = localTop(per);
+  const total = (x) => sum(x.t.map((y) => Number(y.playcount) || 0));
+  const { a, t } = total(lb) >= total(loc) ? lb : loc;
+  if (!a.length && !t.length) { box.innerHTML = `<p class="muted small">${err ? `ListenBrainz: ${esc(err.message)}` : L('Brak danych w tym okresie. ListenBrainz liczy statystyki raz na dobę.', 'No data for this period yet. ListenBrainz computes stats once a day.')}</p>`; return; }
+  box.innerHTML = topHtml(a, t);
+}
+
+// Okno importu historii ze Spotify (instrukcja + wybór plików)
+function spotifyImportModal(ctx) {
+  const A = (href, text) => `<a href="${href}" target="_blank" rel="noopener"><b>${text}</b></a>`;
+  openModal(`<h2>${L('Import historii ze Spotify', 'Import Spotify history')}</h2>
+  <ol class="steps">
+    <li>${L(`Otwórz ${A('https://www.spotify.com/account/privacy/', 'Spotify → Prywatność konta')} (zaloguj się, jeśli trzeba), zaznacz <b>Rozszerzona historia odtwarzania</b> i poproś o dane.`, `Open ${A('https://www.spotify.com/account/privacy/', 'Spotify → Account privacy')} (sign in if needed), tick <b>Extended streaming history</b> and request your data.`)}</li>
+    <li>${L('Spotify wyśle maila z linkiem do pobrania – zwykle po kilku dniach (może potrwać do 30). Pobierz plik ZIP.', 'Spotify emails you a download link – usually within a few days (can take up to 30). Download the ZIP.')}</li>
+    <li>${L('Wybierz tutaj ten plik ZIP (albo pliki <code>Streaming_History_Audio_*.json</code> z niego).', 'Pick that ZIP here (or the <code>Streaming_History_Audio_*.json</code> files from it).')}</li>
+  </ol>
+  <p class="muted small">${L('Liczą się utwory słuchane co najmniej 30 sekund; podcasty są pomijane. Dni, które już są (np. z ListenBrainz), nie dublują się. Import można powtórzyć.', 'Tracks played for at least 30 seconds count; podcasts are skipped. Days already there (e.g. from ListenBrainz) aren’t doubled. You can import again.')}</p>
+  <label class="btn file-btn">${icon('upload', 18)} ${L('Wybierz ZIP lub pliki JSON', 'Choose ZIP or JSON files')}<input type="file" accept=".zip,.json,application/zip,application/json" multiple hidden></label>
+  <p class="import-result"></p>`, {
+    onMount(m) {
+      m.querySelector('input[type=file]').onchange = async (e) => {
+        const res = m.querySelector('.import-result');
+        res.textContent = L('Czytam pliki…', 'Reading files…');
+        try {
+          const files = [];
+          for (const f of e.target.files) {
+            if (/\.zip$/i.test(f.name)) { const { unzip } = await import('../gpx.js'); files.push(...await unzip(await f.arrayBuffer(), /streaming_?history[^/]*\.json$/i)); }
+            else files.push({ name: f.name, text: await f.text() });
+          }
+          if (!files.length) { res.textContent = L('Nie znalazłem plików historii (Streaming_History…json).', 'No history files found (Streaming_History…json).'); return; }
+          const r = await MU.importSpotify(files);
+          for (const k of Object.keys(topCache)) delete topCache[k];
+          res.innerHTML = r.counted ? L(`<b>Zaimportowano ${r.counted.toLocaleString()} odsłuchań</b> od ${fmtDate(r.from)} · zaktualizowane dni: ${r.days.toLocaleString()}.`, `<b>Imported ${r.counted.toLocaleString()} plays</b> since ${fmtDate(r.from)} · days updated: ${r.days.toLocaleString()}.`) : L('W tych plikach nie było utworów słuchanych dłużej niż 30 s.', 'These files had no tracks played longer than 30 s.');
+          ctx.rerender();
+        } catch (err) { res.textContent = err.message; }
+      };
+    },
+  });
 }
 
 export function mount(el, p, ctx) {
   const t = today();
   const d = /^\d{4}-\d{2}-\d{2}$/.test(p.d || '') && p.d <= t ? p.d : t;
+  loadTop(el, 'week'); // ListenBrainz albo własne dane (np. z importu Spotify)
   if (MU.ready()) {
-    loadTop(el, 'week');
     MU.syncIfStale().then((n) => { if (n) ctx.rerender(); });
   }
   MU.bindRating(el, () => ctx.rerender());
@@ -134,6 +205,7 @@ export function mount(el, p, ctx) {
       const s = MU.dayRec(d)?.tracks?.[Number(a.dataset.pick)];
       if (s) { await MU.pick(d, s); ctx.rerender(); }
     } else if (a.dataset.action === 'cfg') cfgModal(ctx);
+    else if (a.dataset.action === 'spotify-import') spotifyImportModal(ctx);
     else if (a.dataset.action === 'sync') runSync(ctx);
     else if (a.dataset.action === 'mu-day') ctx.go('muzyka', { d: a.dataset.date });
   });
