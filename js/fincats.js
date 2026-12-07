@@ -15,9 +15,8 @@ export const GROUPS = [
 // [klucz, grupa, emoji, PL, EN]
 export const OUT = [
   ['daily', 'food', '🛒', 'Zakupy spożywcze', 'Groceries'],
-  ['restaurants', 'food', '🍽', 'Restauracje i bary', 'Restaurants & bars'],
+  ['restaurants', 'food', '🍽', 'Restauracje, bary i inne', 'Restaurants, bars & other'],
   ['delivery', 'food', '🛵', 'Jedzenie z dowozem', 'Food delivery'],
-  ['cafes', 'food', '☕', 'Kawiarnie i przekąski', 'Cafés & snacks out'],
   ['rent', 'home', '🔑', 'Czynsz / rata', 'Rent / mortgage'],
   ['utilities', 'home', '💡', 'Media (prąd, gaz, woda)', 'Utilities'],
   ['internet', 'home', '📶', 'Internet i telefon', 'Internet & phone'],
@@ -56,7 +55,7 @@ export const IN = [
   ['interest', '📈', 'Odsetki i dywidendy', 'Interest & dividends', '#6366f1'], ['other_in', '📦', 'Inne', 'Other', '#94a3b8'],
 ];
 // stare klucze z pierwszej wersji modułu
-const ALIAS = { cooking: 'daily', alcohol: 'daily', food: 'daily', eat: 'restaurants', home: 'rent', bills: 'utilities', health: 'pharmacy', fun: 'outings', house: 'furnish', travel: 'trip', edu: 'other' };
+const ALIAS = { cafes: 'restaurants', cooking: 'daily', alcohol: 'daily', food: 'daily', eat: 'restaurants', home: 'rent', bills: 'utilities', health: 'pharmacy', fun: 'outings', house: 'furnish', travel: 'trip', edu: 'other' };
 export const canon = (k) => ALIAS[k] || k;
 const groupOf = (g) => GROUPS.find((x) => x[0] === g) || GROUPS.find((x) => x[0] === 'shop');
 // Opis kategorii: { key, emoji, name, color, group, groupName, special }
