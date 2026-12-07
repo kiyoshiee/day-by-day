@@ -41,8 +41,8 @@ export function lineChart({ series, labels = [], height = 160, yMin = 0, yMax = 
     for (const seg of segs) {
       const d = seg.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('');
       if (s.area && seg.length > 1) out += `<path d="${d}L${seg[seg.length - 1][0]},${y(yMin)}L${seg[0][0]},${y(yMin)}Z" fill="${s.color}" opacity=".14"/>`;
-      out += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.dash ? 1.5 : 2.5}" ${s.dash ? 'stroke-dasharray="5 5"' : ''} stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
-      if (!s.dash && (showDots || seg.length === 1)) seg.forEach((p) => { out += `<path d="M${p[0]},${p[1]}h0" stroke="${s.color}" stroke-width="7" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`; });
+      if (!s.dotsOnly) out += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.dash ? 1.5 : 2.5}" ${s.dash ? 'stroke-dasharray="5 5"' : ''} stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
+      if (!s.dash && (s.dotsOnly || (showDots && s.dots !== false) || seg.length === 1)) seg.forEach((p) => { out += `<path d="M${p[0]},${p[1]}h0" stroke="${s.color}" stroke-width="7" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`; });
     }
   }
   // Niewidoczne, większe pola pod punktami – łatwiej najechać myszką / palcem

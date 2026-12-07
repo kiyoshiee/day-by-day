@@ -128,6 +128,7 @@ function yearView(y, sel) {
     <a class="icon-btn" href="#/nawyki?v=rok&y=${y - 1}${sel ? '&h=' + sel : ''}">${icon('left')}</a>
     <h2 class="month-title">${y}</h2>
     <a class="icon-btn" href="#/nawyki?v=rok&y=${y + 1}${sel ? '&h=' + sel : ''}">${icon('right')}</a>
+    <a class="btn ghost sm yr-link" href="#/rok?y=${y}">✨ ${L(`Twój ${y}`, `Your ${y}`)}</a>
   </div>
   <div class="chips">
     <a class="chip${!h ? ' on' : ''}" href="#/nawyki?v=rok&y=${y}">${L('Wszystkie', 'All')}</a>

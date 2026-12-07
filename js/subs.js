@@ -1,0 +1,104 @@
+// Subskrypcje i stałe opłaty (ręczna lista – bez zgadywania z transakcji).
+// Rekordy: sub:<id> -> { name, amount, cycle: 'w'|'m'|'q'|'y', next (data najbliższego obciążenia), paused?, note? }
+// Data „next” sama przesuwa się o okres, gdy minie – nie trzeba nic klikać po każdej płatności.
+import * as db from './db.js';
+import * as M from './model.js';
+import { icon, openModal, closeModal, formData, toast, pills, bindPills } from './ui.js';
+import { today, addDays, esc, num, sum, fmtDate, parseISO } from './util.js';
+import { L, plural } from './i18n.js';
+import { money } from './stats.js';
+import { catInfo, canon } from './fincats.js';
+
+const CYCLES = () => ({ w: L('co tydzień', 'weekly'), m: L('co miesiąc', 'monthly'), q: L('co kwartał', 'quarterly'), y: L('co rok', 'yearly') });
+const PER_MONTH = { w: 52 / 12, m: 1, q: 1 / 3, y: 1 / 12 };
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+// Kolejny termin po dacie d (miesiące liczone od dnia startu, np. 31 → ostatni dzień krótszego miesiąca)
+function step(d, cycle, anchorDay) {
+  if (cycle === 'w') return addDays(d, 7);
+  const n = cycle === 'm' ? 1 : cycle === 'q' ? 3 : 12;
+  const x = parseISO(d), y = x.getFullYear(), m = x.getMonth() + n;
+  const last = new Date(y, m + 1, 0).getDate();
+  return iso(new Date(y, m, Math.min(anchorDay, last)));
+}
+export function nextDue(s, from = today()) {
+  if (!s.next) return null;
+  let d = s.next; const anchor = Number(s.next.slice(8));
+  for (let i = 0; d < from && i < 600; i++) d = step(d, s.cycle || 'm', anchor);
+  return d;
+}
+export const subs = () => db.list('sub').map((r) => ({ id: r.id, ...r.data, amount: Number(r.data.amount) || 0 })).filter((s) => s.name);
+export const monthly = (s) => s.amount * (PER_MONTH[s.cycle] || 1);
+const daysTo = (d) => Math.round((parseISO(d) - parseISO(today())) / 864e5);
+const whenLabel = (n) => (n === 0 ? L('dziś', 'today') : n === 1 ? L('jutro', 'tomorrow') : L(`za ${n} ${plural(n, 'dzień', 'dni', 'dni')}`, `in ${n} days`));
+
+// Propozycje z transakcji w kategorii „Subskrypcje” z ostatnich 4 miesięcy (tylko do podpowiedzi przy dodawaniu)
+function suggestions() {
+  const have = new Set(subs().map((s) => s.name.toLowerCase()));
+  const from = addDays(today(), -120), by = new Map();
+  for (const r of db.list('tx')) {
+    const x = r.data; if (x.type !== 'out' || !x.date || x.date < from || canon(x.cat) !== 'subs') continue;
+    const name = (x.note || '').split(' · ')[0].trim(); if (!name || have.has(name.toLowerCase())) continue;
+    const e = by.get(name.toLowerCase()) || { name, amount: Number(x.amount) || 0, date: x.date };
+    if (x.date > e.date) { e.amount = Number(x.amount) || 0; e.date = x.date; }
+    by.set(name.toLowerCase(), e);
+  }
+  return [...by.values()].slice(0, 6);
+}
+
+export function subsCard() {
+  const list = subs().map((s) => ({ ...s, due: nextDue(s) })).sort((a, b) => (!!a.paused - !!b.paused) || (a.due || '9').localeCompare(b.due || '9'));
+  const act = list.filter((s) => !s.paused);
+  const pm = sum(act.map(monthly));
+  const soon = act.filter((s) => s.due && daysTo(s.due) <= 7);
+  const sug = suggestions();
+  return `<section class="card subs-card"><div class="row-between"><h3>${icon('repeat', 18)} ${L('Subskrypcje i stałe opłaty', 'Subscriptions and fixed bills')}</h3><button class="btn ghost sm" data-action="sub-new">${icon('plus', 16)} ${L('Dodaj', 'Add')}</button></div>
+    ${list.length ? `<div class="subs-sum"><div><small>${L('Miesięcznie', 'Per month')}</small><b>${money(pm)}</b></div><div><small>${L('Rocznie', 'Per year')}</small><b>${money(pm * 12)}</b></div><div><small>${L('W ciągu 7 dni', 'Next 7 days')}</small><b>${soon.length ? money(sum(soon.map((s) => s.amount))) : '–'}</b></div></div>
+    <ul class="subs-list">${list.map((s) => { const n = s.due ? daysTo(s.due) : null; return `<li class="${s.paused ? 'paused' : ''}"><button data-action="sub-edit" data-id="${s.id}">
+      <span class="sl-main"><b>${esc(s.name)}</b><small class="muted">${esc(CYCLES()[s.cycle] || '')}${s.paused ? ` · ${L('wstrzymana', 'paused')}` : s.due ? ` · ${L('następna', 'next')} ${fmtDate(s.due, false)}` : ''}</small></span>
+      ${!s.paused && n !== null && n <= 7 ? `<span class="sl-soon">${whenLabel(n)}</span>` : ''}<b class="sl-amt">${money(s.amount, s.amount % 1 ? 2 : 0)}</b></button></li>`; }).join('')}</ul>`
+    : `<p class="muted small">${L('Netflix, Spotify, siłownia, telefon, ubezpieczenie… Wpisz je raz – zobaczysz, ile kosztują miesięcznie i rocznie, i co odnowi się w najbliższych dniach (przypomnę też na ekranie Dziś).', 'Netflix, Spotify, gym, phone, insurance… Add them once – you’ll see what they cost per month and per year, and what renews in the coming days (with a reminder on Today).')}</p>`}
+    ${sug.length ? `<p class="small subs-sug-lbl">${L('Z Twoich transakcji w kategorii Subskrypcje:', 'From your transactions in Subscriptions:')}</p><div class="chips">${sug.map((x) => `<button class="chip sm" data-action="sub-new" data-name="${esc(x.name)}" data-amount="${x.amount}" data-date="${x.date}">+ ${esc(x.name)} <b>${money(x.amount, x.amount % 1 ? 2 : 0)}</b></button>`).join('')}</div>` : ''}
+  </section>`;
+}
+
+export function subForm(s = {}, ctx) {
+  // z transakcji: następny termin = data ostatniej płatności + miesiąc
+  const next = s.next || (s.last ? step(s.last, 'm', Number(s.last.slice(8))) : today());
+  openModal(`<h2>${s.id ? esc(s.name) : L('Nowa subskrypcja', 'New subscription')}</h2><form class="form">
+    <label>${L('Nazwa', 'Name')}<input name="name" required value="${esc(s.name || '')}" placeholder="${L('np. Netflix, siłownia, telefon', 'e.g. Netflix, gym, phone')}"></label>
+    <div class="row2"><label>${L('Kwota (zł)', 'Amount (zł)')}<input name="amount" inputmode="decimal" required value="${s.amount ?? ''}"></label>
+      <label>${L('Najbliższa płatność', 'Next payment')}<input type="date" name="next" value="${nextDue({ ...s, next }) || next}" required></label></div>
+    <label>${L('Jak często', 'How often')}</label>${pills('cycle', CYCLES(), s.cycle || 'm', { toggleable: false })}
+    <label>${L('Notatka', 'Note')}<input name="note" value="${esc(s.note || '')}" placeholder="${L('np. plan rodzinny, do wypowiedzenia w marcu', 'e.g. family plan, cancel in March')}"></label>
+    ${s.id ? `<label class="inline"><input type="checkbox" name="paused"${s.paused ? ' checked' : ''}> ${L('Wstrzymana (nie liczy się do sum)', 'Paused (not counted)')}</label>` : ''}
+    <div class="form-actions">${s.id ? `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button>` : ''}<button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {
+    onMount(m) {
+      bindPills(m);
+      const f = m.querySelector('form');
+      f.onsubmit = async (e) => {
+        e.preventDefault();
+        const d = formData(f), a = num(d.amount);
+        if (!a || a <= 0) { toast(L('Podaj kwotę', 'Enter the amount')); return; }
+        await db.save('sub', { ...(s.id ? db.get(s.id)?.data : {}), name: d.name.trim(), amount: Math.round(a * 100) / 100, cycle: d.cycle || 'm', next: d.next, note: d.note.trim(), paused: !!d.paused }, s.id || null);
+        closeModal(); ctx.rerender(); toast(L('Zapisano', 'Saved'));
+      };
+      m.querySelector('[data-del]')?.addEventListener('click', async () => { if (confirm(L('Usunąć tę subskrypcję?', 'Delete this subscription?'))) { await db.remove(s.id); closeModal(); ctx.rerender(); } });
+    },
+  });
+}
+
+// Ekran Dziś: co odnawia się dziś / jutro / pojutrze
+export function subsDueHtml(d = today()) {
+  if (d !== today() || !M.moduleOn('finanse')) return '';
+  const due = subs().filter((s) => !s.paused).map((s) => ({ ...s, due: nextDue(s) })).filter((s) => s.due && daysTo(s.due) <= 2).sort((a, b) => a.due.localeCompare(b.due));
+  if (!due.length) return '';
+  return `<a class="subs-due" href="#/finanse?tab=przeglad">${icon('repeat', 16)}<span>${due.map((s) => `<b>${esc(s.name)}</b> ${money(s.amount, s.amount % 1 ? 2 : 0)} · ${whenLabel(daysTo(s.due))}`).join('<span class="sep">·</span>')}</span></a>`;
+}
+
+export function bindSubs(el, ctx) {
+  el.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-action="sub-new"],[data-action="sub-edit"]'); if (!t) return;
+    if (t.dataset.action === 'sub-edit') { const r = db.get(t.dataset.id); if (r) subForm({ id: r.id, ...r.data }, ctx); return; }
+    subForm(t.dataset.name ? { name: t.dataset.name, amount: Number(t.dataset.amount) || '', last: t.dataset.date } : {}, ctx);
+  });
+}

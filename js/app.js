@@ -20,6 +20,7 @@ import * as shopping from './views/shopping.js';
 import * as second from './views/second.js';
 import * as music from './views/music.js';
 import * as finance from './views/finance.js';
+import * as yearView from './views/year.js';
 import * as settingsView from './views/settings.js';
 import * as adminView from './views/admin.js';
 import { isOwner, refreshOwner } from './owner.js';
@@ -33,6 +34,7 @@ const ROUTES = {
   bieganie: { label: 'Bieganie', icon: 'run', view: sportHub },
   rower: { label: 'Rower', icon: 'bike', view: sportHub },
   aktywnosci: { label: 'Aktywności', icon: 'act', view: sportHub },
+  cialo: { label: 'Ciało', icon: 'scale', view: sportHub },
   magia: { label: 'Magia', icon: 'magic', view: magic },
   kuchnia: { label: 'Kuchnia', icon: 'cook', view: cooking },
   zadania: { label: 'Zadania', icon: 'tasks', view: tasks },
@@ -44,6 +46,7 @@ const ROUTES = {
   finanse: { label: 'Finanse', icon: 'wallet', view: finance },
   muzyka: { label: 'Muzyka', icon: 'music', view: music },
   sekunda: { label: 'Migawki', icon: 'film', view: second },
+  rok: { label: 'Twój rok', icon: 'star', view: yearView }, // poza menu: z „Dziś”, Nawyki → Rok, Finanse → Rok
   ustawienia: { label: 'Ustawienia', icon: 'settings', view: settingsView },
   admin: { label: 'Admin', icon: 'shield', view: adminView },
 };
@@ -52,7 +55,7 @@ const ROUTES = {
 const enabledRoutes = () => {
   const s = settings();
   return [...tabOrder(s), 'ustawienia', ...(isOwner() ? ['admin'] : [])].filter((k) => {
-    if (k === 'bieganie' || k === 'rower') return false; // są podzakładkami „Aktywności”
+    if (k === 'bieganie' || k === 'rower' || k === 'cialo') return false; // są podzakładkami „Aktywności”
     if (k === 'aktywnosci') return enabledSports(s).length > 0;
     return ROUTES[k] && (!MODULES[k] || s.modules[k] !== false);
   });

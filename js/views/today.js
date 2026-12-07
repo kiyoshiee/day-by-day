@@ -8,6 +8,8 @@ import { today, addDays, fmtDate, fmtDow, cap, esc, num, parseMinutes, weekStart
 import { L, isPL } from '../i18n.js';
 import { quickAddButton, quickAddModal, weekSummaryHtml, goalsHtml, reminderBanner } from '../extras.js';
 import * as MU from '../music.js';
+import { subsDueHtml } from '../subs.js';
+import { wrapCard } from './year.js';
 import { stravaPending, stravaUntil, shortDay } from '../imports.js';
 
 const MOODS = ['😣', '🙁', '😐', '🙂', '😄'];
@@ -143,9 +145,9 @@ export function render(params) {
       <a class="icon-btn${d >= today() ? ' disabled' : ''}" href="#/dzis?d=${addDays(d, 1)}" aria-label="${L('Następny dzień', 'Next day')}">${icon('right')}</a>
     </div>
   </header>
-  ${reminderBanner(d)}
+  ${reminderBanner(d)}${subsDueHtml(d)}
   <div class="grid-3" id="today-top">${topCards(d)}</div>
-  ${weekSummaryHtml(d)}${goalsHtml()}
+  ${wrapCard(d)}${weekSummaryHtml(d)}${goalsHtml()}
   <div class="grid-2 today-main">
     <section class="card">
       <div class="row-between"><h2>${icon('grid', 18)} ${L('Nawyki', 'Habits')}</h2><a href="#/ustawienia" class="muted small">${L('edytuj listę', 'edit list')}</a></div>

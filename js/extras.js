@@ -7,12 +7,15 @@ import { icon, openModal, closeModal, toast } from './ui.js';
 import { today, addDays, weekStart, fmtDate, esc, num, sum, fmtNum, fmtMinutes, parseISO } from './util.js';
 import { L } from './i18n.js';
 import { stravaUntil, shortDay } from './imports.js';
+import { spendBetween, topGroup, money, hasFinance } from './stats.js';
+import { weekAvg } from './views/body.js';
 
 // ---------- Szybkie dodawanie ----------
 const QUICK = () => [
   ['bieganie', 'run', L('Bieg', 'Run'), '#/bieganie?add=1'],
   ['rower', 'bike', L('Jazda', 'Ride'), '#/rower?add=1'],
   ['aktywnosci', 'act', L('Aktywność', 'Activity'), '#/aktywnosci?add=1'],
+  ['cialo', 'scale', L('Waga', 'Weight'), '#/cialo?add=1'],
   ['zadania', 'tasks', L('Zadanie', 'Task'), 'task'],
   ['kalendarz', 'calendar', L('Wydarzenie', 'Event'), '#/kalendarz?add=1'],
   ['zakupy', 'cart', L('Zakupy', 'Shopping'), '#/zakupy?add=1'],
@@ -61,6 +64,8 @@ function weekStats(ws) {
     langMin: sum(lang.map((r) => Number(r.data.minutes) || 0)), anki: lang.filter((r) => r.data.anki).length,
     tasks: db.list('task').filter((r) => r.data.done && r.data.doneAt && inW(r.data.doneAt)).length,
     meals: db.list('meal').filter((r) => inW(r.data.date)).length,
+    kg: weekAvg(ws),
+    spend: hasFinance() ? spendBetween(ws, we) : 0, top: hasFinance() ? topGroup(ws, we) : null,
     magic: sum(db.list('magic').filter((r) => inW(r.data.date)).map((r) => Number(r.data.minutes) || 0)),
   };
 }
@@ -83,6 +88,9 @@ export function weekSummaryHtml(d, force = false) {
     M.moduleOn('magia') && cur.magic + prev.magic ? [M.pageTitle('magia', L('Magia', 'Magic')), fmtMinutes(cur.magic), delta(cur.magic, prev.magic, fmtMinutes), '#f5a524', 'magic'] : null,
     M.moduleOn('kuchnia') && cur.meals + prev.meals ? [L('Ugotowane', 'Cooked'), `${cur.meals}`, delta(cur.meals, prev.meals), '#f97316', 'cook'] : null,
     M.moduleOn('zadania') && cur.tasks + prev.tasks ? [L('Zadania zrobione', 'Tasks done'), `${cur.tasks}`, delta(cur.tasks, prev.tasks), '#6366f1', 'tasks'] : null,
+    // wydatki: więcej = gorzej, więc kolory strzałek odwrotnie; pod spodem grupa, na którą poszło najwięcej
+    M.moduleOn('finanse') && cur.spend + prev.spend ? [L('Wydatki', 'Spending'), money(cur.spend), (cur.spend === prev.spend ? '' : `<small class="${cur.spend > prev.spend ? 'down' : 'up'}">${cur.spend > prev.spend ? '▲' : '▼'} ${money(Math.abs(cur.spend - prev.spend))}</small>`) + (cur.top ? `<small class="ws-note">${cur.top.emoji || ''} ${esc(cur.top.name)} · ${money(cur.top.amount)}</small>` : ''), '#10b981', 'wallet'] : null,
+    M.moduleOn('cialo') && cur.kg !== null ? [L('Waga (średnia)', 'Weight (avg)'), `${fmtNum(cur.kg, 1)} kg`, prev.kg !== null && Math.abs(cur.kg - prev.kg) >= 0.05 ? `<small class="${cur.kg > prev.kg ? 'down' : 'up'}">${cur.kg > prev.kg ? '▲' : '▼'} ${fmtNum(Math.abs(cur.kg - prev.kg), 1)} kg</small>` : '', '#14b8a6', 'scale'] : null,
   ].filter(Boolean);
   const until = stravaUntil(), stale = !!until && until < addDays(ws, 6); // Strava importowana przed końcem tego tygodnia
   return `<section class="card week-sum"><div class="card-head"><h2>${L('Tydzień w skrócie', 'Week in review')}</h2><span class="muted small">${fmtDate(ws, false)} – ${fmtDate(addDays(ws, 6), false)}</span></div>

@@ -8,16 +8,17 @@ import { esc } from '../util.js';
 import { L } from '../i18n.js';
 import { makeSport, SPORTS } from './sport.js';
 import * as other from './activities.js';
+import * as body from './body.js';
 import { stravaBadge } from '../imports.js';
 
-export const SPORT_ROUTES = ['bieganie', 'rower', 'aktywnosci'];
-const VIEWS = { bieganie: makeSport(SPORTS.run), rower: makeSport(SPORTS.ride), aktywnosci: other };
-const subLabel = (k) => (k === 'aktywnosci' ? L('Inne', 'Other') : M.tabName(k));
-const addLabel = (k) => (k === 'bieganie' ? L('Dodaj bieg', 'Add run') : k === 'rower' ? L('Dodaj jazdę', 'Add ride') : L('Dodaj aktywność', 'Add activity'));
+export const SPORT_ROUTES = ['bieganie', 'rower', 'aktywnosci', 'cialo'];
+const VIEWS = { bieganie: makeSport(SPORTS.run), rower: makeSport(SPORTS.ride), aktywnosci: other, cialo: body };
+const subLabel = (k) => (k === 'aktywnosci' ? L('Inne', 'Other') : k === 'cialo' ? L('Ciało', 'Body') : M.tabName(k));
+const addLabel = (k) => (k === 'bieganie' ? L('Dodaj bieg', 'Add run') : k === 'rower' ? L('Dodaj jazdę', 'Add ride') : k === 'cialo' ? L('Dodaj pomiar', 'Add weigh-in') : L('Dodaj aktywność', 'Add activity'));
 export const enabledSports = (s = M.settings()) => SPORT_ROUTES.filter((k) => M.moduleOn(k, s));
 // Podzakładki z danymi (bez danych o rowerze nie ma zakładki Rower); gdy nie ma żadnych danych – wszystkie włączone
-const KIND = { bieganie: 'run', rower: 'ride', aktywnosci: 'act' };
-export const visibleSports = (cur) => { const on = enabledSports(), withData = on.filter((k) => db.list(KIND[k]).length); return withData.length ? on.filter((k) => withData.includes(k) || k === cur) : on; };
+const KIND = { bieganie: 'run', rower: 'ride', aktywnosci: 'act', cialo: 'body' };
+export const visibleSports = (cur) => { const on = enabledSports(), withData = on.filter((k) => db.list(KIND[k]).length); return withData.some((k) => k !== 'cialo') ? on.filter((k) => withData.includes(k) || k === cur || k === 'cialo') : on; }; // „Ciało” zawsze widoczne
 const routeNow = () => (location.hash.replace(/^#\/?/, '').split('?')[0]) || 'aktywnosci';
 // Ostatnio otwarta podzakładka – na nią prowadzi pozycja w menu
 export const lastSport = () => { let v = null; try { v = localStorage.getItem('dpd.sport'); } catch { /* brak */ } const on = visibleSports(); return on.includes(v) ? v : on[0] || 'aktywnosci'; };
@@ -30,7 +31,7 @@ export function render(p) {
   const body = VIEWS[k].render(p).replace(/^\s*<header class="page-head">[\s\S]*?<\/header>/, '');
   return `<header class="page-head"><div><p class="eyebrow">${L('Ruch', 'Movement')}</p><h1>${esc(M.pageTitle('aktywnosci', L('Aktywności', 'Activities')))}</h1></div>
     <div class="head-actions">${stravaBadge()}<button class="btn ghost" data-action="import" title="${L('Import z pliku activities.csv: biegi, jazdy i pozostałe naraz', 'Import from activities.csv: runs, rides and the rest at once')}">${icon('upload', 18)} ${L('Import ze Stravy', 'Import from Strava')}</button><button class="btn" data-action="add">${icon('plus', 18)} ${addLabel(k)}</button></div></header>
-  ${subs.length > 1 ? `<div class="seg block sport-tabs">${subs.map((s) => `<a href="#/${s}" class="${s === k ? 'on' : ''}">${icon(s === 'bieganie' ? 'run' : s === 'rower' ? 'bike' : 'act', 16)} ${esc(subLabel(s))}</a>`).join('')}</div>` : ''}
+  ${subs.length > 1 ? `<div class="seg block sport-tabs">${subs.map((s) => `<a href="#/${s}" class="${s === k ? 'on' : ''}">${icon(s === 'bieganie' ? 'run' : s === 'rower' ? 'bike' : s === 'cialo' ? 'scale' : 'act', 16)} ${esc(subLabel(s))}</a>`).join('')}</div>` : ''}
   ${body}`;
 }
 
