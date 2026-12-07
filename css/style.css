@@ -1683,3 +1683,31 @@ form .catpick { display: flex; }
 }
 @container (max-width: 380px) { .ring-legend { grid-template-columns: 1fr; } }
 .ring-legend .rl-n small { text-align: left; }
+.ring-wrap { grid-template-columns: 136px minmax(0, 300px); gap: 22px; }
+.ring { width: 136px; height: 136px; }
+.ring-legend li { gap: 10px; }
+.fin-cats + p { margin-top: 16px; }
+.fin-cats .fc-bar { margin-bottom: 2px; }
+/* „Ostatnio wybierane” – pasek skrótów, wyraźnie inny niż lista kategorii */
+.cp-recent { margin: 4px -8px 6px; padding: 10px 12px 12px; border: 0; border-bottom: 1px dashed var(--line); border-radius: 0; background: var(--card-2); }
+.cp-recent .cp-gh { margin: 0 0 8px; color: var(--muted); text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600; }
+.cp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.cp-chip { padding: 6px 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.cp-chip:hover { border-color: var(--accent); color: var(--accent); }
+@media (max-width: 720px) { .page-head .imp-badge { order: -1; flex-basis: 100%; justify-content: center; } }
+.fin-note { margin: 10px 0 0; }
+.stack-bars { display: flex; align-items: flex-end; gap: 10px; height: 170px; padding-top: 6px; }
+.sb-col { flex: 1; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; min-width: 0; }
+.sb-bar { width: 100%; max-width: 46px; display: flex; flex-direction: column-reverse; border-radius: 8px; overflow: hidden; min-height: 2px; }
+.sb-bar i { display: block; min-height: 2px; opacity: .8; }
+.sb-col.cur .sb-bar i { opacity: 1; }
+.sb-col small { color: var(--muted); font-size: 11.5px; }
+.sb-col.cur small { color: var(--text); font-weight: 700; }
+.sb-v { font-size: 11px; color: var(--muted); }
+.sb-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 12px; font-size: 12px; }
+.fin-rank { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.fin-rank li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.fr-ic { width: 34px; height: 34px; border-radius: 10px; background: var(--track); display: grid; place-items: center; }
+.fr-n { display: flex; flex-direction: column; min-width: 0; font-weight: 600; font-size: 14px; }
+.fr-n, .fr-n small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fr-n small { font-weight: 400; font-size: 12px; }

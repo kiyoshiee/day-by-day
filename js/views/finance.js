@@ -12,6 +12,7 @@ import { icon, openModal, closeModal, toast, pills, bindPills, emptyState } from
 import { today, esc, num, sum, fmtDate, cap, MONTHS, MONTHS_SHORT, dm } from '../util.js';
 import { L, plural, isPL } from '../i18n.js';
 import { GROUPS, OUT, catInfo, catSelect, syncCatPick, isSpecial, isPayback, forcedCat, canon } from '../fincats.js';
+import { markImported, importBadge } from '../imports.js';
 import * as FI from '../finimport.js';
 
 const KINDS = () => ({ etf: 'ETF', stock: L('Akcje', 'Stocks'), bond: L('Obligacje', 'Bonds'), deposit: L('Lokata / konto oszcz.', 'Savings'), crypto: L('Krypto', 'Crypto'), ppk: L('IKE / IKZE / PPK', 'Retirement'), other: L('Inne', 'Other') });
@@ -26,13 +27,21 @@ const monthKey = (d) => d.slice(0, 7);
 const shiftMonth = (m, n) => { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
 const monthLabel = (m) => `${cap(MONTHS[Number(m.slice(5)) - 1])} ${m.slice(0, 4)}`;
 
+// Znacznik „Ostatni import” przy przycisku „Z banku” + do którego dnia są dane z banku
+function bankBadge() {
+  const ds = [...db.list('tx'), ...db.list('txp')].filter((r) => r.data.src === 'bank').map((r) => r.data.date).sort();
+  if (!ds.length && !M.settings().imports?.bank) return '';
+  const last = ds[ds.length - 1];
+  if (!M.settings().imports?.bank) return `<span class="imp-badge">${L('Dane z banku do', 'Bank data until')} ${fmtDate(last, false)}</span>`;
+  return importBadge('bank', true).replace('</span>', last ? ` · ${L('dane do', 'data until')} ${fmtDate(last, false)}</span>` : '</span>');
+}
 export function render(p) {
   const tab = ['inwestycje', 'lista', 'oczekujace'].includes(p.tab) ? p.tab : 'przeglad';
   const pend = db.list('txp').length;
   const head = `<header class="page-head"><div><p class="eyebrow">${L('Pieniądze', 'Money')}</p><h1>${esc(M.pageTitle('finanse', L('Finanse', 'Finances')))}</h1></div>
     <div class="head-actions">${tab === 'inwestycje'
       ? `<button class="btn ghost" data-action="new-asset">${icon('plus', 18)} ${L('Pozycja', 'Holding')}</button><button class="btn" data-action="new-invop">${icon('plus', 18)} ${L('Wpłata', 'Contribution')}</button>`
-      : `<button class="btn ghost" data-action="import-bank">${icon('upload', 18)} ${L('Z banku', 'From bank')}</button><button class="btn ghost" data-action="import-receipt">${icon('camera', 18)} ${L('Paragon', 'Receipt')}</button><button class="btn ghost fin-hd-add" data-action="add-in">${icon('plus', 18)} ${L('Przychód', 'Income')}</button><button class="btn fin-hd-add" data-action="add-out">${icon('plus', 18)} ${L('Wydatek', 'Expense')}</button>`}</div></header>
+      : `${bankBadge()}<button class="btn ghost" data-action="import-bank">${icon('upload', 18)} ${L('Z banku', 'From bank')}</button><button class="btn ghost" data-action="import-receipt">${icon('camera', 18)} ${L('Paragon', 'Receipt')}</button><button class="btn ghost fin-hd-add" data-action="add-in">${icon('plus', 18)} ${L('Przychód', 'Income')}</button><button class="btn fin-hd-add" data-action="add-out">${icon('plus', 18)} ${L('Wydatek', 'Expense')}</button>`}</div></header>
   <div class="seg block"><a href="#/finanse?tab=przeglad" class="${tab === 'przeglad' ? 'on' : ''}">${L('Przegląd', 'Overview')}</a><a href="#/finanse?tab=lista" class="${tab === 'lista' ? 'on' : ''}">${L('Transakcje', 'Transactions')}</a><a href="#/finanse?tab=oczekujace" class="${tab === 'oczekujace' ? 'on' : ''}">${L('Oczekujące', 'Pending')}${pend ? ` <span class="seg-n">${pend}</span>` : ''}</a><a href="#/finanse?tab=inwestycje" class="${tab === 'inwestycje' ? 'on' : ''}">${L('Inwestycje', 'Investments')}</a></div>`;
   const fab = tab === 'oczekujace' ? '' : `<button class="fab fin-fab" data-action="${tab === 'inwestycje' ? 'new-invop' : 'add-out'}" aria-label="${L('Dodaj', 'Add')}">${icon('plus', 22)}<span>${tab === 'inwestycje' ? L('Wpłata', 'Contribution') : L('Wydatek', 'Expense')}</span></button>`;
   const body = tab === 'inwestycje' ? investTab() : tab === 'lista' ? listTab(p) : tab === 'oczekujace' ? pendingTab(p) : overviewTab(p);
@@ -73,6 +82,27 @@ function overviewTab(p) {
   const ms = [...Array(12)].map((_, i) => shiftMonth(m, i - 11));
   const mIn = ms.map((k) => Math.round(tot(all.filter((x) => monthKey(x.date) === k && real(x)), 'in'))), mOut = ms.map((k) => Math.round(tot(all.filter((x) => monthKey(x.date) === k && real(x)), 'out')));
   const big = outs.filter((x) => x.amount > 0).sort((a, b) => b.amount - a.amount).slice(0, 5);
+  // --- tempo: suma wydatków narastająco w tym i poprzednim miesiącu ---
+  const pm = shiftMonth(m, -1), pDays = new Date(Number(pm.slice(0, 4)), Number(pm.slice(5)), 0).getDate();
+  const prevOuts = all.filter((x) => monthKey(x.date) === pm && real(x) && x.type === 'out');
+  let acc = 0, accP = 0;
+  const cum = days.map((d) => (d > t ? null : Math.round((acc += sum(outs.filter((x) => x.date === d).map((x) => x.amount))))));
+  const cumP = days.map((_, i) => (i < pDays ? Math.round((accP += sum(prevOuts.filter((x) => Number(x.date.slice(8)) === i + 1).map((x) => x.amount)))) : null));
+  const todayIdx = isCur ? dayNow - 1 : daysIn - 1, paceDiff = (cum[todayIdx] ?? 0) - (cumP[Math.min(todayIdx, pDays - 1)] ?? 0);
+  // --- 6 miesięcy według grup (słupki skumulowane) ---
+  const m6 = [...Array(6)].map((_, i) => shiftMonth(m, i - 5));
+  const stack = m6.map((k) => { const l = all.filter((x) => monthKey(x.date) === k && real(x) && x.type === 'out'); return { k, parts: GROUPS.map((g) => ({ g, v: Math.max(0, sum(l.filter((x) => catInfo('out', x.cat).group === g[0]).map((x) => x.amount))) })).filter((x) => x.v > 0) }; });
+  const maxStack = Math.max(1, ...stack.map((s) => sum(s.parts.map((p) => p.v))));
+  // --- gdzie płacisz najwięcej (odbiorca = opis do pierwszej kropki) ---
+  const payee = (x) => (x.note || '').split(' · ')[0].trim().replace(/\s+\d{2,}.*$/, '');
+  const merch = new Map();
+  for (const x of outs) { if (x.amount <= 0) continue; const name = payee(x) || catInfo('out', x.cat).name; const k = name.toLowerCase(); const e = merch.get(k) || { name, n: 0, v: 0, emoji: catInfo('out', x.cat).emoji }; e.n++; e.v += x.amount; merch.set(k, e); }
+  const topMerch = [...merch.values()].sort((a, b) => b.v - a.v).slice(0, 6);
+  // --- stałe opłaty: ten sam odbiorca w co najmniej 3 z ostatnich 4 miesięcy z podobną kwotą (albo kategoria Subskrypcje) ---
+  const m4 = [...Array(4)].map((_, i) => shiftMonth(m, i - 3)), rec = new Map();
+  for (const x of all) { if (!m4.includes(monthKey(x.date)) || x.type !== 'out' || !real(x) || x.amount <= 0) continue; const name = payee(x); if (!name) continue; const k = name.toLowerCase(); const e = rec.get(k) || { name, ms: new Set(), am: [], cat: x.cat, last: x.date }; e.ms.add(monthKey(x.date)); e.am.push(x.amount); if (x.date >= e.last) { e.last = x.date; e.cat = x.cat; } rec.set(k, e); }
+  const recurring = [...rec.values()].filter((e) => { const avg = sum(e.am) / e.am.length; const steady = e.am.every((a) => Math.abs(a - avg) <= Math.max(5, avg * 0.25)); return (e.ms.size >= 3 && steady && e.am.length <= e.ms.size * 2) || canon(e.cat) === 'subs'; })
+    .map((e) => ({ ...e, avg: sum(e.am) / e.am.length })).sort((a, b) => b.avg - a.avg).slice(0, 8);
   const delta = pOut ? Math.round(((out - pOut) / pOut) * 100) : null;
   return `<div class="toolbar fin-month"><a class="icon-btn" href="#/finanse?tab=przeglad&m=${shiftMonth(m, -1)}">${icon('left')}</a><h2 class="month-title">${monthLabel(m)}</h2><a class="icon-btn${m >= t.slice(0, 7) ? ' disabled' : ''}" href="#/finanse?tab=przeglad&m=${shiftMonth(m, 1)}">${icon('right')}</a></div>
   <div class="grid-4 kpis">
@@ -99,6 +129,18 @@ function overviewTab(p) {
       <section class="card"><h3>${L('Wydatki dzień po dniu', 'Spending day by day')}</h3>${barChart({ values: daily, labels: days.map((d) => String(Number(d.slice(8)))), color: '#ef4444', fmt: (v) => (v ? Math.round(v) : ''), height: 150, labelEvery: 5, tips: daily.map((v, i) => `${dm(days[i])}: ${money(v)}`) })}</section>
       <section class="card"><h3>${L('Największe wydatki', 'Biggest expenses')}</h3>${big.length ? `<ul class="fin-list">${big.map(txRow).join('')}</ul>` : `<p class="muted small">–</p>`}</section>
     </div>
+  </div>
+  <div class="grid-2 fin-grid">
+    <section class="card"><div class="row-between"><h3>${L('Tempo wydatków', 'Spending pace')}</h3><span class="legend"><i style="--c:#ef4444"></i>${L('ten miesiąc', 'this month')} <i style="--c:#94a3b8"></i>${L('poprzedni', 'last month')}</span></div>
+      ${lineChart({ series: [{ values: cum, color: '#ef4444', area: true }, { values: cumP, color: '#94a3b8', dash: true }], labels: days.map((d) => String(Number(d.slice(8)))), height: 160, labelEvery: 5, yFmt: (v) => (v >= 1000 ? `${Math.round(v / 100) / 10}k` : v), tips: days.map((d, i) => `${dm(d)}: ${money(cum[i] ?? 0)} · ${L('poprz.', 'prev.')} ${money(cumP[i] ?? 0)}`) })}
+      <p class="muted small fin-note">${cum[todayIdx] == null ? '' : paceDiff > 0 ? L(`Do tego dnia wydałeś <b class="late">${money(paceDiff)} więcej</b> niż w poprzednim miesiącu.`, `By this day you spent <b class="late">${money(paceDiff)} more</b> than last month.`) : L(`Do tego dnia wydałeś <b class="ok-txt">${money(-paceDiff)} mniej</b> niż w poprzednim miesiącu.`, `By this day you spent <b class="ok-txt">${money(-paceDiff)} less</b> than last month.`)}</p></section>
+    <section class="card"><h3>${L('Ostatnie 6 miesięcy według grup', 'Last 6 months by group')}</h3>
+      <div class="stack-bars">${stack.map((s) => { const tot = sum(s.parts.map((p) => p.v)); return `<div class="sb-col${s.k === m ? ' cur' : ''}" title="${esc(monthLabel(s.k))}: ${money(tot)}"><span class="sb-v">${tot ? (tot >= 1000 ? `${Math.round(tot / 100) / 10}k` : Math.round(tot)) : ''}</span><div class="sb-bar" style="height:${Math.round((tot / maxStack) * 100)}%">${s.parts.map((p) => `<i style="flex:${p.v};background:${p.g[4]}" title="${esc(L(p.g[2], p.g[3]))}: ${money(p.v)}"></i>`).join('')}</div><small>${MONTHS_SHORT[Number(s.k.slice(5)) - 1]}</small></div>`; }).join('')}</div>
+      <div class="legend sb-legend">${GROUPS.filter((g) => stack.some((s) => s.parts.some((p) => p.g === g))).map((g) => `<span><i style="--c:${g[4]}"></i>${esc(L(g[2], g[3]))}</span>`).join('')}</div></section>
+  </div>
+  <div class="grid-2 fin-grid">
+    <section class="card"><h3>${L('Gdzie płacisz najwięcej', 'Where you pay the most')}</h3>${topMerch.length ? `<ul class="fin-rank">${topMerch.map((e) => `<li><span class="fr-ic">${e.emoji}</span><span class="fr-n">${esc(e.name)}<small class="muted">${e.n}× ${L('w tym miesiącu', 'this month')}</small></span><b>${money(e.v)}</b></li>`).join('')}</ul>` : `<p class="muted small">–</p>`}</section>
+    <section class="card"><div class="row-between"><h3>${L('Stałe opłaty', 'Recurring payments')}</h3>${recurring.length ? `<b class="small">≈ ${money(sum(recurring.map((e) => e.avg)))} / ${L('mies.', 'mo')}</b>` : ''}</div>${recurring.length ? `<ul class="fin-rank">${recurring.map((e) => `<li><span class="fr-ic">${catInfo('out', e.cat).emoji}</span><span class="fr-n">${esc(e.name)}<small class="muted">${L('ostatnio', 'last')} ${fmtDate(e.last, false)}</small></span><b>${money(e.avg)}</b></li>`).join('')}</ul>` : `<p class="muted small">${L('Pokażą się tu opłaty, które powtarzają się co miesiąc (czynsz, abonamenty, subskrypcje) – po zaimportowaniu kilku miesięcy z banku.', 'Payments that repeat every month (rent, plans, subscriptions) show up here once you have imported a few months from the bank.')}</p>`}</section>
   </div>
   <section class="card"><div class="row-between"><h3>${L('Ostatnie 12 miesięcy', 'Last 12 months')}</h3><span class="legend"><i style="--c:#22c55e"></i>${L('przychody', 'income')} <i style="--c:#ef4444"></i>${L('wydatki', 'expenses')}</span></div>
     ${lineChart({ series: [{ values: mIn, color: '#22c55e', area: true }, { values: mOut, color: '#ef4444', area: true }], labels: ms.map((k) => MONTHS_SHORT[Number(k.slice(5)) - 1]), height: 180, showDots: true, labelEvery: 1, yFmt: (v) => (v >= 1000 ? `${Math.round(v / 100) / 10}k` : v), tips: ms.map((k, i) => `${monthLabel(k)}: +${money(mIn[i])} / −${money(mOut[i])}`) })}
@@ -220,7 +262,7 @@ function bankModal(ctx) {
         box.querySelector('[data-bgo]').onclick = async () => {
           const map = getMap();
           if (map.date < 0 || map.amount < 0) { toast(L('Wskaż kolumny daty i kwoty', 'Pick the date and amount columns')); return; }
-          const r = await FI.bankToPending(parsed, map);
+          const r = await FI.bankToPending(parsed, map); await markImported('bank');
           closeModal(); ctx.go('finanse', { tab: 'oczekujace' });
           toast(L(`Dodano do oczekujących: ${r.added}${r.dup ? ` · już były: ${r.dup}` : ''}${r.skipped ? ` · pominięte: ${r.skipped}` : ''}`, `Added to pending: ${r.added}${r.dup ? ` · already there: ${r.dup}` : ''}${r.skipped ? ` · skipped: ${r.skipped}` : ''}`), 4500);
         };
