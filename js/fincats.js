@@ -106,7 +106,7 @@ function openPick(btn) {
   else {
     const r = btn.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = innerHeight, w = Math.min(440, vw - 24);
     pop.style.width = `${w}px`; pop.style.left = `${Math.max(12, Math.min(r.right - w, vw - w - 12))}px`;
-    const below = vh - r.bottom - 28, above = r.top - 28, H = 360;
+    const below = vh - r.bottom - 28, above = r.top - 28, H = Math.min(520, Math.round(vh * 0.6));
     if (below >= H || below >= above) { pop.style.top = `${r.bottom + 6}px`; pop.style.maxHeight = `${Math.min(H, below)}px`; }
     else { pop.style.bottom = `${vh - r.top + 6}px`; pop.style.maxHeight = `${Math.min(H, above)}px`; }
   }

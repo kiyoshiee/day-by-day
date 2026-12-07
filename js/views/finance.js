@@ -185,7 +185,7 @@ function pendingTab(p) {
       <span class="pr-main"><b>${esc(x.desc || '–')}</b><small class="muted">${fmtDate(x.date, true)} · ${x.src === 'receipt' ? `🧾 ${L('paragon', 'receipt')}` : `🏦 ${L('bank', 'bank')}`}${x.by === 'rule' ? ` · ${L('Twoja reguła', 'your rule')}` : x.by === 'auto' ? ` · ${L('propozycja', 'suggestion')}` : ''}${x.covered ? ` · <span class="late">${L('ta kwota jest już rozpisana z paragonu – raczej odrzuć', 'already itemised from a receipt – probably reject')}</span>` : ''}</small></span>
       <b class="pr-amt ${x.type}">${x.type === 'in' ? '+' : '−'}${money(x.amount, 2)}</b>
       ${catSelect(x.type, x.cat, `data-pcat class="pend-sel"`)}
-      <span class="pr-btns"><button class="icon-btn sm" data-pone="reject" title="${L('Odrzuć', 'Reject')}">${icon('close', 15)}</button><button class="icon-btn sm ok" data-pone="approve" title="${L('Zatwierdź', 'Approve')}" ${x.cat ? '' : 'disabled'}>${icon('check', 15)}</button></span>
+      <span class="pr-btns"><button class="icon-btn sm" data-psplit title="${L('Podziel na kategorie', 'Split across categories')}">${icon('split', 15)}</button><button class="icon-btn sm" data-pone="reject" title="${L('Odrzuć', 'Reject')}">${icon('close', 15)}</button><button class="icon-btn sm ok" data-pone="approve" title="${L('Zatwierdź', 'Approve')}" ${x.cat ? '' : 'disabled'}>${icon('check', 15)}</button></span>
     </li>`).join('')}</ul>`;
 }
 function bindPending(el, ctx) {
@@ -204,6 +204,7 @@ function bindPending(el, ctx) {
   });
   // klik w wiersz z tym samym opisem: zaznacz wszystkie podobne (np. całą Biedronkę)
   box.addEventListener('dblclick', (e) => { const row = e.target.closest('[data-pid]'); if (!row || e.target.closest('select,button,input')) return; const k = row.querySelector('.pr-main b').textContent.split(' · ')[0].toLowerCase().slice(0, 18); el.querySelectorAll('[data-pid]').forEach((r) => { if (r.querySelector('.pr-main b').textContent.toLowerCase().startsWith(k)) r.querySelector('[data-pcheck]').checked = true; }); upd(); });
+  box.addEventListener('click', (e) => { const b = e.target.closest('[data-psplit]'); if (b) splitModal(b.closest('[data-pid]').dataset.pid, ctx); });
   box.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-pone]'); if (!b) return;
     const id = b.closest('[data-pid]').dataset.pid;
@@ -228,6 +229,47 @@ function bindPending(el, ctx) {
       if (!confirm(L(`Odrzucić ${ids.length} poz.? Nie wrócą przy kolejnym imporcie.`, `Reject ${ids.length} items? They won’t come back on the next import.`))) return;
       await FI.reject(ids); ctx.rerender();
     }
+  });
+}
+
+// ---------- Dzielenie transakcji (np. Biedronka 184 zł = 150 zł spożywcze + 34 zł chemia) ----------
+// Działa dla oczekujących (txp) i zapisanych (tx). Pierwsza część dostaje resztę kwoty, żeby suma zawsze się zgadzała.
+function splitModal(id, ctx, done) {
+  const r = db.get(id); if (!r) return;
+  const kind = id.split(':')[0], d = r.data, total = Number(d.amount) || 0, type = d.type || 'out';
+  const desc = kind === 'txp' ? d.desc : d.note;
+  const partRow = (cat = '', amount = '') => `<li class="sp-row">${catSelect(type, cat, 'data-spcat')}<input data-spamt inputmode="decimal" placeholder="0,00" value="${amount}"><button type="button" class="icon-btn sm" data-sprm title="${L('Usuń część', 'Remove part')}">${icon('close', 14)}</button></li>`;
+  openModal(`<h2>${L('Podziel transakcję', 'Split transaction')}</h2>
+    <p class="sp-head"><b>${esc(desc || '')}</b><span>${fmtDate(d.date, false)} · <b>${money(total, 2)}</b></span></p>
+    <p class="muted small">${L('Rozbij kwotę na kilka kategorii, np. zakupy w markecie: jedzenie + chemia. Pierwsza część dostaje to, co zostanie.', 'Split the amount across categories, e.g. a supermarket trip: food + household. The first part gets whatever is left.')}</p>
+    <ul class="sp-list"><li class="sp-row sp-first">${catSelect(type, d.cat, 'data-spcat')}<span class="sp-rest" data-sprest></span><span></span></li>${partRow()}</ul>
+    <button type="button" class="link-btn small" data-spadd>+ ${L('Dodaj część', 'Add part')}</button>
+    <div class="form-actions"><button class="btn" data-spsave>${L('Podziel', 'Split')}</button></div>`, {
+    onMount(m) {
+      const parts = () => [...m.querySelectorAll('.sp-row:not(.sp-first)')].map((li) => ({ cat: li.querySelector('[data-spcat]').value, amount: num(li.querySelector('[data-spamt]').value) || 0 }));
+      const upd = () => { const rest = Math.round((total - sum(parts().map((p) => p.amount))) * 100) / 100; const el = m.querySelector('[data-sprest]'); el.textContent = money(rest, 2); el.classList.toggle('late', rest <= 0); return rest; };
+      upd();
+      m.addEventListener('input', (e) => { if (e.target.matches('[data-spamt]')) upd(); });
+      m.addEventListener('click', (e) => {
+        if (e.target.closest('[data-spadd]')) { m.querySelector('.sp-list').insertAdjacentHTML('beforeend', partRow()); m.querySelector('.sp-row:last-child [data-spamt]').focus(); }
+        else if (e.target.closest('[data-sprm]')) { e.target.closest('.sp-row').remove(); upd(); }
+      });
+      m.querySelector('[data-spsave]').onclick = async () => {
+        const rest = upd(), ps = parts().filter((p) => p.amount > 0), firstCat = m.querySelector('.sp-first [data-spcat]').value;
+        if (!ps.length) { toast(L('Wpisz kwotę co najmniej jednej części', 'Enter an amount for at least one part')); return; }
+        if (rest <= 0) { toast(L('Części są większe niż cała kwota', 'The parts add up to more than the total')); return; }
+        if (kind === 'tx' && (!firstCat || ps.some((p) => !p.cat))) { toast(L('Wybierz kategorię dla każdej części', 'Pick a category for every part')); return; }
+        const all = [{ cat: firstCat, amount: rest }, ...ps], base = d.h || id.split(':')[1], orig = d.orig || d.h || null;
+        const items = all.map((p, i) => {
+          const h = `${base}~${Date.now().toString(36)}${i}`;
+          const data = { ...d, amount: p.amount, cat: p.cat, h, orig, split: base };
+          if (kind === 'txp') data.by = p.cat ? 'you' : '';
+          return { kind, id: `${kind}:${h}`, data };
+        });
+        await db.saveMany(items); await db.remove(id);
+        closeModal(); toast(L(`Podzielono na ${all.length} części`, `Split into ${all.length} parts`)); done ? done() : ctx.rerender();
+      };
+    },
   });
 }
 
@@ -343,7 +385,7 @@ export function txForm(x = {}, ctx) {
     <label>${L('Data', 'Date')}<input type="date" name="date" value="${x.date || today()}" required></label></div>
     <label>${L('Kategoria', 'Category')}<span data-cats>${catSelect(type, x.cat || (type === 'in' ? 'salary' : ''), 'name="cat" required')}</span></label>
     <label>${L('Opis', 'Note')}<input name="note" value="${esc(x.note || '')}" placeholder="${L('np. Biedronka, czynsz, kino', 'e.g. supermarket, rent, cinema')}"></label>
-    <div class="form-actions">${x.id ? `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button>` : ''}<button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {
+    <div class="form-actions">${x.id ? `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button><button type="button" class="btn ghost" data-split>${icon('split', 16)} ${L('Podziel', 'Split')}</button>` : ''}<button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {
     onMount(m) {
       bindPills(m);
       m.addEventListener('click', (e) => { const b = e.target.closest('[data-pill="type"]'); if (!b || b.dataset.value === type) return; type = b.dataset.value; m.querySelector('[data-cats]').innerHTML = catSelect(type, type === 'in' ? 'salary' : '', 'name="cat" required'); m.querySelector('h2').textContent = type === 'in' ? L('Nowy przychód', 'New income') : L('Nowy wydatek', 'New expense'); });
@@ -355,6 +397,7 @@ export function txForm(x = {}, ctx) {
         await db.save('tx', { ...rest, type, amount, date: f.date.value, cat: f.cat.value, note: f.note.value.trim(), created: x.created || Date.now() }, id || null);
         closeModal(); ctx.rerender(); toast(L('Zapisano', 'Saved'));
       };
+      m.querySelector('[data-split]')?.addEventListener('click', () => { closeModal(); splitModal(x.id, ctx); });
       m.querySelector('[data-del]')?.addEventListener('click', async () => { if (!confirm(L('Usunąć tę transakcję?', 'Delete this transaction?'))) return; await db.remove(x.id); closeModal(); ctx.rerender(); toast(L('Usunięto', 'Deleted')); });
     },
   });
