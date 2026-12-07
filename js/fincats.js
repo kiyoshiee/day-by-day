@@ -3,8 +3,7 @@ import { L } from './i18n.js';
 
 // [klucz, emoji, PL, EN, kolor]
 export const GROUPS = [
-  ['groc', '🛒', 'Zakupy spożywcze', 'Groceries', '#22c55e'],
-  ['eatout', '🍽', 'Jedzenie na mieście', 'Eating out', '#f97316'],
+  ['food', '🍽', 'Jedzenie', 'Food', '#22c55e'],
   ['home', '🏠', 'Dom', 'Home', '#6366f1'],
   ['transport', '🚗', 'Transport', 'Transport', '#14b8a6'],
   ['health', '💊', 'Zdrowie i uroda', 'Health & beauty', '#ef4444'],
@@ -15,12 +14,10 @@ export const GROUPS = [
 ];
 // [klucz, grupa, emoji, PL, EN]
 export const OUT = [
-  ['daily', 'groc', '🥖', 'Zakupy codzienne', 'Everyday groceries'],
-  ['cooking', 'groc', '🥩', 'Składniki do gotowania', 'Cooking ingredients'],
-  ['alcohol', 'groc', '🍷', 'Alkohol i używki', 'Alcohol & tobacco'],
-  ['restaurants', 'eatout', '🍽', 'Restauracje i bary', 'Restaurants & bars'],
-  ['delivery', 'eatout', '🛵', 'Jedzenie z dowozem', 'Food delivery'],
-  ['cafes', 'eatout', '☕', 'Kawiarnie i jedzenie na mieście', 'Cafés & snacks out'],
+  ['daily', 'food', '🛒', 'Zakupy spożywcze', 'Groceries'],
+  ['restaurants', 'food', '🍽', 'Restauracje i bary', 'Restaurants & bars'],
+  ['delivery', 'food', '🛵', 'Jedzenie z dowozem', 'Food delivery'],
+  ['cafes', 'food', '☕', 'Kawiarnie i przekąski', 'Cafés & snacks out'],
   ['rent', 'home', '🔑', 'Czynsz / rata', 'Rent / mortgage'],
   ['utilities', 'home', '💡', 'Media (prąd, gaz, woda)', 'Utilities'],
   ['internet', 'home', '📶', 'Internet i telefon', 'Internet & phone'],
@@ -59,9 +56,9 @@ export const IN = [
   ['interest', '📈', 'Odsetki i dywidendy', 'Interest & dividends', '#6366f1'], ['other_in', '📦', 'Inne', 'Other', '#94a3b8'],
 ];
 // stare klucze z pierwszej wersji modułu
-const ALIAS = { food: 'daily', eat: 'restaurants', home: 'rent', bills: 'utilities', health: 'pharmacy', fun: 'outings', house: 'furnish', travel: 'trip', edu: 'other' };
+const ALIAS = { cooking: 'daily', alcohol: 'daily', food: 'daily', eat: 'restaurants', home: 'rent', bills: 'utilities', health: 'pharmacy', fun: 'outings', house: 'furnish', travel: 'trip', edu: 'other' };
 export const canon = (k) => ALIAS[k] || k;
-const groupOf = (g) => GROUPS.find((x) => x[0] === g) || GROUPS[6];
+const groupOf = (g) => GROUPS.find((x) => x[0] === g) || GROUPS.find((x) => x[0] === 'shop');
 // Opis kategorii: { key, emoji, name, color, group, groupName, special }
 export function catInfo(type, key) {
   key = canon(key);
@@ -145,7 +142,7 @@ const MERCHANTS = [
   [/vinted|olx/, 'sale', 'in'],
   [/zwrot|refund/, 'refund', 'in'],
   [/odsetki|dywidend|interest/, 'interest', 'in'],
-  [/pyszne|glovo|uber ?eats|wolt|bolt food/, 'delivery'],
+  [/pyszne|glovo|uber\W*eats|eats\.uber|wolt|bolt food/, 'delivery'],
   [/bolt|uber|free ?now|itaxi|taxi/, 'taxi'],
   [/orlen|bp |\bbp\b|shell|circle ?k|moya|amic|lotos|stacja paliw/, 'fuel'],
   [/mpk|ztm|zdtm|pkp|intercity|koleo|jakdojade|skycash|koleje|polregio|flixbus|bilet/, 'transit'],
@@ -180,15 +177,19 @@ const PRODUCTS = [
   [/piers|kurcz|filet|indyk|wolow|wieprz|schab|karkow|mielone|boczek|ryba|losos|krewet|dorsz|tunczyk|pomidor|ogorek|cebul|czosnek|papryk|marchew|ziemniak|brokul|cukini|pieczark|kapust|makaron|spaghetti|ryz\b|kasza|maka|smietan|smietank|passata|koncentrat|przyprawa|bulion|oliwa|olej|imbir|limonk|cytryn|kolendr|bazyli|pietruszk|szpinak|fasol|ciecierzyc|soczewic|mleko kokos|sos sojow|tofu|parmezan|mozzarell/, 'cooking'],
   [/chleb|bulk|bagiet|pieczyw|rogal|mleko|jogurt|ser\b|serek|maslo|margaryn|jaj|szynk|kielbas|parowk|dzem|miod|platki|musli|owsian|herbat|kawa|kakao|sok|woda|napoj|cola|baton|czekolad|ciastk|chips|orzech|banan|jablk|owoc|gruszk|winogr|mandaryn|pomarancz|jogobell|kefir|maslank/, 'daily'],
 ];
+// Zasady stałe – ważniejsze niż Twoje zapamiętane wybory (Uber Eats to jedzenie, każdy inny Uber to przejazd)
+const FORCE = [[/uber\W*eats|eats\.uber/, 'delivery'], [/\buber\b/, 'taxi']];
 export function suggestCat(text, { type = 'out', rules = {}, product = false } = {}) {
   const t = fold(text);
   if (!t) return null;
+  if (!product && type === 'out') for (const [re, cat] of FORCE) if (re.test(t)) return { cat, by: 'auto' };
   // własne reguły (z zatwierdzonych pozycji) mają pierwszeństwo – najdłuższe dopasowanie
   const hit = Object.entries(rules).filter(([k]) => k && t.includes(k)).sort((a, b) => b[0].length - a[0].length)[0];
-  if (hit) return { cat: hit[1], by: 'rule' };
-  for (const [re, cat, ty] of product ? PRODUCTS : MERCHANTS) if (re.test(t) && (!ty || ty === type)) return { cat, by: 'auto' };
+  if (hit) return { cat: canon(hit[1]), by: 'rule' };
+  for (const [re, cat, ty] of product ? PRODUCTS : MERCHANTS) if (re.test(t) && (!ty || ty === type)) return { cat: canon(cat), by: 'auto' };
   return null;
 }
+export const forcedCat = (text) => { const t = fold(text); for (const [re, cat] of FORCE) if (re.test(t)) return cat; return null; };
 // Klucz reguły z opisu: nazwa sklepu/kontrahenta bez numerów, dat i śmieci z banku
 export function ruleKey(text) {
   return fold(text).replace(/\b(platnosc|zakup|transakcja|karta|kartą|karty|blik|przy uzyciu|nr|ref|pos|visa|mastercard|operacja|w dniu|kwota|pln|eur|usd)\b/g, ' ')
