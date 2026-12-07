@@ -120,7 +120,7 @@ export const coverHtml = (s, size = 56) => `<span class="mu-cover" style="width:
 export function songCard(d, { link = false } = {}) {
   const r = dayRec(d), s = songOf(r);
   const head = `<div class="row-between"><h2>${icon('music', 18)} ${L('Piosenka dnia', 'Song of the day')}</h2>${link ? `<a href="#/muzyka" class="muted small">${L('muzyka', 'music')}</a>` : ''}</div>`;
-  if (!ready()) return `<section class="card mu-day">${head}<p class="muted small">${L('Połącz ListenBrainz w zakładce Muzyka, a piosenka dnia uzupełni się sama.', 'Connect ListenBrainz in the Music tab and the song of the day fills itself in.')}</p></section>`;
+  if (!ready() && !r) return `<section class="card mu-day">${head}<p class="muted small">${L('Połącz ListenBrainz w zakładce Muzyka, a piosenka dnia uzupełni się sama.', 'Connect ListenBrainz in the Music tab and the song of the day fills itself in.')}</p></section>`;
   if (!s) return `<section class="card mu-day">${head}<p class="muted small">${L('Jeszcze nic tego dnia nie słuchane.', 'Nothing played on this day yet.')}</p></section>`;
   const q = rateOf(r); // losowa piosenka z tego dnia – do oceny
   return `<section class="card mu-day">${head}<div class="mu-song">${coverHtml(s)}<div class="mu-meta"><b>${esc(s.t)}</b><span class="muted small">${esc(s.a)}${s.n ? ` · ${s.n}×` : ''}</span></div>${spotifyHtml(s)}</div>
@@ -148,3 +148,48 @@ function drawFrom(all, used) {
 function spUrl(m) { const i = m.additional_info || {}; const u = [i.origin_url, i.spotify_id].find((x) => /open\.spotify\.com\/track\//.test(x || '')); return u || ''; }
 export const spotifyLink = (s) => s.url || `https://open.spotify.com/search/${encodeURIComponent(`${s.t} ${s.a}`)}`;
 export const spotifyHtml = (s) => `<a class="mu-sp" href="${esc(spotifyLink(s))}" target="_blank" rel="noopener" title="${L('Otwórz w Spotify', 'Open in Spotify')}" aria-label="Spotify"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#1db954"/><path d="M6.5 9.3c3.6-1.1 7.9-.8 11.1 1M7.2 12.5c3-.9 6.4-.6 9.2.9M7.9 15.5c2.4-.6 4.9-.4 7.1.8" stroke="#000" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg></a>`;
+
+// Okładka z Cover Art Archive po identyfikatorach z ListenBrainz (też ze statystyk „Najczęściej”)
+export const coverUrl = (mbid, caaId) => (mbid && caaId ? `https://archive.org/download/mbid-${mbid}/mbid-${mbid}-${caaId}_thumb250.jpg` : '');
+
+// ---------- Ręczny import historii ze Spotify ----------
+// Pliki z „Extended streaming history” (Streaming_History_Audio_*.json: ts, ms_played, master_metadata_*)
+// albo z „Account data” (StreamingHistory_music_*.json: endTime, artistName, trackName, msPlayed – tylko ostatni rok).
+// Odsłuch liczy się od 30 sekund (jak w ListenBrainz/Last.fm). Dni łączymy z istniejącymi: zostaje wersja z większą
+// liczbą odsłuchań (te same utwory mogły już przyjść przez ListenBrainz), ocena i wybory zostają.
+export async function importSpotify(files) {
+  const days = {};
+  let rows = 0, counted = 0;
+  for (const f of files) {
+    let arr; try { arr = JSON.parse(f.text); } catch { continue; }
+    if (!Array.isArray(arr)) continue;
+    for (const x of arr) {
+      rows++;
+      const ms = Number(x.ms_played ?? x.msPlayed) || 0;
+      const t = x.master_metadata_track_name ?? x.trackName, a = x.master_metadata_album_artist_name ?? x.artistName;
+      const ts = x.ts ?? (x.endTime ? `${x.endTime.replace(' ', 'T')}:00Z` : null);
+      if (!t || !a || !ts || ms < 30000) continue; // podcasty, pominięte (<30 s)
+      const dt = new Date(ts); if (isNaN(dt)) continue;
+      const d = iso(dt);
+      const day = (days[d] ||= { plays: 0, map: {} });
+      day.plays++; counted++;
+      const k = `${a}\u0000${t}`;
+      const id = String(x.spotify_track_uri || '').split(':')[2];
+      const e = (day.map[k] ||= { a, t, n: 0, img: '', url: id ? `https://open.spotify.com/track/${id}` : '' }); e.n++;
+    }
+  }
+  const kk = (x) => `${x.a}\u0000${x.t}`;
+  const used = new Set(db.list('music').map((r) => r.data).filter((r) => r.rating && r.rnd).map((r) => kk(r.rnd)));
+  const items = [];
+  for (const [d, v] of Object.entries(days).sort(([a], [b]) => a.localeCompare(b))) {
+    const old = dayRec(d);
+    if (old && (old.plays || 0) >= v.plays) continue; // ten dzień już jest (np. z ListenBrainz) i nie ma tu więcej
+    const all = Object.values(v.map), tracks = [...all].sort((x, y) => y.n - x.n).slice(0, 8);
+    // okładki z ListenBrainz zostają, jeśli utwór się powtarza
+    for (const tr of tracks) { const o = old?.tracks?.find((z) => z.a === tr.a && z.t === tr.t); if (o?.img) tr.img = o.img; }
+    const keep = old?.rnd && all.find((x) => x.a === old.rnd.a && x.t === old.rnd.t);
+    items.push({ kind: 'music', id: `music:${d}`, data: { ...(old || {}), date: d, plays: v.plays, tracks, rnd: keep || drawFrom(all, used) } });
+  }
+  for (let i = 0; i < items.length; i += 400) await db.saveMany(items.slice(i, i + 400));
+  return { rows, counted, days: items.length, from: Object.keys(days).sort()[0] || null };
+}
