@@ -96,7 +96,7 @@ function openPick(btn) {
   const sel = btn.parentElement.querySelector('select'); closePick();
   const recent = (JSON.parse(localStorage.getItem('dpd-catrecent') || '[]')).map((k) => sel.querySelector(`option[value="${k}"]`)).filter(Boolean).slice(0, 6);
   const optBtn = (o) => `<button type="button" class="cp-opt${o.value === sel.value ? ' on' : ''}" data-v="${o.value}">${o.textContent}</button>`;
-  const groups = (recent.length ? `<div class="cp-group cp-recent"><p class="cp-gh">⏱ ${L('Ostatnio', 'Recent')}</p><div class="cp-opts">${recent.map(optBtn).join('')}</div></div>` : '')
+  const groups = (recent.length ? `<div class="cp-group cp-recent"><p class="cp-gh">⏱ ${L("Ostatnio wybierane", "Recently used")}</p><div class="cp-chips">${recent.map((o) => `<button type="button" class="cp-chip" data-v="${o.value}">${o.textContent}</button>`).join("")}</div></div>` : "")
     + [...sel.querySelectorAll('optgroup')].map((g) => `<div class="cp-group" style="--gc:${g.dataset.c || "var(--muted)"}">${g.dataset.note ? `<p class="cp-note">${g.dataset.note}</p>` : ''}<p class="cp-gh">${g.label}</p><div class="cp-opts">${[...g.querySelectorAll('option')].map(optBtn).join('')}</div></div>`).join('');
   pop = document.createElement('div'); pop.className = 'cp-pop';
   pop.innerHTML = `<div class="cp-head"><input type="search" placeholder="${L('Szukaj kategorii…', 'Search categories…')}" class="cp-search">${sel.value ? `<button type="button" class="cp-clear" data-v="">${L('Wyczyść', 'Clear')}</button>` : ''}</div><div class="cp-body">${groups}</div>`;
@@ -106,8 +106,8 @@ function openPick(btn) {
   else {
     const r = btn.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = innerHeight, w = Math.min(440, vw - 24);
     pop.style.width = `${w}px`; pop.style.left = `${Math.max(12, Math.min(r.right - w, vw - w - 12))}px`;
-    const below = vh - r.bottom - 16, above = r.top - 16, H = 400;
-    if (below >= Math.min(H, 300) || below >= above) { pop.style.top = `${r.bottom + 6}px`; pop.style.maxHeight = `${Math.min(H, below)}px`; }
+    const below = vh - r.bottom - 28, above = r.top - 28, H = 360;
+    if (below >= H || below >= above) { pop.style.top = `${r.bottom + 6}px`; pop.style.maxHeight = `${Math.min(H, below)}px`; }
     else { pop.style.bottom = `${vh - r.top + 6}px`; pop.style.maxHeight = `${Math.min(H, above)}px`; }
   }
   const s = pop.querySelector('.cp-search'); if (!phone) s.focus();
