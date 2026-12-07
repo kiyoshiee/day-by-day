@@ -313,11 +313,10 @@ export function importStravaCSV(text) {
 export function stravaImportModal(ctx) {
   openModal(`<h2>${L('Import ze Stravy', 'Import from Strava')}</h2>
   <ol class="steps">
-    ${L('<li>Na komputerze wejdź na strava.com → <b>Ustawienia</b> → <b>Moje konto</b> → <b>Pobierz lub usuń konto</b> → <b>Poproś o archiwum</b>.</li>', '<li>On a computer, go to strava.com → <b>Settings</b> → <b>My Account</b> → <b>Download or Delete Your Account</b> → <b>Request Your Archive</b>.</li>')}
-    <li>${L('Strava wyśle maila z linkiem do pliku ZIP (zwykle w kilka minut).', 'Strava will email you a link to a ZIP file (usually within a few minutes).')}</li>
-    <li>${L('Rozpakuj go i wybierz tutaj plik', 'Unzip it and pick the')} <code>activities.csv</code>${L('.', ' file here.')}</li>
+    <li>${L('Otwórz', 'Open')} <a href="https://www.strava.com/athlete/delete_your_account" target="_blank" rel="noopener"><b>${L('Strava → pobierz archiwum', 'Strava → download your archive')}</b></a> ${L('(zaloguj się, jeśli Strava o to poprosi) i kliknij <b>Poproś o archiwum</b>.', '(sign in if Strava asks) and click <b>Request Your Archive</b>.')}</li>
+    <li>${L('Za kilka minut przyjdzie mail z plikiem ZIP – rozpakuj go i wybierz tu', 'In a few minutes you’ll get an email with a ZIP – unzip it and pick')} <code>activities.csv</code>${L('.', ' here.')}</li>
   </ol>
-  <p class="muted small">${L('Z jednego pliku rozdzielam: biegi → Bieganie, jazdy → Rower, cała reszta (kajak, squash, siłownia…) → Aktywności. Ponowny import niczego nie dubluje, tylko aktualizuje.', 'One file is split automatically: runs → Running, rides → Cycling, everything else (kayak, squash, gym…) → Activities. Importing again won\'t create duplicates, it just updates.')}</p>
+  <p class="muted small">${L('Jeden plik rozdziela się sam na Bieganie, Rower i Inne. Ponowny import niczego nie dubluje, tylko aktualizuje.', 'One file splits itself into Running, Cycling and Other. Importing again won’t create duplicates, it just updates.')}</p>
   <label class="btn file-btn">${icon('upload', 18)} ${L('Wybierz activities.csv', 'Choose activities.csv')}<input type="file" accept=".csv,text/csv" hidden></label>
   <p class="import-result"></p>`, {
     onMount(m) {

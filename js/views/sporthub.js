@@ -2,6 +2,7 @@
 // Podzakładki to dotychczasowe widoki (sport.js, activities.js) pod tymi samymi adresami (#/bieganie, #/rower, #/aktywnosci),
 // więc stare linki (z „Dziś”, nawyków, szybkiego dodawania) dalej działają. Nagłówek i import ze Stravy są wspólne.
 import * as M from '../model.js';
+import * as db from '../db.js';
 import { icon } from '../ui.js';
 import { esc } from '../util.js';
 import { L } from '../i18n.js';
@@ -14,14 +15,17 @@ const VIEWS = { bieganie: makeSport(SPORTS.run), rower: makeSport(SPORTS.ride), 
 const subLabel = (k) => (k === 'aktywnosci' ? L('Inne', 'Other') : M.tabName(k));
 const addLabel = (k) => (k === 'bieganie' ? L('Dodaj bieg', 'Add run') : k === 'rower' ? L('Dodaj jazdę', 'Add ride') : L('Dodaj aktywność', 'Add activity'));
 export const enabledSports = (s = M.settings()) => SPORT_ROUTES.filter((k) => M.moduleOn(k, s));
+// Podzakładki z danymi (bez danych o rowerze nie ma zakładki Rower); gdy nie ma żadnych danych – wszystkie włączone
+const KIND = { bieganie: 'run', rower: 'ride', aktywnosci: 'act' };
+export const visibleSports = (cur) => { const on = enabledSports(), withData = on.filter((k) => db.list(KIND[k]).length); return withData.length ? on.filter((k) => withData.includes(k) || k === cur) : on; };
 const routeNow = () => (location.hash.replace(/^#\/?/, '').split('?')[0]) || 'aktywnosci';
 // Ostatnio otwarta podzakładka – na nią prowadzi pozycja w menu
-export const lastSport = () => { let v = null; try { v = localStorage.getItem('dpd.sport'); } catch { /* brak */ } const on = enabledSports(); return on.includes(v) ? v : on[0] || 'aktywnosci'; };
+export const lastSport = () => { let v = null; try { v = localStorage.getItem('dpd.sport'); } catch { /* brak */ } const on = visibleSports(); return on.includes(v) ? v : on[0] || 'aktywnosci'; };
 
 export function render(p) {
   const k = SPORT_ROUTES.includes(routeNow()) ? routeNow() : 'aktywnosci';
   try { localStorage.setItem('dpd.sport', k); } catch { /* brak */ }
-  const subs = enabledSports();
+  const subs = visibleSports(k);
   // treść podzakładki bez jej własnego nagłówka
   const body = VIEWS[k].render(p).replace(/^\s*<header class="page-head">[\s\S]*?<\/header>/, '');
   return `<header class="page-head"><div><p class="eyebrow">${L('Ruch', 'Movement')}</p><h1>${esc(M.pageTitle('aktywnosci', L('Aktywności', 'Activities')))}</h1></div>
