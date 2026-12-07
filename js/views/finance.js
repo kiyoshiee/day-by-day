@@ -11,7 +11,7 @@ import { barChart, lineChart, progressBar } from '../charts.js';
 import { icon, openModal, closeModal, toast, pills, bindPills, emptyState } from '../ui.js';
 import { today, esc, num, sum, fmtDate, cap, MONTHS, MONTHS_SHORT, dm } from '../util.js';
 import { L, plural, isPL } from '../i18n.js';
-import { GROUPS, OUT, catInfo, catSelect, syncCatPick, isSpecial, canon } from '../fincats.js';
+import { GROUPS, OUT, catInfo, catSelect, syncCatPick, isSpecial, isPayback, canon } from '../fincats.js';
 import * as FI from '../finimport.js';
 
 const KINDS = () => ({ etf: 'ETF', stock: L('Akcje', 'Stocks'), bond: L('Obligacje', 'Bonds'), deposit: L('Lokata / konto oszcz.', 'Savings'), crypto: L('Krypto', 'Crypto'), ppk: L('IKE / IKZE / PPK', 'Retirement'), other: L('Inne', 'Other') });
@@ -20,6 +20,8 @@ const cfg = () => M.settings().finCfg || {};
 const txs = () => db.list('tx').map((r) => ({ id: r.id, ...r.data, cat: canon(r.data.cat), amount: Number(r.data.amount) || 0 })).filter((x) => x.date);
 // do sum wydatków/przychodów nie liczą się przelewy własne i rozliczenia ze znajomymi
 const real = (x) => !isSpecial(x.cat);
+// zwrot od znajomego z kategorią wydatku = ujemny wydatek w tej kategorii (obiad 100, znajomy oddał 50 → wydane 50)
+const net = (x) => (isPayback(x) ? { ...x, type: 'out', amount: -x.amount, payback: true } : x);
 const monthKey = (d) => d.slice(0, 7);
 const shiftMonth = (m, n) => { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
 const monthLabel = (m) => `${cap(MONTHS[Number(m.slice(5)) - 1])} ${m.slice(0, 4)}`;
@@ -41,7 +43,7 @@ export function render(p) {
 function overviewTab(p) {
   const t = today();
   const m = /^\d{4}-\d{2}$/.test(p.m || '') ? p.m : t.slice(0, 7);
-  const all = txs();
+  const all = txs().map(net);
   if (!all.length) return `<div class="card">${emptyState(L('Zapisuj wydatki i przychody albo zaimportuj historię z banku – tu zobaczysz, na co idą pieniądze, bilans miesiąca, budżety i trendy.', 'Log expenses and income or import your bank history – here you’ll see where the money goes, the monthly balance, budgets and trends.'), `<button class="btn ghost" data-action="import-bank">${icon('upload', 18)} ${L('Import z banku', 'Bank import')}</button><button class="btn" data-action="add-out">${icon('plus', 18)} ${L('Pierwszy wydatek', 'First expense')}</button>`)}</div>`;
   const cur = all.filter((x) => monthKey(x.date) === m && real(x)), prev = all.filter((x) => monthKey(x.date) === shiftMonth(m, -1) && real(x));
   const tot = (list, type) => sum(list.filter((x) => x.type === type).map((x) => x.amount));
@@ -60,10 +62,10 @@ function overviewTab(p) {
   }).filter((x) => x.v || x.b).sort((a, b) => b.v - a.v);
   const maxG = Math.max(1, ...groups.map((x) => Math.max(x.v, x.b)));
   const days = [...Array(daysIn)].map((_, i) => `${m}-${String(i + 1).padStart(2, '0')}`);
-  const daily = days.map((d) => (d > t ? 0 : Math.round(sum(outs.filter((x) => x.date === d).map((x) => x.amount)))));
+  const daily = days.map((d) => (d > t ? 0 : Math.max(0, Math.round(sum(outs.filter((x) => x.date === d).map((x) => x.amount))))));
   const ms = [...Array(12)].map((_, i) => shiftMonth(m, i - 11));
   const mIn = ms.map((k) => Math.round(tot(all.filter((x) => monthKey(x.date) === k && real(x)), 'in'))), mOut = ms.map((k) => Math.round(tot(all.filter((x) => monthKey(x.date) === k && real(x)), 'out')));
-  const big = [...outs].sort((a, b) => b.amount - a.amount).slice(0, 5);
+  const big = outs.filter((x) => x.amount > 0).sort((a, b) => b.amount - a.amount).slice(0, 5);
   const delta = pOut ? Math.round(((out - pOut) / pOut) * 100) : null;
   return `<div class="toolbar fin-month"><a class="icon-btn" href="#/finanse?tab=przeglad&m=${shiftMonth(m, -1)}">${icon('left')}</a><h2 class="month-title">${monthLabel(m)}</h2><a class="icon-btn${m >= t.slice(0, 7) ? ' disabled' : ''}" href="#/finanse?tab=przeglad&m=${shiftMonth(m, 1)}">${icon('right')}</a></div>
   <div class="grid-4 kpis">
@@ -89,7 +91,7 @@ function overviewTab(p) {
   </section>`;
 }
 
-const txRow = (x) => { const c = catInfo(x.type, x.cat); return `<li><button data-action="edit-tx" data-id="${x.id}"><span class="fl-ic" style="--c:${c.color}">${c.emoji}</span><span class="fl-main"><b>${esc(x.note || c.name)}</b><small class="muted">${esc(c.name)} · ${fmtDate(x.date, false)}</small></span><b class="fl-amt ${c.special ? 'sp' : x.type}">${x.type === 'in' ? '+' : '−'}${money(x.amount, 2)}</b></button></li>`; };
+const txRow = (x) => { const c = catInfo(x.type, x.cat); return `<li><button data-action="edit-tx" data-id="${x.id}"><span class="fl-ic" style="--c:${c.color}">${c.emoji}</span><span class="fl-main"><b>${esc(x.note || c.name)}</b><small class="muted">${esc(c.name)}${isPayback(x) ? ` · ↩️ ${L('zwrot', 'paid back')}` : ''} · ${fmtDate(x.date, false)}</small></span><b class="fl-amt ${c.special ? 'sp' : x.type}">${x.type === 'in' ? '+' : '−'}${money(x.amount, 2)}</b></button></li>`; };
 
 // ---------- Lista transakcji ----------
 function listTab(p) {
@@ -103,7 +105,7 @@ function listTab(p) {
   return `<div class="filter-bar"><div class="chips"><a class="chip${!ty ? ' on' : ''}" href="${href({ ty: '', c: '' })}">${L('Wszystko', 'All')}</a><a class="chip${ty === 'out' ? ' on' : ''}" href="${href({ ty: 'out', c: '' })}">${L('Wydatki', 'Expenses')}</a><a class="chip${ty === 'in' ? ' on' : ''}" href="${href({ ty: 'in', c: '' })}">${L('Przychody', 'Income')}</a></div>
     <input class="search" type="search" placeholder="${L('Szukaj w opisach…', 'Search notes…')}" value="${esc(p.q || '')}" data-action="search"></div>
   ${usedCats.length > 1 ? `<div class="chips cat-chips">${usedCats.map((k) => { const [t, cc] = k.split(':'); const ci = catInfo(t, cc); return `<a class="chip sm${c === cc ? ' on' : ''}" href="${href({ c: c === cc ? '' : cc })}">${ci.emoji} ${esc(ci.name)}</a>`; }).join('')}</div>` : ''}
-  ${groups.length ? groups.map((g, i) => { const r = g.list.filter(real), o = sum(r.filter((x) => x.type === 'out').map((x) => x.amount)), n = sum(r.filter((x) => x.type === 'in').map((x) => x.amount)); return `<details class="month-group"${i < 2 || q || c ? ' open' : ''}><summary><b>${monthLabel(g.k)}</b><span class="muted small">${n ? `<span class="ok-txt">+${money(n)}</span> · ` : ''}<span class="late">−${money(o)}</span></span></summary><ul class="fin-list">${g.list.map(txRow).join('')}</ul></details>`; }).join('')
+  ${groups.length ? groups.map((g, i) => { const r = g.list.filter(real).map(net), o = sum(r.filter((x) => x.type === 'out').map((x) => x.amount)), n = sum(r.filter((x) => x.type === 'in').map((x) => x.amount)); return `<details class="month-group"${i < 2 || q || c ? ' open' : ''}><summary><b>${monthLabel(g.k)}</b><span class="muted small">${n ? `<span class="ok-txt">+${money(n)}</span> · ` : ''}<span class="late">−${money(o)}</span></span></summary><ul class="fin-list">${g.list.map(txRow).join('')}</ul></details>`; }).join('')
     : `<div class="card">${emptyState(all.length ? L('Nic nie pasuje do filtra.', 'Nothing matches this filter.') : L('Jeszcze nic tu nie ma – dodaj pierwszy wydatek albo zaimportuj historię z banku.', 'Nothing here yet – add your first expense or import your bank history.'))}</div>`}`;
 }
 
