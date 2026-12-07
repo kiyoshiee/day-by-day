@@ -1635,3 +1635,14 @@ form .catpick { display: flex; }
 .cp-note { margin: 10px 4px 2px; padding: 8px 10px; font-size: 12.5px; line-height: 1.4; color: var(--muted); background: var(--track); border-radius: 10px; }
 .cp-pop.sheet { max-height: 78vh; }
 .cp-pop { z-index: 100000; }
+/* lista kategorii: wyróżnione „Ostatnio” i grupy w kolorach */
+.cp-recent { margin: 6px 0 8px; padding: 8px 8px 10px; border: 0; border-radius: 12px; background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.cp-recent .cp-gh { margin-top: 0; color: var(--accent); }
+.cp-recent .cp-opt { background: var(--card); border-color: color-mix(in srgb, var(--accent) 30%, transparent); font-weight: 600; }
+.cp-recent .cp-opt:hover { border-color: var(--accent); }
+.cp-group:not(.cp-recent) .cp-gh { display: flex; align-items: center; gap: 8px; color: var(--gc); margin-top: 12px; }
+.cp-group:not(.cp-recent) .cp-gh::after { content: ''; flex: 1; height: 1px; background: color-mix(in srgb, var(--gc) 35%, transparent); }
+.cp-group:not(.cp-recent) .cp-opt { background: color-mix(in srgb, var(--gc) 7%, transparent); border-left: 3px solid color-mix(in srgb, var(--gc) 60%, transparent); border-radius: 8px; }
+.cp-group:not(.cp-recent) .cp-opt:hover { background: color-mix(in srgb, var(--gc) 16%, transparent); }
+.cp-opts { gap: 4px 6px; }
+.cp-opt.on { border-color: var(--accent) !important; background: color-mix(in srgb, var(--accent) 18%, transparent) !important; }
