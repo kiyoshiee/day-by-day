@@ -22,7 +22,7 @@ export const OUT = [
   ['utilities', 'home', '💡', 'Media (prąd, gaz, woda)', 'Utilities'],
   ['internet', 'home', '📶', 'Internet i telefon', 'Internet & phone'],
   ['furnish', 'home', '🛋', 'Wyposażenie i naprawy', 'Furnishing & repairs'],
-  ['cleaning', 'home', '🧴', 'Chemia i środki czystości', 'Cleaning supplies'],
+  ['cleaning', 'home', '🧴', 'Chemia i artykuły domowe', 'Household supplies'],
   ['fuel', 'transport', '⛽', 'Paliwo', 'Fuel'],
   ['transit', 'transport', '🚆', 'Komunikacja (MPK, PKP)', 'Public transport'],
   ['taxi', 'transport', '🚕', 'Taxi i przejazdy', 'Taxi & rides'],
