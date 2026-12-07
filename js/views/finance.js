@@ -36,15 +36,15 @@ function bankBadge() {
   return importBadge('bank', true).replace('</span>', last ? ` · ${L('dane do', 'data until')} ${fmtDate(last, false)}</span>` : '</span>');
 }
 export function render(p) {
-  const tab = ['inwestycje', 'lista', 'oczekujace'].includes(p.tab) ? p.tab : 'przeglad';
+  const tab = ['inwestycje', 'lista', 'oczekujace', 'rok'].includes(p.tab) ? p.tab : 'przeglad';
   const pend = db.list('txp').length;
   const head = `<header class="page-head"><div><p class="eyebrow">${L('Pieniądze', 'Money')}</p><h1>${esc(M.pageTitle('finanse', L('Finanse', 'Finances')))}</h1></div>
     <div class="head-actions">${tab === 'inwestycje'
       ? `<button class="btn ghost" data-action="new-asset">${icon('plus', 18)} ${L('Pozycja', 'Holding')}</button><button class="btn" data-action="new-invop">${icon('plus', 18)} ${L('Wpłata', 'Contribution')}</button>`
       : `${bankBadge()}<button class="btn ghost" data-action="import-bank">${icon('upload', 18)} ${L('Z banku', 'From bank')}</button><button class="btn ghost" data-action="import-receipt">${icon('camera', 18)} ${L('Paragon', 'Receipt')}</button><button class="btn ghost fin-hd-add" data-action="add-in">${icon('plus', 18)} ${L('Przychód', 'Income')}</button><button class="btn fin-hd-add" data-action="add-out">${icon('plus', 18)} ${L('Wydatek', 'Expense')}</button>`}</div></header>
-  <div class="seg block"><a href="#/finanse?tab=przeglad" class="${tab === 'przeglad' ? 'on' : ''}">${L('Przegląd', 'Overview')}</a><a href="#/finanse?tab=lista" class="${tab === 'lista' ? 'on' : ''}">${L('Transakcje', 'Transactions')}</a><a href="#/finanse?tab=oczekujace" class="${tab === 'oczekujace' ? 'on' : ''}">${L('Oczekujące', 'Pending')}${pend ? ` <span class="seg-n">${pend}</span>` : ''}</a><a href="#/finanse?tab=inwestycje" class="${tab === 'inwestycje' ? 'on' : ''}">${L('Inwestycje', 'Investments')}</a></div>`;
+  <div class="seg block"><a href="#/finanse?tab=przeglad" class="${tab === 'przeglad' ? 'on' : ''}">${L('Przegląd', 'Overview')}</a><a href="#/finanse?tab=rok" class="${tab === 'rok' ? 'on' : ''}">${L('Rok', 'Year')}</a><a href="#/finanse?tab=lista" class="${tab === 'lista' ? 'on' : ''}">${L('Transakcje', 'Transactions')}</a><a href="#/finanse?tab=oczekujace" class="${tab === 'oczekujace' ? 'on' : ''}">${L('Oczekujące', 'Pending')}${pend ? ` <span class="seg-n">${pend}</span>` : ''}</a><a href="#/finanse?tab=inwestycje" class="${tab === 'inwestycje' ? 'on' : ''}">${L('Inwestycje', 'Investments')}</a></div>`;
   const fab = tab === 'oczekujace' ? '' : `<button class="fab fin-fab" data-action="${tab === 'inwestycje' ? 'new-invop' : 'add-out'}" aria-label="${L('Dodaj', 'Add')}">${icon('plus', 22)}<span>${tab === 'inwestycje' ? L('Wpłata', 'Contribution') : L('Wydatek', 'Expense')}</span></button>`;
-  const body = tab === 'inwestycje' ? investTab() : tab === 'lista' ? listTab(p) : tab === 'oczekujace' ? pendingTab(p) : overviewTab(p);
+  const body = tab === 'inwestycje' ? investTab() : tab === 'lista' ? listTab(p) : tab === 'oczekujace' ? pendingTab(p) : tab === 'rok' ? yearTab(p) : overviewTab(p);
   return head + (pend && tab !== 'oczekujace' ? `<a class="fin-pend-banner" href="#/finanse?tab=oczekujace">${icon('alert', 16)} ${L(`${pend} ${plural(pend, 'pozycja czeka', 'pozycje czekają', 'pozycji czeka')} na zatwierdzenie`, `${pend} ${pend === 1 ? 'item is' : 'items are'} waiting for review`)} →</a>` : '') + body + fab;
 }
 
@@ -56,6 +56,68 @@ function ringChart(items, total, key) {
   const legend = items.map((x, i) => `<li data-ri="${i}"><i style="--c:${x.c}"></i><span class="rl-n">${x.emoji} ${esc(x.label)}<small class="muted">${money(x.v)}</small></span><b>${Math.round((x.v / sum0) * 100)}%</b></li>`).join('');
   return `<div class="ring-wrap" data-ring="${key}"><svg viewBox="0 0 140 140" class="ring"><g transform="rotate(-90 70 70)"><circle r="${R}" cx="70" cy="70" fill="none" stroke="var(--track)" stroke-width="20"/>${segs}</g><text x="70" y="66" text-anchor="middle" class="ring-v">${money(total)}</text><text x="70" y="84" text-anchor="middle" class="ring-s">${L('wydatki', 'spent')}</text></svg><ul class="ring-legend">${legend}</ul></div>`;
 }
+// Odbiorcy: łączenie wariantów nazwy po pierwszym słowie („IKEA RETAIL”, „IKEA KRAKOW” → IKEA)
+const fold = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l');
+const GENERIC = /^(sklep|restauracja|bar|pub|cafe|kawiarnia|apteka|stacja|przelew|platnosc|zakup|the|www|pizzeria|piekarnia|kebab|hotel|salon|studio|centrum|firma|pan|pani)$/;
+const payee = (x) => (x.note || '').split(' · ')[0].trim();
+const payKey = (name) => { const w = fold(name).replace(/[^a-z0-9& ]+/g, ' ').split(/\s+/).filter((s) => s.length > 1 && !/^\d+$/.test(s)); if (!w.length) return ''; return GENERIC.test(w[0]) && w[1] ? `${w[0]} ${w[1]}` : w[0]; };
+// nazwa grupy = wspólny początek nazw (IKEA RETAIL + IKEA KRAKOW → IKEA)
+const commonName = (names) => { const ws = names.map((s) => s.replace(/\s+\d{2,}.*$/, '').split(/\s+/)); const out = []; for (let i = 0; i < ws[0].length; i++) { if (ws.every((w) => w[i] && fold(w[i]) === fold(ws[0][i]))) out.push(ws[0][i]); else break; } return (out.join(' ') || ws[0].slice(0, 2).join(' ')).slice(0, 40); };
+function topPayees(list, n = 6) {
+  const merch = new Map();
+  for (const x of list) { if (x.amount <= 0) continue; const name = payee(x) || catInfo('out', x.cat).name; const k = payKey(name) || name; const e = merch.get(k) || { names: [], n: 0, v: 0, emoji: catInfo('out', x.cat).emoji }; e.names.push(name); e.n++; e.v += x.amount; merch.set(k, e); }
+  return [...merch.values()].map((e) => ({ ...e, name: commonName(e.names) })).sort((a, b) => b.v - a.v).slice(0, n);
+}
+// ---------- Zestawienie roczne ----------
+function yearTab(p) {
+  const t = today(), all = txs().map(net);
+  const years = [...new Set(all.map((x) => x.date.slice(0, 4)))].sort();
+  const y = /^\d{4}$/.test(p.y || '') ? p.y : t.slice(0, 4);
+  const nav = `<div class="toolbar fin-month"><a class="icon-btn${years.length && y <= years[0] ? ' disabled' : ''}" href="#/finanse?tab=rok&y=${Number(y) - 1}">${icon('left')}</a><h2 class="month-title">${y}</h2><a class="icon-btn${y >= t.slice(0, 4) ? ' disabled' : ''}" href="#/finanse?tab=rok&y=${Number(y) + 1}">${icon('right')}</a></div>`;
+  const yr = all.filter((x) => x.date.startsWith(y) && real(x));
+  if (!yr.length) return `${nav}<div class="card">${emptyState(L('Brak transakcji w tym roku.', 'No transactions this year.'))}</div>`;
+  const outs = yr.filter((x) => x.type === 'out'), ins = yr.filter((x) => x.type === 'in');
+  const out = sum(outs.map((x) => x.amount)), inc = sum(ins.map((x) => x.amount)), bal = inc - out;
+  const rate = inc ? Math.round((bal / inc) * 100) : null;
+  const months = [...Array(12)].map((_, i) => `${y}-${String(i + 1).padStart(2, '0')}`);
+  const mOut = months.map((k) => Math.round(sum(outs.filter((x) => monthKey(x.date) === k).map((x) => x.amount))));
+  const mIn = months.map((k) => Math.round(sum(ins.filter((x) => monthKey(x.date) === k).map((x) => x.amount))));
+  const active = months.filter((k, i) => k <= t.slice(0, 7) && (mOut[i] || mIn[i]));
+  const nAct = Math.max(1, active.length), avgOut = out / nAct;
+  const idx = months.map((k, i) => i).filter((i) => mOut[i] > 0);
+  const hi = idx.length ? idx.reduce((a, i) => (mOut[i] > mOut[a] ? i : a), idx[0]) : -1, lo = idx.length ? idx.reduce((a, i) => (mOut[i] < mOut[a] ? i : a), idx[0]) : -1;
+  // grupy i kategorie w roku
+  const gs = GROUPS.map((g) => { const l = outs.filter((x) => catInfo('out', x.cat).group === g[0]); return { g, v: Math.max(0, sum(l.map((x) => x.amount))), cats: OUT.filter((c) => c[1] === g[0]).map((c) => ({ c, v: sum(l.filter((x) => x.cat === c[0]).map((x) => x.amount)) })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v) }; }).filter((x) => x.v > 0).sort((a, b) => b.v - a.v);
+  const ring = ringChart(gs.map(({ g, v }) => ({ v, c: g[4], label: L(g[2], g[3]), emoji: g[1] })), out, 'y');
+  const cats = gs.flatMap(({ g, cats: cs }) => cs.map((x) => ({ ...x, g }))).sort((a, b) => b.v - a.v).slice(0, 8);
+  const maxC = Math.max(1, ...cats.map((x) => x.v));
+  const payees = topPayees(outs, 8);
+  const big = outs.filter((x) => x.amount > 0).sort((a, b) => b.amount - a.amount).slice(0, 5);
+  const prevY = all.filter((x) => x.date.startsWith(String(Number(y) - 1)) && real(x) && x.type === 'out'), pOut = sum(prevY.map((x) => x.amount));
+  const dY = pOut ? Math.round(((out - pOut) / pOut) * 100) : null;
+  const MS = MONTHS_SHORT.map((s) => cap(s));
+  return `${nav}
+  <div class="grid-4 kpis">
+    <div class="card kpi"><small>${L('Przychody', 'Income')}</small><strong>${money(inc)}</strong><span class="muted small">${L(`średnio ${money(inc / nAct)} / mies.`, `avg ${money(inc / nAct)} / mo`)}</span></div>
+    <div class="card kpi"><small>${L('Wydatki', 'Expenses')}</small><strong>${money(out)}</strong><span class="muted small">${dY === null ? L(`średnio ${money(avgOut)} / mies.`, `avg ${money(avgOut)} / mo`) : `<span class="${dY > 0 ? 'late' : 'ok-txt'}">${dY > 0 ? '▲' : '▼'} ${Math.abs(dY)}%</span> ${L(`vs ${Number(y) - 1}`, `vs ${Number(y) - 1}`)}`}</span></div>
+    <div class="card kpi"><small>${L('Zaoszczędzone', 'Saved')}</small><strong class="${bal < 0 ? 'neg' : 'pos'}">${bal < 0 ? '−' : '+'}${money(Math.abs(bal))}</strong><span class="muted small">${rate === null ? '&nbsp;' : L(`${rate}% przychodów`, `${rate}% of income`)}</span></div>
+    <div class="card kpi"><small>${L('Najdroższy miesiąc', 'Most expensive month')}</small><strong class="kpi-sm">${hi >= 0 ? `${MS[hi]} <span class="muted">${money(mOut[hi])}</span>` : '–'}</strong><span class="muted small">${lo >= 0 && lo !== hi ? L(`najtańszy: ${MS[lo]} ${money(mOut[lo])}`, `cheapest: ${MS[lo]} ${money(mOut[lo])}`) : '&nbsp;'}</span></div>
+  </div>
+  <section class="card"><div class="row-between"><h3>${L('Miesiąc po miesiącu', 'Month by month')}</h3><span class="legend"><i style="--c:#22c55e"></i>${L('przychody', 'income')} <i style="--c:#ef4444"></i>${L('wydatki', 'expenses')}</span></div>
+    <div class="yr-bars">${months.map((k, i) => { const mx = Math.max(1, ...mOut, ...mIn); return `<div class="yb-col${k === t.slice(0, 7) ? ' cur' : ''}" title="${esc(monthLabel(k))}: +${money(mIn[i])} / −${money(mOut[i])}"><div class="yb-pair"><i class="in" style="height:${Math.round((mIn[i] / mx) * 100)}%"></i><i class="out" style="height:${Math.round((mOut[i] / mx) * 100)}%"></i></div><small>${MS[i]}</small></div>`; }).join('')}</div>
+  </section>
+  <div class="grid-2 fin-grid">
+    <section class="card"><h3>${L('Na co poszło w tym roku', 'Where it went this year')}</h3>${ring}
+      <ul class="yr-groups">${gs.map(({ g, v }) => `<li><span>${g[1]} ${esc(L(g[2], g[3]))}</span><b>${money(v)}</b><small class="muted">${money(v / nAct)} / ${L('mies.', 'mo')}</small></li>`).join('')}</ul></section>
+    <section class="card"><h3>${L('Największe kategorie', 'Top categories')}</h3>
+      <ul class="fc-sub yr-cats">${cats.map(({ c, g, v }) => `<li><span>${c[2]} ${esc(L(c[3], c[4]))}</span><span class="fc-subbar"><span style="width:${Math.round((v / maxC) * 100)}%;background:${g[4]}"></span></span><b>${money(v)}</b></li>`).join('')}</ul></section>
+  </div>
+  <div class="grid-2 fin-grid">
+    <section class="card"><h3>${L('Gdzie płaciłeś najwięcej', 'Where you paid the most')}</h3><ul class="fin-rank">${payees.map((e) => `<li><span class="fr-ic">${e.emoji}</span><span class="fr-n">${esc(e.name)}<small class="muted">${e.n}× ${L('w roku', 'this year')}</small></span><b>${money(e.v)}</b></li>`).join('')}</ul></section>
+    <section class="card"><h3>${L('Największe pojedyncze wydatki', 'Biggest single expenses')}</h3><ul class="fin-list">${big.map(txRow).join('')}</ul></section>
+  </div>`;
+}
+
 // ---------- Przegląd miesiąca ----------
 function overviewTab(p) {
   const t = today();
@@ -96,15 +158,7 @@ function overviewTab(p) {
   const stack = m6.map((k) => { const l = all.filter((x) => monthKey(x.date) === k && real(x) && x.type === 'out'); return { k, parts: GROUPS.map((g) => ({ g, v: Math.max(0, sum(l.filter((x) => catInfo('out', x.cat).group === g[0]).map((x) => x.amount))) })).filter((x) => x.v > 0) }; });
   const maxStack = Math.max(1, ...stack.map((s) => sum(s.parts.map((p) => p.v))));
   // --- gdzie płacisz najwięcej: odbiorcy łączeni po pierwszym słowie („IKEA RETAIL”, „IKEA KRAKOW” → IKEA) ---
-  const fold = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l');
-  const GENERIC = /^(sklep|restauracja|bar|pub|cafe|kawiarnia|apteka|stacja|przelew|platnosc|zakup|the|www|pizzeria|piekarnia|kebab|hotel|salon|studio|centrum|firma|pan|pani)$/;
-  const payee = (x) => (x.note || '').split(' · ')[0].trim();
-  const payKey = (name) => { const w = fold(name).replace(/[^a-z0-9& ]+/g, ' ').split(/\s+/).filter((s) => s.length > 1 && !/^\d+$/.test(s)); if (!w.length) return ''; return GENERIC.test(w[0]) && w[1] ? `${w[0]} ${w[1]}` : w[0]; };
-  const merch = new Map();
-  for (const x of outs) { if (x.amount <= 0) continue; const name = payee(x) || catInfo('out', x.cat).name; const k = payKey(name) || name; const e = merch.get(k) || { names: [], n: 0, v: 0, emoji: catInfo('out', x.cat).emoji }; e.names.push(name); e.n++; e.v += x.amount; merch.set(k, e); }
-  // nazwa grupy = wspólny początek nazw (IKEA RETAIL + IKEA KRAKOW → IKEA)
-  const commonName = (names) => { const ws = names.map((s) => s.replace(/\s+\d{2,}.*$/, '').split(/\s+/)); const out = []; for (let i = 0; i < ws[0].length; i++) { if (ws.every((w) => w[i] && fold(w[i]) === fold(ws[0][i]))) out.push(ws[0][i]); else break; } return (out.join(' ') || ws[0].slice(0, 2).join(' ')).slice(0, 40); };
-  const topMerch = [...merch.values()].map((e) => ({ ...e, name: commonName(e.names) })).sort((a, b) => b.v - a.v).slice(0, 6);
+  const topMerch = topPayees(outs);
   // --- zmiany w kategoriach względem poprzedniego miesiąca ---
   const catSum = (list) => { const o = {}; for (const x of list) o[x.cat] = (o[x.cat] || 0) + x.amount; return o; };
   const cNow = catSum(outs), cPrev = catSum(prevOuts);
