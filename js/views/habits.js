@@ -7,6 +7,7 @@ import { icon } from '../ui.js';
 import { today, iso, addDays, daysInMonth, parseISO, dowMon, MONTHS, MONTHS_SHORT, DOW_SHORT, esc, cap, fmtNum, sum, fmtMinutes, fmtDate, dm } from '../util.js';
 import { L, plural } from '../i18n.js';
 import { GOALS } from '../extras.js';
+import { stravaPending, stravaUntil, shortDay } from '../imports.js';
 
 const tabs = (view, m, y) => `<div class="seg">
   <a href="#/nawyki?v=miesiac&m=${m}" class="${view === 'miesiac' ? 'on' : ''}">${L('Miesiąc', 'Month')}</a>
@@ -51,7 +52,7 @@ function monthView(m) {
       const v = M.habitValue(h, d, idx);
       const lv = M.level(h, v);
       const title = `${h.name} · ${d}${v !== null && v !== '' ? ' · ' + M.displayValue(h, v) : ''}`;
-      return `<td class="${wk(d, i)}"><button class="cell${lv ? ' on' : ''}${d === t ? ' today' : ''}" style="--o:${lv}" data-action="cell" data-h="${h.id}" data-d="${d}" title="${esc(title)}"></button></td>`;
+      return `<td class="${wk(d, i)}"><button class="cell${lv ? ' on' : ''}${d === t ? ' today' : ''}${!lv && h.type === 'auto' && stravaPending(h.source, d) ? ' pend' : ''}" style="--o:${lv}" data-action="cell" data-h="${h.id}" data-d="${d}" title="${esc(title)}"></button></td>`;
     }).join('');
     const r = habitRate(h, past, idx);
     return `<tr style="--c:${h.color}"><th class="hn"><a href="#/nawyki?v=historia&h=${h.id}" title="${L('Historia nawyku', 'Habit history')}"><span class="dot"></span>${esc(h.name)}</a></th>${cells}<td class="pc">${!M.hasEntries(h, idx) ? '–' : h.perWeek ? `${r.done}×` : Math.round(r.rate * 100) + '%'}</td></tr>`;

@@ -8,6 +8,7 @@ import { today, addDays, fmtDate, fmtDow, cap, esc, num, parseMinutes, weekStart
 import { L, isPL } from '../i18n.js';
 import { quickAddButton, quickAddModal, weekSummaryHtml, goalsHtml, reminderBanner } from '../extras.js';
 import * as MU from '../music.js';
+import { stravaPending, stravaUntil, shortDay } from '../imports.js';
 
 const MOODS = ['😣', '🙁', '😐', '🙂', '😄'];
 const WB_LABEL = () => ({ mood: L('ciężko|słabo|tak sobie|dobrze|świetnie', 'rough|low|okay|good|great').split('|'), energy: L('brak sił|niska|średnia|dobra|pełna', 'drained|low|medium|good|full').split('|') });
@@ -96,10 +97,12 @@ function weekDone(h, d, idx) {
   for (let i = 0; i < 7; i++) { const day = addDays(ws, i); if (day <= today() && M.isDone(h, M.habitValue(h, day, idx))) n++; }
   return n;
 }
+// Dopisek przy biegu/rowerze/aktywnościach, gdy ten dzień jest po ostatnim imporcie ze Stravy
+const stravaNote = (h, d) => (h.type === 'auto' && stravaPending(h.source, d) ? ` <span class="strava-wait" title="${L('Treningi z tego dnia pojawią się po następnym imporcie ze Stravy', 'Workouts from this day will appear after the next Strava import')}">· ${L('Strava do', 'Strava until')} ${shortDay(stravaUntil())}</span>` : '');
 function habitSub(h, d, idx) {
-  if (!h.perWeek) return esc(goalText(h));
+  if (!h.perWeek) return esc(goalText(h)) + stravaNote(h, d);
   const n = weekDone(h, d, idx), goal = Math.min(7, h.perWeek);
-  return `<span class="wk-prog">${[...Array(goal)].map((_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>${L(`${n} z ${goal} w tym tygodniu`, `${n} of ${goal} this week`)}${n >= goal ? ' ✓' : ''}`;
+  return `<span class="wk-prog">${[...Array(goal)].map((_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>${L(`${n} z ${goal} w tym tygodniu`, `${n} of ${goal} this week`)}${n >= goal ? ' ✓' : ''}${stravaNote(h, d)}`;
 }
 function habitRow(h, d, idx) {
   const v = M.habitValue(h, d, idx);

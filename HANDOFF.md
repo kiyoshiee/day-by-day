@@ -2,14 +2,14 @@
 
 Private habit and life tracker for the owner and invited friends. UI in English by default, Polish via a switch. Code comments are in Polish.
 Live: https://kiyoshiee.github.io/day-by-day/ (GitHub Pages from `main`). Installed as a PWA on phones.
-Last updated: 2026-12-03 (end of a long session; everything committed and live as dpd-v88, all views render in PL and EN).
+Last updated: 2026-12-03 (end of a long session; everything committed and live as dpd-v89, all views render in PL and EN).
 
 ## Stack
 - Vanilla JS ES modules, no build step. Hash routing in `js/app.js` (`ROUTES`); each view in `js/views/*.js` exports `render(p)` and `mount(el, p, ctx)`.
 - i18n: `L(pl, en)` from `js/i18n.js`.
 - Data: IndexedDB local-first (`js/db.js`; the DB name stays `dzien-po-dniu` on purpose), synced to the Supabase table `records` (last-write-wins, RLS per user). The first sync on a new device takes the server's data. Settings snapshots are kept as `settingsbak:YYYY-MM-DD` (restore in Settings → Backup).
 - Supabase client is vendored (`js/vendor/supabase.js`). `.github/workflows/keepalive.yml` pings Supabase every 3 days and makes a monthly commit, so **always `git fetch && git merge origin/main` before pushing**.
-- Service worker `sw.js`: bump `CACHE = 'dpd-vN'` on each deploy (v88 as of this note) and list new JS files in its precache array.
+- Service worker `sw.js`: bump `CACHE = 'dpd-vN'` on each deploy (v89 as of this note) and list new JS files in its precache array.
 - Config (`js/config.js`): Supabase URL + public anon key, Google Client ID, GitHub repo name, the owner email stored only as a SHA-256 hash. Never put secret or service_role keys in the client.
 
 ## Modules (`js/model.js` MODULES / TABS)
@@ -54,7 +54,8 @@ Kitchen cooking timer: "Start cooking" on a recipe (with Pause/Resume; state in 
 - `settings.reminder = { on, time, tasks }`: evening banner + notification about unticked habits; `tasks` adds a morning (after 8:00) notification about overdue and today’s tasks (`checkTasks` in sw.js, once a day). Background notifications need the installed app (periodic background sync, Chrome on Android).
 
 ## Imports
-- Strava `activities.csv` (Running/Cycling/Activities) and geocaching Pocket Query ZIP/GPX. The time of the last import is stored in settings `imports: { strava, geo }` (`js/imports.js`); a badge next to the import buttons turns orange after 30 days.
+- Strava `activities.csv` (Running/Cycling/Activities) and geocaching Pocket Query ZIP/GPX.
+- Strava data lags (archive export is rare), so days after the last import are marked instead of shown as zero: `stravaUntil()`/`stravaPending()` in imports.js (import date, or the newest imported workout). Shown on Today (run/ride/act habit subtitle), in the Habits grid (striped cells) and in Week in review (“Strava until …” + a note). The time of the last import is stored in settings `imports: { strava, geo }` (`js/imports.js`); a badge next to the import buttons turns orange after 30 days.
 
 ## Habit logic worth knowing
 - Types: `check`, `number` (goal), `limit` (max), `auto` (from a module). Frequency `daily` or `weekly` (N times a week).

@@ -24,3 +24,19 @@ export function importBadge(key, hasData = true) {
 
 export const hasStrava = () => db.allRecords().some((r) => r.id.includes(':strava-'));
 export const stravaBadge = () => importBadge('strava', hasStrava());
+
+// Do którego dnia mamy dane ze Stravy: dzień ostatniego importu, a bez zapisanej daty – najnowszy trening z importu.
+// Dni po nim mogą mieć treningi, których jeszcze nie ma (Strava pozwala pobrać archiwum rzadko) – oznaczamy je, zamiast pokazywać „0”.
+let untilCache = { t: 0, v: null };
+export function stravaUntil() {
+  if (Date.now() - untilCache.t < 3000) return untilCache.v;
+  const at = settings().imports?.strava;
+  let v = null;
+  if (at) { const x = new Date(at); v = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; }
+  else for (const r of db.allRecords()) if (r.id.includes(':strava-') && r.data?.date && (!v || r.data.date > v)) v = r.data.date;
+  untilCache = { t: Date.now(), v };
+  return v;
+}
+export const STRAVA_SRC = ['run', 'ride', 'act'];
+export const stravaPending = (src, d) => { const u = STRAVA_SRC.includes(src) && stravaUntil(); return !!u && d > u; };
+export const shortDay = (d) => new Date(`${d}T12:00`).toLocaleDateString(getLang() === 'pl' ? 'pl-PL' : 'en-GB', { day: 'numeric', month: 'short' });

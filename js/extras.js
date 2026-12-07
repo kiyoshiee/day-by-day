@@ -6,6 +6,7 @@ import * as M from './model.js';
 import { icon, openModal, closeModal, toast } from './ui.js';
 import { today, addDays, weekStart, fmtDate, esc, num, sum, fmtNum, fmtMinutes, parseISO } from './util.js';
 import { L } from './i18n.js';
+import { stravaUntil, shortDay } from './imports.js';
 
 // ---------- Szybkie dodawanie ----------
 const QUICK = () => [
@@ -83,8 +84,10 @@ export function weekSummaryHtml(d, force = false) {
     M.moduleOn('kuchnia') && cur.meals + prev.meals ? [L('Ugotowane', 'Cooked'), `${cur.meals}`, delta(cur.meals, prev.meals), '#f97316', 'cook'] : null,
     M.moduleOn('zadania') && cur.tasks + prev.tasks ? [L('Zadania zrobione', 'Tasks done'), `${cur.tasks}`, delta(cur.tasks, prev.tasks), '#6366f1', 'tasks'] : null,
   ].filter(Boolean);
+  const until = stravaUntil(), stale = !!until && until < addDays(ws, 6); // Strava importowana przed końcem tego tygodnia
   return `<section class="card week-sum"><div class="card-head"><h2>${L('Tydzień w skrócie', 'Week in review')}</h2><span class="muted small">${fmtDate(ws, false)} – ${fmtDate(addDays(ws, 6), false)}</span></div>
-    <div class="ws-grid">${rows.map(([l, v, dl, c, ic]) => `<div class="ws-item" style="--c:${c}"><span class="ws-ic">${icon(ic, 16)}</span><small>${esc(l)}</small><b>${v}</b>${dl || '<small class="same">=</small>'}</div>`).join('')}</div>
+    <div class="ws-grid">${rows.map(([l, v, dl, c, ic]) => `<div class="ws-item" style="--c:${c}"><span class="ws-ic">${icon(ic, 16)}</span><small>${esc(l)}</small><b>${v}</b>${stale && ['run', 'bike', 'act'].includes(ic) ? `<small class="ws-until">${L('Strava do', 'Strava until')} ${shortDay(until)}</small>` : dl || '<small class="same">=</small>'}</div>`).join('')}</div>
+    ${stale && rows.some((r) => ['run', 'bike', 'act'].includes(r[4])) ? `<p class="ws-stale">⏳ ${L(`Bieganie, rower i aktywności mają dane ze Stravy tylko do ${shortDay(until)} – resztę tygodnia uzupełni następny <a href="#/aktywnosci">import</a>.`, `Running, cycling and activities only have Strava data up to ${shortDay(until)} – the next <a href="#/aktywnosci">import</a> fills in the rest of the week.`)}</p>` : ''}
     <p class="muted small">${L('▲▼ w porównaniu z poprzednim tygodniem.', '▲▼ compared with the week before.')}</p></section>`;
 }
 
