@@ -1626,3 +1626,12 @@ form .catpick { display: flex; }
 .cp-pop.sheet .cp-opts { grid-template-columns: 1fr 1fr; }
 .cp-pop.sheet .cp-opt { padding: 11px 10px; font-size: 14.5px; white-space: normal; }
 @media (max-width: 760px) { .pend-row .catpick { grid-column: 2 / 3; width: 100%; } }
+.cp-pop { max-height: 400px; }
+.cp-body { padding: 4px 8px 10px; }
+.cp-gh { margin: 8px 4px 4px; font-size: 11px; }
+.cp-opts { grid-template-columns: 1fr 1fr; gap: 2px 4px; }
+.cp-opt { padding: 6px 9px; font-size: 13.5px; }
+.cp-recent { padding-bottom: 6px; margin-bottom: 2px; border-bottom: 1px solid var(--line); }
+.cp-note { margin: 10px 4px 2px; padding: 8px 10px; font-size: 12.5px; line-height: 1.4; color: var(--muted); background: var(--track); border-radius: 10px; }
+.cp-pop.sheet { max-height: 78vh; }
+.cp-pop { z-index: 100000; }

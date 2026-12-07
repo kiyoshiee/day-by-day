@@ -67,6 +67,7 @@ export function catInfo(type, key) {
   key = canon(key);
   const s = SPECIAL.find((x) => x[0] === key);
   if (s) return { key, emoji: s[1], name: L(s[2], s[3]), color: s[4], group: 'special', groupName: L('Poza wydatkami', 'Not spending'), special: true };
+  if (type === 'in' && OUT.some((x) => x[0] === key)) type = 'out';
   if (type === 'in') { const c = IN.find((x) => x[0] === key) || IN[IN.length - 1]; return { key: c[0], emoji: c[1], name: L(c[2], c[3]), color: c[4], group: 'in', groupName: L('Przychody', 'Income') }; }
   const c = OUT.find((x) => x[0] === key) || OUT.find((x) => x[0] === 'other'); const g = groupOf(c[1]);
   return { key: c[0], emoji: c[2], name: L(c[3], c[4]), color: g[4], group: g[0], groupName: L(g[2], g[3]), groupEmoji: g[1] };
@@ -75,7 +76,8 @@ export const isSpecial = (key) => SPECIAL.some((x) => x[0] === canon(key));
 // <select> z kategoriami w grupach (dla wydatku albo przychodu); pusta opcja = „wybierz”
 export function catSelect(type, value, attrs = '') {
   const opt = (k, e, n) => `<option value="${k}"${canon(value) === k ? ' selected' : ''}>${e} ${n}</option>`;
-  const out = GROUPS.map((g) => `<optgroup label="${g[1]} ${L(g[2], g[3])}">${OUT.filter((c) => c[1] === g[0]).map((c) => opt(c[0], c[2], L(c[3], c[4]))).join('')}</optgroup>`).join('');
+  const note = L('↩️ Zwrot części wydatku – np. znajomy oddał Ci połowę za obiad. Wybierz kategorię wydatku, a kwota odejmie się od niej zamiast liczyć się jako przychód.', '↩️ Paid back for an expense – e.g. a friend returned half of a dinner. Pick the expense category and the amount is subtracted from it instead of counting as income.');
+  const out = GROUPS.map((g, i) => `<optgroup label="${g[1]} ${L(g[2], g[3])}"${type === 'in' && i === 0 ? ` data-note="${note}"` : ''}>${OUT.filter((c) => c[1] === g[0]).map((c) => opt(c[0], c[2], L(c[3], c[4]))).join('')}</optgroup>`).join('');
   const inc = `<optgroup label="💰 ${L('Przychody', 'Income')}">${IN.map((c) => opt(c[0], c[1], L(c[2], c[3]))).join('')}</optgroup>`;
   const sp = `<optgroup label="↔️ ${L('Poza wydatkami', 'Not spending')}">${SPECIAL.map((c) => opt(c[0], c[1], L(c[2], c[3]))).join('')}</optgroup>`;
   const sel = `<select ${attrs} tabindex="-1"><option value="">${L('— wybierz kategorię —', '— pick a category —')}</option>${type === 'in' ? inc + out : out + inc}${sp}</select>`;
@@ -95,26 +97,31 @@ function closePick() { pop?.remove(); pop = null; document.removeEventListener('
 function onKey(e) { if (e.key === 'Escape') { e.stopPropagation(); closePick(); } }
 function openPick(btn) {
   const sel = btn.parentElement.querySelector('select'); closePick();
-  const groups = [...sel.querySelectorAll('optgroup')].map((g) => `<div class="cp-group"><p class="cp-gh">${g.label}</p><div class="cp-opts">${[...g.querySelectorAll('option')].map((o) => `<button type="button" class="cp-opt${o.value === sel.value ? ' on' : ''}" data-v="${o.value}">${o.textContent}</button>`).join('')}</div></div>`).join('');
+  const recent = (JSON.parse(localStorage.getItem('dpd-catrecent') || '[]')).map((k) => sel.querySelector(`option[value="${k}"]`)).filter(Boolean).slice(0, 6);
+  const optBtn = (o) => `<button type="button" class="cp-opt${o.value === sel.value ? ' on' : ''}" data-v="${o.value}">${o.textContent}</button>`;
+  const groups = (recent.length ? `<div class="cp-group cp-recent"><p class="cp-gh">⏱ ${L('Ostatnio', 'Recent')}</p><div class="cp-opts">${recent.map(optBtn).join('')}</div></div>` : '')
+    + [...sel.querySelectorAll('optgroup')].map((g) => `<div class="cp-group">${g.dataset.note ? `<p class="cp-note">${g.dataset.note}</p>` : ''}<p class="cp-gh">${g.label}</p><div class="cp-opts">${[...g.querySelectorAll('option')].map(optBtn).join('')}</div></div>`).join('');
   pop = document.createElement('div'); pop.className = 'cp-pop';
   pop.innerHTML = `<div class="cp-head"><input type="search" placeholder="${L('Szukaj kategorii…', 'Search categories…')}" class="cp-search">${sel.value ? `<button type="button" class="cp-clear" data-v="">${L('Wyczyść', 'Clear')}</button>` : ''}</div><div class="cp-body">${groups}</div>`;
   document.body.appendChild(pop);
   const phone = innerWidth < 640;
   if (phone) pop.classList.add('sheet');
   else {
-    const r = btn.getBoundingClientRect(), w = Math.min(470, innerWidth - 24);
-    pop.style.width = `${w}px`; pop.style.left = `${Math.max(12, Math.min(r.left, innerWidth - w - 12))}px`;
-    const below = innerHeight - r.bottom - 12, above = r.top - 12;
-    if (below >= 320 || below >= above) { pop.style.top = `${r.bottom + 6}px`; pop.style.maxHeight = `${Math.max(220, below - 6)}px`; }
-    else { pop.style.bottom = `${innerHeight - r.top + 6}px`; pop.style.maxHeight = `${above - 6}px`; }
+    const r = btn.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = innerHeight, w = Math.min(440, vw - 24);
+    pop.style.width = `${w}px`; pop.style.left = `${Math.max(12, Math.min(r.right - w, vw - w - 12))}px`;
+    const below = vh - r.bottom - 16, above = r.top - 16, H = 400;
+    if (below >= Math.min(H, 300) || below >= above) { pop.style.top = `${r.bottom + 6}px`; pop.style.maxHeight = `${Math.min(H, below)}px`; }
+    else { pop.style.bottom = `${vh - r.top + 6}px`; pop.style.maxHeight = `${Math.min(H, above)}px`; }
   }
   const s = pop.querySelector('.cp-search'); if (!phone) s.focus();
   pop.querySelector('.cp-on, .cp-opt.on')?.scrollIntoView({ block: 'center' });
   const fold = (t) => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l');
   s.addEventListener('input', () => { const q = fold(s.value.trim()); pop.querySelectorAll('.cp-group').forEach((g) => { let any = false; g.querySelectorAll('.cp-opt').forEach((o) => { const hit = !q || fold(o.textContent).includes(q) || fold(g.querySelector('.cp-gh').textContent).includes(q); o.hidden = !hit; any ||= hit; }); g.hidden = !any; }); });
+  s.addEventListener('input', () => pop.querySelector('.cp-recent')?.toggleAttribute('hidden', !!s.value.trim()));
   s.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); pop.querySelector('.cp-opt:not([hidden])')?.click(); } });
   pop.addEventListener('click', (e) => {
     const o = e.target.closest('[data-v]'); if (!o) return;
+    if (o.dataset.v) localStorage.setItem('dpd-catrecent', JSON.stringify([o.dataset.v, ...JSON.parse(localStorage.getItem('dpd-catrecent') || '[]').filter((k) => k !== o.dataset.v)].slice(0, 8)));
     sel.value = o.dataset.v; syncCatPick(sel); sel.dispatchEvent(new Event('change', { bubbles: true })); closePick(); btn.focus();
   });
   document.addEventListener('keydown', onKey, true);
@@ -187,3 +194,5 @@ export function ruleKey(text) {
   return fold(text).replace(/\b(platnosc|zakup|transakcja|karta|kartą|karty|blik|przy uzyciu|nr|ref|pos|visa|mastercard|operacja|w dniu|kwota|pln|eur|usd)\b/g, ' ')
     .replace(/[0-9]+[0-9.,:/-]*/g, ' ').replace(/[^a-z& ]+/g, ' ').replace(/\s+/g, ' ').trim().split(' ').filter((w) => w.length > 2).slice(0, 3).join(' ');
 }
+// Wpływ z kategorią wydatku = zwrot (np. znajomy oddał za obiad): liczy się jako ujemny wydatek w tej kategorii
+export const isPayback = (x) => x.type === 'in' && OUT.some((c) => c[0] === canon(x.cat));
