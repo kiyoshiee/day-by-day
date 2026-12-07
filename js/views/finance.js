@@ -9,7 +9,7 @@ import * as db from '../db.js';
 import * as M from '../model.js';
 import { barChart, lineChart, progressBar } from '../charts.js';
 import { icon, openModal, closeModal, toast, pills, bindPills, emptyState } from '../ui.js';
-import { today, esc, num, sum, fmtDate, cap, MONTHS, MONTHS_SHORT, dm } from '../util.js';
+import { today, esc, num, sum, fmtDate, cap, MONTHS, MONTHS_SHORT, DOW_SHORT, dm } from '../util.js';
 import { L, plural, isPL } from '../i18n.js';
 import { GROUPS, OUT, catInfo, catSelect, syncCatPick, isSpecial, isPayback, forcedCat, canon } from '../fincats.js';
 import { markImported, importBadge } from '../imports.js';
@@ -50,6 +50,7 @@ export function render(p) {
 
 // Wykres kołowy (pierścień) z podziałem wydatków; items: [{ v, c, label, emoji }]
 function ringChart(items, total, key) {
+  if (items.length > 6) { const rest = items.slice(5); items = [...items.slice(0, 5), { v: rest.reduce((a, x) => a + x.v, 0), c: 'var(--muted-2)', label: L(`Pozostałe (${rest.length})`, `Other (${rest.length})`), emoji: '…' }]; }
   const R = 54, C = 2 * Math.PI * R, sum0 = items.reduce((a, x) => a + x.v, 0) || 1; let off = 0;
   const segs = items.map((x, i) => { const len = (x.v / sum0) * C, gap = items.length > 1 ? Math.min(2, len / 3) : 0; const s = `<circle r="${R}" cx="70" cy="70" fill="none" stroke="${x.c}" stroke-width="20" stroke-dasharray="${Math.max(0, len - gap)} ${C}" stroke-dashoffset="${-off}" data-ri="${i}"><title>${esc(x.label)}: ${money(x.v)} (${Math.round((x.v / sum0) * 100)}%)</title></circle>`; off += len; return s; }).join('');
   const legend = items.map((x, i) => `<li data-ri="${i}"><i style="--c:${x.c}"></i><span class="rl-n">${x.emoji} ${esc(x.label)}<small class="muted">${money(x.v)}</small></span><b>${Math.round((x.v / sum0) * 100)}%</b></li>`).join('');
@@ -81,6 +82,7 @@ function overviewTab(p) {
   const daily = days.map((d) => (d > t ? 0 : Math.max(0, Math.round(sum(outs.filter((x) => x.date === d).map((x) => x.amount))))));
   const ms = [...Array(12)].map((_, i) => shiftMonth(m, i - 11));
   const mIn = ms.map((k) => Math.round(tot(all.filter((x) => monthKey(x.date) === k && real(x)), 'in'))), mOut = ms.map((k) => Math.round(tot(all.filter((x) => monthKey(x.date) === k && real(x)), 'out')));
+  const cut0 = mIn.findIndex((v, i) => v || mOut[i]), cut = cut0 < 0 ? 0 : Math.min(cut0, 9), ms2 = ms.slice(cut), mIn2 = mIn.slice(cut), mOut2 = mOut.slice(cut);
   const big = outs.filter((x) => x.amount > 0).sort((a, b) => b.amount - a.amount).slice(0, 5);
   // --- tempo: suma wydatków narastająco w tym i poprzednim miesiącu ---
   const pm = shiftMonth(m, -1), pDays = new Date(Number(pm.slice(0, 4)), Number(pm.slice(5)), 0).getDate();
@@ -93,20 +95,29 @@ function overviewTab(p) {
   const m6 = [...Array(6)].map((_, i) => shiftMonth(m, i - 5));
   const stack = m6.map((k) => { const l = all.filter((x) => monthKey(x.date) === k && real(x) && x.type === 'out'); return { k, parts: GROUPS.map((g) => ({ g, v: Math.max(0, sum(l.filter((x) => catInfo('out', x.cat).group === g[0]).map((x) => x.amount))) })).filter((x) => x.v > 0) }; });
   const maxStack = Math.max(1, ...stack.map((s) => sum(s.parts.map((p) => p.v))));
-  // --- gdzie płacisz najwięcej (odbiorca = opis do pierwszej kropki) ---
-  const payee = (x) => (x.note || '').split(' · ')[0].trim().replace(/\s+\d{2,}.*$/, '');
+  // --- gdzie płacisz najwięcej: odbiorcy łączeni po pierwszym słowie („IKEA RETAIL”, „IKEA KRAKOW” → IKEA) ---
+  const fold = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l');
+  const GENERIC = /^(sklep|restauracja|bar|pub|cafe|kawiarnia|apteka|stacja|przelew|platnosc|zakup|the|www|pizzeria|piekarnia|kebab|hotel|salon|studio|centrum|firma|pan|pani)$/;
+  const payee = (x) => (x.note || '').split(' · ')[0].trim();
+  const payKey = (name) => { const w = fold(name).replace(/[^a-z0-9& ]+/g, ' ').split(/\s+/).filter((s) => s.length > 1 && !/^\d+$/.test(s)); if (!w.length) return ''; return GENERIC.test(w[0]) && w[1] ? `${w[0]} ${w[1]}` : w[0]; };
   const merch = new Map();
-  for (const x of outs) { if (x.amount <= 0) continue; const name = payee(x) || catInfo('out', x.cat).name; const k = name.toLowerCase(); const e = merch.get(k) || { name, n: 0, v: 0, emoji: catInfo('out', x.cat).emoji }; e.n++; e.v += x.amount; merch.set(k, e); }
-  const topMerch = [...merch.values()].sort((a, b) => b.v - a.v).slice(0, 6);
-  // --- stałe opłaty: ten sam odbiorca w co najmniej 3 z ostatnich 4 miesięcy z podobną kwotą (albo kategoria Subskrypcje) ---
-  const m4 = [...Array(4)].map((_, i) => shiftMonth(m, i - 3)), rec = new Map();
-  for (const x of all) { if (!m4.includes(monthKey(x.date)) || x.type !== 'out' || !real(x) || x.amount <= 0) continue; const name = payee(x); if (!name) continue; const k = name.toLowerCase(); const e = rec.get(k) || { name, ms: new Set(), am: [], cat: x.cat, last: x.date }; e.ms.add(monthKey(x.date)); e.am.push(x.amount); if (x.date >= e.last) { e.last = x.date; e.cat = x.cat; } rec.set(k, e); }
-  const recurring = [...rec.values()].filter((e) => { const avg = sum(e.am) / e.am.length; const steady = e.am.every((a) => Math.abs(a - avg) <= Math.max(5, avg * 0.25)); return (e.ms.size >= 3 && steady && e.am.length <= e.ms.size * 2) || canon(e.cat) === 'subs'; })
-    .map((e) => ({ ...e, avg: sum(e.am) / e.am.length })).sort((a, b) => b.avg - a.avg).slice(0, 8);
+  for (const x of outs) { if (x.amount <= 0) continue; const name = payee(x) || catInfo('out', x.cat).name; const k = payKey(name) || name; const e = merch.get(k) || { names: [], n: 0, v: 0, emoji: catInfo('out', x.cat).emoji }; e.names.push(name); e.n++; e.v += x.amount; merch.set(k, e); }
+  // nazwa grupy = wspólny początek nazw (IKEA RETAIL + IKEA KRAKOW → IKEA)
+  const commonName = (names) => { const ws = names.map((s) => s.replace(/\s+\d{2,}.*$/, '').split(/\s+/)); const out = []; for (let i = 0; i < ws[0].length; i++) { if (ws.every((w) => w[i] && fold(w[i]) === fold(ws[0][i]))) out.push(ws[0][i]); else break; } return (out.join(' ') || ws[0].slice(0, 2).join(' ')).slice(0, 40); };
+  const topMerch = [...merch.values()].map((e) => ({ ...e, name: commonName(e.names) })).sort((a, b) => b.v - a.v).slice(0, 6);
+  // --- zmiany w kategoriach względem poprzedniego miesiąca ---
+  const catSum = (list) => { const o = {}; for (const x of list) o[x.cat] = (o[x.cat] || 0) + x.amount; return o; };
+  const cNow = catSum(outs), cPrev = catSum(prevOuts);
+  const changes = [...new Set([...Object.keys(cNow), ...Object.keys(cPrev)])].map((k) => ({ k, now: cNow[k] || 0, prev: cPrev[k] || 0, d: (cNow[k] || 0) - (cPrev[k] || 0) })).filter((x) => Math.abs(x.d) >= 20).sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 5);
+  // --- dni tygodnia: średnie wydatki w danym dniu tygodnia z 3 ostatnich miesięcy ---
+  const m3 = [m, shiftMonth(m, -1), shiftMonth(m, -2)], wd = [0, 0, 0, 0, 0, 0, 0], wdN = [0, 0, 0, 0, 0, 0, 0];
+  for (const k of m3) { const dIn = new Date(Number(k.slice(0, 4)), Number(k.slice(5)), 0).getDate(); for (let i = 1; i <= dIn; i++) { const d = `${k}-${String(i).padStart(2, '0')}`; if (d > t) break; const w = (new Date(Number(k.slice(0, 4)), Number(k.slice(5)) - 1, i).getDay() + 6) % 7; wdN[w]++; } }
+  for (const x of all) if (m3.includes(monthKey(x.date)) && x.type === 'out' && real(x) && x.date <= t) { const [y, mo, dd] = x.date.split('-').map(Number); wd[(new Date(y, mo - 1, dd).getDay() + 6) % 7] += x.amount; }
+  const wdAvg = wd.map((v, i) => (wdN[i] ? Math.round(v / wdN[i]) : 0)), wdTop = wdAvg.indexOf(Math.max(...wdAvg));
   const delta = pOut ? Math.round(((out - pOut) / pOut) * 100) : null;
   return `<div class="toolbar fin-month"><a class="icon-btn" href="#/finanse?tab=przeglad&m=${shiftMonth(m, -1)}">${icon('left')}</a><h2 class="month-title">${monthLabel(m)}</h2><a class="icon-btn${m >= t.slice(0, 7) ? ' disabled' : ''}" href="#/finanse?tab=przeglad&m=${shiftMonth(m, 1)}">${icon('right')}</a></div>
   <div class="grid-4 kpis">
-    <div class="card kpi"><small>${L('Przychody', 'Income')}</small><strong>${money(inc)}</strong><span class="muted small">${cur.filter((x) => x.type === 'in').length} ${L('wpływów', 'entries')}</span></div>
+    <div class="card kpi"><small>${L('Przychody', 'Income')}</small><strong>${money(inc)}</strong><span class="muted small">${(() => { const n = cur.filter((x) => x.type === 'in').length; return L(`${n} ${plural(n, 'wpływ', 'wpływy', 'wpływów')}`, `${n} ${n === 1 ? 'entry' : 'entries'}`); })()}</span></div>
     <div class="card kpi"><small>${L('Wydatki', 'Expenses')}</small><strong>${money(out)}</strong><span class="muted small">${delta === null ? '&nbsp;' : `<span class="${delta > 0 ? 'late' : 'ok-txt'}">${delta > 0 ? '▲' : '▼'} ${Math.abs(delta)}%</span> ${L('vs poprzedni miesiąc', 'vs last month')}`}</span></div>
     <div class="card kpi"><small>${L('Bilans', 'Balance')}</small><strong class="${bal < 0 ? 'neg' : 'pos'}">${bal < 0 ? '−' : '+'}${money(Math.abs(bal))}</strong><span class="muted small">${rate === null ? '&nbsp;' : L(`oszczędzasz ${rate}% przychodów`, `saving ${rate}% of income`)}</span></div>
     <div class="card kpi"><small>${isCur ? L('Prognoza wydatków', 'Spending forecast') : L('Średnio dziennie', 'Per day')}</small><strong>${money(isCur ? forecast : perDay)}</strong><span class="muted small">${isCur ? L(`${money(perDay)} dziennie`, `${money(perDay)} a day`) : '&nbsp;'}</span></div>
@@ -140,11 +151,15 @@ function overviewTab(p) {
   </div>
   <div class="grid-2 fin-grid">
     <section class="card"><h3>${L('Gdzie płacisz najwięcej', 'Where you pay the most')}</h3>${topMerch.length ? `<ul class="fin-rank">${topMerch.map((e) => `<li><span class="fr-ic">${e.emoji}</span><span class="fr-n">${esc(e.name)}<small class="muted">${e.n}× ${L('w tym miesiącu', 'this month')}</small></span><b>${money(e.v)}</b></li>`).join('')}</ul>` : `<p class="muted small">–</p>`}</section>
-    <section class="card"><div class="row-between"><h3>${L('Stałe opłaty', 'Recurring payments')}</h3>${recurring.length ? `<b class="small">≈ ${money(sum(recurring.map((e) => e.avg)))} / ${L('mies.', 'mo')}</b>` : ''}</div>${recurring.length ? `<ul class="fin-rank">${recurring.map((e) => `<li><span class="fr-ic">${catInfo('out', e.cat).emoji}</span><span class="fr-n">${esc(e.name)}<small class="muted">${L('ostatnio', 'last')} ${fmtDate(e.last, false)}</small></span><b>${money(e.avg)}</b></li>`).join('')}</ul>` : `<p class="muted small">${L('Pokażą się tu opłaty, które powtarzają się co miesiąc (czynsz, abonamenty, subskrypcje) – po zaimportowaniu kilku miesięcy z banku.', 'Payments that repeat every month (rent, plans, subscriptions) show up here once you have imported a few months from the bank.')}</p>`}</section>
+    <section class="card"><h3>${L('Co się zmieniło vs poprzedni miesiąc', 'What changed vs last month')}</h3>${changes.length ? `<ul class="fin-rank">${changes.map((x) => { const c = catInfo('out', x.k); return `<li><span class="fr-ic">${c.emoji}</span><span class="fr-n">${esc(c.name)}<small class="muted">${money(x.prev)} → ${money(x.now)}</small></span><b class="${x.d > 0 ? 'late' : 'ok-txt'}">${x.d > 0 ? '▲ +' : '▼ −'}${money(Math.abs(x.d))}</b></li>`; }).join('')}</ul>` : `<p class="muted small">${L('Bez dużych zmian.', 'No big changes.')}</p>`}</section>
   </div>
-  <section class="card"><div class="row-between"><h3>${L('Ostatnie 12 miesięcy', 'Last 12 months')}</h3><span class="legend"><i style="--c:#22c55e"></i>${L('przychody', 'income')} <i style="--c:#ef4444"></i>${L('wydatki', 'expenses')}</span></div>
-    ${lineChart({ series: [{ values: mIn, color: '#22c55e', area: true }, { values: mOut, color: '#ef4444', area: true }], labels: ms.map((k) => MONTHS_SHORT[Number(k.slice(5)) - 1]), height: 180, showDots: true, labelEvery: 1, yFmt: (v) => (v >= 1000 ? `${Math.round(v / 100) / 10}k` : v), tips: ms.map((k, i) => `${monthLabel(k)}: +${money(mIn[i])} / −${money(mOut[i])}`) })}
-  </section>`;
+  <div class="fin-grid fin-row-wd">
+      <section class="card"><h3>${L('Dni tygodnia', 'Days of the week')}</h3><p class="muted small fin-sub">${L('średnie wydatki z 3 miesięcy', 'average spending, last 3 months')}</p>${barChart({ values: wdAvg, labels: L(DOW_SHORT, ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']), color: '#f97316', fmt: (v) => (v ? Math.round(v) : ''), height: 120, labelEvery: 1, tips: wdAvg.map((v, i) => `${L(DOW_SHORT, ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])[i]}: ${money(v)}`) })}
+        ${Math.max(...wdAvg) > 0 ? `<p class="muted small fin-note">${L(`Najwięcej wydajesz w <b>${L(['poniedziałki', 'wtorki', 'środy', 'czwartki', 'piątki', 'soboty', 'niedziele'][wdTop], ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'][wdTop])}</b> – średnio ${money(wdAvg[wdTop])}.`, `You spend the most on <b>${L(['poniedziałki', 'wtorki', 'środy', 'czwartki', 'piątki', 'soboty', 'niedziele'][wdTop], ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'][wdTop])}</b> – ${money(wdAvg[wdTop])} on average.`)}</p>` : ''}</section>
+  <section class="card"><div class="row-between"><h3>${L('Przychody i wydatki', 'Income and expenses')}</h3><span class="legend"><i style="--c:#22c55e"></i>${L('przychody', 'income')} <i style="--c:#ef4444"></i>${L('wydatki', 'expenses')}</span></div>
+    ${lineChart({ series: [{ values: mIn2, color: '#22c55e', area: true }, { values: mOut2, color: '#ef4444', area: true }], labels: ms2.map((k) => MONTHS_SHORT[Number(k.slice(5)) - 1]), height: 180, showDots: true, labelEvery: 1, yFmt: (v) => (v >= 1000 ? `${Math.round(v / 100) / 10}k` : v), tips: ms2.map((k, i) => `${monthLabel(k)}: +${money(mIn2[i])} / −${money(mOut2[i])}`) })}
+  </section>
+  </div>`;
 }
 
 const txRow = (x) => { const c = catInfo(x.type, x.cat); return `<li><button data-action="edit-tx" data-id="${x.id}"><span class="fl-ic" style="--c:${c.color}">${c.emoji}</span><span class="fl-main"><b>${esc(x.note || c.name)}</b><small class="muted">${esc(c.name)}${isPayback(x) ? ` · ↩️ ${L('zwrot', 'paid back')}` : ''} · ${fmtDate(x.date, false)}</small></span><b class="fl-amt ${c.special ? 'sp' : x.type}">${x.type === 'in' ? '+' : '−'}${money(x.amount, 2)}</b></button></li>`; };

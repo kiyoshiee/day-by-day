@@ -1735,3 +1735,8 @@ form .catpick { display: flex; }
 .tp-hours button:hover, .tp-mins button:hover { background: var(--track); }
 .tp-hours button.on, .tp-mins button.on { background: var(--accent); color: #fff; font-weight: 700; }
 .tp-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
+.ring-legend { max-height: none !important; overflow: visible !important; }
+.fin-row-wd { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 16px; }
+@media (max-width: 900px) { .fin-row-wd { grid-template-columns: 1fr; } }
+.fin-rank b { font-size: 14px; white-space: nowrap; }
+.fin-sub { margin: -4px 0 10px; }
