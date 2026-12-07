@@ -23,6 +23,7 @@ export const MODULES = {
   jezyk: mod('Język', 'Language', 'Anki i nauka każdego dnia, słówka, powtórki, słówko dnia', 'daily Anki and study log, word bank, reviews, word of the day'),
   geo: mod('Geocaching', 'Geocaching', 'wyjścia, znalezione skrytki, ulubione (FP), zdjęcia, kamienie milowe', 'outings, finds, favourites (FP), photos, milestones'),
   podroze: mod('Podróże', 'Travel', 'miasta i kraje na mapie świata, statystyki, ciekawostki', 'cities and countries on a world map, stats, fun facts'),
+  finanse: mod('Finanse', 'Finances', 'wydatki i przychody, kategorie, budżety, inwestycje', 'expenses and income, categories, budgets, investments'),
   muzyka: mod('Muzyka', 'Music', 'ze Spotify przez ListenBrainz: piosenka dnia z oceną, mapa słuchania, statystyki', 'from Spotify via ListenBrainz: song of the day with ratings, listening map, stats'),
   sekunda: mod('Migawki', 'Daily Snippets', 'zdjęcie z każdego dnia, „ten dzień w historii”, import z filmu', 'a photo for every day, “this day in history”, import from a video'),
 };
@@ -119,6 +120,7 @@ export const TABS = {
   get rower() { return L('Rower', 'Cycling'); }, get aktywnosci() { return L('Aktywności', 'Activities'); }, get magia() { return L('Magia', 'Magic'); }, get kuchnia() { return L('Kuchnia', 'Kitchen'); },
   get zadania() { return L('Zadania', 'Tasks'); }, get kalendarz() { return L('Kalendarz', 'Calendar'); }, get zakupy() { return L('Zakupy', 'Shopping'); }, get jezyk() { return L('Język', 'Language'); }, get geo() { return 'Geocaching'; },
   get podroze() { return L('Podróże', 'Travel'); },
+  get finanse() { return L('Finanse', 'Finances'); },
   get muzyka() { return L('Muzyka', 'Music'); },
   get sekunda() { return L('Migawki', 'Daily Snippets'); },
 };
