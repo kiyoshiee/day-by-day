@@ -11,7 +11,7 @@ import { barChart, lineChart, progressBar } from '../charts.js';
 import { icon, openModal, closeModal, toast, pills, bindPills, emptyState } from '../ui.js';
 import { today, esc, num, sum, fmtDate, cap, MONTHS, MONTHS_SHORT, dm } from '../util.js';
 import { L, plural, isPL } from '../i18n.js';
-import { GROUPS, OUT, catInfo, catSelect, syncCatPick, isSpecial, isPayback, canon } from '../fincats.js';
+import { GROUPS, OUT, catInfo, catSelect, syncCatPick, isSpecial, isPayback, forcedCat, canon } from '../fincats.js';
 import * as FI from '../finimport.js';
 
 const KINDS = () => ({ etf: 'ETF', stock: L('Akcje', 'Stocks'), bond: L('Obligacje', 'Bonds'), deposit: L('Lokata / konto oszcz.', 'Savings'), crypto: L('Krypto', 'Crypto'), ppk: L('IKE / IKZE / PPK', 'Retirement'), other: L('Inne', 'Other') });
@@ -39,6 +39,13 @@ export function render(p) {
   return head + (pend && tab !== 'oczekujace' ? `<a class="fin-pend-banner" href="#/finanse?tab=oczekujace">${icon('alert', 16)} ${L(`${pend} ${plural(pend, 'pozycja czeka', 'pozycje czekają', 'pozycji czeka')} na zatwierdzenie`, `${pend} ${pend === 1 ? 'item is' : 'items are'} waiting for review`)} →</a>` : '') + body + fab;
 }
 
+// Wykres kołowy (pierścień) z podziałem wydatków; items: [{ v, c, label, emoji }]
+function ringChart(items, total, key) {
+  const R = 54, C = 2 * Math.PI * R, sum0 = items.reduce((a, x) => a + x.v, 0) || 1; let off = 0;
+  const segs = items.map((x, i) => { const len = (x.v / sum0) * C, gap = items.length > 1 ? Math.min(2, len / 3) : 0; const s = `<circle r="${R}" cx="70" cy="70" fill="none" stroke="${x.c}" stroke-width="20" stroke-dasharray="${Math.max(0, len - gap)} ${C}" stroke-dashoffset="${-off}" data-ri="${i}"><title>${esc(x.label)}: ${money(x.v)} (${Math.round((x.v / sum0) * 100)}%)</title></circle>`; off += len; return s; }).join('');
+  const legend = items.map((x, i) => `<li data-ri="${i}"><i style="--c:${x.c}"></i><span class="rl-n">${x.emoji} ${esc(x.label)}<small class="muted">${money(x.v)}</small></span><b>${Math.round((x.v / sum0) * 100)}%</b></li>`).join('');
+  return `<div class="ring-wrap" data-ring="${key}"><svg viewBox="0 0 140 140" class="ring"><g transform="rotate(-90 70 70)"><circle r="${R}" cx="70" cy="70" fill="none" stroke="var(--track)" stroke-width="20"/>${segs}</g><text x="70" y="66" text-anchor="middle" class="ring-v">${money(total)}</text><text x="70" y="84" text-anchor="middle" class="ring-s">${L('wydatki', 'spent')}</text></svg><ul class="ring-legend">${legend}</ul></div>`;
+}
 // ---------- Przegląd miesiąca ----------
 function overviewTab(p) {
   const t = today();
@@ -76,6 +83,13 @@ function overviewTab(p) {
   </div>
   <div class="grid-2 fin-grid">
     <section class="card"><div class="row-between"><h3>${L('Na co idą pieniądze', 'Where the money goes')}</h3><button class="link-btn small" data-action="budgets">${L('Budżety', 'Budgets')}</button></div>
+    ${groups.some((x) => x.v > 0) ? (() => {
+      const gs = groups.filter((x) => x.v > 0);
+      const byGroup = gs.map(({ g, v }) => ({ v, c: g[4], label: L(g[2], g[3]), emoji: g[1] }));
+      const byCat = gs.flatMap(({ g, cats }) => cats.filter((x) => x.v > 0).map(({ c, v }, i) => ({ v, c: `color-mix(in srgb, ${g[4]} ${Math.max(35, 100 - i * 22)}%, var(--card))`, label: L(c[3], c[4]), emoji: c[2] }))).sort((a, b) => b.v - a.v);
+      const tot = gs.reduce((a, x) => a + x.v, 0);
+      return `<div class="ring-card"><div class="pills sm ring-tabs"><button class="pill on" data-ringtab="g">${L('Grupy', 'Groups')}</button><button class="pill" data-ringtab="c">${L('Kategorie', 'Categories')}</button></div>${ringChart(byGroup, tot, 'g')}${ringChart(byCat, tot, 'c').replace('class="ring-wrap"', 'class="ring-wrap" hidden')}</div>`;
+    })() : ''}
       ${groups.length ? `<ul class="fin-cats">${groups.map(({ g, v, b, cats }) => `<li style="--c:${g[4]}"><details><summary><span class="fc-ic">${g[1]}</span><span class="fc-main"><span class="row-between"><b>${esc(L(g[2], g[3]))}</b><span class="fc-v">${money(v)}${b ? ` <small class="muted">/ ${money(b)}</small>` : ''}</span></span>
         <span class="fc-bar"><span style="width:${Math.round((v / maxG) * 100)}%"></span>${b ? `<i style="left:${Math.min(100, Math.round((b / maxG) * 100))}%"></i>` : ''}</span>${b && v > b ? `<small class="late">${L(`ponad budżet o ${money(v - b)}`, `${money(v - b)} over budget`)}</small>` : ''}</span></summary>
         ${cats.length ? `<ul class="fc-sub">${cats.map(({ c, v: cv }) => `<li><span>${c[2]} ${esc(L(c[3], c[4]))}</span><span class="fc-subbar"><span style="width:${Math.round((cv / Math.max(1, v)) * 100)}%"></span></span><b>${money(cv)}</b></li>`).join('')}</ul>` : ''}</details></li>`).join('')}</ul>
@@ -367,7 +381,25 @@ function invopForm(o = {}, ctx) {
 }
 
 
+// Jednorazowe porządki po zmianie kategorii: budżety starych grup jedzenia → „Jedzenie”, Uber Eats → dowóz, inny Uber → taxi
+let migrating = false;
+async function migrateFin(ctx) {
+  const c = cfg(); if ((c.v || 0) >= 2 || migrating) return; migrating = true;
+  const b = { ...(c.budgets || {}) };
+  if (!b.food && (b.groc || b.eatout)) b.food = (Number(b.groc) || 0) + (Number(b.eatout) || 0);
+  delete b.groc; delete b.eatout;
+  let n = 0;
+  for (const r of [...db.list('tx'), ...db.list('txp')]) {
+    if (r.data.type !== 'out') continue;
+    const fc = forcedCat(`${r.data.note || ''} ${r.data.desc || ''}`);
+    if (fc && canon(r.data.cat) !== fc) { await db.save(r.id.split(':')[0], { ...r.data, cat: fc }, r.id); n++; }
+  }
+  await db.saveSettings({ ...M.settings(), finCfg: { ...cfg(), budgets: b, v: 2 } });
+  migrating = false; if (n) ctx.rerender();
+}
 export function mount(el, p, ctx) {
+  migrateFin(ctx);
+  el.addEventListener('click', (e) => { const b = e.target.closest('[data-ringtab]'); if (!b) return; const card = b.closest('.ring-card'); card.querySelectorAll('[data-ringtab]').forEach((x) => x.classList.toggle('on', x === b)); card.querySelectorAll('[data-ring]').forEach((r) => (r.hidden = r.dataset.ring !== b.dataset.ringtab)); });
   bindPending(el, ctx);
   el.addEventListener('click', (e) => {
     const t = e.target.closest('[data-action]'); if (!t) return;
