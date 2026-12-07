@@ -1511,3 +1511,5 @@ textarea.grow { resize: none; overflow: hidden; min-height: 42px; line-height: 1
 .tp-av { position: relative; overflow: hidden; }
 .tp-av img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .tp-src { margin: -6px 0 10px; font-size: 11.5px; color: var(--muted); }
+/* Migawki: piosenka dnia z odstępem od zdjęcia */
+.frame-song { padding: 12px 4px 2px !important; }

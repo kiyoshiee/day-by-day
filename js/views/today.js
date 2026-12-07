@@ -70,7 +70,7 @@ function onThisDay(d, mmdd, frames) {
   const sec = M.moduleOn('sekunda');
   const notes = db.list('day').filter((r) => r.data.date?.slice(5) === mmdd && r.data.date < d && (r.data.note || r.data.gratitude))
     .sort((a, b) => b.data.date.localeCompare(a.data.date)).slice(0, 4);
-  const songs = M.moduleOn('muzyka') ? db.list('music').map((r) => r.data).filter((r) => r.date?.slice(5) === mmdd && r.date < d && MU.songOf(r)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4) : [];
+  const songs = []; // piosenki z poprzednich lat pokazujemy w Migawkach (tu rozciągały kartę)
   if (!sec && !notes.length && !songs.length) return '';
   const head = `<div class="row-between"><h3>${L('Tego dnia kiedyś', 'On this day')}</h3>${sec ? icon('film', 18) : ''}</div>`;
   const pics = frames.length ? `<div class="mini-frames">${frames.map((f) => `<figure><img data-blob="${esc(f.data.path)}" alt=""><figcaption>${f.date.slice(0, 4)}</figcaption></figure>`).join('')}</div>` : '';
