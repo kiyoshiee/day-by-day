@@ -6,13 +6,14 @@ import * as db from './db.js';
 import * as M from './model.js';
 import { L } from './i18n.js';
 import { suggestCat, ruleKey } from './fincats.js';
+import { today } from './util.js';
 
 const fold = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l');
 export const rules = () => M.settings().finCfg?.rules || {};
 // prosty, stały skrót (do wykrywania duplikatów między importami)
 const hash = (s) => { let h = 5381; for (const c of String(s)) h = ((h << 5) + h + c.charCodeAt(0)) >>> 0; return h.toString(36); };
 // numery rachunków / kart / długie ciągi cyfr nie są potrzebne – usuwamy z opisu
-export const scrub = (s) => String(s || '').replace(/\b(?:PL)?\d[\d ]{18,}\d\b/g, '').replace(/\d{2,6} ?[*xX]{3,}[\d *xX]*\d{2,4}/g, '').replace(/\b\d{12,}\b/g, '').replace(/\s{2,}/g, ' ').trim();
+export const scrub = (s) => String(s || '').replace(/\b(?:PL)?\d[\d ]{18,}\d\b/g, '').replace(/\d{2,6} ?[*xX]{3,}[\d *xX]*\d{2,4}/g, '').replace(/\b\d{2}(?:[ -]?\d{4}){6}\b/g, '').replace(/\b\d{4}(?:[ -]?\d{4}){3,6}\b/g, '').replace(/\b\d{12,}\b/g, '').replace(/\s{2,}/g, ' ').trim();
 
 // ---------- CSV ----------
 function decode(buf) {
@@ -79,13 +80,14 @@ export async function bankToPending(parsed, map) {
   const seen = new Set([...db.list('txp'), ...db.list('tx')].flatMap((x) => [x.data.h, x.data.orig]).filter(Boolean).concat(M.settings().finCfg?.rejected || []));
   const receipts = db.list('tx').filter((x) => x.data.rcpt).map((x) => x.data.rcpt).concat(db.list('txp').filter((x) => x.data.rcpt).map((x) => x.data.rcpt));
   const items = []; let skipped = 0, dup = 0;
+  const occ = new Map(); // dwie identyczne operacje tego samego dnia to dwie różne transakcje
   for (const row of parsed.rows) {
     const date = parseDate(row[map.date]), amt = parseAmount(row[map.amount]);
     if (!date || amt === null || amt === 0) { skipped++; continue; }
     const desc = cleanDesc(map.desc.map((i) => row[i]));
-    const h = hash(`${date}|${amt}|${fold(desc)}`);
+    const base = hash(`${date}|${amt}|${fold(desc)}`), k = (occ.get(base) || 0) + 1; occ.set(base, k);
+    const h = k > 1 ? `${base}#${k}` : base;
     if (seen.has(h)) { dup++; continue; }
-    seen.add(h);
     const type = amt < 0 ? 'out' : 'in';
     const sug = suggestCat(desc, { type, rules: r });
     // ten sam zakup jest już rozpisany z paragonu (ta sama kwota, ±1 dzień) – proponujemy odrzucić
@@ -142,7 +144,7 @@ export function parseReceipt(text) {
   return { shop: scrub(shop).slice(0, 60), date, total, items: items.filter((x) => x.amount > 0) };
 }
 export async function receiptToPending(rc) {
-  const r = rules(), date = rc.date || new Date().toISOString().slice(0, 10);
+  const r = rules(), date = rc.date || today();
   const total = rc.total || Math.round(rc.items.reduce((s, x) => s + x.amount, 0) * 100) / 100;
   const base = hash(`${date}|${total}|${fold(rc.shop)}`);
   const list = rc.items.length ? rc.items : [{ name: rc.shop || L('Paragon', 'Receipt'), amount: total }];
@@ -174,7 +176,7 @@ export async function approve(ids, catFor) {
 }
 // Odrzucone nie wracają przy kolejnym imporcie (pamiętamy ich skróty, najwyżej 3000 ostatnich)
 export async function reject(ids) {
-  const hs = ids.map((id) => db.get(id)?.data.h).filter(Boolean);
+  const hs = ids.flatMap((id) => { const d = db.get(id)?.data || {}; return [d.h, d.orig]; }).filter(Boolean);
   for (const id of ids) await db.remove(id);
   const c = M.settings().finCfg || {};
   await db.saveSettings({ ...M.settings(), finCfg: { ...c, rejected: [...(c.rejected || []), ...hs].slice(-3000) } });

@@ -1761,3 +1761,8 @@ form .catpick { display: flex; }
 .cal-ev.multi.first.last { border-radius: 6px; }
 .cal-ev.multi:not(.first) { color: transparent; }
 .cal-cell:nth-child(7n + 1) .cal-ev.multi:not(.first) { color: inherit; }
+
+/* review: segmented tabs never widen the page on phones */
+.seg.block { max-width: 100%; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.seg.block::-webkit-scrollbar { display: none; }
+.seg.block > a { white-space: nowrap; flex-shrink: 0; }

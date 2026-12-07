@@ -9,7 +9,7 @@ import * as db from './db.js';
 import * as M from './model.js';
 import { openModal, closeModal, toast, icon } from './ui.js';
 import { parseCSV, esc, num } from './util.js';
-import { L } from './i18n.js';
+import { L, plural } from './i18n.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 // Daty: 2024-05-01, 2024-05-01T..., 01.05.2024, 1/5/2024 (dzień/miesiąc), 5/1/2024 gdy pierwszy człon > 12 też OK
@@ -36,7 +36,7 @@ function cell(v, loop) {
   if (!s) return null;
   if (/^YES_MANUAL$/i.test(s)) return true;
   if (/^(YES_AUTO|NO|SKIP|UNKNOWN)$/i.test(s)) return null;
-  if (loop) { const n = Number(s); return n === 2 ? true : n === 0 || n === 3 || n === -1 || n === 1 ? null : n >= 1000 ? n / 1000 : null; }
+  if (loop) { const n = Number(s); if (loop === 'text') return n > 0 ? n / 1000 : null; return n === 2 ? true : n === 0 || n === 3 || n === -1 || n === 1 ? null : n >= 1000 ? n / 1000 : null; }
   if (YES.test(s)) return true;
   if (NO.test(s)) return false;
   const n = num(s);
@@ -55,14 +55,14 @@ export function analyse(text) {
   const data = rows.slice(1).filter((r) => parseDate(r[iDate]));
   const entries = []; // { habit, date, value }
   if (iHabit >= 0) { // układ długi
-    for (const r of data) entries.push({ habit: r[iHabit].trim(), date: parseDate(r[iDate]), value: iVal >= 0 ? cell(r[iVal]) ?? true : true });
+    for (const r of data) entries.push({ habit: r[iHabit].trim(), date: parseDate(r[iDate]), value: iVal >= 0 ? (YES.test(String(r[iVal] ?? '').trim()) ? true : cell(r[iVal]) ?? false) : true });
   } else { // układ szeroki
     const cols = head.map((h, i) => ({ h, i })).filter(({ i }) => i !== iDate && head[i]);
     const vals = data.flatMap((r) => cols.map(({ i }) => String(r[i] ?? '').trim())).filter(Boolean);
     // Loop Habit Tracker: starsze wersje liczbami (2 = zrobione), nowsze tekstem (YES_MANUAL…) – wtedy liczby to wartości ×1000
     const loopText = vals.some((v) => /^(YES_MANUAL|YES_AUTO|UNKNOWN)$/.test(v));
     const loop = loopText || (vals.length > 0 && vals.every((v) => /^-?\d+$/.test(v)) && vals.some((v) => v === '2'));
-    for (const r of data) for (const { h, i } of cols) { const v = cell(r[i], loop); if (v !== null && v !== false) entries.push({ habit: h, date: parseDate(r[iDate]), value: v }); }
+    for (const r of data) for (const { h, i } of cols) { const v = cell(r[i], loopText ? 'text' : loop); if (v !== null && v !== false) entries.push({ habit: h, date: parseDate(r[iDate]), value: v }); }
   }
   const habits = {};
   for (const e of entries) {
@@ -160,7 +160,7 @@ export function habitImportModal(ctx) {
           if (lang.length) await db.saveMany(lang);
           n += magic.length + lang.length;
           closeModal(); ctx.rerender();
-          toast(L(`Zaimportowano ${n} wpisów z ${items.length} dni`, `Imported ${n} entries over ${items.length} days`), 4000);
+          toast(L(`Zaimportowano ${n} ${plural(n, 'wpis', 'wpisy', 'wpisów')}`, `Imported ${n} ${n === 1 ? 'entry' : 'entries'}`), 4000);
         };
       });
     },

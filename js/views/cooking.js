@@ -162,7 +162,7 @@ function planTab(planned, meals) {
   if (!list.length) return `<div class="card">${emptyState(L('Nic nie jest zaplanowane. Otwórz przepis i kliknij „Zaplanuj”, żeby trafił tutaj.', 'Nothing planned yet. Open a recipe and click “Plan” to put it here.'))}</div>`;
   return `<div class="plan-list">${list.map((r) => { const d = planOf(r).date; const ms = mealsOf(r, meals); return `<div class="card plan-item${d && d < t ? ' late' : ''}">
       <button class="plan-main" data-action="recipe" data-id="${r.id}"><span class="plan-when">${icon('calendar', 14)} ${when(d)}</span><b>${esc(r.data.title)}</b><span class="tm-row">${timeChips(r, ms)}</span></button>
-      <div class="plan-actions"><button class="btn ghost sm" data-action="unplan" data-id="${r.id}">${L('Usuń z planu', 'Remove')}</button><button class="btn sm" data-action="cook-planned" data-id="${r.id}">${icon('check', 16)} ${L('Ugotowane', 'Cooked')}</button></div>
+      <div class="plan-actions"><button class="btn ghost sm" data-action="unplan" data-id="${r.id}">${L('Usuń z planu', 'Remove from plan')}</button><button class="btn sm" data-action="cook-planned" data-id="${r.id}">${icon('check', 16)} ${L('Ugotowane', 'Cooked')}</button></div>
     </div>`; }).join('')}</div>`;
 }
 // Okno „Zaplanuj”: data (opcjonalnie)
@@ -243,6 +243,7 @@ export function mealForm(m = {}, ctx) {
         for (const [path, blob] of newBlobs) await db.putBlob(path, blob);
         for (const path of removed) await db.deleteBlob(path);
         await db.save('meal', { date: d.date, name: d.name.trim(), minutes: num(d.minutes), rating: Number(d.rating) || 0, verdict: d.verdict || null, cat: d.cat || null, recipeId: d.recipeId || null, link: d.link.trim(), notes: d.notes.trim(), tags: d.tags.trim(), photos }, m.id || null);
+        if (m.unplan) { const rr = db.get(m.unplan); if (rr?.data.plan) { const { plan, ...rest } = rr.data; await db.save('recipe', rest, rr.id); } }
         closeModal(); ctx.rerender(); toast(L('Zapisano', 'Saved'));
       };
       mod.querySelector('[data-del]')?.addEventListener('click', async () => {
@@ -368,7 +369,7 @@ function recipeView(rec, ctx) {
       m.querySelector('[data-copy]').onclick = async () => { try { await navigator.clipboard.writeText(toMarkdown(r)); toast(L('Skopiowano przepis', 'Recipe copied')); } catch { toast(L('Nie udało się skopiować', 'Couldn’t copy')); } };
       m.querySelector('[data-del]').onclick = async () => {
         if (!confirm(L(`Usunąć przepis „${r.title}”? Ugotowane dania w dzienniku zostaną.`, `Delete the recipe “${r.title}”? Dishes in your journal will stay.`))) return;
-        await db.remove(rec.id); closeModal(); ctx.rerender(); toast(L('Usunięto przepis', 'Recipe deleted'));
+        if (cookGet()?.id === rec.id) cookSet(null); await db.remove(rec.id); closeModal(); ctx.rerender(); toast(L('Usunięto przepis', 'Recipe deleted'));
       };
     },
   });
@@ -466,18 +467,18 @@ function importModal(ctx) {
 
 export function mount(el, p, ctx) {
   startCookTick(); // żywy licznik na banerze „Gotujesz”
-  if (p.add) { mealForm({ date: p.d || today() }, ctx); history.replaceState(null, '', '#/kuchnia'); }
+  if (p.add) { history.replaceState(null, '', '#/kuchnia'); mealForm({ date: p.d || today() }, ctx); }
   el.addEventListener('click', (e) => {
     const t = e.target.closest('[data-action]');
     if (!t) return;
     const a = t.dataset.action;
     if (a === 'add') mealForm({}, ctx);
     else if (a === 'open') { const r = db.get(t.dataset.id); mealForm({ id: r.id, ...r.data }, ctx); }
-    else if (a === 'recipe') recipeView(db.get(t.dataset.id), ctx);
+    else if (a === 'recipe') { const r = db.get(t.dataset.id); if (r) recipeView(r, ctx); else { cookSet(null); ctx.rerender(); } }
     else if (a === 'unplan') { const r = db.get(t.dataset.id); const { plan, ...rest } = r.data; db.save('recipe', rest, r.id).then(() => ctx.rerender()); }
     else if (a === 'cook-planned') {
-      const r = db.get(t.dataset.id); const { plan, ...rest } = r.data;
-      db.save('recipe', rest, r.id).then(() => mealForm({ name: r.data.title, recipeId: r.id, cat: r.data.cat, tags: r.data.tags, link: /^https?:/.test(r.data.source || '') ? r.data.source : '', date: today() }, ctx));
+      const r = db.get(t.dataset.id);
+      mealForm({ unplan: r.id, name: r.data.title, recipeId: r.id, cat: r.data.cat, tags: r.data.tags, link: /^https?:/.test(r.data.source || '') ? r.data.source : '', date: today() }, ctx);
     }
     else if (a === 'new-recipe') recipeForm(null, ctx);
     else if (a === 'import') importModal(ctx);

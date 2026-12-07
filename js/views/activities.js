@@ -84,7 +84,7 @@ export function render(p) {
     <div class="card kpi"><small>${L('Ostatnio', 'Latest')}</small><strong class="kpi-txt">${all[0] ? `${infoA(all[0]).emoji} ${esc(infoA(all[0]).label)}` : '–'}</strong><span class="muted small">${all[0] ? fmtDate(all[0].date) : ''}</span></div>
   </div>
   ${bySport.length ? `<div class="chips"><a class="chip${!sel ? ' on' : ''}" href="#/aktywnosci?y=${yp.sel}">${L('Wszystkie', 'All')} <b>${all.length}</b></a>
-    ${bySport.map((s) => `<a class="chip${sel === s.k ? ' on' : ''}" href="#/aktywnosci?s=${s.k}&y=${yp.sel}">${s.emoji} ${esc(s.label)} <b>${s.n}</b></a>`).join('')}</div>` : ''}
+    ${bySport.map((s) => `<a class="chip${sel === s.k ? ' on' : ''}" href="#/aktywnosci?s=${encodeURIComponent(s.k)}&y=${yp.sel}">${s.emoji} ${esc(s.label)} <b>${s.n}</b></a>`).join('')}</div>` : ''}
   ${all.length ? `<div class="grid-2">
     <div class="card"><h3>${yp.sel === 'all' ? L('Godziny rocznie', 'Hours per year') : L('Godziny miesięcznie', 'Hours per month')}${sel ? ` · ${esc(info(sel).label)}` : ''}</h3>${barChart({ values: perMonth, labels: months.map((m) => (m.length === 4 ? m : MONTHS_SHORT[Number(m.slice(5)) - 1])), color: sel ? info(sel).color : '#0891b2', height: 150, highlightLast: isCur || yp.sel === 'all' })}</div>
     <div class="card"><h3>${L('Dyscypliny', 'Sports')}</h3><ul class="hbars">${bySport.map((s) => `<li><span>${s.emoji} ${esc(s.label)}</span><span class="hbar"><span style="width:${Math.max(2, (s.min / maxMin) * 100)}%;background:${s.color}"></span></span><b>${fmtMinutes(s.min)}</b></li>`).join('')}</ul></div>
@@ -124,7 +124,7 @@ function form(a = {}, ctx) {
 }
 
 export function mount(el, p, ctx) {
-  if (p.add) { form({ date: p.d || today() }, ctx); history.replaceState(null, '', '#/aktywnosci'); }
+  if (p.add) { history.replaceState(null, '', '#/aktywnosci'); form({ date: p.d || today() }, ctx); }
   el.addEventListener('click', (e) => {
     const t = e.target.closest('[data-action]');
     if (!t) return;

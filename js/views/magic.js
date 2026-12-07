@@ -156,7 +156,7 @@ function trickForm(x = {}, ctx) {
 }
 
 export function mount(el, p, ctx) {
-  if (p.add) { sessionForm({ date: p.d || today() }, ctx); history.replaceState(null, '', '#/magia'); }
+  if (p.add) { history.replaceState(null, '', '#/magia'); sessionForm({ date: p.d || today() }, ctx); }
   el.addEventListener('click', (e) => {
     const t = e.target.closest('[data-action]');
     if (!t) return;

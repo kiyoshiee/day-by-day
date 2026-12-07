@@ -267,7 +267,7 @@ function cfgModal(ctx) {
       m.querySelector('form').onsubmit = async (e) => {
         e.preventDefault();
         const d = formData(e.target);
-        await db.saveSettings({ ...M.settings(), langCfg: { code: d.code, name: d.name.trim(), goal: num(d.goal) || 0, memeSubs: d.memeSubs.trim() } });
+        await db.saveSettings({ ...M.settings(), langCfg: { code: d.code, name: d.name.trim(), goal: num(d.goal) || 0, memeSubs: d.memeSubs.trim() === (MEME_SUBS[c.code] || '') ? undefined : d.memeSubs.trim() } });
         closeModal(); ctx.rerender();
       };
     },
@@ -288,7 +288,7 @@ async function showMeme(el) {
 
 export function mount(el, p, ctx) {
   showMeme(el);
-  if (p.addword) { wordForm({}, ctx); history.replaceState(null, '', '#/jezyk'); }
+  if (p.addword) { history.replaceState(null, '', '#/jezyk'); wordForm({}, ctx); }
   const f = el.querySelector('[data-form="log"]');
   const save = async () => {
     const fd = new FormData(f);

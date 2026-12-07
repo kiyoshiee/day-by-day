@@ -232,7 +232,7 @@ export function makeSport(cfg) {
   }
 
   function mount(el, p, ctx) {
-    if (p.add) { form({ date: p.d || today() }, ctx); history.replaceState(null, '', `#/${cfg.route}`); }
+    if (p.add) { history.replaceState(null, '', `#/${cfg.route}`); form({ date: p.d || today() }, ctx); }
     el.addEventListener('click', (e) => {
       const t = e.target.closest('[data-action]');
       if (!t) return;
@@ -297,6 +297,7 @@ export function importStravaCSV(text) {
       counts.act++;
       continue;
     }
+    if (!dt) { counts.skipped++; continue; }
     const id = r[iId] ? `${cls.kind}:strava-${r[iId]}` : null;
     const existing = id && db.get(id);
     items.push({

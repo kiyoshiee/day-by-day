@@ -170,7 +170,8 @@ function lightbox(date) {
 
 async function saveFrame(date, file) {
   if (!file) return;
-  const blob = await compressImage(file, 720, 0.78);
+  let blob;
+  try { blob = await compressImage(file, 720, 0.78); } catch (err) { toast(err?.message || L('Nie udało się wczytać zdjęcia', 'Could not read the photo')); return; }
   await db.putBlob(framePath(date), blob);
   await db.save('frame', { date, path: framePath(date) }, frameId(date));
   toast(L('Zapisano zdjęcie', 'Photo saved'));
@@ -427,7 +428,7 @@ export function mount(el, p, ctx) {
   });
   el.addEventListener('change', async (e) => {
     const t = e.target;
-    if (t.dataset.action === 'upload') { await saveFrame(t.dataset.date, t.files[0]); ctx.rerender(); }
+    if (t.dataset.action === 'upload') await saveFrame(t.dataset.date, t.files[0]);
   });
 }
 

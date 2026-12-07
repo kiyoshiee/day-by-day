@@ -681,7 +681,7 @@ function dayModal(date, ctx) {
 
 export function mount(el, p, ctx) {
   if (p.tab === 'mapa') drawMap(el);
-  if (p.add) { outForm({ date: p.d || today() }, ctx); history.replaceState(null, '', '#/geo'); }
+  if (p.add) { history.replaceState(null, '', '#/geo'); outForm({ date: p.d || today() }, ctx); }
   el.addEventListener('click', (e) => {
     const t = e.target.closest('[data-action]');
     if (!t) return;
