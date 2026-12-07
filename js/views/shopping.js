@@ -8,7 +8,7 @@ import * as db from '../db.js';
 import * as M from '../model.js';
 import { icon, openModal, closeModal, toast, emptyState } from '../ui.js';
 import { today, esc, fmtDate } from '../util.js';
-import { L, getLang, plural } from '../i18n.js';
+import { L, getLang, plural, isPL } from '../i18n.js';
 
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l').replace(/\s+/g, ' ').trim();
 
@@ -71,18 +71,38 @@ function smartSplit(chunk) {
   return out;
 }
 
+// Dodawanie pozycji: ta sama rzecz (np. „400 g kurczaka” z dwóch przepisów) nie dubluje wiersza,
+// tylko zwiększa mnożnik qty na istniejącej pozycji (×2, ×3…); źródła (przepisy) się sumują.
 export async function addItems(names, from = '') {
-  const open = new Set(db.list('shop').filter((r) => !r.data.done).map((r) => norm(r.data.name)));
-  const items = [];
-  let dup = 0;
+  const open = new Map(db.list('shop').filter((r) => !r.data.done).map((r) => [norm(r.data.name), { id: r.id, data: { ...r.data } }]));
+  const items = [], bumped = new Map();
+  let more = 0;
   for (const n of names) {
     if (!n.trim()) continue;
-    if (open.has(norm(n))) { dup++; continue; }
-    open.add(norm(n));
-    items.push({ kind: 'shop', id: null, data: { name: n.trim(), done: false, doneAt: null, added: today(), from, cat: catOf(n) } });
+    const k = norm(n), ex = open.get(k);
+    if (ex) {
+      ex.data.qty = (ex.data.qty || 1) + 1;
+      if (from && !(ex.data.from || '').split(', ').includes(from)) ex.data.from = [ex.data.from, from].filter(Boolean).join(', ');
+      if (ex.id) bumped.set(ex.id, ex);
+      more++; continue;
+    }
+    const rec = { kind: 'shop', id: null, data: { name: n.trim(), qty: 1, done: false, doneAt: null, added: today(), from, cat: catOf(n) } };
+    items.push(rec); open.set(k, rec);
   }
-  if (items.length) await db.saveMany(items);
-  return { added: items.length, dup };
+  const all = [...items, ...[...bumped.values()].map((x) => ({ kind: 'shop', id: x.id, data: x.data }))];
+  if (all.length) await db.saveMany(all);
+  return { added: items.length, dup: more };
+}
+
+// Suma dla pozycji z ilością na początku: „400 g kurczaka” ×2 → „800 g”, „2 cebule” ×2 → „4”
+const QUNIT = /^(g|kg|dag|ml|l|szt\.?|łyżk\w*|łyżeczk\w*|szklank\w*|opak\w*|puszk\w*|ząbk\w*|pęcz\w*|tbsp|tsp|cups?|oz|lb)$/i;
+export function qtyTotal(name, qty) {
+  const m = String(name).trim().match(/^(\d+(?:[.,]\d+)?)(?:\s*([^\s\d]+))?/);
+  if (!m || qty < 2) return '';
+  let n = Number(m[1].replace(',', '.')) * qty, unit = m[2];
+  if (unit && /^(g|ml)$/i.test(unit) && n >= 1000) { n /= 1000; unit = unit.toLowerCase() === 'g' ? 'kg' : 'l'; } // 1200 g → 1,2 kg
+  const val = (Math.round(n * 100) / 100).toString().replace('.', isPL() ? ',' : '.');
+  return unit && QUNIT.test(unit) ? `${val} ${unit}` : val;
 }
 
 export function render() {
@@ -98,7 +118,7 @@ export function render() {
   const speech = !isOpera && !!(window.SpeechRecognition || window.webkitSpeechRecognition);
   const row = (r) => `<li class="shop-item${r.data.done ? ' done' : ''}">
       <button class="tick${r.data.done ? ' on' : ''}" data-action="toggle" data-id="${r.id}" aria-label="${L('Kupione', 'Bought')}">${icon('check', 18)}</button>
-      <button class="shop-name" data-action="edit" data-id="${r.id}">${esc(r.data.name)}${r.data.from ? `<small>${esc(r.data.from)}</small>` : ''}</button></li>`;
+      <button class="shop-name" data-action="edit" data-id="${r.id}"><span class="shop-line">${esc(r.data.name)}${(r.data.qty || 1) > 1 ? ` <span class="shop-x">×${r.data.qty}</span>${qtyTotal(r.data.name, r.data.qty) ? `<span class="shop-tot">${L('razem', 'total')} ${esc(qtyTotal(r.data.name, r.data.qty))}</span>` : ''}` : ''}</span>${r.data.from ? `<small>${esc(r.data.from)}</small>` : ''}</button></li>`;
 
   return `<header class="page-head"><div><p class="eyebrow">${L('Lista', 'List')}</p><h1>${esc(M.pageTitle('zakupy', L('Zakupy', 'Shopping')))}</h1></div></header>
   <form class="card shop-add" data-form="add">
@@ -119,6 +139,7 @@ export function render() {
 function editModal(r, ctx) {
   openModal(`<h2>${L('Pozycja', 'Item')}</h2><form class="form">
     <label>${L('Nazwa', 'Name')}<input name="name" value="${esc(r.data.name)}" placeholder="${L('np. mleko', 'e.g. milk')}" required></label>
+    <label>${L('Ile razy', 'How many times')}<input name="qty" type="number" min="1" max="99" inputmode="numeric" value="${r.data.qty || 1}"></label>
     ${r.data.from ? `<p class="muted small">${L('Z przepisu', 'From recipe')}: ${esc(r.data.from)}</p>` : ''}
     <p class="muted small">${L('Dodane', 'Added')} ${fmtDate(r.data.added || today())}</p>
     <div class="form-actions"><button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button><button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {
@@ -126,7 +147,8 @@ function editModal(r, ctx) {
       m.querySelector('form').onsubmit = async (e) => {
         e.preventDefault();
         const name = e.target.elements.namedItem('name').value.trim();
-        await db.save('shop', { ...r.data, name, cat: catOf(name) }, r.id); closeModal(); ctx.rerender();
+        const qty = Math.min(99, Math.max(1, Math.round(Number(e.target.elements.namedItem('qty').value) || 1)));
+        await db.save('shop', { ...r.data, name, qty, cat: catOf(name) }, r.id); closeModal(); ctx.rerender();
       };
       m.querySelector('[data-del]').onclick = async () => { if (!confirm(L('Usunąć z listy?', 'Delete from the list?'))) return; await db.remove(r.id); closeModal(); ctx.rerender(); toast(L('Usunięto', 'Deleted')); };
     },
@@ -164,7 +186,7 @@ function dictate(el, ctx) {
     if (!items.length) return;
     const { added, dup } = await addItems(items);
     ctx.rerender();
-    toast(L(`Dodano: ${added}${dup ? ` (już na liście: ${dup})` : ''}`, `Added: ${added}${dup ? ` (already on the list: ${dup})` : ''}`), 3000);
+    toast(L(`Dodano: ${added}${dup ? ` (zwiększono ilość: ${dup})` : ''}`, `Added: ${added}${dup ? ` (quantity raised: ${dup})` : ''}`), 3000);
   };
   rec.start();
 }

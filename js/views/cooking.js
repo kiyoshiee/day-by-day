@@ -439,7 +439,7 @@ function shopModal(r) {
         await db.saveSettings({ ...M.settings(), pantry: [...p] });
         const { added, dup } = await addItems(chosen, r.title);
         closeModal();
-        toast(L(`Na liście: +${added}${dup ? ` (już było: ${dup})` : ''}`, `On the list: +${added}${dup ? ` (already there: ${dup})` : ''}`), 3000);
+        toast(L(`Na liście: +${added}${dup ? ` (zwiększono ilość: ${dup})` : ''}`, `On the list: +${added}${dup ? ` (quantity raised: ${dup})` : ''}`), 3000);
       };
     },
   });
