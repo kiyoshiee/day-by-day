@@ -64,7 +64,7 @@ export async function readBankFile(file) {
 // Opis z PKO zawiera etykiety („Tytuł: …”, „Lokalizacja: Adres: …”, „Nazwa odbiorcy: …”) – zostawiamy treść, bez szumu
 // (daty, oryginalne kwoty, numery kart/rachunków, same cyfry); typ operacji („Płatność kartą”) idzie na koniec.
 const NOISE = /^(data wykonania|data transakcji|oryginalna kwota|kwota operacji|numer karty|numer rachunku|rachunek (nadawcy|odbiorcy)|numer telefonu|referencje|numer referencyjny|'?operacja|adres (nadawcy|odbiorcy)|id transakcji)\b/i;
-const cleanDesc = (parts) => {
+export const cleanDesc = (parts) => {
   const segs = parts.map((p) => String(p || '').trim()).filter(Boolean)
     .filter((p) => !NOISE.test(p))
     .map((p) => scrub(p.replace(/^(tytu[lł]|lokalizacja|adres|nazwa odbiorcy|nazwa nadawcy|odbiorca|nadawca|operacja)\s*:\s*/gi, '').replace(/\b(adres|miasto|kraj)\s*:\s*/gi, ' ').replace(/\b(polska|poland)\b/gi, '')))
