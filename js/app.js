@@ -90,7 +90,7 @@ function syncBadge() {
   if (!s.user) return `<a href="#/ustawienia" class="sync-badge warn">● ${L('zaloguj się', 'sign in')}</a>`;
   const map = { syncing: ['busy', L('synchronizuję…', 'syncing…')], ok: ['ok', L('zsynchronizowano', 'synced')], error: ['err', L('błąd synchronizacji', 'sync error')], offline: ['warn', L('brak internetu', 'offline')], idle: ['ok', L('połączono', 'connected')] };
   const [cls, txt] = map[s.status] || map.idle;
-  return `<a href="#/ustawienia" class="sync-badge ${cls}" title="${s.error || ''}">● ${txt}${s.pending > 0 ? ` (${s.pending})` : ''}</a>`;
+  return `<a href="#/ustawienia" class="sync-badge ${cls}" title="${esc(s.error || '')}">● ${txt}${s.pending > 0 ? ` (${s.pending})` : ''}</a>`;
 }
 
 // Telefon: menu jako pasek na dole albo wysuwane z lewej (wybór w Ustawieniach, zapamiętany na urządzeniu)
@@ -150,7 +150,7 @@ function render() {
       : view.render(current.params);
   } catch (e) {
     console.error(e);
-    el.innerHTML = `<div class="card"><h2>${L('Ups, coś poszło nie tak', 'Oops, something went wrong')}</h2><pre class="muted">${e.message}</pre></div>`;
+    el.innerHTML = `<div class="card"><h2>${L('Ups, coś poszło nie tak', 'Oops, something went wrong')}</h2><pre class="muted">${esc(e.message)}</pre></div>`;
   }
   old.replaceWith(el);
   if (!off) view.mount?.(el, current.params, { rerender: render, go });
@@ -201,7 +201,7 @@ async function start() {
 }
 
 start().catch((e) => {
-  document.getElementById('view').innerHTML = `<div class="card pad"><h2>${L('Nie udało się uruchomić', 'Could not start')}</h2><p>${e.message}</p></div>`;
+  document.getElementById('view').innerHTML = `<div class="card pad"><h2>${L('Nie udało się uruchomić', 'Could not start')}</h2><p>${esc(e.message)}</p></div>`;
 });
 
 // Menu boczne: przeciągnięcie od lewej krawędzi otwiera, przeciągnięcie w lewo zamyka.

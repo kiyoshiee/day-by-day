@@ -83,7 +83,7 @@ export function openModal(html, { onMount, wide = false } = {}) {
   const onKey = (e) => { if (e.key === 'Escape') closeModal(); };
   wrap.addEventListener('click', (e) => { if (e.target === wrap || e.target.closest('[data-close]')) closeModal(); });
   document.addEventListener('keydown', onKey);
-  modalCleanup = () => { document.removeEventListener('keydown', onKey); wrap.remove(); document.body.classList.remove('no-scroll'); };
+  modalCleanup = () => { document.removeEventListener('keydown', onKey); wrap.remove(); document.querySelectorAll('.tp-pop').forEach((n) => n.remove()); document.body.classList.remove('no-scroll'); };
   requestAnimationFrame(() => wrap.classList.add('show'));
   const modal = wrap.querySelector('.modal');
   hydrateImages(modal);

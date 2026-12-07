@@ -254,7 +254,7 @@ export function mount(el, params, ctx) {
     if (f.dataset.form === 'task') {
       const title = f.elements.namedItem('title').value.trim();
       if (!title) return;
-      await db.save('task', { title, due: d, done: false, created: today() });
+      const { parseQuick } = await import('./tasks.js'); const q = parseQuick(title, d); await db.save('task', { title: q.title || title, due: q.due || d, list: q.list, prio: q.prio, done: false, created: today() });
       el.querySelector('#today-tasks').innerHTML = tasksHtml(d);
       el.querySelector('#today-tasks input[name=title]').focus();
     }

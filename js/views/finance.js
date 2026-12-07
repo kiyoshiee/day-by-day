@@ -40,7 +40,7 @@ export function render(p) {
   const pend = db.list('txp').length;
   const head = `<header class="page-head"><div><p class="eyebrow">${L('Pieniądze', 'Money')}</p><h1>${esc(M.pageTitle('finanse', L('Finanse', 'Finances')))}</h1></div>
     <div class="head-actions">${tab === 'inwestycje'
-      ? `<button class="btn ghost" data-action="new-asset">${icon('plus', 18)} ${L('Pozycja', 'Holding')}</button><button class="btn" data-action="new-invop">${icon('plus', 18)} ${L('Wpłata', 'Contribution')}</button>`
+      ? `<button class="btn ghost" data-action="new-asset">${icon('plus', 18)} ${L('Pozycja', 'Holding')}</button><button class="btn fin-hd-add" data-action="new-invop">${icon('plus', 18)} ${L('Wpłata', 'Contribution')}</button>`
       : `${bankBadge()}<button class="btn ghost" data-action="import-bank">${icon('upload', 18)} ${L('Z banku', 'From bank')}</button><button class="btn ghost" data-action="import-receipt">${icon('camera', 18)} ${L('Paragon', 'Receipt')}</button><button class="btn ghost fin-hd-add" data-action="add-in">${icon('plus', 18)} ${L('Przychód', 'Income')}</button><button class="btn fin-hd-add" data-action="add-out">${icon('plus', 18)} ${L('Wydatek', 'Expense')}</button>`}</div></header>
   <div class="seg block"><a href="#/finanse?tab=przeglad" class="${tab === 'przeglad' ? 'on' : ''}">${L('Przegląd', 'Overview')}</a><a href="#/finanse?tab=rok" class="${tab === 'rok' ? 'on' : ''}">${L('Rok', 'Year')}</a><a href="#/finanse?tab=lista" class="${tab === 'lista' ? 'on' : ''}">${L('Transakcje', 'Transactions')}</a><a href="#/finanse?tab=oczekujace" class="${tab === 'oczekujace' ? 'on' : ''}">${L('Oczekujące', 'Pending')}${pend ? ` <span class="seg-n">${pend}</span>` : ''}</a><a href="#/finanse?tab=inwestycje" class="${tab === 'inwestycje' ? 'on' : ''}">${L('Inwestycje', 'Investments')}</a></div>`;
   const fab = tab === 'oczekujace' ? '' : `<button class="fab fin-fab" data-action="${tab === 'inwestycje' ? 'new-invop' : 'add-out'}" aria-label="${L('Dodaj', 'Add')}">${icon('plus', 22)}<span>${tab === 'inwestycje' ? L('Wpłata', 'Contribution') : L('Wydatek', 'Expense')}</span></button>`;
@@ -285,12 +285,14 @@ function bindPending(el, ctx) {
     const ids = checked(); if (!ids.length) { toast(L('Najpierw zaznacz pozycje', 'Select some items first')); return; }
     if (b.dataset.paction === 'setcat') {
       const cat = el.querySelector('[data-pbulkcat]').value; if (!cat) { toast(L('Wybierz kategorię', 'Pick a category')); return; }
+      const outCat = OUT.some((c) => c[0] === canon(cat)); let skip = 0;
       for (const id of ids) {
-        const r = db.get(id); await db.save('txp', { ...r.data, cat, by: 'you' }, id);
+        const r = db.get(id); if (r.data.type === 'in' && outCat) { skip++; continue; } // pensja nie może stać się „zwrotem” za zakupy
+        await db.save('txp', { ...r.data, cat, by: 'you' }, id);
         const row = el.querySelector(`[data-pid="${id}"]`), s = row?.querySelector('[data-pcat]');
         if (s) { s.value = cat; syncCatPick(s); row.querySelector('[data-pone="approve"]').disabled = false; }
       }
-      toast(L(`Ustawiono kategorię: ${ids.length}`, `Category set: ${ids.length}`));
+      toast(L(`Ustawiono kategorię: ${ids.length - skip}`, `Category set: ${ids.length - skip}`) + (skip ? L(` · pominięto przychody: ${skip}`, ` · skipped income: ${skip}`) : ''), 4000);
     } else if (b.dataset.paction === 'approve') {
       const n = await FI.approve(ids), miss = ids.length - n;
       ctx.rerender(); toast(L(`Zatwierdzono: ${n}${miss ? ` (bez kategorii pominięto: ${miss})` : ''}`, `Approved: ${n}${miss ? ` (skipped without a category: ${miss})` : ''}`), 3500);
@@ -347,7 +349,7 @@ function bankModal(ctx) {
   openModal(`<h2>${L('Import z banku', 'Bank import')}</h2>
   <ol class="steps">
     <li>${L('W serwisie banku (PKO: iPKO → <b>Historia</b>) wybierz okres i pobierz historię jako <b>CSV</b>.', 'In your bank (PKO: iPKO → <b>History</b>) pick the period and download it as <b>CSV</b>.')}</li>
-    <li>${L('Wybierz tu ten plik. Rozpoznaję PKO BP, mBank, ING, Santander, Pekao i Revolut; inny bank – wskażesz kolumny.', 'Pick that file here. PKO BP, mBank, ING, Santander, Pekao and Revolut are recognised; for another bank you point out the columns.')}</li>
+    <li>${L('Wybierz tu ten plik. Rozpoznaję PKO BP, mBank, ING i Revolut; przy innym banku zwykle też sam znajdę kolumny, a w razie czego je wskażesz.', 'Pick that file here. PKO BP, mBank, ING and Revolut are recognised; for other banks the columns are usually found too, or you point them out.')}</li>
   </ol>
   <p class="muted small">🔒 ${L('Plik jest czytany tylko w Twojej przeglądarce i nigdzie nie jest wysyłany. Zapisuję tylko datę, kwotę i opis każdej operacji – bez numerów kont i kart.', 'The file is read only in your browser and is never uploaded. Only the date, amount and description of each transaction are saved – no account or card numbers.')}</p>
   <label class="btn file-btn">${icon('upload', 18)} ${L('Wybierz plik CSV', 'Choose CSV file')}<input type="file" accept=".csv,text/csv,.txt" hidden></label>
@@ -356,7 +358,7 @@ function bankModal(ctx) {
     onMount(m) {
       m.querySelector('input[type=file]').onchange = async (e) => {
         const file = e.target.files[0]; if (!file) return;
-        const parsed = await FI.readBankFile(file);
+        let parsed; try { parsed = await FI.readBankFile(file); } catch { toast(L('Nie udało się odczytać pliku – potrzebny CSV z banku', 'Could not read the file – a bank CSV is needed'), 4000); return; }
         const box = m.querySelector('[data-bprev]');
         const sel = (name, v) => `<select data-col="${name}"><option value="-1">–</option>${parsed.head.map((h, i) => `<option value="${i}"${v === i ? ' selected' : ''}>${esc(h || L(`kolumna ${i + 1}`, `column ${i + 1}`))}</option>`).join('')}</select>`;
         const chips = parsed.head.map((h, i) => (i === parsed.map.date || i === parsed.map.amount) ? '' : `<label class="chip-check"><input type="checkbox" data-dcol value="${i}"${parsed.map.desc.includes(i) ? ' checked' : ''}><span>${esc(h || L(`kolumna ${i + 1}`, `column ${i + 1}`))}</span></label>`).join('');
@@ -369,7 +371,7 @@ function bankModal(ctx) {
           <div class="chip-checks">${chips}</div></details>
           <p class="muted small bank-lbl">${L('Podgląd – tak zapiszą się opisy:', 'Preview – descriptions will be saved like this:')}</p><ul class="small bank-sample"></ul>
           <div class="form-actions"><button class="btn" data-bgo>${L('Dodaj do oczekujących', 'Add to pending')}</button></div>`;
-        preview(); box.addEventListener('change', preview);
+        preview(); box.onchange = preview;
         box.querySelector('[data-bgo]').onclick = async () => {
           const map = getMap();
           if (map.date < 0 || map.amount < 0) { toast(L('Wskaż kolumny daty i kwoty', 'Pick the date and amount columns')); return; }
@@ -552,6 +554,7 @@ async function migrateFin(ctx) {
   migrating = false; if (n) ctx.rerender();
 }
 export function mount(el, p, ctx) {
+  { const sg = el.querySelector('.seg.block'), on = sg && sg.querySelector('a.on'); if (on && sg.scrollWidth > sg.clientWidth) sg.scrollLeft = on.offsetLeft - (sg.clientWidth - on.offsetWidth) / 2; }
   migrateFin(ctx);
   el.addEventListener('click', (e) => { const b = e.target.closest('[data-ringtab]'); if (!b) return; const card = b.closest('.ring-card'); card.querySelectorAll('[data-ringtab]').forEach((x) => x.classList.toggle('on', x === b)); card.querySelectorAll('[data-ring]').forEach((r) => (r.hidden = r.dataset.ring !== b.dataset.ringtab)); });
   bindPending(el, ctx);
