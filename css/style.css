@@ -1427,3 +1427,4 @@ textarea.grow { resize: none; overflow: hidden; min-height: 42px; line-height: 1
 #side-nav::-webkit-scrollbar { width: 6px; }
 #side-nav::-webkit-scrollbar-thumb { background: var(--line); border-radius: 99px; }
 .sidebar > .sync-slot { flex: none; }
+.sport-tabs a { display: inline-flex; align-items: center; gap: 6px; }

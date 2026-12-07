@@ -7,14 +7,14 @@ import { L, setLang } from './i18n.js';
 import { settings, MODULES, tabName, tabOrder } from './model.js';
 import * as today from './views/today.js';
 import * as habits from './views/habits.js';
-import { makeSport, SPORTS } from './views/sport.js';
+import * as sportHub from './views/sporthub.js';
+import { SPORT_ROUTES, enabledSports, lastSport } from './views/sporthub.js';
 import * as magic from './views/magic.js';
 import * as cooking from './views/cooking.js';
 import * as tasks from './views/tasks.js';
 import * as language from './views/language.js';
 import * as geo from './views/geo.js';
 import * as travel from './views/travel.js';
-import * as activities from './views/activities.js';
 import * as calendar from './views/calendar.js';
 import * as shopping from './views/shopping.js';
 import * as second from './views/second.js';
@@ -28,9 +28,10 @@ let RECOVERY = /type=recovery/.test(location.hash);
 const ROUTES = {
   dzis: { label: 'Dziś', icon: 'today', view: today },
   nawyki: { label: 'Nawyki', icon: 'grid', view: habits },
-  bieganie: { label: 'Bieganie', icon: 'run', view: makeSport(SPORTS.run) },
-  rower: { label: 'Rower', icon: 'bike', view: makeSport(SPORTS.ride) },
-  aktywnosci: { label: 'Aktywności', icon: 'act', view: activities },
+  // Bieganie, Rower i Inne to podzakładki jednej zakładki „Aktywności” (w menu jedna pozycja)
+  bieganie: { label: 'Bieganie', icon: 'run', view: sportHub },
+  rower: { label: 'Rower', icon: 'bike', view: sportHub },
+  aktywnosci: { label: 'Aktywności', icon: 'act', view: sportHub },
   magia: { label: 'Magia', icon: 'magic', view: magic },
   kuchnia: { label: 'Kuchnia', icon: 'cook', view: cooking },
   zadania: { label: 'Zadania', icon: 'tasks', view: tasks },
@@ -46,7 +47,16 @@ const ROUTES = {
 };
 // Zakładki z wyłączonych modułów znikają z menu.
 // Kolejność i nazwy zakładek ustawia się w Ustawieniach; Ustawienia zawsze na końcu, a za nimi Admin (tylko właściciel, nie da się go wyłączyć).
-const enabledRoutes = () => { const s = settings(); return [...tabOrder(s), 'ustawienia', ...(isOwner() ? ['admin'] : [])].filter((k) => ROUTES[k] && (!MODULES[k] || s.modules[k] !== false)); };
+const enabledRoutes = () => {
+  const s = settings();
+  return [...tabOrder(s), 'ustawienia', ...(isOwner() ? ['admin'] : [])].filter((k) => {
+    if (k === 'bieganie' || k === 'rower') return false; // są podzakładkami „Aktywności”
+    if (k === 'aktywnosci') return enabledSports(s).length > 0;
+    return ROUTES[k] && (!MODULES[k] || s.modules[k] !== false);
+  });
+};
+const navHref = (k) => (k === 'aktywnosci' ? `#/${lastSport()}` : `#/${k}`);
+const navActive = (k) => current.route === k || (k === 'aktywnosci' && SPORT_ROUTES.includes(current.route));
 const label = (k) => (k === 'ustawienia' ? L('Ustawienia', 'Settings') : k === 'admin' ? 'Admin' : tabName(k));
 // Na telefonie: 4 pierwsze zakładki na dole, reszta pod „Więcej” (Ustawienia zawsze w „Więcej”).
 
@@ -90,12 +100,12 @@ function renderNav() {
   const routes = enabledRoutes();
   const side = document.getElementById('side-nav');
   side.innerHTML = routes.map((k) =>
-    `<a href="#/${k}" class="nav-item${current.route === k ? ' active' : ''}">${icon(ROUTES[k].icon)}<span>${esc(label(k))}</span></a>`).join('');
+    `<a href="${navHref(k)}" class="nav-item${navActive(k) ? ' active' : ''}">${icon(ROUTES[k].icon)}<span>${esc(label(k))}</span></a>`).join('');
   // Telefon: wszystkie zakładki w jednym pasku, przewijanym w bok (bez "Więcej").
   const bottom = document.getElementById('bottom-nav');
   const keepScroll = bottom.scrollLeft;
   bottom.innerHTML = routes.map((k) =>
-    `<a href="#/${k}" class="tab${current.route === k ? ' active' : ''}">${icon(ROUTES[k].icon, 22)}<span>${esc(label(k))}</span></a>`).join('');
+    `<a href="${navHref(k)}" class="tab${navActive(k) ? ' active' : ''}">${icon(ROUTES[k].icon, 22)}<span>${esc(label(k))}</span></a>`).join('');
   bottom.scrollLeft = keepScroll;
   // aktywna zakładka zawsze widoczna (np. po wejściu z innego miejsca)
   const act = bottom.querySelector('.tab.active');
@@ -123,6 +133,7 @@ function rememberSubtab(cur) {
 function render() {
   current = parseHash();
   rememberSubtab(current);
+  if (SPORT_ROUTES.includes(current.route)) { try { localStorage.setItem('dpd.sport', current.route); } catch { /* brak */ } }
   applyTheme();
   renderNav();
   const { view } = ROUTES[current.route];
