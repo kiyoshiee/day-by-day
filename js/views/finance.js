@@ -236,9 +236,9 @@ function monthBody(g) {
 
 // ---------- Lista transakcji ----------
 function listTab(p) {
-  const q = (p.q || '').trim().toLowerCase(), ty = p.ty || '', c = p.c || '';
+  const q = (p.q || '').trim().toLowerCase(), ty = p.ty || '', c = p.c || '', cs = c ? c.split(',') : []; // kilka kategorii naraz: c=a,b
   const all = txs().sort((a, b) => b.date.localeCompare(a.date) || (b.created || 0) - (a.created || 0));
-  const list = all.filter((x) => (!ty || x.type === ty) && (!c || x.cat === c) && (!q || (x.note || '').toLowerCase().includes(q) || catInfo(x.type, x.cat).name.toLowerCase().includes(q)));
+  const list = all.filter((x) => (!ty || x.type === ty) && (!cs.length || cs.includes(x.cat)) && (!q || (x.note || '').toLowerCase().includes(q) || catInfo(x.type, x.cat).name.toLowerCase().includes(q)));
   const groups = [];
   for (const x of list) { const k = monthKey(x.date); const g = groups[groups.length - 1]; if (g && g.k === k) g.list.push(x); else groups.push({ k, list: [x] }); }
   const href = (o) => '#/finanse?' + new URLSearchParams(Object.entries({ tab: 'lista', ty, c, q: p.q, ...o }).filter(([, v]) => v)).toString();
@@ -246,7 +246,7 @@ function listTab(p) {
   const usedCats = [...new Map(all.filter((x) => !ty || x.type === ty).map((x) => [x.cat, `${isPayback(x) ? 'out' : x.type}:${x.cat}`])).values()].sort((a, b) => catN[b.split(':')[1]] - catN[a.split(':')[1]]); // najczęstsze najpierw; jedna kategoria = jeden chip (zwrot od znajomego nie dubluje „Restauracji”)
   return `<div class="filter-bar"><div class="chips"><a class="chip${!ty ? ' on' : ''}" href="${href({ ty: '', c: '' })}">${L('Wszystko', 'All')}</a><a class="chip${ty === 'out' ? ' on' : ''}" href="${href({ ty: 'out', c: '' })}">${L('Wydatki', 'Expenses')}</a><a class="chip${ty === 'in' ? ' on' : ''}" href="${href({ ty: 'in', c: '' })}">${L('Przychody', 'Income')}</a></div>
     <input class="search" type="search" placeholder="${L('Szukaj w opisach…', 'Search notes…')}" value="${esc(p.q || '')}" data-action="search"></div>
-  ${usedCats.length > 1 ? `<div class="cat-panel"><span class="cat-lbl">${L('Kategorie', 'Categories')}</span><div class="chips cat-chips">${usedCats.map((k) => { const [t, cc] = k.split(':'); const ci = catInfo(t, cc); return `<a class="chip sm${c === cc ? ' on' : ''}" href="${href({ c: c === cc ? '' : cc })}">${ci.emoji} ${esc(ci.name)}</a>`; }).join('')}</div></div>` : ''}
+  ${usedCats.length > 1 ? `<div class="cat-panel"><span class="cat-lbl">${L('Kategorie', 'Categories')}</span><div class="chips cat-chips">${usedCats.map((k) => { const [t, cc] = k.split(':'); const ci = catInfo(t, cc); const on = cs.includes(cc), nx = on ? cs.filter((y) => y !== cc) : [...cs, cc]; return `<a class="chip sm${on ? ' on' : ''}" href="${href({ c: nx.join(',') })}">${ci.emoji} ${esc(ci.name)}</a>`; }).join('')}${cs.length ? `<a class="cat-clear" href="${href({ c: '' })}">✕ ${L('Wyczyść', 'Clear')}${cs.length > 1 ? ` (${cs.length})` : ''}</a>` : ''}</div></div>` : ''}
   ${groups.length ? groups.map((g, i) => { const r = g.list.filter(real).map(net), o = sum(r.filter((x) => x.type === 'out').map((x) => x.amount)), n = sum(r.filter((x) => x.type === 'in').map((x) => x.amount)); return `<details class="month-group"${i === 0 || q || c ? ' open' : ''}><summary><b>${monthLabel(g.k)}</b><small class="muted fl-n">${g.list.length}</small><span class="muted small">${n ? `<span class="ok-txt">+${money(n)}</span>` : ""}${n && o > 0 ? " · " : ""}${o > 0 ? `<span class="late">−${money(o)}</span>` : ""}</span></summary>${monthBody(g)}</details>`; }).join('')
     : `<div class="card">${emptyState(all.length ? L('Nic nie pasuje do filtra.', 'Nothing matches this filter.') : L('Jeszcze nic tu nie ma – dodaj pierwszy wydatek albo zaimportuj historię z banku.', 'Nothing here yet – add your first expense or import your bank history.'))}</div>`}`;
 }
