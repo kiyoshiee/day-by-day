@@ -522,7 +522,6 @@ function shopModal(r, rec, ctx) {
   openModal(`<h2>🛒 ${esc(r.title)}</h2>
     <p class="muted small">${L('Odznacz to, co masz w domu. Zapamiętam, że np. sól zwykle masz.', 'Untick what you already have at home. I’ll remember that you usually have e.g. salt.')}${fromShop ? ` ${L('Szarym drukiem – ile jest w przepisie.', 'In grey – how much the recipe uses.')}` : ''}</p>
     <ul class="shop-pick">${items.map((x, i) => { const hint = fromShop ? recipeLines(x, ingr) : []; return `<li><label><input type="checkbox" data-i="${i}" ${isPantry(x) ? '' : 'checked'}><span>${esc(x)}${hint.length ? `<small class="sp-recipe">${L('w przepisie', 'recipe')}: ${hint.map(esc).join(' · ')}</small>` : ''}</span></label></li>`; }).join('')}</ul>
-    ${ingr.length ? `<details class="sp-all"><summary>${L('Pokaż wszystkie składniki z przepisu', 'Show all recipe ingredients')}</summary><ul>${ingr.map((x) => (x.startsWith('# ') ? `<li class="sp-h">${esc(x.slice(2))}</li>` : `<li>${esc(x)}</li>`)).join('')}</ul></details>` : ''}
     <div class="form-actions">${rec && ctx ? `<button type="button" class="btn ghost" data-back>${icon('left', 16)} ${L('Wróć do przepisu', 'Back to recipe')}</button>` : ''}<button class="btn" data-go>${L('Dodaj zaznaczone', 'Add selected')}</button></div>`, {
     onMount(m) {
       m.querySelector('[data-back]')?.addEventListener('click', back);
