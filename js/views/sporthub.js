@@ -30,7 +30,7 @@ export function render(p) {
   // treść podzakładki bez jej własnego nagłówka
   const body = VIEWS[k].render(p).replace(/^\s*<header class="page-head">[\s\S]*?<\/header>/, '');
   return `<header class="page-head"><div><p class="eyebrow">${L('Ruch', 'Movement')}</p><h1>${esc(M.pageTitle('aktywnosci', L('Aktywności', 'Activities')))}</h1></div>
-    <div class="head-actions">${stravaBadge()}<button class="btn ghost" data-action="import" title="${L('Import z pliku activities.csv: biegi, jazdy i pozostałe naraz', 'Import from activities.csv: runs, rides and the rest at once')}">${icon('upload', 18)} ${L('Import ze Stravy', 'Import from Strava')}</button><button class="btn" data-action="add">${icon('plus', 18)} ${addLabel(k)}</button></div></header>
+    <div class="head-actions">${k === "cialo" ? "" : `${stravaBadge()}<button class="btn ghost" data-action="import" title="${L('Import z pliku activities.csv: biegi, jazdy i pozostałe naraz', 'Import from activities.csv: runs, rides and the rest at once')}">${icon('upload', 18)} ${L("Import ze Stravy", "Import from Strava")}</button>`}<button class="btn" data-action="add">${icon('plus', 18)} ${addLabel(k)}</button></div></header>
   ${subs.length > 1 ? `<div class="seg block sport-tabs">${subs.map((s) => `<a href="#/${s}" class="${s === k ? 'on' : ''}">${icon(s === 'bieganie' ? 'run' : s === 'rower' ? 'bike' : s === 'cialo' ? 'scale' : 'act', 16)} ${esc(subLabel(s))}</a>`).join('')}</div>` : ''}
   ${body}`;
 }

@@ -28,7 +28,7 @@ let token = null, tokenExp = 0, gEvents = null, gAt = 0, gError = null, loading 
 try { const t = JSON.parse(ls.get('dpd.gtoken') || 'null'); if (t && t.exp > Date.now()) { token = t.token; tokenExp = t.exp; } } catch { /* brak */ }
 try { const c = JSON.parse(ls.get('dpd.gcal.cache') || 'null'); if (c?.events) { gEvents = c.events; gAt = c.at; } } catch { /* brak */ }
 const connected = () => token && tokenExp > Date.now() + 30000;
-const wasOn = () => ls.get('dpd.gcal.on') === '1';
+const wasOn = () => ['1', 'server'].includes(ls.get('dpd.gcal.on'));
 
 function loadGis() {
   if (window.google?.accounts?.oauth2) return Promise.resolve();
@@ -43,10 +43,10 @@ const setToken = (r) => {
 // Zalogowani: Google daje jednorazowy kod, funkcja trzyma klucz odświeżania i wydaje nowy dostęp,
 // kiedy stary wygaśnie – bez okienek. Gdy funkcji nie ma, działa stary sposób (okienko co godzinę).
 let serverOk = true; // false do końca sesji, gdy funkcja nie jest wdrożona
-let serverTried = false;
+let serverTriedAt = 0; // kiedy ostatnio próbowano odnowić po cichu (w trybie „server” ponawiamy co najwyżej raz na minutę)
 async function serverRenew() {
   if (!serverOk || !db.sync.user || !clientId()) return false;
-  serverTried = true;
+  serverTriedAt = Date.now();
   try {
     const { data, status } = await db.callFunction('google-token', { action: 'refresh' });
     if (status === 200 && data?.access_token) { setToken(data); ls.set('dpd.gcal.on', 'server'); gError = null; return true; }
@@ -83,7 +83,11 @@ async function connectServer(ctx) {
 async function connect(ctx, silent = false) {
   if (!clientId()) return;
   try { await loadGis(); } catch { toast(L('Nie udało się wczytać logowania Google', 'Could not load Google sign-in')); return; }
-  if (!silent && db.sync.user && serverOk) return connectServer(ctx);
+  if (!silent && db.sync.user && serverOk) {
+    // stały dostęp już był – najpierw po cichu, okienko Google tylko gdy to się nie uda
+    if (ls.get('dpd.gcal.on') === 'server' && await serverRenew()) { ctx.rerender(); return fetchGoogle(ctx); }
+    return connectServer(ctx);
+  }
   const tc = window.google.accounts.oauth2.initTokenClient({
     client_id: clientId(), scope: SCOPE,
     callback: (r) => {
@@ -348,9 +352,9 @@ function setupModal(ctx) {
 export function mount(el, p, ctx) {
   if (clientId() && !connected()) loadGis().catch(() => {}); // okienko Google ma się otworzyć od razu po „Połącz”
   if (p.add) { history.replaceState(null, '', '#/kalendarz'); eventForm({ date: p.d || today() }, ctx); }
-  if (connected() && !fresh) fetchGoogle(ctx);
+  if (connected() && (!fresh || Date.now() - gAt > 5 * 60e3)) fetchGoogle(ctx); // po 5 min od ostatniego pobrania – świeże wydarzenia
   // Brak ważnego dostępu: najpierw po cichu z serwera (działa też na nowym urządzeniu po zalogowaniu)
-  else if (!connected() && !serverTried && !renewing && db.sync.user && serverOk && clientId()) {
+  else if (!connected() && (!serverTriedAt || (ls.get('dpd.gcal.on') === 'server' && Date.now() - serverTriedAt > 60e3)) && !renewing && db.sync.user && serverOk && clientId()) {
     renewing = true;
     serverRenew().then((ok) => { renewing = false; if (ok) fetchGoogle(ctx); else ctx.rerender(); });
   }

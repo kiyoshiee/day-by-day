@@ -5,8 +5,8 @@ import * as db from './db.js';
 import * as M from './model.js';
 import { icon, openModal, closeModal, formData, toast, pills, bindPills } from './ui.js';
 import { today, addDays, esc, num, sum, fmtDate, parseISO } from './util.js';
-import { L, plural } from './i18n.js';
-import { money } from './stats.js';
+import { L, plural, isPL } from './i18n.js';
+import { money, shortName } from './stats.js';
 import { catInfo, canon } from './fincats.js';
 
 const CYCLES = () => ({ w: L('co tydzień', 'weekly'), m: L('co miesiąc', 'monthly'), q: L('co kwartał', 'quarterly'), y: L('co rok', 'yearly') });
@@ -22,7 +22,7 @@ function step(d, cycle, anchorDay) {
 }
 export function nextDue(s, from = today()) {
   if (!s.next) return null;
-  let d = s.next; const anchor = Number(s.next.slice(8));
+  let d = s.next; const anchor = s.day || Number(s.next.slice(8));
   for (let i = 0; d < from && i < 600; i++) d = step(d, s.cycle || 'm', anchor);
   return d;
 }
@@ -37,12 +37,12 @@ function suggestions() {
   const from = addDays(today(), -120), by = new Map();
   for (const r of db.list('tx')) {
     const x = r.data; if (x.type !== 'out' || !x.date || x.date < from || canon(x.cat) !== 'subs') continue;
-    const name = (x.note || '').split(' · ')[0].trim(); if (!name || have.has(name.toLowerCase())) continue;
+    const name = shortName(x.note, !!x.src).name; if (!name || have.has(name.toLowerCase())) continue;
     const e = by.get(name.toLowerCase()) || { name, amount: Number(x.amount) || 0, date: x.date };
     if (x.date > e.date) { e.amount = Number(x.amount) || 0; e.date = x.date; }
     by.set(name.toLowerCase(), e);
   }
-  return [...by.values()].slice(0, 6);
+  return [...by.values()].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
 }
 
 export function subsCard() {
@@ -66,7 +66,7 @@ export function subForm(s = {}, ctx) {
   const next = s.next || (s.last ? step(s.last, 'm', Number(s.last.slice(8))) : today());
   openModal(`<h2>${s.id ? esc(s.name) : L('Nowa subskrypcja', 'New subscription')}</h2><form class="form">
     <label>${L('Nazwa', 'Name')}<input name="name" required value="${esc(s.name || '')}" placeholder="${L('np. Netflix, siłownia, telefon', 'e.g. Netflix, gym, phone')}"></label>
-    <div class="row2"><label>${L('Kwota (zł)', 'Amount (zł)')}<input name="amount" inputmode="decimal" required value="${s.amount ?? ''}"></label>
+    <div class="row2"><label>${L('Kwota (zł)', 'Amount (zł)')}<input name="amount" inputmode="decimal" required value="${s.amount == null || s.amount === '' ? '' : isPL() ? String(s.amount).replace('.', ',') : s.amount}"></label>
       <label>${L('Najbliższa płatność', 'Next payment')}<input type="date" name="next" value="${nextDue({ ...s, next }) || next}" required></label></div>
     <label>${L('Jak często', 'How often')}</label>${pills('cycle', CYCLES(), s.cycle || 'm', { toggleable: false })}
     <label>${L('Notatka', 'Note')}<input name="note" value="${esc(s.note || '')}" placeholder="${L('np. plan rodzinny, do wypowiedzenia w marcu', 'e.g. family plan, cancel in March')}"></label>
@@ -78,8 +78,11 @@ export function subForm(s = {}, ctx) {
       f.onsubmit = async (e) => {
         e.preventDefault();
         const d = formData(f), a = num(d.amount);
+        // data bez zmian → zostaje pierwotny dzień rozliczenia (np. 31.), inaczej nowa kotwica
+        const keep = s.id && s.next && d.next === nextDue(s);
+        const next = keep ? s.next : d.next, day = keep ? (s.day || Number(s.next.slice(8))) : Number(d.next.slice(8));
         if (!a || a <= 0) { toast(L('Podaj kwotę', 'Enter the amount')); return; }
-        await db.save('sub', { ...(s.id ? db.get(s.id)?.data : {}), name: d.name.trim(), amount: Math.round(a * 100) / 100, cycle: d.cycle || 'm', next: d.next, note: d.note.trim(), paused: !!d.paused }, s.id || null);
+        await db.save('sub', { ...(s.id ? db.get(s.id)?.data : {}), name: d.name.trim(), amount: Math.round(a * 100) / 100, cycle: d.cycle || "m", next, day, note: d.note.trim(), paused: !!d.paused }, s.id || null);
         closeModal(); ctx.rerender(); toast(L('Zapisano', 'Saved'));
       };
       m.querySelector('[data-del]')?.addEventListener('click', async () => { if (confirm(L('Usunąć tę subskrypcję?', 'Delete this subscription?'))) { await db.remove(s.id); closeModal(); ctx.rerender(); } });
@@ -92,7 +95,7 @@ export function subsDueHtml(d = today()) {
   if (d !== today() || !M.moduleOn('finanse')) return '';
   const due = subs().filter((s) => !s.paused).map((s) => ({ ...s, due: nextDue(s) })).filter((s) => s.due && daysTo(s.due) <= 2).sort((a, b) => a.due.localeCompare(b.due));
   if (!due.length) return '';
-  return `<a class="subs-due" href="#/finanse?tab=przeglad">${icon('repeat', 16)}<span>${due.map((s) => `<b>${esc(s.name)}</b> ${money(s.amount, s.amount % 1 ? 2 : 0)} · ${whenLabel(daysTo(s.due))}`).join('<span class="sep">·</span>')}</span></a>`;
+  return `<a class="subs-due" href="#/finanse?tab=przeglad&sub=1">${icon('repeat', 16)}<span>${due.map((s) => `<b>${esc(s.name)}</b> ${money(s.amount, s.amount % 1 ? 2 : 0)} · ${whenLabel(daysTo(s.due))}`).join('<span class="sep">·</span>')}</span></a>`;
 }
 
 export function bindSubs(el, ctx) {

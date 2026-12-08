@@ -52,6 +52,7 @@ function sportOf(a) {
   return a.sport;
 }
 const infoA = (a) => info(sportOf(a));
+export { infoA as sportInfo }; // też dla „Twój rok”
 const mins = (a) => (Number(a.sec) || 0) / 60;
 
 export function render(p) {

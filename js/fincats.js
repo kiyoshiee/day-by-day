@@ -184,7 +184,8 @@ export function suggestCat(text, { type = 'out', rules = {}, product = false } =
   if (!product && type === 'out') for (const [re, cat] of FORCE) if (re.test(t)) return { cat, by: 'auto' };
   // własne reguły (z zatwierdzonych pozycji) mają pierwszeństwo – najdłuższe dopasowanie
   const hit = Object.entries(rules).filter(([k]) => k && t.includes(k)).sort((a, b) => b[0].length - a[0].length)[0];
-  if (hit) return { cat: canon(hit[1]), by: 'rule' };
+  // reguła z kategorią drugiego typu (np. przychód dla wydatku) jest pomijana
+  if (hit && OUT.some((c) => c[0] === canon(hit[1])) === (type === "out")) return { cat: canon(hit[1]), by: "rule" };
   for (const [re, cat, ty] of product ? PRODUCTS : MERCHANTS) if (re.test(t) && (!ty || ty === type)) return { cat: canon(cat), by: 'auto' };
   return null;
 }

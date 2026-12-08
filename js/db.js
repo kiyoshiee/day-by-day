@@ -4,6 +4,7 @@
 // między urządzeniami (telefon <-> komputer).
 
 import { uid, debounce } from './util.js';
+import { L } from './i18n.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
 // Biblioteka Supabase leży w repozytorium (js/vendor), więc aplikacja nie zależy od zewnętrznego CDN.
@@ -412,7 +413,7 @@ export function exportJSON() {
 
 export async function importJSON(text) {
   const parsed = JSON.parse(text);
-  if (!Array.isArray(parsed.records)) throw new Error('To nie jest plik kopii z tej aplikacji');
+  if (!Array.isArray(parsed.records)) throw new Error(L('To nie jest plik kopii z tej aplikacji', 'This is not a backup file from this app'));
   const tx = idb.transaction('records', 'readwrite');
   let n = 0;
   for (const r of parsed.records) {

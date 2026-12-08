@@ -243,6 +243,7 @@ export function mealForm(m = {}, ctx) {
         for (const [path, blob] of newBlobs) await db.putBlob(path, blob);
         for (const path of removed) await db.deleteBlob(path);
         await db.save('meal', { date: d.date, name: d.name.trim(), minutes: num(d.minutes), rating: Number(d.rating) || 0, verdict: d.verdict || null, cat: d.cat || null, recipeId: d.recipeId || null, link: d.link.trim(), notes: d.notes.trim(), tags: d.tags.trim(), photos }, m.id || null);
+        if (m.stopTimer) cookSet(null); // minutnik kasujemy dopiero po zapisaniu dania
         if (m.unplan) { const rr = db.get(m.unplan); if (rr?.data.plan) { const { plan, ...rest } = rr.data; await db.save('recipe', rest, rr.id); } }
         closeModal(); ctx.rerender(); toast(L('Zapisano', 'Saved'));
       };
@@ -305,8 +306,7 @@ function bindCook(m, rec, ctx) {
       cookSet(null); redraw();
     } else if (b.dataset.cook === 'stop' && c) {
       const minutes = Math.max(1, Math.round(cookMs(c) / 60000));
-      cookSet(null);
-      mealForm({ name: r.title, recipeId: rec.id, cat: r.cat, tags: r.tags, link: /^https?:/.test(r.source || '') ? r.source : '', minutes, date: today() }, ctx);
+      mealForm({ stopTimer: true, name: r.title, recipeId: rec.id, cat: r.cat, tags: r.tags, link: /^https?:/.test(r.source || '') ? r.source : '', minutes, date: today() }, ctx);
     }
   });
   startCookTick();

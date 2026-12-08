@@ -18,7 +18,7 @@ const CATS = () => [
   ['dairy', L('Nabiał i jajka', 'Dairy & eggs'), '🥛', /(mlek|mleczn|ser\b|sera|serek|twaróg|twarog|jogurt|śmietan|smietan|masł|masl|kefir|maślank|jaj|mozzarell|parmezan|feta|milk|cheese|yogurt|yoghurt|cream|butter|egg)/],
   ['bread', L('Pieczywo', 'Bakery'), '🥖', /(chleb|bułk|bulk|bagiet|tortill|pieczyw|rogal|bread|roll|baguette|bagel)/],
   ['meat', L('Mięso i ryby', 'Meat & fish'), '🍗', /(kurczak|piers|mięs|mies|wołow|wolow|wieprz|szynk|boczek|kiełbas|kielbas|parów|parow|indyk|ryb|łosoś|losos|tuńczyk|tunczyk|krewet|chicken|beef|pork|ham|bacon|sausage|turkey|fish|salmon|tuna|shrimp|meat)/],
-  ['dry', L('Spiżarnia', 'Pantry'), '🍝', /(makaron|ryż|ryz|kasz|mąk|mak\b|cukier|sól|sol\b|pieprz|olej|oliw|ocet|sos|ketchup|musztard|majonez|przypraw|ziół|ziol|płatk|platk|musli|fasol|ciecierzyc|soczewic|puszk|koncentrat|bulion|kaw|herbat|miód|miod|dżem|dzem|orzech|pasta|rice|flour|sugar|salt|oil|vinegar|sauce|spice|beans|coffee|tea|honey|jam|nuts|oats)/],
+  ['dry', L('Spiżarnia', 'Pantry'), '🍝', /(makaron|ryż|ryz|kasz|mąk|mak\b|cukier|sól|sol\b|pieprz|olej|oliw|ocet|sos|ketchup|musztard|majonez|przypraw|ziół|ziol|płatk|platk|musli|fasol|ciecierzyc|soczewic|puszk|koncentrat|bulion|kaw|herbat|miód|miod|dżem|dzem|orzech|pasta(?! do z)|rice|flour|sugar|salt|oil|vinegar|sauce|spice|beans|coffee|tea|honey|jam|nuts|oats)/],
   ['drinks', L('Napoje', 'Drinks'), '🧃', /(wod|sok|piw|win|napój|napoj|cola|lemoniad|water|juice|beer|wine|soda)/],
   ['home', L('Dom i chemia', 'Household'), '🧴', /(papier|ręcznik|recznik|płyn|plyn|proszek|kapsułk|kapsulk|mydł|mydl|szampon|pasta do zęb|szczoteczk|gąbk|gabk|worki|folia|chusteczk|soap|shampoo|toothpaste|detergent|towel|tissue|sponge|bags)/],
 ];
@@ -200,7 +200,7 @@ export function mount(el, p, ctx) {
     if (!items.length) return;
     const { dup } = await addItems(items);
     ctx.rerender();
-    if (dup) toast(L(`Już na liście: ${dup}`, `Already on the list: ${dup}`));
+    if (dup) toast(L(`Już było na liście – zwiększono ilość: ${dup}`, `Already on the list – quantity increased: ${dup}`));
     document.querySelector('#view [data-form="add"] input')?.focus();
   });
   el.addEventListener('click', async (e) => {
@@ -219,7 +219,10 @@ export function mount(el, p, ctx) {
     if (!r) return;
     if (a === 'toggle') {
       const done = !r.data.done;
-      t.closest('li')?.classList.add('leaving');
+      t.closest("li")?.classList.add("leaving");
+      // odznaczenie kupionego, gdy ta sama rzecz już czeka na liście → łączymy ilości zamiast dublować
+      const twin = !done && db.list("shop").find((x) => x.id !== r.id && !x.data.done && norm(x.data.name) === norm(r.data.name));
+      if (twin) { await db.save("shop", { ...twin.data, qty: (twin.data.qty || 1) + (r.data.qty || 1) }, twin.id); await db.remove(r.id); setTimeout(() => ctx.rerender(), 180); return; }
       await db.save('shop', { ...r.data, done, doneAt: done ? new Date().toISOString() : null }, r.id);
       setTimeout(() => ctx.rerender(), 180);
     } else if (a === 'edit') editModal(r, ctx);

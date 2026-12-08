@@ -74,7 +74,7 @@ export function render(p) {
   if (goal) series.push({ values: keys.map(() => goal), color: '#f5a524', dash: true });
   const labels = keys.map((d) => `${Number(d.slice(8))} ${MONTHS_SHORT[Number(d.slice(5, 7)) - 1]}`);
   const tips = keys.map((d, i) => (raw[i] !== null ? `${fmtDate(d, false)}${weekly ? ' (' + L('tydzień', 'week') + ')' : ''}: ${kg(raw[i])} · ${L('trend', 'trend')} ${kg(trend[i])}` : ''));
-  const chart = lineChart({ series, labels, height: 200, yMin: lo, yMax: hi, yFmt: (v) => fmtNum(v, 0), labelEvery: Math.max(1, Math.round(keys.length / 6)), tips });
+  const chart = shown.length ? lineChart({ series, labels, height: 200, yMin: lo, yMax: hi, yFmt: (v) => fmtNum(v, 0), labelEvery: Math.max(1, Math.round(keys.length / 6)), tips }) : `<p class="muted small" style="padding:24px 0;text-align:center">${L("Brak pomiarów w tym okresie – wybierz dłuższy zakres.", "No weigh-ins in this period – pick a longer range.")}</p>`;
 
   // Tygodnie: średnia waga, zmiana, ruch
   const ws0 = weekStart(t);
@@ -94,21 +94,23 @@ export function render(p) {
     const hiW = pairs.filter((w) => w.mv >= med && w.mv > 0), loW = pairs.filter((w) => w.mv < med || w.mv === 0);
     if (hiW.length >= 2 && loW.length >= 2) {
       const a = sum(hiW.map((w) => w.d)) / hiW.length, b = sum(loW.map((w) => w.d)) / loW.length;
-      insight = `<p class="body-insight">${icon('bolt', 16)} <span>${L(`W tygodniach z co najmniej <b>${Math.round(med / 60 * 10) / 10} h</b> ruchu waga zmieniała się średnio o <b>${signed(a, 'kg', 2)}</b>, w pozostałych o <b>${signed(b, 'kg', 2)}</b>.`, `In weeks with at least <b>${Math.round(med / 60 * 10) / 10} h</b> of exercise your weight changed by <b>${signed(a, 'kg', 2)}</b> on average, in the others by <b>${signed(b, 'kg', 2)}</b>.`)}</span></p>`;
+      insight = `<p class="body-insight">${icon('bolt', 16)} <span>${L(`W tygodniach z co najmniej <b>${fmtNum(med / 60, 1)} h</b> ruchu waga zmieniała się średnio o <b>${signed(a, 'kg', 2)}</b>, w pozostałych o <b>${signed(b, 'kg', 2)}</b>.`, `In weeks with at least <b>${fmtNum(med / 60, 1)} h</b> of exercise your weight changed by <b>${signed(a, 'kg', 2)}</b> on average, in the others by <b>${signed(b, 'kg', 2)}</b>.`)}</span></p>`;
     }
   }
   const goalLeft = goal ? now - goal : null;
-  const eta = goal && pc && Math.sign(pc) === -Math.sign(goalLeft) && Math.abs(goalLeft) > 0.2 ? Math.ceil(Math.abs(goalLeft / pc)) : null;
+  let eta = goal && pc && Math.sign(pc) === -Math.sign(goalLeft) && Math.abs(goalLeft) > 0.2 ? Math.ceil(Math.abs(goalLeft / pc)) : null;
+  if (eta > 104) eta = null; // powyżej 2 lat to już nie prognoza
 
   return `<div class="grid-4 kpis body-kpis">
     <div class="card kpi"><small>${L('Teraz (trend)', 'Now (trend)')}</small><strong class="kpi-txt">${kg(now)}</strong><span class="muted small">${L('ostatni pomiar', 'last weigh-in')}: ${kg(last.kg)} · ${fmtDate(last.date, false)}</span></div>
     <div class="card kpi"><small>${L('30 dni', '30 days')}</small><strong class="kpi-txt">${signed(ch30)}</strong><span class="muted small">${pc !== null ? `${L('tempo', 'pace')} ${signed(pc, L('kg/tydz.', 'kg/wk'), 2)}` : L('za mało pomiarów na tempo', 'not enough data for pace')}</span></div>
-    <div class="card kpi"><small>${L('90 dni', '90 days')}</small><strong class="kpi-txt">${signed(ch90)}</strong><span class="muted small">${L('od', 'since')} ${fmtDate(list[0].date, false)}: ${signed(now - list[0].kg)}</span></div>
+    ${ch90 !== null ? `<div class="card kpi"><small>${L('90 dni', '90 days')}</small><strong class="kpi-txt">${signed(ch90)}</strong><span class="muted small">${L('od', 'since')} ${fmtDate(list[0].date, false)}: ${signed(now - list[0].kg)}</span></div>`
+      : `<div class="card kpi"><small>${L('Od pierwszego pomiaru', 'Since first weigh-in')}</small><strong class="kpi-txt">${signed(now - list[0].kg)}</strong><span class="muted small">${fmtDate(list[0].date, false)}: ${kg(list[0].kg)} · ${list.length} ${plural(list.length, 'pomiar', 'pomiary', 'pomiarów', ['weigh-in', 'weigh-ins'])}</span></div>`}
     <div class="card kpi"><small>${goal ? L('Do celu', 'To goal') : 'BMI'}</small><strong class="kpi-txt">${goal ? (Math.abs(goalLeft) <= 0.2 ? '🎯' : signed(-goalLeft)) : bmi ? fmtNum(bmi.b, 1) : '–'}</strong><span class="muted small">${goal ? `${L('cel', 'goal')} ${kg(goal)}${eta ? ` · ${L('ok.', 'about')} ${eta} ${plural(eta, 'tydzień', 'tygodnie', 'tygodni', ['week', 'weeks'])}` : ''}${bmi ? ` · BMI ${fmtNum(bmi.b, 1)}` : ''}` : bmi ? `<span class="bmi-${bmi.cls}">${bmi.label}</span>` : `<button class="link-btn small" data-action="body-cfg">${L('podaj wzrost', 'add your height')}</button>`}</span></div>
   </div>
   <section class="card body-chart"><div class="card-head"><h3>${L('Waga', 'Weight')}</h3><div class="seg sm">${[['3m', L('3 mies.', '3 mo')], ['1y', L('Rok', 'Year')], ['all', L('Wszystko', 'All')]].map(([k, l]) => `<a href="#/${ROUTE}?r=${k}" class="${range === k ? 'on' : ''}">${l}</a>`).join('')}</div></div>
     ${chart}
-    <p class="chart-legend small muted"><span><i style="background:var(--mc, #14b8a6)"></i>${L('trend (średnia 7 dni)', 'trend (7-day average)')}</span><span><i class="dot" style="background:color-mix(in srgb, var(--mc, #14b8a6) 45%, transparent)"></i>${weekly ? L('średnia tygodnia', 'weekly average') : L('pomiar', 'weigh-in')}</span>${goal ? `<span><i class="dash"></i>${L('cel', 'goal')}</span>` : ''}<button class="link-btn small" data-action="body-cfg">${L('wzrost i cel', 'height and goal')}</button></p>
+    <p class="chart-legend small muted"><span><i style="background:var(--mc, #14b8a6)"></i>${weekly ? L('trend (średnia 4 tygodni)', 'trend (4-week average)') : L('trend (średnia 7 dni)', 'trend (7-day average)')}</span><span><i class="dot" style="background:color-mix(in srgb, var(--mc, #14b8a6) 45%, transparent)"></i>${weekly ? L('średnia tygodnia', 'weekly average') : L('pomiar', 'weigh-in')}</span>${goal ? `<span><i class="dash"></i>${L('cel', 'goal')}</span>` : ''}<button class="link-btn small" data-action="body-cfg">${L('wzrost i cel', 'height and goal')}</button></p>
     ${insight}</section>
   <div class="grid-2">
     <section class="card"><h3>${L('Tygodnie: waga i ruch', 'Weeks: weight and exercise')}</h3>
@@ -124,9 +126,9 @@ export function render(p) {
 export function weighForm(x = {}, ctx) {
   const prev = entries().slice(-1)[0];
   openModal(`<h2>${x.id ? `${L('Pomiar', 'Weigh-in')} · ${fmtDate(x.date, false)}` : L('Nowy pomiar', 'New weigh-in')}</h2><form class="form">
-    <div class="row2"><label>${L('Waga (kg)', 'Weight (kg)')}<input name="kg" inputmode="decimal" required value="${x.kg ?? ''}" placeholder="${prev ? fmtNum(prev.kg, 1) : L('np. 78,4', 'e.g. 78.4')}" autofocus></label>
+    <div class="row2"><label>${L('Waga (kg)', 'Weight (kg)')}<input name="kg" inputmode="decimal" required value="${x.kg ? fmtNum(x.kg, 1) : ''}" placeholder="${prev ? fmtNum(prev.kg, 1) : L('np. 78,4', 'e.g. 78.4')}" autofocus></label>
       <label>${L('Data', 'Date')}<input type="date" name="date" value="${x.date || today()}" max="${today()}" required></label></div>
-    <label>${L('Obwód pasa (cm, opcjonalnie)', 'Waist (cm, optional)')}<input name="waist" inputmode="decimal" value="${x.waist ?? ''}"></label>
+    <label>${L('Obwód pasa (cm, opcjonalnie)', 'Waist (cm, optional)')}<input name="waist" inputmode="decimal" value="${x.waist ? fmtNum(x.waist, 1) : ''}"></label>
     <label>${L('Notatka', 'Note')}<input name="note" value="${esc(x.note || '')}" placeholder="${L('np. po urlopie, wieczorem', 'e.g. after holidays, evening')}"></label>
     <p class="muted small">${L('Najlepiej ważyć się rano, przed śniadaniem – wtedy pomiary są porównywalne.', 'Weigh yourself in the morning before breakfast – that keeps readings comparable.')}</p>
     <div class="form-actions">${x.id ? `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button>` : ''}<button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {
@@ -136,6 +138,8 @@ export function weighForm(x = {}, ctx) {
         e.preventDefault();
         const d = formData(f), w = num(d.kg);
         if (!w || w < 20 || w > 400) { toast(L('Podaj wagę w kilogramach, np. 78,4', 'Enter the weight in kilograms, e.g. 78.4')); return; }
+        const clash = db.get(`body:${d.date}`);
+        if (clash && clash.id !== x.id && !confirm(L(`Na ${fmtDate(d.date, false)} jest już pomiar (${fmtNum(Number(clash.data.kg), 1)} kg). Zastąpić go?`, `There is already a weigh-in on ${fmtDate(d.date, false)} (${fmtNum(Number(clash.data.kg), 1)} kg). Replace it?`))) return;
         if (x.id && x.date !== d.date) await db.remove(x.id); // zmiana daty = przeniesienie pomiaru
         await db.save('body', { date: d.date, kg: Math.round(w * 10) / 10, waist: num(d.waist) || null, note: d.note.trim() }, `body:${d.date}`);
         closeModal(); ctx.rerender(); toast(L('Zapisano pomiar', 'Weigh-in saved'));
@@ -149,7 +153,7 @@ function cfgForm(ctx) {
   const c = bodyCfg();
   openModal(`<h2>${L('Wzrost i cel', 'Height and goal')}</h2><form class="form">
     <div class="row2"><label>${L('Wzrost (cm)', 'Height (cm)')}<input name="height" inputmode="numeric" value="${c.height || ''}" placeholder="${L('np. 180', 'e.g. 180')}"></label>
-      <label>${L('Waga docelowa (kg, opcjonalnie)', 'Goal weight (kg, optional)')}<input name="goal" inputmode="decimal" value="${c.goal || ''}"></label></div>
+      <label>${L('Waga docelowa (kg, opcjonalnie)', 'Goal weight (kg, optional)')}<input name="goal" inputmode="decimal" value="${c.goal ? fmtNum(c.goal, 1) : ''}"></label></div>
     <p class="muted small">${L('Wzrost jest potrzebny tylko do BMI. Cel pokaże się jako przerywana linia na wykresie, razem z szacowanym czasem dojścia przy obecnym tempie.', 'Height is only used for BMI. The goal shows as a dashed line on the chart, with an estimate of when you’ll reach it at the current pace.')}</p>
     <div class="form-actions"><button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {
     onMount(m) {

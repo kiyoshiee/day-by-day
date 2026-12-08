@@ -28,24 +28,25 @@ export function wrapCard(d = today()) {
 function slides(S) {
   const out = [];
   const add = (c, e, h, big, sub) => out.push({ c, e, h, big, sub });
-  add('#7c6cf2', '✨', L(`Twój ${S.y}`, `Your ${S.y}`), `${S.activeDays}`, L(`${plural(S.activeDays, 'dzień', 'dni', 'dni')}, w których coś odhaczyłeś albo zapisałeś`, `days on which you ticked or logged something`));
+  const en = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  add('#7c6cf2', '✨', L(`Twój ${S.y}`, `Your ${S.y}`), `${S.activeDays}`, L(`${plural(S.activeDays, 'aktywny dzień', 'aktywne dni', 'aktywnych dni')} – z odhaczonym nawykiem albo wpisem`, `${S.activeDays === 1 ? 'active day' : 'active days'} – with a ticked habit or an entry`));
   if (S.perfect) add('#22c55e', '💯', L('Dni na 100%', 'Perfect days'), `${S.perfect}`, L('wszystkie nawyki dnia odhaczone', 'every daily habit ticked'));
   if (S.streak?.best >= 3) add(S.streak.h.color || '#f5a524', '🔥', L('Najdłuższa seria', 'Longest streak'), `${S.streak.best} ${L(plural(S.streak.best, 'dzień', 'dni', 'dni'), S.streak.best === 1 ? 'day' : 'days')}`, esc(S.streak.h.name));
   if (S.bestHabit) add(S.bestHabit.h.color || '#7c6cf2', '🏅', L('Najwierniejszy nawyk', 'Most consistent habit'), esc(S.bestHabit.h.name), L(`${Math.round(S.bestHabit.rate * 100)}% dni`, `${Math.round(S.bestHabit.rate * 100)}% of days`));
-  if (on('bieganie') && S.runKm) add('#22c55e', '🏃', L('Przebiegnięte', 'Ran'), km(S.runKm), L(`${S.runs} ${plural(S.runs, 'bieg', 'biegi', 'biegów')}, najdłuższy ${km(S.longestRun)}`, `${S.runs} runs, longest ${km(S.longestRun)}`));
-  if (on('rower') && S.rideKm) add('#0ea5e9', '🚴', L('Na rowerze', 'Cycled'), km(S.rideKm), L(`${S.rides} ${plural(S.rides, 'jazda', 'jazdy', 'jazd')}`, `${S.rides} rides`));
-  if (S.moveMin) add('#14b8a6', '⏱️', L('W ruchu', 'Moving'), hours(S.moveMin), L(`${S.moveDays} ${plural(S.moveDays, 'dzień', 'dni', 'dni')} z treningiem${S.topSport ? ` · najczęściej ${S.topSport.name}` : ''}`, `${S.moveDays} days with exercise${S.topSport ? ` · mostly ${S.topSport.name}` : ''}`));
+  if (on('bieganie') && S.runKm) add('#22c55e', '🏃', L('Przebiegnięte', 'Ran'), km(S.runKm), L(`${S.runs} ${plural(S.runs, 'bieg', 'biegi', 'biegów')}, najdłuższy ${km(S.longestRun)}`, `${en(S.runs, 'run', 'runs')}, longest ${km(S.longestRun)}`));
+  if (on('rower') && S.rideKm) add('#0ea5e9', '🚴', L('Na rowerze', 'Cycled'), km(S.rideKm), L(`${S.rides} ${plural(S.rides, 'jazda', 'jazdy', 'jazd')}`, en(S.rides, 'ride', 'rides')));
+  if (S.moveMin) add('#14b8a6', '⏱️', L('W ruchu', 'Moving'), hours(S.moveMin), L(`${S.moveDays} ${plural(S.moveDays, 'dzień', 'dni', 'dni')} z treningiem${S.topSport ? ` · najczęściej ${S.topSport.emoji} ${esc(S.topSport.name)}` : ''}`, `${en(S.moveDays, 'day', 'days')} with exercise${S.topSport ? ` · mostly ${S.topSport.emoji} ${esc(S.topSport.name)}` : ''}`));
   if (on('cialo') && S.weight) { const d = S.weight.to - S.weight.from; add('#14b8a6', '⚖️', L('Waga', 'Weight'), `${d > 0 ? '+' : d < 0 ? '−' : '±'}${fmtNum(Math.abs(d), 1)} kg`, `${fmtNum(S.weight.from, 1)} → ${fmtNum(S.weight.to, 1)} kg`); }
   if (on('kuchnia') && S.meals) add('#f97316', '🍳', L('Ugotowane', 'Cooked'), `${S.meals} ${L(plural(S.meals, 'danie', 'dania', 'dań'), S.meals === 1 ? 'dish' : 'dishes')}`, S.favMeal ? L(`najczęściej: ${esc(S.favMeal.name)} (${S.favMeal.n}×)`, `most often: ${esc(S.favMeal.name)} (${S.favMeal.n}×)`) : '');
-  if (on('jezyk') && S.langDays) add('#e879f9', '🗣️', L('Nauka języka', 'Language study'), hours(S.langMin) || `${S.langDays}`, L(`${S.langDays} ${plural(S.langDays, 'dzień', 'dni', 'dni')} nauki`, `${S.langDays} study days`));
+  if (on('jezyk') && S.langDays) add('#e879f9', '🗣️', L('Nauka języka', 'Language study'), S.langMin ? hours(S.langMin) : `${S.langDays}`, L(`${S.langDays} ${plural(S.langDays, 'dzień', 'dni', 'dni')} nauki`, en(S.langDays, 'study day', 'study days')));
   if (on('magia') && S.magicMin) add('#f5a524', '🃏', L('Magia', 'Magic'), hours(S.magicMin), L('ćwiczeń z kartami', 'of card practice'));
   if (on('geo') && S.finds) add('#84cc16', '📦', 'Geocaching', `${S.finds}`, L(plural(S.finds, 'znaleziona skrytka', 'znalezione skrytki', 'znalezionych skrytek'), 'caches found'));
   if (on('podroze') && (S.cities || S.newCountries.length)) add('#06b6d4', '✈️', L('Podróże', 'Travel'), `${S.cities} ${L(plural(S.cities, 'miasto', 'miasta', 'miast'), S.cities === 1 ? 'city' : 'cities')}`, S.newCountries.length ? L(`nowe kraje: ${S.newCountries.length}`, `new countries: ${S.newCountries.length}`) : '');
-  if (on('muzyka') && S.plays) add('#e11d48', '🎧', L('Muzyka', 'Music'), `${fmtNum(S.plays, 0)}`, `${L('odsłuchań', 'plays')}${S.topArtist ? ` · ${L('najwięcej', 'most')}: ${esc(S.topArtist.name)}` : ''}`);
-  if (on('finanse') && S.spend) add('#10b981', '💸', L('Wydatki', 'Spending'), money(S.spend), [S.topGroup ? L(`najwięcej: ${S.topGroup.emoji || ''} ${esc(S.topGroup.name)}`, `most: ${S.topGroup.emoji || ''} ${esc(S.topGroup.name)}`) : '', S.topPayee ? L(`najczęściej płaciłeś w: ${esc(S.topPayee.name)} (${S.topPayee.n}×)`, `most visited: ${esc(S.topPayee.name)} (${S.topPayee.n}×)`) : ''].filter(Boolean).join('<br>'));
-  if (on('sekunda') && S.frames) add('#ec4899', '📸', L('Migawki', 'Snippets'), `${S.frames}`, L(plural(S.frames, 'dzień uwieczniony', 'dni uwiecznione', 'dni uwiecznionych'), 'days captured'));
-  if (on('zadania') && S.tasks) add('#6366f1', '✅', L('Zadania', 'Tasks'), `${S.tasks}`, L('zrobionych', 'done'));
-  if (S.bestMonth !== null) add('#7c6cf2', '📅', L('Najlepszy miesiąc', 'Best month'), cap(MONTHS[S.bestMonth]), L(`a najlepszy dzień tygodnia to ${DOW_FULL[S.bestWeekday]}`, `and your best weekday: ${['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][S.bestWeekday]}`));
+  if (on('muzyka') && S.plays) add('#e11d48', '🎧', L('Muzyka', 'Music'), `${fmtNum(S.plays, 0)}`, `${L(plural(S.plays, 'odsłuchanie', 'odsłuchania', 'odsłuchań'), S.plays === 1 ? 'play' : 'plays')}${S.topArtist ? ` · ${L('najwięcej', 'most')}: ${esc(S.topArtist.name)}` : ''}`);
+  if (on('finanse') && S.spend) add('#10b981', '💸', L('Wydatki', 'Spending'), money(S.spend), [S.topGroup ? L(`najwięcej: ${S.topGroup.emoji || ''} ${esc(S.topGroup.name)}`, `most: ${S.topGroup.emoji || ''} ${esc(S.topGroup.name)}`) : '', S.topPayee ? L(`najczęstsze miejsce: ${esc(S.topPayee.name)} (${S.topPayee.n}×)`, `most visited: ${esc(S.topPayee.name)} (${S.topPayee.n}×)`) : ''].filter(Boolean).join('<br>'));
+  if (on('sekunda') && S.frames) add('#ec4899', '📸', L('Migawki', 'Snippets'), `${S.frames}`, L(plural(S.frames, 'dzień uwieczniony', 'dni uwiecznione', 'dni uwiecznionych'), S.frames === 1 ? 'day captured' : 'days captured'));
+  if (on('zadania') && S.tasks) add('#6366f1', '✅', L('Zadania', 'Tasks'), `${S.tasks}`, L(plural(S.tasks, 'zrobione', 'zrobione', 'zrobionych'), 'done'));
+  if (S.bestMonth !== null) add('#7c6cf2', '📅', L('Najlepszy miesiąc', 'Best month'), cap(MONTHS[S.bestMonth]), S.bestWeekday === null ? '' : L(`a najlepszy dzień tygodnia to ${DOW_FULL[S.bestWeekday]}`, `and your best weekday: ${['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][S.bestWeekday]}`));
   return out;
 }
 
@@ -100,7 +101,13 @@ function story(S) {
     clearTimeout(timer);
     if (!s.final) timer = setTimeout(() => { i++; draw(); }, 6000);
   };
-  const close = () => { clearTimeout(timer); el.remove(); document.removeEventListener('keydown', key); document.body.classList.remove('no-scroll'); };
+  // „Wstecz” na telefonie zamyka opowieść (wpis w historii), a każda zmiana adresu też ją sprząta
+  const onPop = () => close(false);
+  const close = (user = true) => {
+    clearTimeout(timer); el.remove(); document.removeEventListener('keydown', key); document.body.classList.remove('no-scroll');
+    removeEventListener('popstate', onPop); removeEventListener('hashchange', onPop);
+    if (user && history.state?.story) history.back();
+  };
   const key = (e) => { if (e.key === 'Escape') close(); else if (e.key === 'ArrowRight' && i < all.length - 1) { i++; draw(); } else if (e.key === 'ArrowLeft' && i > 0) { i--; draw(); } };
   el.addEventListener('click', (e) => {
     if (e.target.closest('.st-x')) return close();
@@ -111,6 +118,8 @@ function story(S) {
     i = Math.max(0, Math.min(all.length - 1, i + (left ? -1 : 1))); draw();
   });
   document.addEventListener('keydown', key);
+  history.pushState({ ...(history.state || {}), story: 1 }, '');
+  addEventListener('popstate', onPop); addEventListener('hashchange', onPop);
   document.body.appendChild(el); document.body.classList.add('no-scroll');
   draw();
 }
@@ -129,15 +138,15 @@ async function shareImage(S, sl) {
   const plain = (s) => String(s).replace(/<br>/g, ' · ').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
   rows.forEach((r, k) => {
     const y = 360 + k * 112;
-    g.fillStyle = 'rgba(255,255,255,.06)'; g.beginPath(); g.roundRect(70, y - 70, W - 140, 96, 24); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.06)'; g.beginPath(); if (g.roundRect) g.roundRect(70, y - 70, W - 140, 96, 24); else g.rect(70, y - 70, W - 140, 96); g.fill();
     g.fillStyle = '#fff'; g.font = font(400, 46); g.fillText(r.e, 100, y - 6);
-    g.fillStyle = 'rgba(255,255,255,.65)'; g.font = font(600, 30); g.fillText(plain(r.h), 180, y - 10);
-    g.fillStyle = '#fff'; g.font = font(900, 44); const t = plain(r.big); g.fillText(t, W - 100 - g.measureText(t).width, y - 4);
+    g.fillStyle = 'rgba(255,255,255,.65)'; g.font = font(600, 30); g.fillText(plain(r.h), 180, y - 10); const lw = 180 + g.measureText(plain(r.h)).width;
+    g.fillStyle = '#fff'; g.font = font(900, 44); let t = plain(r.big); while (t.length > 3 && W - 100 - g.measureText(t).width < lw + 30) t = `${t.slice(0, -2).trimEnd()}…`; g.fillText(t, W - 100 - g.measureText(t).width, y - 4);
   });
   g.fillStyle = 'rgba(255,255,255,.5)'; g.font = font(600, 28); g.fillText(L(`${S.activeDays} aktywnych dni`, `${S.activeDays} active days`), 80, H - 70);
   const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
   const file = new File([blob], `moj-${S.y}.png`, { type: 'image/png' });
-  try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: L(`Mój ${S.y}`, `My ${S.y}`) }); return; } } catch { /* anulowano */ }
+  try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: L(`Mój ${S.y}`, `My ${S.y}`) }); return; } } catch (e) { if (e?.name === "AbortError") return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
   toast(L('Zapisano obrazek', 'Image saved'));
 }

@@ -9,7 +9,7 @@ import { today, addDays, weekStart, fmtDate, esc, parseISO, dowMon, DOW_SHORT, d
 import { L } from '../i18n.js';
 
 const PRIOS = { get 1() { return L('Ważne', 'Important'); }, get 0() { return L('Normalne', 'Normal'); } };
-const DOW_WORDS = [['pn', 'pon', 'poniedzialek', 'poniedziałek', 'mon', 'monday'], ['wt', 'wto', 'wtorek', 'tue', 'tues', 'tuesday'], ['sr', 'śr', 'sroda', 'środa', 'wed', 'weds', 'wednesday'], ['czw', 'cz', 'czwartek', 'thu', 'thur', 'thurs', 'thursday'], ['pt', 'pia', 'pią', 'piatek', 'piątek', 'fri', 'friday'], ['sb', 'sob', 'sobota', 'saturday'], ['nd', 'ndz', 'niedz', 'niedziela', 'sunday']];
+const DOW_WORDS = [['pn', 'pon', 'poniedzialek', 'poniedziałek', 'mon', 'monday'], ['wt', 'wto', 'wtorek', 'tue', 'tues', 'tuesday'], ['sr', 'śr', 'sroda', 'środa', 'wed', 'weds', 'wednesday'], ['czw', 'cz', 'czwartek', 'thu', 'thur', 'thurs', 'thursday'], ['pt', 'pia', 'pią', 'piatek', 'piątek', 'fri', 'friday'], ['sb', 'sob', 'sobota', 'saturday', 'sat'], ['nd', 'ndz', 'niedz', 'niedziela', 'sunday', 'sun']];
 
 const listColor = (name) => { let h = 0; for (const ch of name || '') h = (h * 31 + ch.charCodeAt(0)) >>> 0; return PALETTE[h % PALETTE.length]; };
 
@@ -200,7 +200,7 @@ export function mount(el, p, ctx) {
     } else if (a === 'later') {
       const base = r.data.due && r.data.due > today() ? r.data.due : today();
       await db.save('task', { ...r.data, due: addDays(base, 1) }, r.id);
-      ctx.rerender(); toast(L('Przełożone o dzień', 'Moved by a day'));
+      ctx.rerender(); toast(base === today() ? L('Przełożone na jutro', 'Moved to tomorrow') : L('Przełożone o dzień', 'Moved by a day'));
     } else if (a === 'edit') editModal(r, ctx);
   });
 }
