@@ -237,18 +237,19 @@ function tpOpen(btn, onPick) {
   tpClose();
   const inp = btn.parentElement.querySelector('input'), cur = inp.value || '';
   const [ch, cm] = cur ? cur.split(':') : ['', '00'];
-  const hours = [...Array(24)].map((_, i) => (i + 6) % 24);
   tpPop = document.createElement('div'); tpPop.className = 'tp-pop';
-  tpPop.innerHTML = `<p class="tp-lbl">${L('Godzina', 'Hour')}</p><div class="tp-hours">${hours.map((h) => `<button type="button" data-h="${pad2(h)}" class="${pad2(h) === ch ? 'on' : ''}">${h}</button>`).join('')}</div>
-    <p class="tp-lbl">${L('Minuty', 'Minutes')}</p><div class="tp-mins">${['00', '15', '30', '45'].map((mi) => `<button type="button" data-m="${mi}" class="${mi === (cm || '00') ? 'on' : ''}">:${mi}</button>`).join('')}</div>
+  const parts = [[L('Rano', 'Morning'), 6], [L('Po południu', 'Afternoon'), 12], [L('Wieczór', 'Evening'), 18], [L('Noc', 'Night'), 0]];
+  tpPop.innerHTML = `<div class="tp-head"><span class="tp-lbl">${L('Godzina', 'Time')}</span><b class="tp-now">${cur || '––:––'}</b></div>
+    <div class="tp-hours">${parts.map(([lbl, s]) => `<span class="tp-part">${lbl}</span>${[0, 1, 2, 3, 4, 5].map((k) => { const h = s + k; return `<button type="button" data-h="${pad2(h)}" class="${pad2(h) === ch ? 'on' : ''}">${h}</button>`; }).join('')}`).join('')}</div>
+    <div class="tp-mins"><span class="tp-part">${L('Minuty', 'Minutes')}</span>${['00', '15', '30', '45'].map((mi) => `<button type="button" data-m="${mi}" class="${mi === (cm || '00') ? 'on' : ''}">:${mi}</button>`).join('')}</div>
     <div class="tp-foot"><button type="button" class="link-btn small" data-tpclear>${L('Bez godziny', 'No time')}</button><button type="button" class="btn sm" data-tpok>OK</button></div>`;
   document.body.appendChild(tpPop);
-  const r = btn.getBoundingClientRect(), vw = document.documentElement.clientWidth, w = Math.min(300, vw - 24);
+  const r = btn.getBoundingClientRect(), vw = document.documentElement.clientWidth, w = Math.min(330, vw - 24);
   tpPop.style.width = `${w}px`; tpPop.style.left = `${Math.max(12, Math.min(r.left, vw - w - 12))}px`;
   const below = innerHeight - r.bottom - 16;
   if (below >= 300 || below > r.top) tpPop.style.top = `${r.bottom + 6}px`; else tpPop.style.bottom = `${innerHeight - r.top + 6}px`;
   let h = ch, mi = cm || '00';
-  const set = (v) => { inp.value = v; btn.classList.toggle('empty', !v); btn.querySelector('span').textContent = v || btn.dataset.ph; onPick?.(inp.name, v); };
+  const set = (v) => { inp.value = v; btn.classList.toggle('empty', !v); btn.querySelector('span').textContent = v || btn.dataset.ph; onPick?.(inp.name, v); const nw = tpPop?.querySelector('.tp-now'); if (nw) nw.textContent = v || '––:––'; };
   tpPop.addEventListener('click', (e) => {
     const hb = e.target.closest('[data-h]'), mb = e.target.closest('[data-m]');
     if (hb) { h = hb.dataset.h; tpPop.querySelectorAll('[data-h]').forEach((b) => b.classList.toggle('on', b === hb)); set(`${h}:${mi}`); }

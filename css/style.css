@@ -1908,3 +1908,34 @@ form .catpick { display: flex; }
 .dp-grid button:disabled { opacity: .25; cursor: default; }
 .dp-quick { display: flex; gap: 14px; }
 input[type="date"] { cursor: pointer; }
+
+/* Ciało: szacunki z wieku i płci */
+.body-est { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 20px; }
+.body-est .be-item { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.body-est .be-item small { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.body-est .be-item b { font-size: 22px; font-family: var(--display, inherit); }
+.body-est .be-note { grid-column: 1 / -1; margin: 0; }
+.body-est-hint { margin: -4px 0 14px; }
+@media (max-width: 700px) { .body-est { grid-template-columns: 1fr; } }
+
+/* Wybór godziny – ten sam układ co kalendarzyk: nagłówek z wybraną godziną, pory dnia w wierszach, wyraźne pola */
+.tp-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; }
+.tp-head .tp-lbl { margin: 0; }
+.tp-now { font-size: 22px; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.tp-hours { grid-template-columns: 78px repeat(6, 1fr) !important; gap: 4px; margin-bottom: 8px; }
+.tp-mins { grid-template-columns: 78px repeat(4, 1fr) !important; gap: 4px; padding-top: 8px; border-top: 1px solid var(--line); }
+.tp-part { align-self: center; font-size: 11px; font-weight: 700; color: var(--muted); }
+.tp-hours button, .tp-mins button, .dp-grid button { background: color-mix(in srgb, var(--text) 6%, transparent); border: 1px solid color-mix(in srgb, var(--text) 7%, transparent); }
+.tp-hours button { aspect-ratio: 1; padding: 0; }
+.tp-hours button:hover, .tp-mins button:hover, .dp-grid button:hover { background: color-mix(in srgb, var(--text) 13%, transparent); }
+.tp-hours button.on, .tp-mins button.on, .dp-grid button.on { background: var(--accent); border-color: var(--accent); }
+.dp-grid button.today { border-color: var(--accent); }
+.tp-foot { padding-top: 10px; border-top: 1px solid var(--line); }
+.dp-pop .tp-foot { margin-top: 10px; }
+
+/* Dodawanie do zakupów: ile jest w przepisie + podgląd składników */
+.shop-pick .sp-recipe { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--muted); }
+.sp-all { margin-top: 12px; padding: 10px 14px; border-radius: 12px; background: var(--card-2); border: 1px solid var(--line); }
+.sp-all summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--muted); }
+.sp-all ul { margin: 8px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.6; }
+.sp-all .sp-h { list-style: none; margin: 6px 0 0 -18px; font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }

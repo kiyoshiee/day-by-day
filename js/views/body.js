@@ -44,9 +44,7 @@ function pace(list) {
 export function bmiInfo(w, h) {
   if (!w || !h) return null;
   const b = w / ((h / 100) ** 2);
-  // łagodniejsze opisy niż suche kategorie WHO – progi te same (18,5 / 25 / 30)
-  const [label, cls] = b < 18.5 ? [L('poniżej normy', 'below the range'), 'warn'] : b < 25 ? [L('w normie', 'in the healthy range'), 'ok']
-    : b < 27.5 ? [L('trochę powyżej normy', 'a bit above the range'), 'warn'] : b < 30 ? [L('powyżej normy', 'above the range'), 'warn'] : [L('wyraźnie powyżej normy', 'well above the range'), 'bad'];
+  const [label, cls] = b < 18.5 ? [L('niedowaga', 'underweight'), 'warn'] : b < 25 ? [L('w normie', 'healthy'), 'ok'] : b < 30 ? [L('nadwaga', 'overweight'), 'warn'] : [L('otyłość', 'obesity'), 'bad'];
   const m2 = (h / 100) ** 2;
   return { b, label, cls, lo: 18.5 * m2, hi: 24.9 * m2 };
 }
@@ -62,6 +60,26 @@ export function bmiScale(x, now) {
 }
 // Minuty ruchu (bieg + rower + inne) w dniach [a, b]
 const moveMin = (a, b) => sum(['run', 'ride', 'act'].flatMap((k) => db.list(k)).filter((r) => r.data.date >= a && r.data.date <= b).map((r) => (Number(r.data.sec) || 0) / 60));
+
+// Szacunki z wieku i płci (wzory populacyjne – orientacyjnie, nie pomiar):
+// przemiana spoczynkowa (Mifflin–St Jeor), dzienne zapotrzebowanie z ruchu z ostatnich 4 tygodni, % tkanki tłuszczowej z BMI (Deurenberg)
+function estimates(now, c) {
+  if (!c.height) return '';
+  const age = c.born ? Number(today().slice(0, 4)) - Number(c.born) : null;
+  if (!age || !c.sex) return `<p class="muted small body-est-hint">${L('Podaj rok urodzenia i płeć, a policzę też przemianę materii, dzienne zapotrzebowanie i szacunkowy % tkanki tłuszczowej.', 'Add your birth year and sex to also see metabolic rate, daily energy needs and estimated body fat.')} <button class="link-btn small" data-action="body-cfg">${L('Uzupełnij', 'Add')}</button></p>`;
+  const male = c.sex === 'm';
+  const bmr = 10 * now + 6.25 * c.height - 5 * age + (male ? 5 : -161);
+  const wk = moveMin(addDays(today(), -27), today()) / 4;
+  const [fac, lvl] = wk < 60 ? [1.2, L('mało ruchu', 'little exercise')] : wk < 150 ? [1.375, L('lekki ruch', 'light exercise')] : wk < 300 ? [1.55, L('umiarkowany ruch', 'moderate exercise')] : [1.725, L('dużo ruchu', 'a lot of exercise')];
+  const bmi = now / ((c.height / 100) ** 2);
+  const fat = 1.2 * bmi + 0.23 * age - 10.8 * (male ? 1 : 0) - 5.4;
+  const [fLo, fHi] = male ? (age < 40 ? [8, 19] : age < 60 ? [11, 21] : [13, 24]) : (age < 40 ? [21, 32] : age < 60 ? [23, 33] : [24, 35]);
+  const kcal = (v) => `${fmtNum(Math.round(v / 10) * 10, 0)} kcal`;
+  return `<section class="card body-est"><div class="be-item"><small>${L('Przemiana spoczynkowa', 'Resting metabolism')}</small><b>${kcal(bmr)}</b><span class="muted small">${L('tyle spala ciało w spoczynku', 'burned at rest')}</span></div>
+    <div class="be-item"><small>${L('Dzienne zapotrzebowanie', 'Daily energy needs')}</small><b>${kcal(bmr * fac)}</b><span class="muted small">${lvl} · ${fmtNum(wk / 60, 1)} h ${L('tygodniowo', 'a week')}</span></div>
+    <div class="be-item"><small>${L('Tkanka tłuszczowa (szac.)', 'Body fat (est.)')}</small><b>~${fmtNum(fat, 0)}%</b><span class="muted small">${L('typowo', 'typical')} ${fLo}–${fHi}% · ${L('z BMI, wieku i płci', 'from BMI, age and sex')}</span></div>
+    <p class="muted small be-note">${L(`Wiek ${age} ${plural(age, 'rok', 'lata', 'lat')}, ${male ? 'mężczyzna' : 'kobieta'}. To wzory populacyjne – przybliżenie, nie pomiar. Percentyle BMI liczy się tylko dla dzieci i nastolatków, u dorosłych obowiązują przedziały powyżej.`, `Age ${age}, ${male ? 'male' : 'female'}. Population formulas – an approximation, not a measurement. BMI percentiles only apply to children and teens; adults use the ranges above.`)}</p></section>`;
+}
 
 export function render(p) {
   const list = entries(), c = bodyCfg(), t = today();
@@ -121,6 +139,7 @@ export function render(p) {
       : `<div class="card kpi"><small>${L('Od pierwszego pomiaru', 'Since first weigh-in')}</small><strong class="kpi-txt">${signed(now - list[0].kg)}</strong><span class="muted small">${fmtDate(list[0].date, false)}: ${kg(list[0].kg)} · ${list.length} ${plural(list.length, 'pomiar', 'pomiary', 'pomiarów', ['weigh-in', 'weigh-ins'])}</span></div>`}
     <div class="card kpi${bmi ? " bmi-kpi" : ""}"><div class="bk-main"><small>${goal ? L("Do celu", "To goal") : "BMI"}</small><strong class="kpi-txt">${goal ? (Math.abs(goalLeft) <= 0.2 ? '🎯' : signed(-goalLeft)) : bmi ? fmtNum(bmi.b, 1) : '–'}</strong><span class="muted small">${goal ? `${L('cel', 'goal')} ${kg(goal)}${eta ? ` · ${L('ok.', 'about')} ${eta} ${plural(eta, 'tydzień', 'tygodnie', 'tygodni', ['week', 'weeks'])}` : ''}${bmi ? ` · BMI ${fmtNum(bmi.b, 1)}` : ''}` : bmi ? `<span class="bmi-${bmi.cls}">${bmi.label}</span>` : `<button class="link-btn small" data-action="body-cfg">${L('podaj wzrost', 'add your height')}</button>`}</span></div>${bmi ? bmiScale(bmi, now) : ""}</div>
   </div>
+  ${estimates(now, c)}
   <section class="card body-chart"><div class="card-head"><h3>${L('Waga', 'Weight')}</h3><div class="seg sm">${[['3m', L('3 mies.', '3 mo')], ['1y', L('Rok', 'Year')], ['all', L('Wszystko', 'All')]].map(([k, l]) => `<a href="#/${ROUTE}?r=${k}" class="${range === k ? 'on' : ''}">${l}</a>`).join('')}</div></div>
     ${chart}
     <p class="chart-legend small muted"><span><i style="background:var(--mc, #14b8a6)"></i>${weekly ? L('trend (średnia 4 tygodni)', 'trend (4-week average)') : L('trend (średnia 7 dni)', 'trend (7-day average)')}</span><span><i class="dot" style="background:color-mix(in srgb, var(--mc, #14b8a6) 45%, transparent)"></i>${weekly ? L('średnia tygodnia', 'weekly average') : L('pomiar', 'weigh-in')}</span>${goal ? `<span><i class="dash"></i>${L('cel', 'goal')}</span>` : ''}<button class="link-btn small" data-action="body-cfg">${L('wzrost i cel', 'height and goal')}</button></p>
@@ -164,16 +183,18 @@ export function weighForm(x = {}, ctx) {
 
 function cfgForm(ctx) {
   const c = bodyCfg();
-  openModal(`<h2>${L('Wzrost i cel', 'Height and goal')}</h2><form class="form">
+  openModal(`<h2>${L('Twoje dane', 'Your details')}</h2><form class="form">
     <div class="row2"><label>${L('Wzrost (cm)', 'Height (cm)')}<input name="height" inputmode="numeric" value="${c.height || ''}" placeholder="${L('np. 180', 'e.g. 180')}"></label>
       <label>${L('Waga docelowa (kg, opcjonalnie)', 'Goal weight (kg, optional)')}<input name="goal" inputmode="decimal" value="${c.goal ? fmtNum(c.goal, 1) : ''}"></label></div>
-    <p class="muted small">${L('Wzrost jest potrzebny tylko do BMI. Cel pokaże się jako przerywana linia na wykresie, razem z szacowanym czasem dojścia przy obecnym tempie.', 'Height is only used for BMI. The goal shows as a dashed line on the chart, with an estimate of when you’ll reach it at the current pace.')}</p>
+    <div class="row2"><label>${L('Rok urodzenia (opcjonalnie)', 'Birth year (optional)')}<input name="born" inputmode="numeric" value="${c.born || ''}" placeholder="${L('np. 1992', 'e.g. 1992')}"></label>
+      <label>${L('Płeć (opcjonalnie)', 'Sex (optional)')}<select name="sex"><option value="">–</option><option value="m"${c.sex === 'm' ? ' selected' : ''}>${L('mężczyzna', 'male')}</option><option value="f"${c.sex === 'f' ? ' selected' : ''}>${L('kobieta', 'female')}</option></select></label></div>
+    <p class="muted small">${L('Wzrost jest potrzebny do BMI, a wiek i płeć – do szacunku przemiany materii, zapotrzebowania i % tkanki tłuszczowej. Cel pokaże się jako przerywana linia na wykresie, razem z szacowanym czasem dojścia przy obecnym tempie.', 'Height is used for BMI; age and sex for metabolism, energy needs and body fat estimates. The goal shows as a dashed line on the chart, with an estimate of when you’ll reach it at the current pace.')}</p>
     <div class="form-actions"><button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {
     onMount(m) {
       m.querySelector('form').onsubmit = async (e) => {
         e.preventDefault();
-        const d = formData(e.target), h = num(d.height), g = num(d.goal);
-        await db.saveSettings({ ...M.settings(), body: { ...c, height: h && h > 80 && h < 250 ? h : null, goal: g && g > 20 && g < 400 ? g : null } });
+        const d = formData(e.target), h = num(d.height), g = num(d.goal), by = Math.round(num(d.born) || 0), ty = Number(today().slice(0, 4));
+        await db.saveSettings({ ...M.settings(), body: { ...c, height: h && h > 80 && h < 250 ? h : null, goal: g && g > 20 && g < 400 ? g : null, born: by > ty - 110 && by <= ty - 12 ? by : null, sex: ['m', 'f'].includes(d.sex) ? d.sex : null } });
         closeModal(); ctx.rerender();
       };
     },

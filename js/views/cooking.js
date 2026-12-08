@@ -362,7 +362,7 @@ function recipeView(rec, ctx) {
       m.querySelector('[data-edit]').onclick = () => recipeForm(rec, ctx);
       bindCook(m, rec, ctx);
       m.querySelector('[data-plan]').onclick = () => planModal(rec, ctx);
-      m.querySelector('[data-shop]')?.addEventListener('click', () => shopModal(r));
+      m.querySelector('[data-shop]')?.addEventListener('click', () => shopModal(r, rec, ctx));
       m.querySelector('[data-cooked]').onclick = () => mealForm({ name: r.title, recipeId: rec.id, cat: r.cat, tags: r.tags, link: /^https?:/.test(r.source || '') ? r.source : '' }, ctx);
       m.querySelector('[data-md]').onclick = () => downloadText(`${slug(r.title)}.md`, toMarkdown(r));
       m.querySelector('[data-pdf]').onclick = () => printRecipe(r);
@@ -498,29 +498,44 @@ export function mount(el, p, ctx) {
 // i aplikacja zapamiętuje Twój wybór na następne razy (settings.pantry).
 const PANTRY_DEFAULT = ['sól', 'pieprz', 'woda', 'cukier', 'olej', 'oliwa', 'salt', 'pepper', 'water', 'sugar', 'oil'];
 const pnorm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l');
-function shopModal(r) {
+// „karkówka – ok. 600 g” / „2 łyżki oliwy” → „karkówka” / „oliwy”
+const shopKey = (x) => pnorm(x).replace(/^[\d\s,./]+(g|kg|ml|l|szt|łyżk\w*|lyzk\w*|łyżeczk\w*|lyzeczk\w*|szklank\w*|opak\w*|pęczek|peczek|ząb\w*|zab\w*|tbsp|tsp|cups?|pinch)?\.?\s*/i, '').split(/[,(]|\s[–—-]\s/)[0].trim();
+// Linie składników przepisu pasujące do pozycji zakupów („Ryż – 1 opakowanie” → „200 g ryżu basmati”).
+// Słowa-opakowania (puszka, słoik…) się nie liczą; zostają linie z największą liczbą trafień.
+const SHOP_STOP = /^(pusz|opak|sloi|sztu|szt|garsc|pecz|swie|mroz|susz|duz|mal|sredn|lub|oraz|ok|okol|the|and|with|can|pack|fresh)/;
+function recipeLines(item, ingr) {
+  const stems = shopKey(item).split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !SHOP_STOP.test(w)).map((w) => w.slice(0, Math.min(w.length, 5) - (w.length > 4 ? 1 : 0)));
+  if (!stems.length) return [];
+  const scored = ingr.filter((l) => !l.startsWith('# ')).map((l) => { const ws = pnorm(l).split(/[^a-z0-9]+/); return [l, stems.filter((s) => ws.some((w) => w.startsWith(s))).length]; }).filter(([, n]) => n > 0);
+  const best = Math.max(0, ...scored.map(([, n]) => n));
+  return scored.filter(([, n]) => n === best).map(([l]) => l).slice(0, 3);
+}
+function shopModal(r, rec, ctx) {
   const s = M.settings();
   const pantry = (s.pantry || PANTRY_DEFAULT).map(pnorm);
   // osobna lista zakupów z przepisu (bez wody, ilości „do kupienia”); starsze przepisy – składniki
-  const items = r.shop?.length ? [...r.shop] : (r.ingredients || []).filter((x) => !x.startsWith('# ') && !/^[\d\s,./½¼¾–-]*(ml|l|szklank\w*|cups?)?\s*(wod[ayęe]|wrzątk\w*|water)\b/i.test(x.trim()));
+  const fromShop = !!r.shop?.length, ingr = r.ingredients || [];
+  const items = fromShop ? [...r.shop] : ingr.filter((x) => !x.startsWith('# ') && !/^[\d\s,./½¼¾–-]*(ml|l|szklank\w*|cups?)?\s*(wod[ayęe]|wrzątk\w*|water)\b/i.test(x.trim()));
   // całe słowo (żeby "sól" nie łapało "fasoli")
   const isPantry = (x) => { const words = pnorm(x).split(/[^a-z0-9]+/); return pantry.some((p) => p && (p.includes(' ') ? pnorm(x).includes(p) : words.includes(p))); };
+  const back = () => { const fresh = rec && db.get(rec.id); if (fresh && ctx) recipeView(fresh, ctx); else closeModal(); };
   openModal(`<h2>🛒 ${esc(r.title)}</h2>
-    <p class="muted small">${L('Odznacz to, co masz w domu. Zapamiętam, że np. sól zwykle masz.', 'Untick what you already have at home. I’ll remember that you usually have e.g. salt.')}</p>
-    <ul class="shop-pick">${items.map((x, i) => `<li><label><input type="checkbox" data-i="${i}" ${isPantry(x) ? '' : 'checked'}><span>${esc(x)}</span></label></li>`).join('')}</ul>
-    <div class="form-actions"><button class="btn" data-go>${L('Dodaj zaznaczone', 'Add selected')}</button></div>`, {
+    <p class="muted small">${L('Odznacz to, co masz w domu. Zapamiętam, że np. sól zwykle masz.', 'Untick what you already have at home. I’ll remember that you usually have e.g. salt.')}${fromShop ? ` ${L('Szarym drukiem – ile jest w przepisie.', 'In grey – how much the recipe uses.')}` : ''}</p>
+    <ul class="shop-pick">${items.map((x, i) => { const hint = fromShop ? recipeLines(x, ingr) : []; return `<li><label><input type="checkbox" data-i="${i}" ${isPantry(x) ? '' : 'checked'}><span>${esc(x)}${hint.length ? `<small class="sp-recipe">${L('w przepisie', 'recipe')}: ${hint.map(esc).join(' · ')}</small>` : ''}</span></label></li>`; }).join('')}</ul>
+    ${ingr.length ? `<details class="sp-all"><summary>${L('Pokaż wszystkie składniki z przepisu', 'Show all recipe ingredients')}</summary><ul>${ingr.map((x) => (x.startsWith('# ') ? `<li class="sp-h">${esc(x.slice(2))}</li>` : `<li>${esc(x)}</li>`)).join('')}</ul></details>` : ''}
+    <div class="form-actions">${rec && ctx ? `<button type="button" class="btn ghost" data-back>${icon('left', 16)} ${L('Wróć do przepisu', 'Back to recipe')}</button>` : ''}<button class="btn" data-go>${L('Dodaj zaznaczone', 'Add selected')}</button></div>`, {
     onMount(m) {
+      m.querySelector('[data-back]')?.addEventListener('click', back);
       m.querySelector('[data-go]').onclick = async () => {
         const boxes = [...m.querySelectorAll('[data-i]')];
         const chosen = boxes.filter((b) => b.checked).map((b) => items[Number(b.dataset.i)]);
         // Zapamiętaj: odznaczone -> "mam w domu", zaznaczone -> usuń z tej listy
-        const keyOf = (x) => pnorm(x).replace(/^[\d\s,./]+(g|kg|ml|l|szt|łyżk\w*|lyzk\w*|łyżeczk\w*|lyzeczk\w*|szklank\w*|opak\w*|pęczek|peczek|ząb\w*|zab\w*|tbsp|tsp|cups?|pinch)?\.?\s*/i, '').split(/[,(]|\s[–—-]\s/)[0].trim(); // „karkówka – ok. 600 g” → „karkówka”
         let p = new Set((M.settings().pantry || PANTRY_DEFAULT).map(pnorm));
-        boxes.forEach((b) => { const k = keyOf(items[Number(b.dataset.i)]); if (!k) return; if (b.checked) [...p].forEach((x) => { if (k.includes(x) || x.includes(k)) p.delete(x); }); else p.add(k); });
+        boxes.forEach((b) => { const k = shopKey(items[Number(b.dataset.i)]); if (!k) return; if (b.checked) [...p].forEach((x) => { if (k.includes(x) || x.includes(k)) p.delete(x); }); else p.add(k); });
         await db.saveSettings({ ...M.settings(), pantry: [...p] });
         const { added, dup } = await addItems(chosen, r.title);
-        closeModal();
-        toast(L(`Na liście: +${added}${dup ? ` (zwiększono ilość: ${dup})` : ''}`, `On the list: +${added}${dup ? ` (quantity raised: ${dup})` : ''}`), 3000);
+        back(); // zostajesz w przepisie
+        toast(L(`Na liście zakupów: +${added}${dup ? ` (zwiększono ilość: ${dup})` : ''}`, `On the shopping list: +${added}${dup ? ` (quantity raised: ${dup})` : ''}`), 3000);
       };
     },
   });
