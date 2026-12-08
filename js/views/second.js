@@ -50,7 +50,7 @@ function daySummary(date, idx) {
   const sc = M.dayScore(date, idx);
   if (day.place) bits.unshift(`📍 ${esc(day.place)}`);
   if (sc.done) bits.push(L(`✓ ${sc.done}/${sc.total} nawyków`, `✓ ${sc.done}/${sc.total} habits`));
-  return `${day.note ? `<p class="quote">${L('„', '“')}${esc(day.note)}”</p>` : ''}${day.gratitude ? `<p class="small grat-line">🙏 ${esc(day.gratitude)}</p>` : ''}${bits.length ? `<p class="muted small">${bits.join(' · ')}</p>` : ''}`;
+  return `${day.note ? `<p class="quote">✏️ ${esc(day.note)}</p>` : ''}${day.gratitude ? `<p class="small grat-line">🙏 ${esc(day.gratitude)}</p>` : ''}${bits.length ? `<p class="muted small">${bits.join(' · ')}</p>` : ''}`;
 }
 
 function dayTab(md) {
