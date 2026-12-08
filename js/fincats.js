@@ -62,7 +62,7 @@ const groupOf = (g) => GROUPS.find((x) => x[0] === g) || GROUPS.find((x) => x[0]
 export function catInfo(type, key) {
   key = canon(key);
   const s = SPECIAL.find((x) => x[0] === key);
-  if (s) return { key, emoji: s[1], name: L(s[2], s[3]), color: s[4], group: 'special', groupName: L('Poza wydatkami', 'Not spending'), special: true };
+  if (s) return { key, emoji: s[1], name: L(s[2], s[3]), color: s[4], group: 'special', groupName: L('Poza wydatkami', 'Excluded from spending'), special: true };
   if (type === 'in' && OUT.some((x) => x[0] === key)) type = 'out';
   if (type === 'in') { const c = IN.find((x) => x[0] === key) || IN[IN.length - 1]; return { key: c[0], emoji: c[1], name: L(c[2], c[3]), color: c[4], group: 'in', groupName: L('Przychody', 'Income') }; }
   const c = OUT.find((x) => x[0] === key) || OUT.find((x) => x[0] === 'other'); const g = groupOf(c[1]);
@@ -72,10 +72,10 @@ export const isSpecial = (key) => SPECIAL.some((x) => x[0] === canon(key));
 // <select> z kategoriami w grupach (dla wydatku albo przychodu); pusta opcja = „wybierz”
 export function catSelect(type, value, attrs = '') {
   const opt = (k, e, n) => `<option value="${k}"${canon(value) === k ? ' selected' : ''}>${e} ${n}</option>`;
-  const note = L('↩️ Zwrot części wydatku – np. znajomy oddał Ci połowę za obiad. Wybierz kategorię wydatku, a kwota odejmie się od niej zamiast liczyć się jako przychód.', '↩️ Paid back for an expense – e.g. a friend returned half of a dinner. Pick the expense category and the amount is subtracted from it instead of counting as income.');
+  const note = L('↩️ Zwrot części wydatku – np. znajomy oddał Ci połowę za obiad. Wybierz kategorię wydatku, a kwota odejmie się od niej zamiast liczyć się jako przychód.', '↩️ Money back for part of an expense – e.g. a friend paid you back half of a dinner. Pick the expense category and the amount is subtracted from it instead of counting as income.');
   const out = GROUPS.map((g, i) => `<optgroup data-c="${g[4]}" label="${g[1]} ${L(g[2], g[3])}"${type === 'in' && i === 0 ? ` data-note="${note}"` : ''}>${OUT.filter((c) => c[1] === g[0]).map((c) => opt(c[0], c[2], L(c[3], c[4]))).join('')}</optgroup>`).join('');
   const inc = `<optgroup data-c="#16a34a" label="💰 ${L('Przychody', 'Income')}">${IN.map((c) => opt(c[0], c[1], L(c[2], c[3]))).join('')}</optgroup>`;
-  const sp = `<optgroup data-c="#94a3b8" label="↔️ ${L('Poza wydatkami', 'Not spending')}">${SPECIAL.map((c) => opt(c[0], c[1], L(c[2], c[3]))).join('')}</optgroup>`;
+  const sp = `<optgroup data-c="#94a3b8" label="↔️ ${L('Poza wydatkami', 'Excluded from spending')}">${SPECIAL.map((c) => opt(c[0], c[1], L(c[2], c[3]))).join('')}</optgroup>`;
   const sel = `<select ${attrs} tabindex="-1"><option value="">${L('— wybierz kategorię —', '— pick a category —')}</option>${type === 'in' ? inc + out : out + inc}${sp}</select>`;
   return `<span class="catpick${/ selected>/.test(sel) ? "" : " cp-empty"}">${sel}<button type="button" class="catpick-btn">${pickLabel(sel)}</button></span>`;
 }

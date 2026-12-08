@@ -10,7 +10,7 @@
 import * as db from '../db.js';
 import * as M from '../model.js';
 import { barChart, lineChart, yearHeatmap } from '../charts.js';
-import { icon, openModal, closeModal, formData, toast, pills, bindPills, compressImage, hydrateImages, emptyState } from '../ui.js';
+import { icon, openModal, closeModal, formData, toast, savedToast, deletedToast, pills, bindPills, compressImage, hydrateImages, emptyState } from '../ui.js';
 import { today, fmtNum, addDays, fmtDate, esc, num, uid, sum, MONTHS_SHORT, DOW_SHORT, parseISO } from '../util.js';
 import { L, plural, locale } from '../i18n.js';
 import { readGpxFiles, parseFinds, parseCaches } from '../gpx.js';
@@ -126,7 +126,8 @@ export function render(p) {
       <p class="muted small heat-hint">${L('Najedź na dzień, żeby zobaczyć liczbę; kliknij, żeby zobaczyć skrytki.', 'Hover a day to see the count; click to see the caches.')}</p></div>
   </div>
   <div class="seg block">${tabLink('wyjscia', L('Wyjścia', 'Outings'))}${tabLink('skrytki', L('Skrytki', 'Caches'))}${tabLink('statystyki', L('Statystyki', 'Stats'))}${tabLink('mapa', L('Mapa', 'Map'))}${tabLink('moje', L('Moje skrytki', 'My caches'))}</div>
-  ${body}`;
+  ${body}
+  <button class="fab" data-action="new-out" aria-label="${L('Dodaj wyjście', 'Add outing')}">${icon('plus', 22)}<span>${L('Wyjście', 'Outing')}</span></button>`;
 }
 
 // ---------- Statystyki ----------
@@ -184,7 +185,7 @@ function statsHtml(imported, byDate) {
     ${ms.length ? `<div class="card"><h3>${L('Kamienie milowe', 'Milestones')}</h3><ul class="ms-list">${ms.map((m) => `<li><b>#${m.n}</b><a href="${gcUrl(m.x.gc)}" target="_blank" rel="noopener">${esc(m.x.name)}</a><small class="muted">${fmtDate(m.x.date)}</small></li>`).join('')}</ul></div>` : ''}
   </div>` : ''}
   <div class="grid-2">
-    <div class="card"><h3>${L('Dni tygodnia', 'Day of the week')}</h3>${barChart({ values: byDow, labels: [0, 1, 2, 3, 4, 5, 6].map((i) => DOW_SHORT[i]), color: '#84cc16', height: 150 })}</div>
+    <div class="card"><h3>${L('Dni tygodnia', 'Days of the week')}</h3>${barChart({ values: byDow, labels: [0, 1, 2, 3, 4, 5, 6].map((i) => DOW_SHORT[i]), color: '#84cc16', height: 150 })}</div>
     <div class="card"><h3>${L('Sezonowość (wszystkie lata)', 'Seasons (all years)')}</h3>${barChart({ values: byMonth, labels: MONTHS_SHORT.slice(), color: '#84cc16', height: 150 })}</div>
   </div>
   <div class="card"><div class="card-head"><h3>${L('Kalendarz: dni roku ze znaleziskiem', 'Calendar: days of the year with a find')}</h3><b class="big-num">${cal.size}<small class="muted">/366</small></b></div>
@@ -393,7 +394,7 @@ function outForm(o = {}, ctx) {
       m.querySelector('[data-del]')?.addEventListener('click', async () => {
         if (!confirm(L('Usunąć to wyjście razem ze zdjęciami?', 'Delete this outing and its photos?'))) return;
         for (const path of o.photos || []) await db.deleteBlob(path);
-        await db.remove(o.id); closeModal(); ctx.rerender();
+        await db.remove(o.id); closeModal(); ctx.rerender(); deletedToast();
       });
     },
   });
@@ -445,7 +446,7 @@ function cacheForm(c = {}, ctx) {
       m.querySelector('[data-del]')?.addEventListener('click', async () => {
         if (!confirm(L('Usunąć tę skrytkę?', 'Delete this cache?'))) return;
         for (const path of c.photos || []) await db.deleteBlob(path);
-        await db.remove(c.id); closeModal(); ctx.rerender();
+        await db.remove(c.id); closeModal(); ctx.rerender(); deletedToast();
       });
     },
   });
@@ -464,7 +465,7 @@ function cfgModal(ctx) {
         e.preventDefault();
         const d = formData(e.target);
         await db.saveSettings({ ...M.settings(), geoCfg: { ...cfg(), before: num(d.before) || 0, labs: num(d.labs) || 0 } });
-        closeModal(); ctx.rerender();
+        closeModal(); ctx.rerender(); savedToast();
       };
     },
   });
@@ -545,7 +546,7 @@ function ownedHtml() {
         </div>
       </div>
       <div class="own-stats">
-        ${stat(L('Znalezienia', 'Finds'), o.finds ?? '–', perMonth ? `${fmtNum(perMonth, 1)} / ${L('mies.', 'month')}` : '')}
+        ${stat(L('Znalezienia', 'Finds'), o.finds ?? '–', perMonth ? `${fmtNum(perMonth, 1)} / ${L('mies.', 'mo')}` : '')}
         ${stat(L('Punkty FP', 'Favourite points'), o.fps ?? '–', fpPct !== null ? `${fpPct}% ${L('znalazców', 'of finders')}` : '')}
         ${stat(L('Ostatnie znalezienie', 'Last found'), lf !== null ? (lf === 0 ? L('dziś', 'today') : `${lf} ${plural(lf, 'dzień', 'dni', 'dni', ['day', 'days'])}`) : '–', o.lastFound ? fmtDate(o.lastFound) : '', lf !== null && lf > 180)}
         ${stat(L('Ostatni serwis', 'Last maintenance'), lm !== null ? `${lm} ${plural(lm, 'dzień', 'dni', 'dni', ['day', 'days'])}` : '–', lm !== null && lm > 365 ? L('czas zajrzeć!', 'time for a check!') : o.lastMaint ? fmtDate(o.lastMaint) : '', lm !== null && lm > 365)}
@@ -612,7 +613,7 @@ function ownedForm(o = {}, ctx) {
       m.querySelector('[data-del]')?.addEventListener('click', async () => {
         if (!confirm(L('Usunąć tę skrytkę z aplikacji?', 'Delete this cache from the app?'))) return;
         for (const path of o.photos || []) await db.deleteBlob(path);
-        await db.remove(o.id); closeModal(); ctx.rerender();
+        await db.remove(o.id); closeModal(); ctx.rerender(); deletedToast();
       });
     },
   });

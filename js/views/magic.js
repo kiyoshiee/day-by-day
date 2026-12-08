@@ -3,7 +3,7 @@
 import * as db from '../db.js';
 import { pageTitle } from '../model.js';
 import { barChart } from '../charts.js';
-import { icon, openModal, closeModal, formData, toast, pills, bindPills, emptyState } from '../ui.js';
+import { icon, openModal, closeModal, formData, toast, savedToast, deletedToast, pills, bindPills, emptyState } from '../ui.js';
 import { today, addDays, weekStart, fmtDate, esc, num, sum, fmtMinutes, cap, MONTHS, dm } from '../util.js';
 import { L, plural, locale } from '../i18n.js';
 
@@ -85,12 +85,13 @@ export function render(p) {
   <div class="grid-4 kpis">
     <div class="card kpi"><small>${L('Ten miesiąc', 'This month')}</small><strong class="kpi-txt">${fmtMinutes(monthMin)}</strong><span class="muted small">${((n) => `${n} ${plural(n, 'sesja', 'sesje', 'sesji', ['session', 'sessions'])}`)(sessions.filter((s) => s.data.date.startsWith(t.slice(0, 7))).length)}</span></div>
     <div class="card kpi"><small>${L('Ten rok', 'This year')}</small><strong class="kpi-txt">${fmtMinutes(yearMin)}</strong><span class="muted small">${((n) => `${n} ${plural(n, 'sesja', 'sesje', 'sesji', ['session', 'sessions'])}`)(sessions.filter((s) => s.data.date.startsWith(t.slice(0, 4))).length)}</span></div>
-    <div class="card kpi"><small>${L('Uczę się', 'Learning')}</small><strong>${counts.learning}</strong><span class="muted small">${L(`${counts.want} na liście do nauki`, `${counts.want} want to learn`)}</span></div>
+    <div class="card kpi"><small>${L('Uczę się', 'Learning')}</small><strong>${counts.learning}</strong><span class="muted small">${L(`${counts.want} na liście do nauki`, `${counts.want} on the to-learn list`)}</span></div>
     <div class="card kpi"><small>${L('Opanowane i pokazywane', 'Mastered and performing')}</small><strong>${counts.mastered + counts.performing}</strong></div>
   </div>
   <div class="card"><h3>${L('Minuty ćwiczeń tygodniowo', 'Practice minutes per week')}</h3>${barChart({ values: weekMin, labels: weeks.map((w) => dm(w)), color: '#f5a524', height: 150, highlightLast: true, labelEvery: 2 })}</div>
   <div class="seg block"><a href="#/magia?tab=sesje" class="${tab === 'sesje' ? 'on' : ''}">${L('Sesje', 'Sessions')}</a><a href="#/magia?tab=triki" class="${tab === 'triki' ? 'on' : ''}">${L('Biblioteka', 'Library')}</a></div>
-  ${tab === 'sesje' ? `<section class="card">${sessionsHtml}</section>` : tricksHtml}`;
+  ${tab === 'sesje' ? `<section class="card">${sessionsHtml}</section>` : tricksHtml}
+  <button class="fab" data-action="new-session" aria-label="${L('Dodaj sesję', 'Add session')}">${icon('plus', 22)}<span>${L('Sesja', 'Session')}</span></button>`;
 }
 
 export function sessionForm(s = {}, ctx) {
@@ -112,9 +113,9 @@ export function sessionForm(s = {}, ctx) {
         const minutes = num(d.minutes);
         if (!minutes) { toast(L('Podaj liczbę minut', 'Enter the number of minutes')); return; }
         await db.save('magic', { date: d.date, minutes, tricks: fd.getAll('tricks'), learned: d.learned.trim(), links: d.links.trim() }, s.id || null);
-        closeModal(); ctx.rerender(); toast(L('Zapisano sesję', 'Session saved'));
+        closeModal(); ctx.rerender(); savedToast(L('Zapisano sesję', 'Session saved'));
       };
-      m.querySelector('[data-del]')?.addEventListener('click', async () => { if (confirm(L('Usunąć sesję?', 'Delete this session?'))) { await db.remove(s.id); closeModal(); ctx.rerender(); } });
+      m.querySelector('[data-del]')?.addEventListener('click', async () => { if (confirm(L('Usunąć tę sesję?', 'Delete this session?'))) { await db.remove(s.id); closeModal(); ctx.rerender(); deletedToast(); } });
     },
   });
 }
@@ -148,9 +149,9 @@ function trickForm(x = {}, ctx) {
         const prev = x.id ? db.get(x.id).data : {};
         const mastered = (d.status === 'mastered' || d.status === 'performing') && !prev.masteredOn ? today() : prev.masteredOn || null;
         await db.save('trick', { ...prev, name: d.name.trim(), cat: d.cat, status: d.status, source: d.source.trim(), links: d.links.trim(), notes: d.notes.trim(), performed: Number(d.performed) || 0, added: prev.added || today(), masteredOn: mastered }, x.id || null);
-        closeModal(); ctx.rerender();
+        closeModal(); ctx.rerender(); savedToast();
       };
-      m.querySelector('[data-del]')?.addEventListener('click', async () => { if (confirm(L('Usunąć z biblioteki?', 'Delete from the library?'))) { await db.remove(x.id); closeModal(); ctx.rerender(); } });
+      m.querySelector('[data-del]')?.addEventListener('click', async () => { if (confirm(L('Usunąć tę pozycję z biblioteki?', 'Delete this entry from the library?'))) { await db.remove(x.id); closeModal(); ctx.rerender(); deletedToast(); } });
     },
   });
 }

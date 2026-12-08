@@ -3,7 +3,7 @@
 // Data „next” sama przesuwa się o okres, gdy minie – nie trzeba nic klikać po każdej płatności.
 import * as db from './db.js';
 import * as M from './model.js';
-import { icon, openModal, closeModal, formData, toast, pills, bindPills } from './ui.js';
+import { icon, openModal, closeModal, formData, toast, deletedToast, pills, bindPills } from './ui.js';
 import { today, addDays, esc, num, sum, fmtDate, parseISO } from './util.js';
 import { L, plural, isPL } from './i18n.js';
 import { money, shortName } from './stats.js';
@@ -108,7 +108,7 @@ export function subForm(s = {}, ctx) {
       <label>${L('Najbliższa płatność', 'Next payment')}<input type="date" name="next" value="${nextDue({ ...s, next }) || next}" required></label></div>
     <label>${L('Jak często', 'How often')}</label>${pills('cycle', CYCLES(), s.cycle || 'm', { toggleable: false })}
     <label>${L('Notatka', 'Note')}<input name="note" value="${esc(s.note || '')}" placeholder="${L('np. plan rodzinny, do wypowiedzenia w marcu', 'e.g. family plan, cancel in March')}"></label>
-    ${s.id ? `<label class="inline"><input type="checkbox" name="paused"${s.paused ? ' checked' : ''}> ${L('Wstrzymana (nie liczy się do sum)', 'Paused (not counted)')}</label>` : ''}
+    ${s.id ? `<label class="inline"><input type="checkbox" name="paused"${s.paused ? ' checked' : ''}> ${L('Wstrzymana (nie liczy się do sum)', 'Paused (not counted in totals)')}</label>` : ''}
     <div class="form-actions">${s.id ? `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button>` : ''}<button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {
     onMount(m) {
       bindPills(m);
@@ -123,7 +123,7 @@ export function subForm(s = {}, ctx) {
         await db.save('sub', { ...(s.id ? db.get(s.id)?.data : {}), name: d.name.trim(), amount: Math.round(a * 100) / 100, cycle: d.cycle || "m", next, day, note: d.note.trim(), paused: !!d.paused }, s.id || null);
         closeModal(); ctx.rerender(); toast(L('Zapisano', 'Saved'));
       };
-      m.querySelector('[data-del]')?.addEventListener('click', async () => { if (confirm(L('Usunąć tę subskrypcję?', 'Delete this subscription?'))) { await db.remove(s.id); closeModal(); ctx.rerender(); } });
+      m.querySelector('[data-del]')?.addEventListener('click', async () => { if (confirm(L('Usunąć tę subskrypcję?', 'Delete this subscription?'))) { await db.remove(s.id); closeModal(); ctx.rerender(); deletedToast(); } });
     },
   });
 }

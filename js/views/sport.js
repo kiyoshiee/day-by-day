@@ -4,10 +4,11 @@
 import * as db from '../db.js';
 import { pageTitle } from '../model.js';
 import { barChart, lineChart } from '../charts.js';
-import { icon, openModal, closeModal, toast, pills, bindPills, emptyState, formData, pickYear, yearChips } from '../ui.js';
+import { icon, openModal, closeModal, toast, deletedToast, pills, bindPills, emptyState, formData, pickYear, yearChips } from '../ui.js';
 import { today, addDays, weekStart, fmtDate, esc, num, fmtNum, fmtDuration, parseDuration, fmtPace, fmtMinutes, sum, parseCSV, iso, pad, MONTHS_SHORT, MONTHS, dm } from '../util.js';
 import { L, plural, getLang } from '../i18n.js';
 import { markImported, stravaBadge } from '../imports.js';
+import { timeBtn, tpOpen } from './calendar.js'; // ten sam wybór godziny co w Kalendarzu
 
 const FEEL = {
   get 1() { return L('ciężko', 'hard'); },
@@ -200,7 +201,7 @@ export function makeSport(cfg) {
     const isNew = !r.id;
     openModal(`<h2>${isNew ? cfg.newTitle : cfg.title}</h2><form class="form">
       <div class="row2"><label>${L('Data', 'Date')}<input type="date" name="date" value="${r.date || today()}" required></label>
-      <label>${L('Godzina', 'Time')}<input type="time" name="time" value="${r.time || ''}"></label></div>
+      <label>${L('Godzina', 'Time')}${timeBtn('time', r.time, L('Bez godziny', 'No time'))}</label></div>
       <div class="row2"><label>${L('Dystans (km)', 'Distance (km)')}<input name="km" inputmode="decimal" value="${r.km ? (getLang() === 'pl' ? String(r.km).replace('.', ',') : String(r.km)) : ''}" required placeholder="${cfg.kind === 'run' ? L('5,2', '5.2') : L('42,5', '42.5')}"></label>
       <label>${L('Czas', 'Duration')}<input name="sec" value="${r.sec ? fmtDuration(r.sec) : ''}" required placeholder="${cfg.kind === 'run' ? '27:45' : '1:35:00'}"></label></div>
       <p class="muted small pace-preview"></p>
@@ -215,6 +216,7 @@ export function makeSport(cfg) {
     </form>`, {
       onMount(m) {
         bindPills(m);
+        m.querySelector('[data-tp]')?.addEventListener('click', (e) => { e.preventDefault(); tpOpen(e.currentTarget); });
         const f = m.querySelector('form');
         const upd = () => { const km = num(f.km.value), s = parseDuration(f.sec.value); m.querySelector('.pace-preview').textContent = km && s ? (cfg.speed === 'pace' ? L(`Tempo: ${fmtPace(s / km)}`, `Pace: ${fmtPace(s / km)}`) : L(`Średnia: ${fmtKmh(km / (s / 3600))}`, `Average: ${fmtKmh(km / (s / 3600))}`)) : ''; };
         f.km.oninput = f.sec.oninput = upd; upd();
@@ -226,7 +228,7 @@ export function makeSport(cfg) {
           await db.save(cfg.kind, { ...(r.id ? db.get(r.id).data : {}), date: d.date, time: d.time, km, sec, elev: num(d.elev), name: d.name.trim(), route: d.route.trim(), type: d.type, feel: d.feel ? Number(d.feel) : null, link: d.link.trim(), note: d.note.trim() }, r.id || null);
           closeModal(); ctx.rerender(); toast(L('Zapisano', 'Saved'));
         };
-        m.querySelector('[data-del]')?.addEventListener('click', async () => { if (confirm(L('Usunąć ten trening?', 'Delete this workout?'))) { await db.remove(r.id); closeModal(); ctx.rerender(); } });
+        m.querySelector('[data-del]')?.addEventListener('click', async () => { if (confirm(L('Usunąć ten trening?', 'Delete this workout?'))) { await db.remove(r.id); closeModal(); ctx.rerender(); deletedToast(); } });
       },
     });
   }

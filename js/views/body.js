@@ -4,7 +4,7 @@
 import * as db from '../db.js';
 import * as M from '../model.js';
 import { lineChart } from '../charts.js';
-import { icon, openModal, closeModal, formData, toast, emptyState } from '../ui.js';
+import { icon, openModal, closeModal, formData, toast, savedToast, deletedToast, emptyState } from '../ui.js';
 import { today, addDays, fmtDate, esc, num, sum, fmtNum, weekStart, parseISO, MONTHS_SHORT } from '../util.js';
 import { L, plural } from '../i18n.js';
 import { stravaImportModal } from './sport.js';
@@ -66,7 +66,7 @@ const moveMin = (a, b) => sum(['run', 'ride', 'act'].flatMap((k) => db.list(k)).
 function estimates(now, c) {
   if (!c.height) return '';
   const age = c.born ? Number(today().slice(0, 4)) - Number(c.born) : null;
-  if (!age || !c.sex) return `<p class="muted small body-est-hint">${L('Podaj rok urodzenia i płeć, a policzę też przemianę materii, dzienne zapotrzebowanie i szacunkowy % tkanki tłuszczowej.', 'Add your birth year and sex to also see metabolic rate, daily energy needs and estimated body fat.')} <button class="link-btn small" data-action="body-cfg">${L('Uzupełnij', 'Add')}</button></p>`;
+  if (!age || !c.sex) return `<p class="muted small body-est-hint">${L('Podaj rok urodzenia i płeć, a policzę też przemianę materii, dzienne zapotrzebowanie i szacunkowy % tkanki tłuszczowej.', 'Add your birth year and sex to also see metabolic rate, daily energy needs and estimated body fat.')} <button class="link-btn small" data-action="body-cfg">${L('Uzupełnij', 'Fill in')}</button></p>`;
   const male = c.sex === 'm';
   const bmr = 10 * now + 6.25 * c.height - 5 * age + (male ? 5 : -161);
   const wk = moveMin(addDays(today(), -27), today()) / 4;
@@ -174,9 +174,9 @@ export function weighForm(x = {}, ctx) {
         if (clash && clash.id !== x.id && !confirm(L(`Na ${fmtDate(d.date, false)} jest już pomiar (${fmtNum(Number(clash.data.kg), 1)} kg). Zastąpić go?`, `There is already a weigh-in on ${fmtDate(d.date, false)} (${fmtNum(Number(clash.data.kg), 1)} kg). Replace it?`))) return;
         if (x.id && x.date !== d.date) await db.remove(x.id); // zmiana daty = przeniesienie pomiaru
         await db.save('body', { date: d.date, kg: Math.round(w * 10) / 10, waist: num(d.waist) || null, note: d.note.trim() }, `body:${d.date}`);
-        closeModal(); ctx.rerender(); toast(L('Zapisano pomiar', 'Weigh-in saved'));
+        closeModal(); ctx.rerender(); savedToast(L('Zapisano pomiar', 'Weigh-in saved'));
       };
-      m.querySelector('[data-del]')?.addEventListener('click', async () => { if (confirm(L('Usunąć ten pomiar?', 'Delete this weigh-in?'))) { await db.remove(x.id); closeModal(); ctx.rerender(); } });
+      m.querySelector('[data-del]')?.addEventListener('click', async () => { if (confirm(L('Usunąć ten pomiar?', 'Delete this weigh-in?'))) { await db.remove(x.id); closeModal(); ctx.rerender(); deletedToast(); } });
     },
   });
 }
@@ -195,7 +195,7 @@ function cfgForm(ctx) {
         e.preventDefault();
         const d = formData(e.target), h = num(d.height), g = num(d.goal), by = Math.round(num(d.born) || 0), ty = Number(today().slice(0, 4));
         await db.saveSettings({ ...M.settings(), body: { ...c, height: h && h > 80 && h < 250 ? h : null, goal: g && g > 20 && g < 400 ? g : null, born: by > ty - 110 && by <= ty - 12 ? by : null, sex: ['m', 'f'].includes(d.sex) ? d.sex : null } });
-        closeModal(); ctx.rerender();
+        closeModal(); ctx.rerender(); savedToast();
       };
     },
   });

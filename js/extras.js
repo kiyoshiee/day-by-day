@@ -82,7 +82,7 @@ export function weekSummaryHtml(d, force = false) {
   const until = stravaUntil(), stale = !!until && until < we; // Strava importowana przed końcem tego tygodnia
   const delta = (a, b, fmt = (x) => fmtNum(x, 0)) => (a === b ? '<small class="same">=</small>' : `<small class="${a > b ? 'up' : 'down'}">${a > b ? '▲' : '▼'} ${fmt(Math.abs(a - b))}</small>`);
   const rows = [
-    cur.habits === null ? null : [L("Nawyki", "Habits"), `${cur.habits}%`, prev.habits === null ? "" : delta(cur.habits, prev.habits, (x) => `${fmtNum(x, 0)} ${L('p.p.', 'pts')}`), '#7c6cf2', 'grid'],
+    cur.habits === null ? null : [L("Nawyki", "Habits"), `${cur.habits}%`, prev.habits === null ? "" : delta(cur.habits, prev.habits, (x) => `${fmtNum(x, 0)} ${L('p.p.', 'pp')}`), '#7c6cf2', 'grid'],
     M.moduleOn('bieganie') && cur.runKm + prev.runKm ? [M.pageTitle('bieganie', L('Bieganie', 'Running')), `${fmtNum(cur.runKm, 1)} km`, delta(cur.runKm, prev.runKm, (x) => `${fmtNum(x, 1)} km`), '#22c55e', 'run'] : null,
     M.moduleOn('rower') && cur.rideKm + prev.rideKm ? [M.pageTitle('rower', L('Rower', 'Cycling')), `${fmtNum(cur.rideKm, 0)} km`, delta(cur.rideKm, prev.rideKm, (x) => `${fmtNum(x, 0)} km`), '#0ea5e9', 'bike'] : null,
     M.moduleOn('aktywnosci') && cur.actMin + prev.actMin ? [L('Aktywności', 'Activities'), fmtMinutes(cur.actMin), delta(cur.actMin, prev.actMin, fmtMinutes), '#14b8a6', 'act'] : null,
@@ -105,7 +105,7 @@ export function weekSummaryHtml(d, force = false) {
   // pasek zwinięty: 3 najważniejsze liczby
   const teaser = rows.slice(0, 3).map(([l, v]) => `<span><small>${esc(l)}</small> ${v}</span>`).join('');
   return `<details class="card week-sum"><summary><span class="wsum-t">${icon('calendar', 16)} <b>${L('Tydzień w skrócie', 'Week in review')}</b><small class="muted">${fmtDate(ws, false)} – ${fmtDate(we, false)}</small></span><span class="wsum-teaser">${teaser}</span><span class="wsum-chev">${icon('right', 16)}</span></summary>
-    <ul class="ws-list">${rows.map(([l, v, dl, c, ic]) => `<li style="--c:${c}"><span class="ws-ic">${icon(ic, 14)}</span><span class="ws-l">${esc(l)}</span><b>${v}</b>${stale && ['run', 'bike', 'act'].includes(ic) ? `<small class="ws-until" title="${L('Dane ze Stravy są tylko do', 'Strava data only goes up to')} ${shortDay(until)}">⚠ ${L('do', 'to')} ${shortDay(until)}</small>` : dl}</li>`).join('')}</ul>
+    <ul class="ws-list">${rows.map(([l, v, dl, c, ic]) => `<li style="--c:${c}"><span class="ws-ic">${icon(ic, 14)}</span><span class="ws-l">${esc(l)}</span><b>${v}</b>${stale && ['run', 'bike', 'act'].includes(ic) ? `<small class="ws-until" title="${L('Dane ze Stravy są tylko do', 'Strava data only goes up to')} ${shortDay(until)}">⚠ ${L('do', 'until')} ${shortDay(until)}</small>` : dl}</li>`).join('')}</ul>
     ${notes.length ? `<div class="ws-notes">${notes.map((n) => `<p>${n}</p>`).join('')}</div>` : ''}
     ${stale && rows.some((r) => ['run', 'bike', 'act'].includes(r[4])) ? `<p class="ws-stale">⏳ ${L(`Dane ze Stravy są tylko do ${shortDay(until)} – resztę uzupełni następny <a href="#/aktywnosci">import</a>.`, `Strava data only goes up to ${shortDay(until)} – the next <a href="#/aktywnosci">import</a> fills in the rest.`)}</p>` : ''}
     <p class="muted small ws-foot">${L('▲▼ w porównaniu z tygodniem wcześniej.', '▲▼ compared with the week before.')}</p></details>`;
