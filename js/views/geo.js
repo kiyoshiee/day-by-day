@@ -109,7 +109,7 @@ export function render(p) {
   else if (tab === 'statystyki') body = statsHtml(imported, byDate);
   else if (tab === 'moje') body = ownedHtml();
   else body = imported.length ? `<div class="card map-card"><div id="geo-map"></div><p class="muted small">${L('Kolor = typ skrytki. Kliknij punkt, żeby zobaczyć nazwę i link.', 'Colour = cache type. Click a point for the name and link.')}</p></div>`
-    : `<div class="card">${emptyState(L('Mapa pokazuje skrytki z importu. Zaimportuj historię z geocaching.com.', 'The map shows imported caches. Import your history from geocaching.com.'), `<button class="btn" data-action="import">${icon('upload', 16)} Import</button>`)}</div>`;
+    : `<div class="card">${emptyState(L('Mapa pokazuje skrytki z importu. Zaimportuj historię z geocaching.com.', 'The map shows imported caches. Import your history from geocaching.com.'), `<button class="btn" data-action="import">${icon('upload', 18)} Import</button>`)}</div>`;
 
   return `<header class="page-head"><div><p class="eyebrow">${L('Skarby w terenie', 'Treasure in the wild')}</p><h1>${esc(M.pageTitle('geo', 'Geocaching'))}</h1></div>
     <div class="head-actions">${importBadge('geo', db.list('find').length > 0)}<button class="btn ghost" data-action="import">${icon('upload', 18)} Import</button><button class="btn ghost" data-action="new-cache">${icon('star', 18)} ${L('Zapamiętaj skrytkę', 'Remember a cache')}</button><button class="btn" data-action="new-out">${icon('plus', 18)} ${L('Dodaj wyjście', 'Add outing')}</button></div></header>
@@ -134,7 +134,7 @@ export function render(p) {
 function statsHtml(imported, byDate) {
   const types = TYPES();
   const days = Object.keys(byDate).sort();
-  if (!imported.length && !days.length) return `<div class="card">${emptyState(L('Statystyki pojawią się po imporcie historii albo kilku wyjściach.', 'Stats appear after importing your history or logging a few outings.'), `<button class="btn" data-action="import">${icon('upload', 16)} Import</button>`)}</div>`;
+  if (!imported.length && !days.length) return `<div class="card">${emptyState(L('Statystyki pojawią się po imporcie historii albo kilku wyjściach.', 'Stats appear after importing your history or logging a few outings.'), `<button class="btn" data-action="import">${icon('upload', 18)} Import</button>`)}</div>`;
   const dayN = (d) => Math.round(byDate[d] || 0);
   const years = days.length ? [...Array(Number(today().slice(0, 4)) - Number(days[0].slice(0, 4)) + 1)].map((_, i) => String(Number(days[0].slice(0, 4)) + i)) : [];
   const perYear = years.map((y) => sum(days.filter((d) => d.startsWith(y)).map(dayN)));

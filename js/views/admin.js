@@ -38,20 +38,20 @@ const barColor = (pct) => (pct > 0.9 ? '#ef4444' : pct > 0.7 ? '#f5a524' : 'var(
 const bar = (pct) => `<span class="pbar"><span style="width:${Math.min(100, Math.max(1, Math.round(pct * 100)))}%;background:${barColor(pct)}"></span></span>`;
 
 export function render() {
-  if (!isOwner()) return `<div class="card"><h2>${L('Brak dostępu', 'No access')}</h2><p class="muted">${L('Ta zakładka jest tylko dla właściciela aplikacji.', 'This tab is only for the app owner.')}</p><a class="btn" href="#/dzis">${L('Wróć', 'Go back')}</a></div>`;
+  if (!isOwner()) return `<div class="card"><h3>${L('Brak dostępu', 'No access')}</h3><p class="muted">${L('Ta zakładka jest tylko dla właściciela aplikacji.', 'This tab is only for the app owner.')}</p><a class="btn" href="#/dzis">${L('Wróć', 'Go back')}</a></div>`;
   return `<header class="page-head"><div><p class="eyebrow">${L('Tylko dla Ciebie', 'Only for you')}</p><h1>Admin</h1></div></header>
   <div class="stack admin">
   <div class="grid-4 kpis adm-kpis" data-admin-stats>${kpis(null, null)}</div>
   <p class="muted small adm-note">${L(`Darmowy Supabase ma <b>dwa osobne limity</b>: <b>1 GB na pliki</b> (zdjęcia – tu wchodzą limity kont) i <b>500 MB na bazę</b> (wszystkie wpisy, ustawienia, konta). Wpisy są tekstem i zajmują mało – tysiące wpisów to kilka MB, więc realnie pierwsze skończy się miejsce na zdjęcia. Do tego 5 GB transferu miesięcznie (wyświetlanie zdjęć). Szczegóły: ${X(U.sbUsage, 'Supabase → Usage')}.`, `Free Supabase has <b>two separate limits</b>: <b>1 GB for files</b> (photos – that’s what account limits cover) and <b>500 MB for the database</b> (all entries, settings, accounts). Entries are text and tiny – thousands of them take a few MB – so photo space will realistically run out first. Plus 5 GB of transfer a month (viewing photos). Details: ${X(U.sbUsage, 'Supabase → Usage')}.`)}</p>
 
   <section class="card">
-    <details class="adm-acc" open><summary><h2>${icon('users', 20)} ${L('Konta', 'Accounts')} <span class="muted small" data-acc-count></span></h2></summary>
+    <details class="adm-acc" open><summary><h3>${icon('users', 18)} ${L('Konta', 'Accounts')} <span class="muted small" data-acc-count></span></h3></summary>
     <div data-admin-users><p class="muted small">${L('Wczytuję listę kont…', 'Loading accounts…')}</p></div>
     <p class="muted small">${L('Kliknij nagłówek kolumny, żeby posortować. Kliknij limit, żeby go zmienić (puste = domyślny: 150 MB).', 'Click a column header to sort. Click a limit to change it (empty = default: 150 MB).')}</p>
     </details>
   </section>
 
-  <section class="card"><div class="tpl-box first"><div><h2>${icon('upload', 20)} ${L('Układ startowy dla nowych osób', 'Starting setup for new people')}</h2>
+  <section class="card"><div class="tpl-box first"><div><h3>${icon('upload', 18)} ${L('Układ startowy dla nowych osób', 'Starting setup for new people')}</h3>
       <p class="muted small">${L('Nawyki, moduły, nazwy i kolejność zakładek, motyw i język z Twoich obecnych ustawień. Dostaje je każdy, kto nie ma jeszcze własnych ustawień (goście i nowe konta). Twoje wpisy, cele i kalendarz nie są udostępniane.', 'Habits, modules, tab names and order, theme and language from your current settings. Everyone without their own settings yet (guests and new accounts) starts from it. Your entries, goals and calendar are not shared.')}${db.template() ? '' : ' ' + L('Jeszcze nieopublikowany.', 'Not published yet.')}</p></div>
       <button class="btn sm" data-action="tpl-publish">${icon('upload', 16)} ${L('Opublikuj mój układ', 'Publish my setup')}</button></div>
   </section>
@@ -81,7 +81,7 @@ function kpis(stats, rows) {
 }
 
 function remindersHtml() {
-  return `<h2>${icon('bell', 20)} ${L('Do pamiętania', 'Keep in mind')}</h2>
+  return `<h3>${icon('bell', 18)} ${L('Do pamiętania', 'Keep in mind')}</h3>
     <ul class="adm-list small">
       <li>${L(`<b>Klucz SMTP w Brevo</b> wygasa po 90 dniach bez wysłania maila (i po ustawionym terminie). Objaw: znajomi nie dostają maili z potwierdzeniem ani resetem hasła. Naprawa: „Maile nie dochodzą” obok.`, `<b>The Brevo SMTP key</b> expires after 90 days without sending (and at its set date). Symptom: friends get no confirmation or reset emails. Fix: “Emails don’t arrive” next to this.`)}</li>
       <li>${L(`<b>Supabase usypia</b> darmowe projekty po tygodniu bez ruchu – zapobiega temu ${X(U.keepalive, 'zadanie „keepalive”')} na GitHubie (co 3 dni). Raz w miesiącu robi też commit, żeby GitHub go nie wyłączył po 60 dniach ciszy w repo.`, `<b>Supabase pauses</b> free projects after a week without traffic – the GitHub ${X(U.keepalive, '“keepalive” job')} (every 3 days) prevents it, and commits monthly so GitHub doesn’t disable it after 60 quiet days.`)}</li>
@@ -96,7 +96,7 @@ function remindersHtml() {
 
 function faqHtml() {
   const item = (title, body) => `<details class="adm-faq"><summary>${title}</summary><div class="small">${body}</div></details>`;
-  return `<h2>${icon('alert', 20)} ${L('Gdy coś nie działa', 'When something breaks')}</h2>
+  return `<h3>${icon('alert', 18)} ${L('Gdy coś nie działa', 'When something breaks')}</h3>
     ${item(L('Maile nie dochodzą (rejestracja, reset hasła)', 'Emails don’t arrive (sign-up, password reset)'), L(`1. ${X(U.brevoKeys, 'Brevo → SMTP &amp; API → SMTP')} → <b>Generate a new SMTP key</b>, skopiuj go.<br>2. ${X(U.sbSmtp, 'Supabase → Authentication → SMTP Settings')} → wklej klucz w „Password” → <b>Save changes</b>.<br>3. Test: wyloguj się i użyj „Nie pamiętasz hasła?”. Sprawdź też spam.<br>Gdy Brevo pisze o nadawcy – ${X(U.brevoSenders, 'Brevo → Senders')} (adres musi być zweryfikowany).`, `1. ${X(U.brevoKeys, 'Brevo → SMTP &amp; API → SMTP')} → <b>Generate a new SMTP key</b>, copy it.<br>2. ${X(U.sbSmtp, 'Supabase → Authentication → SMTP Settings')} → paste it into “Password” → <b>Save changes</b>.<br>3. Test: sign out and use “Forgot password?”. Also check spam.<br>If Brevo complains about the sender – ${X(U.brevoSenders, 'Brevo → Senders')} (the address must be verified).`))}
     ${item(L('Link z maila prowadzi w złe miejsce', 'The email link opens the wrong page'), L(`${X(U.sbUrls, 'Supabase → Authentication → URL Configuration')}: „Site URL” musi być <code>${U.site}</code>, a w „Redirect URLs” ten sam adres.`, `${X(U.sbUrls, 'Supabase → Authentication → URL Configuration')}: “Site URL” must be <code>${U.site}</code>, and the same address in “Redirect URLs”.`))}
     ${item(L('Nikt nie może się zalogować / „Błąd synchronizacji”', 'Nobody can sign in / “Sync error”'), L(`Najczęściej Supabase uśpił projekt: ${X(U.sbHome, 'Supabase → projekt')} → <b>Restore project</b> (kilka minut). Potem sprawdź ${X(U.keepalive, 'GitHub → Actions → keepalive')} – ostatnie uruchomienia powinny być zielone. Inne błędy: ${X(U.sbLogs, 'Supabase → Logs')}.`, `Usually Supabase paused the project: ${X(U.sbHome, 'Supabase → project')} → <b>Restore project</b> (a few minutes). Then check ${X(U.keepalive, 'GitHub → Actions → keepalive')} – recent runs should be green. Other errors: ${X(U.sbLogs, 'Supabase → Logs')}.`))}
@@ -109,7 +109,7 @@ function faqHtml() {
 
 function linksHtml() {
   const A = (href, text, sub) => `<a class="about-link" href="${href}" target="_blank" rel="noopener"><b>${text}</b><small class="muted">${sub}</small></a>`;
-  return `<h2>${icon('link', 20)} ${L('Linki', 'Links')}</h2>
+  return `<h3>${icon('link', 18)} ${L('Linki', 'Links')}</h3>
     <div class="adm-links">
       <div><h4>GitHub</h4>
         ${A(U.repo, L('Repozytorium', 'Repository'), L('cały kod', 'all code'))}

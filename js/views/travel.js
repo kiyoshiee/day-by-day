@@ -272,7 +272,7 @@ function statsHtml(vis, pl) {
 }
 
 function citiesHtml(pl) {
-  if (!pl.length) return `<div class="card">${emptyState(L('Dodaj pierwsze miasto – wpisz nazwę, a współrzędne i kraj uzupełnią się same.', 'Add your first city – type its name and the coordinates and country fill in by themselves.'), `<button class="btn" data-action="add">${icon('plus', 16)} ${L('Dodaj miasto', 'Add city')}</button>${db.list('find').length ? ` <button class="btn ghost" data-action="geo-cities">${icon('geo', 16)} ${L('Ze skrytek', 'From caches')}</button>` : ''}`)}</div>`;
+  if (!pl.length) return `<div class="card">${emptyState(L('Dodaj pierwsze miasto – wpisz nazwę, a współrzędne i kraj uzupełnią się same.', 'Add your first city – type its name and the coordinates and country fill in by themselves.'), `<button class="btn" data-action="add">${icon('plus', 18)} ${L('Dodaj miasto', 'Add city')}</button>${db.list('find').length ? ` <button class="btn" data-action="geo-cities">${icon('geo', 18)} ${L('Ze skrytek', 'From caches')}</button>` : ''}`)}</div>`;
   const years = [...new Set(pl.flatMap((p) => p.visits.map((v) => v.slice(0, 4))))].sort().reverse();
   return `<div class="card tv-filters" data-filters="cities">
       <input type="search" data-f="q" placeholder="${L('Szukaj miasta…', 'Search cities…')}" value="${esc(FL.cq)}">
@@ -291,7 +291,7 @@ function cityGroups(pl) {
   const q = FL.cq.trim().toLowerCase();
   const rows = pl.filter((p) => (!q || p.name.toLowerCase().includes(q) || cName(p.cc).toLowerCase().includes(q) || (p.region || '').toLowerCase().includes(q)) && (!FL.cy || p.visits.some((v) => v.startsWith(FL.cy)))
     && (!FL.ccont || (WORLD.countries[p.cc] && contOf(WORLD.countries[p.cc]) === FL.ccont)));
-  if (!rows.length) return `<div class="card"><p class="muted center">${L('Nic nie pasuje do filtrów.', 'Nothing matches the filters.')}</p></div>`;
+  if (!rows.length) return `<div class="card">${emptyState(L('Nic nie pasuje do filtra.', 'Nothing matches this filter.'))}</div>`;
   const last = (p) => (FL.cy ? p.visits.filter((v) => v.startsWith(FL.cy)) : p.visits).at(-1) || '';
   const cmp = { recent: (a, b) => last(b).localeCompare(last(a)), az: (a, b) => a.name.localeCompare(b.name, locale()), most: (a, b) => b.visits.length - a.visits.length || a.name.localeCompare(b.name, locale()) }[FL.cs];
   const groups = {};
@@ -320,7 +320,7 @@ function countryRows(vis) {
   const list = Object.values(vis).filter((v) => WORLD.countries[v.cc]
     && (!q || cName(v.cc).toLowerCase().includes(q) || WORLD.countries[v.cc].en.toLowerCase().includes(q))
     && (!FL.kc || contOf(WORLD.countries[v.cc]) === FL.kc) && (!FL.ky || v.first?.startsWith(FL.ky)));
-  if (!list.length) return `<div class="card"><p class="muted center">${L('Nic nie pasuje do filtrów.', 'Nothing matches the filters.')}</p></div>`;
+  if (!list.length) return `<div class="card">${emptyState(L('Nic nie pasuje do filtra.', 'Nothing matches this filter.'))}</div>`;
   const cmp = { az: (a, b) => cName(a.cc).localeCompare(cName(b.cc), locale()), first: (a, b) => (b.first || '').localeCompare(a.first || ''), cities: (a, b) => b.cities - a.cities }[FL.ks];
   const src = (v) => [v.cities ? L(`${v.cities} ${plural(v.cities, 'miasto', 'miasta', 'miast')}`, `${v.cities} ${v.cities === 1 ? 'city' : 'cities'}`) : '', v.src.has('geo') ? L('geocaching', 'geocaching') : '', v.src.has('manual') && !v.cities ? L('zaznaczony', 'marked') : ''].filter(Boolean).join(' · ');
   return `<div class="card"><ul class="tv-list">${list.sort(cmp).map((v) => `<li><button data-country="${v.cc}"><span class="tv-flag">${flag(v.cc)}</span><span class="tv-main"><b>${esc(cName(v.cc))}</b><small class="muted">${src(v)}</small></span><span class="tv-side">${v.home ? L('🏠 dom', '🏠 home') : v.first ? fmtDate(v.first) : ''}</span></button></li>`).join('')}</ul></div>`;

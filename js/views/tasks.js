@@ -5,7 +5,7 @@ import * as db from '../db.js';
 import { pageTitle, PALETTE } from '../model.js';
 import { donut, barChart } from '../charts.js';
 import { icon, openModal, closeModal, formData, toast, savedToast, emptyState } from '../ui.js';
-import { today, addDays, weekStart, fmtDate, esc, parseISO, dowMon, DOW_SHORT, dm } from '../util.js';
+import { today, addDays, weekStart, fmtDate, esc, itemTitle, parseISO, dowMon, DOW_SHORT, dm } from '../util.js';
 import { L } from '../i18n.js';
 
 const PRIOS = { get 1() { return L('Ważne', 'Important'); }, get 0() { return L('Normalne', 'Normal'); } };
@@ -128,7 +128,7 @@ export function render(p) {
 function editModal(t, ctx) {
   const x = t.data;
   const lists = [...new Set(db.list('task').map((r) => r.data.list).filter(Boolean))];
-  openModal(`<h2>${L('Zadanie', 'Task')}</h2><form class="form" data-form="edit">
+  openModal(`<h2>${itemTitle(x.title, L('Edytuj zadanie', 'Edit task'))}</h2><form class="form" data-form="edit">
     <label>${L('Treść', 'Task')}<textarea name="title" rows="2" class="grow" placeholder="${L('Co trzeba zrobić?', 'What needs doing?')}" required>${esc(x.title)}</textarea></label>
     <div class="row2"><label>${L('Termin', 'Due date')}<span class="due-row"><input type="date" name="due" value="${x.due || ''}"><button type="button" class="icon-btn sm" data-due="" title="${L('Usuń termin', 'Remove the due date')}" aria-label="${L('Usuń termin', 'Remove the due date')}">${icon('close', 16)}</button></span><span class="due-chips">${[[today(), L('Dziś', 'Today')], [addDays(today(), 1), L('Jutro', 'Tomorrow')], [addDays(today(), 7), L('Za tydzień', 'In a week')], ['', L('Bez terminu', 'No due date')]].map(([v, l]) => `<button type="button" class="chip sm" data-due="${v}">${l}</button>`).join('')}</span></label>
     <label>${L('Priorytet', 'Priority')}<select name="prio">${Object.entries(PRIOS).map(([v, l]) => `<option value="${v}"${(x.prio || 0) == v ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>

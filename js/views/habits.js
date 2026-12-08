@@ -10,7 +10,7 @@ import { GOALS } from '../extras.js';
 import { stravaPending, stravaUntil, shortDay } from '../imports.js';
 import { insightsView, bindInsights } from './insights.js';
 
-const tabs = (view, m, y) => `<div class="seg">
+const tabs = (view, m, y) => `<div class="seg block">
   <a href="#/nawyki?v=miesiac&m=${m}" class="${view === 'miesiac' ? 'on' : ''}">${L('Miesiąc', 'Month')}</a>
   <a href="#/nawyki?v=rok&y=${y}" class="${view === 'rok' ? 'on' : ''}">${L('Rok', 'Year')}</a>
   <a href="#/nawyki?v=historia" class="${view === 'historia' ? 'on' : ''}">${L('Historia', 'History')}</a>
@@ -301,7 +301,8 @@ export function render(p) {
   const view = ['rok', 'historia', 'wnioski'].includes(p.v) ? p.v : 'miesiac';
   const m = /^\d{4}-\d{2}$/.test(p.m || '') ? p.m : today().slice(0, 7);
   const y = Number(p.y) || Number(m.slice(0, 4));
-  return `<header class="page-head"><div><p class="eyebrow">${L('Postęp', 'Progress')}</p><h1>${esc(M.pageTitle('nawyki', L('Nawyki', 'Habits')))}</h1></div><div class="head-actions">${tabs(view, m, y)}<button class="btn ghost sm" data-action="vacation" title="${L("Urlop od nawyków – dni nie przerywają serii", "Habit break – days don’t break streaks")}">🏖 ${L("Urlop", "Break")}</button><button class="btn ghost sm" data-action="export-all" title="${L('Wszystkie nawyki w formacie CSV z Loop Habit Tracker (ZIP)', 'All habits as Loop Habit Tracker CSV (ZIP)')}">${icon('download', 16)} ${L('Eksport CSV', 'Export CSV')}</button></div></header>
+  return `<header class="page-head"><div><p class="eyebrow">${L('Postęp', 'Progress')}</p><h1>${esc(M.pageTitle('nawyki', L('Nawyki', 'Habits')))}</h1></div><div class="head-actions"><button class="btn ghost" data-action="vacation" title="${L("Urlop od nawyków – dni nie przerywają serii", "Habit break – days don’t break streaks")}">${icon('calendar', 18)} ${L("Urlop", "Break")}</button><button class="btn ghost" data-action="export-all" title="${L('Wszystkie nawyki w formacie CSV z Loop Habit Tracker (ZIP)', 'All habits as Loop Habit Tracker CSV (ZIP)')}">${icon('download', 18)} ${L('Eksport CSV', 'Export CSV')}</button></div></header>
+    ${tabs(view, m, y)}
     ${view === 'rok' ? yearView(y, p.h) : view === 'historia' ? historyView(p.h) : view === 'wnioski' ? insightsView() : monthView(m)}`;
 }
 

@@ -15,7 +15,7 @@ import { GOALS, setupReminderSync } from '../extras.js';
 
 function syncCard() {
   const s = db.sync;
-  const h = `<h2>${icon('sync', 20)} ${L('Synchronizacja', 'Sync')}</h2>`;
+  const h = `<h3>${icon('sync', 18)} ${L('Synchronizacja', 'Sync')}</h3>`;
   if (!db.hasRemoteConfig()) {
     return `<section class="card">${h}
       <p>${L('Teraz dane są zapisane <b>tylko w tej przeglądarce</b>. Żeby mieć je na telefonie i komputerze naraz, podłącz darmowy projekt Supabase (instrukcja w <code>README.md</code>).', 'Your data is stored <b>only in this browser</b> right now. To use it on your phone and computer, connect a free Supabase project (see <code>README.md</code>).')}</p>
@@ -55,7 +55,7 @@ function modulesCard() {
   // Bieganie i Rower to podzakładki „Aktywności” – w ustawieniach jedna pozycja, przełącznik działa na wszystkie trzy
   const order = M.tabOrder(s).filter((k) => k !== 'bieganie' && k !== 'rower' && k !== 'cialo');
   const desc = { ...TAB_DESC(), aktywnosci: L('bieganie, rower, inne sporty i waga, wspólny import ze Stravy', 'running, cycling, other sports and weight, one Strava import') };
-  return `<section class="card"><div class="card-head"><h2>${icon('grid', 20)} ${L('Zakładki i moduły', 'Tabs and modules')}</h2></div>
+  return `<section class="card"><div class="card-head"><h3>${icon('grid', 18)} ${L('Zakładki i moduły', 'Tabs and modules')}</h3></div>
     <p class="muted small">${L('Kliknij nazwę, żeby ją zmienić (puste = domyślna). Strzałki zmieniają kolejność (też na dolnym pasku w telefonie). Wyłączony moduł znika, dane zostają.', 'Click a name to rename it (empty = default). Arrows change the order (also in the phone’s bottom bar). A module you turn off disappears, its data stays.')}</p>
     <ul class="habit-edit-list tabs-edit">${order.map((k, i) => { const m = M.MODULES[k]; const off = k === 'aktywnosci' ? ['bieganie', 'rower', 'aktywnosci', 'cialo'].every((x) => s.modules[x] === false) : m && s.modules[k] === false; return `<li class="${off ? 'off' : ''}">
       <span class="he-name"><input class="name-input" data-action="tab-name" data-key="${k}" value="${esc(s.names?.[k] || '')}" placeholder="${esc(M.TABS[k])}" aria-label="${esc(M.TABS[k])}" maxlength="24"><small class="muted">${esc(desc[k] || (m ? m.desc : ''))}</small></span>
@@ -69,7 +69,7 @@ function modulesCard() {
 function habitsCard() {
   const s0 = M.settings();
   const hs = s0.habits;
-  return `<section class="card"><div class="card-head"><h2>${icon('check', 20)} ${L('Nawyki', 'Habits')}</h2><span class="head-btns"><button class="btn ghost sm" data-action="habit-import">${icon('upload', 16)} CSV</button><button class="btn sm" data-action="habit-new">${icon('plus', 16)} ${L('Dodaj', 'Add')}</button></span></div>
+  return `<section class="card"><div class="card-head"><h3>${icon('check', 18)} ${L('Nawyki', 'Habits')}</h3><span class="head-btns"><button class="btn ghost sm" data-action="habit-import">${icon('upload', 16)} CSV</button><button class="btn sm" data-action="habit-new">${icon('plus', 16)} ${L('Dodaj', 'Add')}</button></span></div>
     <p class="muted small">${L('Kolejność tutaj = kolejność w „Dziś” i w siatce. Wyłączony nawyk znika z widoków, ale jego historia zostaje.', 'Order here = order in “Today” and in the grid. A habit you turn off disappears from views, its history stays.')}</p>
     <ul class="habit-edit-list">${hs.map((h, i) => `<li class="${h.active ? '' : 'off'}">
       <span class="dot" style="--c:${h.color}"></span>
@@ -83,7 +83,7 @@ function habitsCard() {
 }
 
 function aboutCard() {
-  return `<section class="card about"><h2>${icon('book', 20)} ${L('O aplikacji', 'About')}</h2>
+  return `<section class="card about"><h3>${icon('book', 18)} ${L('O aplikacji', 'About')}</h3>
     <p class="muted small">${L(`„${APP_NAME()}”: prywatny tracker nawyków, sportu i codziennych drobiazgów. Działa offline, dane synchronizują się po zalogowaniu.`, `“${APP_NAME()}”: a private tracker for habits, sport and everyday bits. Works offline; data syncs once you sign in.`)} ${L('Wpisów', 'Entries')}: <b>${db.allRecords().length}</b>.</p></section>`;
 }
 
@@ -103,8 +103,8 @@ const appUrl = () => location.origin + location.pathname;
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
 
 function appCard() {
-  if (installed()) return `<section class="card"><h2>${icon('link', 20)} ${L('Aplikacja', 'App')}</h2><p class="muted small">${L('Korzystasz z zainstalowanej aplikacji. Nowe wersje wczytują się same po uruchomieniu.', 'You are in the installed app. New versions load by themselves when you open it.')}</p></section>`;
-  return `<section class="card"><h2>${icon('link', 20)} ${L('Aplikacja na telefon', 'App on your phone')}</h2>
+  if (installed()) return `<section class="card"><h3>${icon('link', 18)} ${L('Aplikacja', 'App')}</h3><p class="muted small">${L('Korzystasz z zainstalowanej aplikacji. Nowe wersje wczytują się same po uruchomieniu.', 'You are in the installed app. New versions load by themselves when you open it.')}</p></section>`;
+  return `<section class="card"><h3>${icon('link', 18)} ${L('Aplikacja na telefon', 'App on your phone')}</h3>
     <p class="muted small">${L('„Day by day” instaluje się jak zwykła aplikacja: ikona na ekranie, pełny ekran bez paska przeglądarki, działa offline, dane synchronizują się z komputerem.', '“Day by day” installs like a normal app: an icon on your home screen, full screen without the browser bar, works offline, data syncs with your computer.')}</p>
     ${installEvt ? `<div class="form-actions left"><button class="btn sm" data-action="install">${icon('download', 16)} ${L('Zainstaluj na tym urządzeniu', 'Install on this device')}</button></div>` : ''}
     <ol class="steps-list small install-steps">
@@ -134,7 +134,7 @@ function extrasCard() {
   const goals = s.goals || {};
   const defs = Object.entries(GOALS()).filter(([, g]) => M.moduleOn(g.mod));
   const notif = 'Notification' in window ? Notification.permission : 'unsupported';
-  return `<section class="card"><h2>${icon('calendar', 20)} ${L('Przypomnienie', 'Reminder')}</h2>
+  return `<section class="card"><h3>${icon('calendar', 18)} ${L('Przypomnienie', 'Reminder')}</h3>
     <label class="inline"><input type="checkbox" data-action="rem-on" ${r.on ? 'checked' : ''}> ${L('Przypomnij o nieodhaczonych nawykach po', 'Remind me about unticked habits after')} <input type="time" class="time-sm" data-action="rem-time" value="${r.time || '21:00'}"></label>${M.moduleOn('zadania') ? `<label class="inline"><input type="checkbox" data-action="rem-tasks" ${r.tasks ? 'checked' : ''}> ${L('Rano przypomnij o zaległych i dzisiejszych zadaniach (po 8:00)', 'In the morning, remind me about overdue and today’s tasks (after 8:00)')}</label>` : ''}
     <p class="muted small">${L('Na stronie „Dziś” pojawi się baner. W zainstalowanej aplikacji (Chrome na Androidzie) także powiadomienie; telefon budzi aplikację co kilka godzin, więc przychodzi przy pierwszej okazji po tej godzinie.', 'A banner shows on “Today”. In the installed app (Chrome on Android) also a notification; the phone wakes the app every few hours, so it arrives at the first chance after that time.')}
       ${(r.on || r.tasks) && notif === 'default' ? `<button class="link-btn" data-action="rem-perm">${L('Zezwól na powiadomienia', 'Allow notifications')}</button>` : ''}${(r.on || r.tasks) && notif === 'denied' ? L(' Powiadomienia są zablokowane w przeglądarce.', ' Notifications are blocked in the browser.') : ''}</p>
@@ -145,7 +145,7 @@ function extrasCard() {
 function goalsCard() {
   const goals = M.settings().goals || {};
   const defs = Object.entries(GOALS()).filter(([, g]) => M.moduleOn(g.mod));
-  return `<section class="card"><h2>${icon('trophy', 20)} ${L(`Cele na ${today().slice(0, 4)}`, `Goals for ${today().slice(0, 4)}`)}</h2>
+  return `<section class="card"><h3>${icon('trophy', 18)} ${L(`Cele na ${today().slice(0, 4)}`, `Goals for ${today().slice(0, 4)}`)}</h3>
     <p class="muted small">${L('Wpisz tylko te, które chcesz – postęp pokaże się na stronie „Dziś”.', 'Fill in only the ones you want – progress shows on “Today”.')}</p>
     <div class="goal-inputs">${defs.map(([k, g]) => `<label>${esc(g.label)}<input inputmode="numeric" data-goal="${k}" value="${goals[k] || ''}" placeholder="–"></label>`).join('')}</div></section>`;
 }
@@ -165,7 +165,7 @@ export function render() {
   <div class="settings-top">
       ${aboutCard()}
       ${syncCard()}
-      <section class="card"><h2>${icon('download', 20)} ${L('Kopia zapasowa', 'Backup')}</h2>
+      <section class="card"><h3>${icon('download', 18)} ${L('Kopia zapasowa', 'Backup')}</h3>
         <p class="muted small">${L('Plik JSON ze wszystkimi wpisami (bez zdjęć). Dane są też w chmurze i na każdym urządzeniu, ale własna kopia raz w miesiącu to dobry pomysł.', 'A JSON file with all entries (no photos). Your data also lives in the cloud and on each device, but a copy of your own once a month is a good idea.')}</p>
         ${backupInfo()}
         <label class="inline small auto-bk"><input type="checkbox" data-action="auto-backup" ${(() => { try { return localStorage.getItem('dpd.autoBackup') === '1' ? 'checked' : ''; } catch { return ''; } })()}> ${L('Automatycznie pobieraj kopię co tydzień na tym urządzeniu', 'Automatically download a backup every week on this device')}</label>
@@ -173,10 +173,10 @@ export function render() {
         <label class="btn ghost sm">${icon('upload', 16)} ${L('Wczytaj', 'Restore')}<input type="file" accept=".json,application/json" hidden data-action="import"></label></div>
         ${settingsHistoryHtml()}
       </section>
-      <section class="card"><h2>${icon('settings', 20)} ${L('Wygląd i język', 'Appearance and language')}</h2>
+      <section class="card"><h3>${icon('settings', 18)} ${L('Wygląd i język', 'Appearance and language')}</h3>
 <div class="opt-row"><span>${L('Motyw', 'Theme')}</span>${pills('theme', { auto: L('Jak system', 'System'), light: L('Jasny', 'Light'), dark: L('Ciemny', 'Dark') }, s.theme, { toggleable: false })}</div>        <div class="opt-row"><span>${L('Język', 'Language')}</span>${langPills(s.lang || 'en')}</div>        <div class="opt-row"><span>${L('Menu w telefonie', 'Phone menu')}</span>${pills('nav', { bottom: L('Pasek na dole', 'Bottom bar'), drawer: L('Wysuwane z boku', 'Side drawer') }, navMode(), { toggleable: false })}</div>
       </section>
-      <section class="card strava-tile"><h2><span class="strava-mark">S</span> Strava</h2>
+      <section class="card strava-tile"><h3><span class="strava-mark">S</span> Strava</h3>
         <p class="muted small">${L('Import z pliku activities.csv (z archiwum konta Strava): biegi → Bieganie, jazdy → Rower, reszta → Aktywności. Ponowny import niczego nie dubluje.', 'Import activities.csv (from your Strava account archive): runs → Running, rides → Cycling, the rest → Activities. Re-importing never duplicates.')}</p>
         <div class="form-actions left"><button class="btn sm" data-action="strava">${icon('upload', 16)} ${L('Import ze Stravy', 'Import from Strava')}</button>${stravaBadge()}</div>
       </section>

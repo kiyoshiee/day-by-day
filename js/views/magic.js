@@ -78,7 +78,7 @@ export function render(p) {
       <small class="muted">${esc([CATS[x.data.cat], x.data.source].filter(Boolean).join(' · '))}</small>
       ${x.data.notes ? `<span class="trick-notes">${esc(x.data.notes.slice(0, 120))}</span>` : ''}
       <span class="trick-foot">${links(x.data.links).map((l) => `<span class="link-tag">${icon('link', 12)} ${esc(host(l))}</span>`).join('')}${x.data.performed ? `<span class="link-tag">${L(`pokazany ${x.data.performed}×`, `performed ${x.data.performed}×`)}</span>` : ''}</span>
-    </button>`).join('')}</div>` : emptyState(tricks.length ? L('Nic nie pasuje do filtra.', 'Nothing matches this filter.') : L('Dodaj tricks, sleights i flourishes, których się uczysz, z linkami do filmów i źródeł.', 'Add the tricks, sleights and flourishes you\'re learning, with links to videos and sources.'))}`;
+    </button>`).join('')}</div>` : `<div class="card">${emptyState(tricks.length ? L('Nic nie pasuje do filtra.', 'Nothing matches this filter.') : L('Dodaj tricks, sleights i flourishes, których się uczysz, z linkami do filmów i źródeł.', 'Add the tricks, sleights and flourishes you\'re learning, with links to videos and sources.'))}</div>`}`;
 
   return `<header class="page-head"><div><p class="eyebrow">${L('Pasja', 'Hobby')}</p><h1>${esc(pageTitle('magia', L('Magia karciana', 'Card magic')))}</h1></div>
     <div class="head-actions"><button class="btn ghost" data-action="new-trick">${icon('plus', 18)} ${L('Dodaj do biblioteki', 'Add to library')}</button><button class="btn" data-action="new-session">${icon('plus', 18)} ${L('Dodaj sesję', 'Add session')}</button></div></header>
@@ -97,7 +97,7 @@ export function render(p) {
 export function sessionForm(s = {}, ctx) {
   const tricks = db.list('trick').filter((x) => x.data.status !== 'want' || (s.tricks || []).includes(x.id)).sort((a, b) => a.data.name.localeCompare(b.data.name, locale()));
   const sel = new Set(s.tricks || []);
-  openModal(`<h2>${s.id ? L('Sesja', 'Session') : L('Nowa sesja', 'New session')}</h2><form class="form">
+  openModal(`<h2>${s.id ? L('Edytuj sesję', 'Edit session') : L('Nowa sesja', 'New session')}</h2><form class="form">
     <div class="row2"><label>${L('Data', 'Date')}<input type="date" name="date" value="${s.date || today()}" required></label>
     <label>${L('Ile minut', 'Minutes')}<input name="minutes" inputmode="numeric" value="${s.minutes || ''}" required placeholder="30"></label></div>
     ${tricks.length ? `<label>${L('Co było ćwiczone', 'Practised')}</label><div class="check-pills">${tricks.map((x) => `<label class="pill${sel.has(x.id) ? ' on' : ''}"><input type="checkbox" name="tricks" value="${x.id}"${sel.has(x.id) ? ' checked' : ''} hidden>${esc(x.data.name)}</label>`).join('')}</div>` : ''}
