@@ -43,8 +43,9 @@ export function weatherChip(d) {
   return `<span class="wx-chip" title="${isPL() ? pl : en}${w[3] ? ` · ${String(w[3]).replace('.', isPL() ? ',' : '.')} mm` : ''}">${e} ${Math.round(w[1])}°<small>/${Math.round(w[2])}°</small></span>`;
 }
 
+// limit 20 s: wolny serwis nie może wisieć w nieskończoność
 async function fetchRange(url) {
-  const r = await fetch(url); if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const r = await fetch(url, AbortSignal.timeout ? { signal: AbortSignal.timeout(20000) } : {}); if (!r.ok) throw new Error(`HTTP ${r.status}`);
   const j = await r.json(), dd = j.daily; if (!dd?.time) return {};
   const out = {};
   dd.time.forEach((t, i) => { if (dd.weather_code[i] === null || dd.temperature_2m_max[i] === null) return; out[t] = [dd.weather_code[i], dd.temperature_2m_max[i], dd.temperature_2m_min[i], dd.precipitation_sum[i] ?? 0, Math.round(((dd.sunshine_duration?.[i] || 0) / 3600) * 10) / 10]; });
