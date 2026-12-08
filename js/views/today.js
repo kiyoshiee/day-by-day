@@ -1,4 +1,4 @@
-// Widok "Dziś": szybkie odhaczanie nawyków, samopoczucie, zdanie dnia, zadania.
+// Widok "Dziś": szybkie odhaczanie nawyków, samopoczucie, dzień w skrócie, zadania.
 
 import * as db from '../db.js';
 import * as M from '../model.js';
@@ -80,7 +80,7 @@ function onThisDay(d, mmdd, frames) {
   const pics = frames.length ? `<div class="mini-frames">${frames.map((f) => `<figure><img data-blob="${esc(f.data.path)}" alt=""><figcaption>${f.date.slice(0, 4)}</figcaption></figure>`).join('')}</div>` : '';
   const songLines = songs.map((r) => { const s = MU.songOf(r); return `<li><b>${r.date.slice(0, 4)}</b><span>🎵 ${esc(s.t)}<small>${esc(s.a)}${r.plays ? ` · ${r.plays}×` : ''}</small></span></li>`; }).join('');
   const lines = notes.length || songLines ? `<ul class="otd-notes">${songLines}${notes.map((r) => `<li><b>${r.data.date.slice(0, 4)}</b><span>${r.data.note ? esc(r.data.note) : ''}${r.data.gratitude ? `<small>🙏 ${esc(r.data.gratitude)}</small>` : ''}</span></li>`).join('')}</ul>` : '';
-  const empty = !pics && !lines ? `<p class="muted small">${L('Tu pojawią się Twoje zdjęcia dnia i zdania dnia z poprzednich lat.', 'Your daily photos and lines of the day from past years will show up here.')}</p>` : '';
+  const empty = !pics && !lines ? `<p class="muted small">${L('Tu pojawią się Twoje zdjęcia i wpisy z tego dnia w poprzednich latach.', 'Your photos and entries from this day in past years will show up here.')}</p>` : '';
   return sec ? `<a class="card history-card" href="#/sekunda?d=${mmdd}">${head}${pics}${lines}${empty}</a>` : `<div class="card history-card">${head}${lines}</div>`;
 }
 
@@ -127,8 +127,24 @@ function habitsHtml(habits, d, idx) {
   return group('day', L('Codziennie', 'Every day'), daily) + group('week', L('Kilka razy w tygodniu', 'A few times a week'), weekly);
 }
 
+// Oglądany dzień: z adresu (?d=), a bez niego – ostatnio oglądany w tej sesji (np. po północy dalej
+// „wczoraj”, gdy wracasz z innej zakładki). Pamięć wygasa po 6 h; przycisk „Dziś” skacze do bieżącego dnia.
+const LASTD = 'dpd.lastDay';
+function dayOf(params) {
+  const ok = (x) => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x);
+  if (ok(params.d)) {
+    try { sessionStorage.setItem(LASTD, JSON.stringify({ d: params.d, at: Date.now() })); } catch { /* brak */ }
+    return params.d;
+  }
+  try {
+    const s = JSON.parse(sessionStorage.getItem(LASTD) || 'null');
+    if (s && ok(s.d) && s.d <= today() && Date.now() - s.at < 6 * 3600e3) { sessionStorage.setItem(LASTD, JSON.stringify({ d: s.d, at: Date.now() })); return s.d; }
+  } catch { /* brak */ }
+  return today();
+}
+
 export function render(params) {
-  const d = params.d && /^\d{4}-\d{2}-\d{2}$/.test(params.d) ? params.d : today();
+  const d = dayOf(params);
   const day = db.getDay(d);
   const idx = M.buildIndex();
   const habits = M.activeHabits();
@@ -142,7 +158,7 @@ export function render(params) {
     <div class="date-nav">
       ${quickAddButton()}
       <a class="icon-btn" href="#/dzis?d=${addDays(d, -1)}" aria-label="${L('Poprzedni dzień', 'Previous day')}">${icon('left')}</a>
-      ${isToday ? '' : `<a class="btn ghost sm" href="#/dzis">${L('Dziś', 'Today')}</a>`}
+      ${isToday ? '' : `<a class="btn ghost sm" href="#/dzis?d=${today()}">${L('Dziś', 'Today')}</a>`}
       <label class="icon-btn date-pick" aria-label="${L('Wybierz datę', 'Pick a date')}">${icon('grid', 18)}<input type="date" value="${d}" data-action="pick-date"></label>
       <a class="icon-btn${d >= today() ? ' disabled' : ''}" href="#/dzis?d=${addDays(d, 1)}" aria-label="${L('Następny dzień', 'Next day')}">${icon('right')}</a>
     </div>
@@ -162,7 +178,7 @@ export function render(params) {
         <div class="wb-block"><div class="wb-head"><span>${L('Energia', 'Energy')}</span><b data-wb="energy">${day.energy ? WB_LABEL().energy[day.energy - 1] : ''}</b></div><div class="moods">${[1, 2, 3, 4, 5].map((i) => `<button class="mood num${day.energy === i ? ' on' : ''}" data-action="mood" data-key="energy" data-v="${i}" title="${WB_LABEL().energy[i - 1]}">${i}</button>`).join('')}</div></div>
       </section>
       <section class="card">
-        <h3>${icon('edit', 18)} ${L('Zdanie dnia', 'Line of the day')}</h3>
+        <h3>${icon('edit', 18)} ${L('Dzień w skrócie', 'Day in brief')}</h3>
         <textarea class="note" data-action="note" rows="2" placeholder="${L('Jak minął dzień?', 'How was the day?')}">${esc(day.note || '')}</textarea>
         <div class="grat-block"><div class="wb-head"><span>${icon('heart', 15)} ${L('Wdzięczność', 'Grateful for')}</span></div><input class="grat-input" data-action="gratitude" value="${esc(day.gratitude || '')}" placeholder="${L('Jedna dobra rzecz z dzisiaj', 'One good thing from today')}" aria-label="${L('Wdzięczność', 'Grateful for')}"></div>
       </section>
@@ -184,7 +200,7 @@ async function openModuleForm(src, d, ctx) {
 }
 
 export function mount(el, params, ctx) {
-  const d = params.d && /^\d{4}-\d{2}-\d{2}$/.test(params.d) ? params.d : today();
+  const d = dayOf(params);
   // pogoda: dociągamy w tle; gdy przyszła dla oglądanego dnia, odświeżamy widok
   if (weatherOn()) { const had = !!weatherOf(d); syncWeather({ history: d < addDays(today(), -85) }).then((ch) => { if (ch && !had && weatherOf(d) && location.hash.startsWith('#/dzis')) ctx.rerender(); }); }
   const habits = M.activeHabits();
