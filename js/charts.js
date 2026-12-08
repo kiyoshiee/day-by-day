@@ -68,7 +68,7 @@ export function barChart({ values, labels = [], height = 150, color = 'var(--acc
     const h = ((v || 0) / max) * ih;
     const x = pad.l + i * bw + bw * 0.15;
     const op = highlightLast && i !== n - 1 ? 0.55 : 1;
-    out += `<rect x="${x}" y="${pad.t + ih - h}" width="${bw * 0.7}" height="${Math.max(h, v ? 2 : 0)}" rx="3" fill="${color}" opacity="${op}"/>`;
+    out += `<rect x="${x}" y="${pad.t + ih - h}" width="${bw * 0.7}" height="${Math.max(h, v ? 2 : 0)}" rx="3" fill="${typeof color === 'function' ? color(v, i) : color}" opacity="${op}"/>`; // color może być funkcją (v, i) – np. skala gorzej→lepiej
     // cała kolumna reaguje na najechanie (też gdy słupek jest pusty)
     out += `<rect class="hit" x="${pad.l + i * bw}" y="${pad.t}" width="${bw}" height="${ih}" fill="rgba(0,0,0,0)" data-tip="${esc(tips?.[i] ?? `${labels[i] || ''}: ${fmt(v || 0)}`)}"/>`;
     if (v && n <= 16) html += lbl(x + bw * 0.35, pad.t + ih - h - 9, fmt(v), 'middle', 'val');

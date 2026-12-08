@@ -1,7 +1,7 @@
 // Service worker: aplikacja działa offline i instaluje się jak aplikacja na telefonie.
 // Strategia "najpierw sieć, potem pamięć": z internetem zawsze najnowsza wersja,
 // bez internetu ostatnia zapamiętana. Przy instalacji od razu zapamiętujemy cały szkielet aplikacji.
-const CACHE = 'dpd-v117';
+const CACHE = 'dpd-v118';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/style.css',
   './icons/icon.svg', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png',

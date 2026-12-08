@@ -44,6 +44,8 @@ function stat(xs) {
   const ps = xs.map((x) => x.p).filter((v) => v !== null), ms = xs.filter((x) => x.mood).map((x) => x.mood);
   return { n: xs.length, h: avg(ps), m: ms.length >= 3 ? avg(ms) : null, mv: xs.length ? xs.filter((x) => x.mv).length / xs.length : null, sp: xs.length ? sum(xs.map((x) => x.sp)) / xs.length : null };
 }
+// Kolor słupka względem pozostałych: najsłabszy czerwony → bursztyn → najlepszy zielony
+const heat = (vals) => { const lo = Math.min(...vals), hi = Math.max(...vals); return (v) => { const t = hi - lo < 3 ? 0.6 : (v - lo) / (hi - lo); return `hsl(${Math.round(t * 140)} 68% ${t > 0.4 && t < 0.7 ? 50 : 52}%)`; }; };
 const bar = (v, best) => `<span class="in-bar${best ? ' best' : ''}"><i style="width:${Math.round((v || 0) * 100)}%"></i></span>`;
 const curY = () => today().slice(0, 4);
 const mName = (k, up = true) => { const n = MONTHS[Number(k.slice(5)) - 1]; return (up ? cap(n) : n) + (k.slice(0, 4) !== curY() ? ` ${k.slice(0, 4)}` : ''); };
@@ -64,8 +66,8 @@ function monthsCard({ days, moveOn, finOn }) {
   const tips = ms.map((m) => [`${mName(m.k)}: ${P(m.h)} ${L('nawyków', 'of habits')}`, m.m !== null ? `${L('nastrój', 'mood')} ${fmtNum(m.m, 1)}` : '', moveOn ? `${m.act} ${L('dni z ruchem', 'active days')}` : '', finOn ? money(m.tot) : ''].filter(Boolean).join(' · '));
   return `<section class="card in-card">${head}
     <p class="in-lead">${L(`Najlepszy: <b>${mName(best.k, false)}</b> (${P(best.h)}), najsłabszy: <b>${mName(worst.k, false)}</b> (${P(worst.h)}).`, `Best: <b>${mName(best.k)}</b> (${P(best.h)}), weakest: <b>${mName(worst.k)}</b> (${P(worst.h)}).`)} ${trend}</p>
-    ${barChart({ values: ms.map((m) => Math.round(m.h * 100)), labels: ms.map((m) => MONTHS_SHORT[Number(m.k.slice(5)) - 1]), color: '#7c6cf2', fmt: (v) => `${v}`, height: 140, tips })}
-    <p class="muted small in-foot">${L('% odhaczonych nawyków w miesiącu. Najedź na słupek po szczegóły.', '% of habits ticked per month. Hover a bar for details.')}</p>
+    ${barChart({ values: ms.map((m) => Math.round(m.h * 100)), labels: ms.map((m) => MONTHS_SHORT[Number(m.k.slice(5)) - 1]), color: heat(ms.map((m) => Math.round(m.h * 100))), fmt: (v) => `${v}`, height: 140, tips })}
+    <p class="muted small in-foot">${L('% odhaczonych nawyków. Zielony – lepsze miesiące, czerwony – słabsze. Najedź na słupek po szczegóły.', '% of habits ticked. Green – better months, red – weaker. Hover a bar for details.')}</p>
   </section>`;
 }
 
@@ -87,8 +89,8 @@ function weekdayCard({ days, habits, moveOn, finOn }) {
   const tips = per.map((p, i) => [`${cap(DOW_FULL[i])}: ${P(p.h)} ${L('nawyków', 'of habits')}`, p.m !== null ? `${L('nastrój', 'mood')} ${fmtNum(p.m, 1)}` : '', moveOn ? `${L('ruch', 'active')} ${P(p.mv)} ${L('dni', 'of days')}` : '', finOn ? `${money(p.sp)} / ${L('dzień', 'day')}` : ''].filter(Boolean).join(' · '));
   return `<section class="card in-card">${head}
     <div class="in-lead">${lines.map((l) => `<p>${l}</p>`).join('')}</div>
-    ${barChart({ values: hv.map((v) => Math.round(v * 100)), labels: DOW_SHORT, color: '#7c6cf2', fmt: (v) => `${v}`, height: 140, tips })}
-    <p class="muted small in-foot">${L('% odhaczonych nawyków w danym dniu tygodnia.', '% of habits ticked per weekday.')}</p>
+    ${barChart({ values: hv.map((v) => Math.round(v * 100)), labels: DOW_SHORT, color: heat(hv.map((v) => Math.round(v * 100))), fmt: (v) => `${v}`, height: 140, tips })}
+    <p class="muted small in-foot">${L('% odhaczonych nawyków. Zielony – lepsze dni, czerwony – słabsze.', '% of habits ticked. Green – better days, red – weaker.')}</p>
   </section>`;
 }
 
