@@ -74,7 +74,7 @@ function weekStats(ws) {
 
 // Pokazuje się w niedzielę (bieżący tydzień) i w poniedziałek (miniony tydzień).
 export function weekSummaryHtml(d, force = false) {
-  if (d !== today() && !force) return '';
+  if (d > today() && !force) return ''; // także wstecz: w każdą niedzielę i poniedziałek widać podsumowanie tamtego tygodnia
   const dow = (parseISO(d).getDay() + 6) % 7;
   if (dow !== 6 && dow !== 0 && !force) return '';
   const ws = dow === 6 ? weekStart(d) : addDays(weekStart(d), -7);

@@ -1878,3 +1878,33 @@ form .catpick { display: flex; }
   body:has(.fab[data-action="add"]) .page-head .head-actions [data-action="add"],
   body:has(.fab[data-action="new-recipe"]) .page-head .head-actions [data-action="new-recipe"] { display: none; }
 }
+
+/* BMI: pasek ze strefami obok wartości */
+.bmi-kpi { display: grid; grid-template-columns: auto 1fr; gap: 6px 20px; align-items: center; }
+.bmi-kpi .bk-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bmi-scale { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.bmi-bar { position: relative; height: 8px; border-radius: 99px; overflow: visible; background: var(--line); }
+.bmi-bar i { position: absolute; top: 0; bottom: 0; opacity: .55; }
+.bmi-bar i:first-child { border-radius: 99px 0 0 99px; } .bmi-bar i:nth-child(4) { border-radius: 0 99px 99px 0; }
+.bmi-bar b { position: absolute; top: -4px; width: 4px; height: 16px; margin-left: -2px; border-radius: 3px; background: var(--text, #fff); box-shadow: 0 0 0 2px var(--card, #111); }
+.bmi-ticks { position: relative; height: 14px; font-size: 10px; color: var(--muted); }
+.bmi-ticks span { position: absolute; transform: translateX(-50%); }
+.kpi .bmi-scale small { font-size: 11px; line-height: 1.35; text-transform: none; letter-spacing: 0; font-weight: 500; }
+.kpi .bmi-scale small b { font-weight: 700; color: var(--text); }
+@media (max-width: 1100px) { .bmi-kpi { grid-template-columns: 1fr; } }
+
+/* Kalendarzyk do pól z datą (js/datepicker.js) – w stylu wyboru godziny */
+.dp-pop { width: 272px; }
+.dp-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.dp-head b { font-size: 15px; }
+.dp-nav { width: 32px; height: 32px; border-radius: 9px; border: 0; background: var(--card-2); color: var(--text); font-size: 20px; line-height: 1; cursor: pointer; }
+.dp-nav:hover { background: var(--track); } .dp-nav:disabled { opacity: .3; cursor: default; }
+.dp-dow, .dp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.dp-dow span { text-align: center; font-size: 11px; font-weight: 700; color: var(--muted); padding: 2px 0 4px; }
+.dp-grid button { aspect-ratio: 1; border-radius: 9px; border: 1px solid transparent; background: var(--card-2); color: var(--text); font: inherit; font-size: 14px; font-variant-numeric: tabular-nums; cursor: pointer; }
+.dp-grid button:hover { background: var(--track); }
+.dp-grid button.today { border-color: var(--accent); }
+.dp-grid button.on { background: var(--accent); color: #fff; font-weight: 700; }
+.dp-grid button:disabled { opacity: .25; cursor: default; }
+.dp-quick { display: flex; gap: 14px; }
+input[type="date"] { cursor: pointer; }

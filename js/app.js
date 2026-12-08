@@ -3,6 +3,7 @@
 import * as db from './db.js';
 import { icon, openModal, closeModal } from './ui.js';
 import { esc } from './util.js';
+import './datepicker.js';
 import { L, setLang } from './i18n.js';
 import { settings, MODULES, tabName, tabOrder } from './model.js';
 import * as today from './views/today.js';

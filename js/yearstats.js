@@ -2,7 +2,7 @@
 import * as db from './db.js';
 import * as M from './model.js';
 import { today, addDays, sum } from './util.js';
-import { outsBetween } from './stats.js';
+import { outsBetween, brandOf } from './stats.js';
 import { catInfo, canon, isSpecial, isPayback } from './fincats.js';
 import { sportInfo } from './views/activities.js';
 const studied = (x) => !!(x && (x.anki || Number(x.minutes) > 0 || x.acts?.length));
@@ -15,6 +15,7 @@ const GENERIC = /^(sklep|restauracja|bar|pub|cafe|kawiarnia|apteka|stacja|przele
 // „BIEDRONKA NR 123 KRAKOW” → klucz „biedronka”, nazwa „Biedronka”
 function payee(note) {
   const first = String(note || '').split(' · ')[0].trim();
+  const brand = brandOf(first); if (brand) return { key: brand.toLowerCase(), name: brand };
   const w = fold(first).replace(/[^a-z0-9& ]+/g, ' ').split(/\s+/).filter((s) => s.length > 1 && !/^\d+$/.test(s));
   if (!w.length) return null;
   const key = GENERIC.test(w[0]) && w[1] ? `${w[0]} ${w[1]}` : w[0];
