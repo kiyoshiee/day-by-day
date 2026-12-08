@@ -1,0 +1,95 @@
+// Pogoda przy każdym dniu – z darmowego Open-Meteo (bez klucza i bez konta).
+// Miejsce: raz wybrane miasto (settings.weather = { name, lat, lon }); wysyłamy tylko jego współrzędne.
+// Dane trzymamy lokalnie w przeglądarce (localStorage dpd.weather) – zawsze da się je pobrać jeszcze raz.
+// Dzień: [kod pogody WMO, max °C, min °C, opad mm, godziny słońca]
+import * as db from './db.js';
+import * as M from './model.js';
+import { today, addDays } from './util.js';
+import { L, isPL } from './i18n.js';
+
+const KEY = 'dpd.weather';
+let locMemo = { raw: 0, v: null }; // jak w urlopie: ustawienia czytamy raz na ich wersję
+const loc = () => { const raw = db.get('settings'); if (raw !== locMemo.raw) locMemo = { raw, v: M.settings().weather || null }; return locMemo.v; };
+let memo = null;
+const locKey = (l) => (l ? `${l.lat.toFixed(2)},${l.lon.toFixed(2)}` : '');
+function store() {
+  const k = locKey(loc());
+  if (memo && memo.loc === k) return memo;
+  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.loc === k) return (memo = s); } catch { /* brak */ }
+  return (memo = { loc: k, days: {}, recentAt: 0, from: null });
+}
+function persist(s) { memo = s; try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* pełna pamięć – trudno */ } }
+
+export const weatherOn = () => !!loc();
+export const weatherDays = () => store().days;
+export const weatherOf = (d) => store().days[d] || null;
+
+// Kody WMO → [emoji, PL, EN, grupa do porównań]
+export function wInfo(code) {
+  const c = Number(code);
+  if (c === 0) return ['☀️', 'słonecznie', 'sunny', 'sun'];
+  if (c <= 2) return ['🌤️', 'częściowo słonecznie', 'partly sunny', 'sun'];
+  if (c === 3) return ['☁️', 'pochmurno', 'cloudy', 'cloud'];
+  if (c === 45 || c === 48) return ['🌫️', 'mgła', 'fog', 'cloud'];
+  if (c >= 51 && c <= 57) return ['🌦️', 'mżawka', 'drizzle', 'rain'];
+  if ((c >= 61 && c <= 67) || (c >= 80 && c <= 82)) return ['🌧️', 'deszcz', 'rain', 'rain'];
+  if ((c >= 71 && c <= 77) || c === 85 || c === 86) return ['❄️', 'śnieg', 'snow', 'snow'];
+  if (c >= 95) return ['⛈️', 'burza', 'storm', 'rain'];
+  return ['🌡️', '', '', 'cloud'];
+}
+export function weatherChip(d) {
+  const w = weatherOf(d); if (!w) return '';
+  const [e, pl, en] = wInfo(w[0]);
+  return `<span class="wx-chip" title="${isPL() ? pl : en}${w[3] ? ` · ${String(w[3]).replace('.', isPL() ? ',' : '.')} mm` : ''}">${e} ${Math.round(w[1])}°<small>/${Math.round(w[2])}°</small></span>`;
+}
+
+async function fetchRange(url) {
+  const r = await fetch(url); if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const j = await r.json(), dd = j.daily; if (!dd?.time) return {};
+  const out = {};
+  dd.time.forEach((t, i) => { if (dd.weather_code[i] === null || dd.temperature_2m_max[i] === null) return; out[t] = [dd.weather_code[i], dd.temperature_2m_max[i], dd.temperature_2m_min[i], dd.precipitation_sum[i] ?? 0, Math.round(((dd.sunshine_duration?.[i] || 0) / 3600) * 10) / 10]; });
+  return out;
+}
+const DAILY = 'daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,sunshine_duration&timezone=auto';
+let busy = null, failedAt = 0; // po błędzie (offline, limit) odczekujemy 20 min
+// Ostatnie ~3 miesiące (co najwyżej raz na 3 h) + jednorazowo cała historia od pierwszego wpisu w aplikacji
+export function syncWeather({ history = false } = {}) {
+  const l = loc(); if (!l || Date.now() - failedAt < 20 * 60e3) return Promise.resolve(false);
+  if (busy) return history ? busy.then(() => syncWeather({ history })) : busy; // historia nie może przepaść przez trwające pobieranie
+  busy = (async () => {
+    const s = store(); let changed = false;
+    try {
+      if (Date.now() - s.recentAt > 3 * 3600e3) {
+        Object.assign(s.days, await fetchRange(`https://api.open-meteo.com/v1/forecast?latitude=${l.lat}&longitude=${l.lon}&past_days=92&forecast_days=1&${DAILY}`));
+        s.recentAt = Date.now(); changed = true;
+      }
+      if (history) {
+        const first = db.list('day').map((r) => r.data.date).filter(Boolean).sort()[0];
+        const want = first && /^\d{4}-\d{2}-\d{2}$/.test(first) && first >= "1950-01-01" && first < addDays(today(), -85) ? first : null;
+        if (want && (!s.from || s.from > want)) {
+          const end = s.from ? addDays(s.from, -1) : addDays(today(), -85);
+          Object.assign(s.days, await fetchRange(`https://archive-api.open-meteo.com/v1/archive?latitude=${l.lat}&longitude=${l.lon}&start_date=${want}&end_date=${end}&${DAILY}`));
+          s.from = want; changed = true;
+        }
+      }
+    } catch { failedAt = Date.now(); /* offline albo serwis niedostępny – spróbujemy później */ }
+    if (changed) persist(s);
+    busy = null;
+    return changed;
+  })();
+  return busy;
+}
+
+// Wyszukanie miasta (Open-Meteo geocoding)
+export async function findPlace(q) {
+  const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=${isPL() ? 'pl' : 'en'}&format=json`);
+  if (!r.ok) throw new Error('geo');
+  const j = await r.json();
+  return (j.results || []).map((x) => ({ name: x.name, region: [x.admin1, x.country].filter(Boolean).join(', '), lat: Math.round(x.latitude * 100) / 100, lon: Math.round(x.longitude * 100) / 100 }));
+}
+export async function setPlace(p) {
+  await db.saveSettings({ ...M.settings(), weather: p ? { name: p.name, lat: p.lat, lon: p.lon } : null });
+  memo = null; try { localStorage.removeItem(KEY); } catch { /* brak */ }
+}
+export const placeName = () => loc()?.name || '';
+export const weatherLabel = () => L('Pogoda', 'Weather');

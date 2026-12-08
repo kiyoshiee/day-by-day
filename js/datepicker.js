@@ -4,7 +4,7 @@
 import { MONTHS, DOW_SHORT, today, addDays } from './util.js';
 import { L } from './i18n.js';
 
-let pop = null, target = null;
+let pop = null, target = null, openedAt = 0;
 const pad = (n) => String(n).padStart(2, '0');
 const isoOf = (y, m, d) => `${y}-${pad(m + 1)}-${pad(d)}`;
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -46,7 +46,7 @@ function place(anchor) {
 
 function open(input) {
   close();
-  target = input;
+  target = input; openedAt = Date.now();
   pop = document.createElement('div'); pop.className = 'tp-pop dp-pop';
   const base = input.value || (input.max && input.max < today() ? input.max : input.min && input.min > today() ? input.min : today());
   document.body.appendChild(pop);
@@ -71,7 +71,7 @@ if (!window.__dp) {
   // kliknięcie w pole (albo w jego etykietę) – zamiast systemowego okienka nasze
   document.addEventListener('click', (e) => {
     const el = e.target;
-    if (isDate(el)) { e.preventDefault(); if (target === el && pop?.isConnected) close(); else open(el); return; }
+    if (isDate(el)) { e.preventDefault(); if (target === el && pop?.isConnected) { if (Date.now() - openedAt > 400) close(); } else open(el); return; } // fokus z dotyku mógł już otworzyć
     if (pop && !pop.contains(el)) close();
   }, true);
   document.addEventListener('keydown', (e) => {
@@ -79,7 +79,11 @@ if (!window.__dp) {
     else if (isDate(e.target) && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(e.target); }
   }, true);
   addEventListener('hashchange', close);
-  addEventListener('resize', close);
+  let lastW = innerWidth; // na telefonie pasek adresu zmienia tylko wysokość – wtedy nie zamykamy
+  addEventListener('resize', () => { if (innerWidth !== lastW) { lastW = innerWidth; close(); } });
+  // dotyk (iOS otwiera systemowy wybór już przy fokusie): bez fokusu na polu, a gdyby jednak – zdejmujemy go
+  document.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse' && isDate(e.target)) e.preventDefault(); }, true);
+  document.addEventListener('focusin', (e) => { if (isDate(e.target) && matchMedia('(pointer: coarse)').matches) { e.target.blur(); if (!pop) open(e.target); } }, true);
   // kod, który sam woła showPicker(), też dostaje nasz kalendarzyk
   const native = HTMLInputElement.prototype.showPicker;
   if (native) HTMLInputElement.prototype.showPicker = function () { return isDate(this) ? open(this) : native.call(this); };

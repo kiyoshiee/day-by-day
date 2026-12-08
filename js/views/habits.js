@@ -8,11 +8,13 @@ import { today, iso, addDays, daysInMonth, parseISO, dowMon, MONTHS, MONTHS_SHOR
 import { L, plural } from '../i18n.js';
 import { GOALS } from '../extras.js';
 import { stravaPending, stravaUntil, shortDay } from '../imports.js';
+import { insightsView, bindInsights } from './insights.js';
 
 const tabs = (view, m, y) => `<div class="seg">
   <a href="#/nawyki?v=miesiac&m=${m}" class="${view === 'miesiac' ? 'on' : ''}">${L('Miesiąc', 'Month')}</a>
   <a href="#/nawyki?v=rok&y=${y}" class="${view === 'rok' ? 'on' : ''}">${L('Rok', 'Year')}</a>
-  <a href="#/nawyki?v=historia" class="${view === 'historia' ? 'on' : ''}">${L('Historia', 'History')}</a></div>`;
+  <a href="#/nawyki?v=historia" class="${view === 'historia' ? 'on' : ''}">${L('Historia', 'History')}</a>
+  <a href="#/nawyki?v=wnioski" class="${view === 'wnioski' ? 'on' : ''}">${L('Wnioski', 'Insights')}</a></div>`;
 
 const shiftMonth = (m, n) => { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo - 1 + n, 1); return iso(d).slice(0, 7); };
 
@@ -27,9 +29,10 @@ function totalFor(h, dates, idx) {
 }
 
 function habitRate(h, all, idx) {
-  const dates = all.filter((d) => M.started(h, d, idx)); // tylko dni od pierwszego wpisu nawyku
-  const done = dates.filter((d) => M.isDone(h, M.habitValue(h, d, idx))).length;
-  if (!h.perWeek) return { done, rate: dates.length ? done / dates.length : 0 };
+  const dates = all.filter((d) => M.counts(h, d, idx)); // mianownik: dni od pierwszego wpisu nawyku, bez urlopu
+  // licznik: także zrobione w czasie urlopu (bonus), ale wynik najwyżej 100%
+  const done = all.filter((d) => M.started(h, d, idx) && M.isDone(h, M.habitValue(h, d, idx))).length;
+  if (!h.perWeek) return { done, rate: dates.length ? Math.min(1, done / dates.length) : 0 };
   const weeks = Math.max(1, dates.length / 7);
   return { done, rate: Math.min(1, done / (h.perWeek * weeks)) };
 }
@@ -45,7 +48,7 @@ function monthView(m) {
 
   // Tydzień zaczyna się w poniedziałek: przed każdym poniedziałkiem (poza 1. kolumną) jest odstęp.
   const wk = (d, i) => (i > 0 && dowMon(parseISO(d)) === 0 ? ' wk' : '');
-  const head = days.map((d, i) => { const dw = dowMon(parseISO(d)); return `<th class="dc${dw >= 5 ? ' we' : ''}${d === t ? ' today' : ''}${wk(d, i)}">${Number(d.slice(8))}<small>${DOW_SHORT[dw]}</small></th>`; }).join('');
+  const head = days.map((d, i) => { const dw = dowMon(parseISO(d)); return `<th class="dc${dw >= 5 ? ' we' : ''}${d === t ? ' today' : ''}${M.isOff(d) ? ' off' : ''}${wk(d, i)}" title="${M.isOff(d) ? L('urlop', 'break') : ''}">${Number(d.slice(8))}<small>${DOW_SHORT[dw]}</small></th>`; }).join('');
   const rows = habits.map((h) => {
     const cells = days.map((d, i) => {
       if (d > t) return `<td class="${wk(d, i)}"><span class="cell future"></span></td>`;
@@ -57,10 +60,13 @@ function monthView(m) {
     const r = habitRate(h, past, idx);
     return `<tr style="--c:${h.color}"><th class="hn"><a href="#/nawyki?v=historia&h=${h.id}" title="${L('Historia nawyku', 'Habit history')}"><span class="dot"></span>${esc(h.name)}</a></th>${cells}<td class="pc">${!M.hasEntries(h, idx) ? '–' : h.perWeek ? `${r.done}×` : Math.round(r.rate * 100) + '%'}</td></tr>`;
   }).join('');
-  const dayPcts = days.map((d) => (d > t ? null : M.dayScore(d, idx, habits).pct));
-  const sumRow = `<tr class="sumrow"><th class="hn">${L('Dzień', 'Day')}</th>${dayPcts.map((p, i) => `<td class="${wk(days[i], i)}">${p === null ? '' : Math.round(p * 100)}</td>`).join('')}<td></td></tr>`;
+  // null = przyszłość albo dzień bez nawyków do liczenia (np. urlop) – nie wchodzi do średnich
+  const dsc = (d) => { const s = M.dayScore(d, idx, habits); return s.total ? s.pct : null; };
+  const dayPcts = days.map((d) => (d > t ? null : dsc(d)));
+  const sumRow = `<tr class="sumrow"><th class="hn">${L('Dzień', 'Day')}</th>${dayPcts.map((p, i) => `<td class="${wk(days[i], i)}">${p === null ? (days[i] <= t && M.isOff(days[i]) ? "🏖" : "") : Math.round(p * 100)}</td>`).join('')}<td></td></tr>`;
 
-  const avg = past.length ? sum(dayPcts.filter((p) => p !== null)) / past.length : 0;
+  const counted = dayPcts.filter((p) => p !== null);
+  const avg = counted.length ? sum(counted) / counted.length : 0;
   const rates = habits.map((h) => ({ h, ...habitRate(h, past, idx) })).sort((a, b) => b.rate - a.rate);
   const top = rates[0]?.rate > 0 ? rates[0] : null; // „najmocniejszy” tylko, gdy coś jest zrobione
   const streakTop = habits.filter((h) => !h.perWeek).map((h) => ({ h, ...M.streaks(h, idx, days[0], past[past.length - 1] || days[0]) })).sort((a, b) => b.best - a.best)[0];
@@ -72,7 +78,7 @@ function monthView(m) {
   // tygodnie miesiąca
   const weeks = [];
   for (const d of past) { const k = iso(parseISO(addDays(d, -dowMon(parseISO(d))))); (weeks.find((w) => w.k === k) || weeks[weeks.push({ k, days: [] }) - 1]).days.push(d); }
-  const weekChips = weeks.map((w, i) => { const p = sum(w.days.map((d) => M.dayScore(d, idx, habits).pct)) / w.days.length; return `<div class="wchip"><small>${L(`Tydz. ${i + 1}`, `Wk ${i + 1}`)}</small><strong>${Math.round(p * 100)}%</strong>${progressBar(p)}</div>`; }).join('');
+  const weekChips = weeks.map((w, i) => { const ps = w.days.map(dsc).filter((x) => x !== null), p = ps.length ? sum(ps) / ps.length : 0; return `<div class="wchip"><small>${L(`Tydz. ${i + 1}`, `Wk ${i + 1}`)}</small><strong>${Math.round(p * 100)}%</strong>${progressBar(p)}</div>`; }).join('');
 
   const trendHabits = habits.filter((h) => h.type === 'number' || h.type === 'limit');
   const trends = trendHabits.map((h) => {
@@ -119,7 +125,8 @@ function yearView(y, sel) {
   const months = [...Array(12)].map((_, i) => {
     const md = dates.filter((d) => Number(d.slice(5, 7)) === i + 1);
     if (!md.length) return 0;
-    return Math.round((h ? habitRate(h, md, idx).rate : sum(md.map((d) => M.dayScore(d, idx, habits).pct)) / md.length) * 100);
+    const ps = h ? null : md.map((d) => M.dayScore(d, idx, habits)).filter((s) => s.total).map((s) => s.pct);
+    return Math.round((h ? habitRate(h, md, idx).rate : ps.length ? sum(ps) / ps.length : 0) * 100);
   });
   const per = habits.map((x) => ({ h: x, ...habitRate(x, dates, idx), total: totalFor(x, dates, idx), st: x.perWeek ? null : M.streaks(x, idx, start, end) }));
   const activeDays = dates.filter((d) => M.dayScore(d, idx, habits).done > 0).length;
@@ -209,7 +216,8 @@ function historyView(sel) {
     const ws = Object.keys(weeks).sort(), thisWeek = addDays(t, -dowMon(parseISO(t)));
     let from = null, n = 0, last = null;
     for (const w of ws) {
-      if (weeks[w] >= h.perWeek) { if (!n) from = w; n++; last = w; }
+      const tg = M.weekTarget(h, w); if (tg === null) continue; // cały tydzień urlopu – ani nie liczy się, ani nie przerywa
+      if (weeks[w] >= tg) { if (!n) from = w; n++; last = w; }
       else if (w !== thisWeek) { if (n) push(from, addDays(last, 6), n); n = 0; }
     }
     push(from, last ? addDays(last, 6) : null, n);
@@ -218,12 +226,14 @@ function historyView(sel) {
     let from = null, n = 0, last = null;
     for (const d of dates) {
       if (M.isDone(h, val(d))) { if (!n) from = d; n++; last = d; }
-      else if (d !== t) { push(from, last, n); n = 0; }
+      else if (d !== t && !M.isOff(d)) { push(from, last, n); n = 0; }
     }
     push(from, last, n);
   }
   const lastRun = runs[runs.length - 1];
-  const ongoing = lastRun && (h.perWeek ? lastRun.to >= addDays(t, -dowMon(parseISO(t)) - 1) : lastRun.to >= addDays(t, -1));
+  // przerwa wypełniona samym urlopem nie kończy obecnej serii
+  const onlyOff = (a, b) => { for (let d = a; d <= b; d = addDays(d, 1)) if (!M.isOff(d)) return false; return true; };
+  const ongoing = lastRun && (h.perWeek ? lastRun.to >= addDays(t, -dowMon(parseISO(t)) - 1) || onlyOff(addDays(lastRun.to, 1), addDays(t, -dowMon(parseISO(t)) - 1)) : lastRun.to >= addDays(t, -1) || onlyOff(addDays(lastRun.to, 1), addDays(t, -1)));
   const cur = ongoing ? lastRun.n : 0;
   const best = Math.max(0, ...runs.map((x) => x.n));
   const topRuns = [...runs].sort((a, b) => b.n - a.n || b.to.localeCompare(a.to)).slice(0, 5);
@@ -288,15 +298,16 @@ function historyView(sel) {
 }
 
 export function render(p) {
-  const view = ['rok', 'historia'].includes(p.v) ? p.v : 'miesiac';
+  const view = ['rok', 'historia', 'wnioski'].includes(p.v) ? p.v : 'miesiac';
   const m = /^\d{4}-\d{2}$/.test(p.m || '') ? p.m : today().slice(0, 7);
   const y = Number(p.y) || Number(m.slice(0, 4));
-  return `<header class="page-head"><div><p class="eyebrow">${L('Postęp', 'Progress')}</p><h1>${esc(M.pageTitle('nawyki', L('Nawyki', 'Habits')))}</h1></div><div class="head-actions">${tabs(view, m, y)}<button class="btn ghost sm" data-action="export-all" title="${L('Wszystkie nawyki w formacie CSV z Loop Habit Tracker (ZIP)', 'All habits as Loop Habit Tracker CSV (ZIP)')}">${icon('download', 16)} ${L('Eksport CSV', 'Export CSV')}</button></div></header>
-    ${view === 'rok' ? yearView(y, p.h) : view === 'historia' ? historyView(p.h) : monthView(m)}`;
+  return `<header class="page-head"><div><p class="eyebrow">${L('Postęp', 'Progress')}</p><h1>${esc(M.pageTitle('nawyki', L('Nawyki', 'Habits')))}</h1></div><div class="head-actions">${tabs(view, m, y)}<button class="btn ghost sm" data-action="vacation" title="${L("Urlop od nawyków – dni nie przerywają serii", "Habit break – days don’t break streaks")}">🏖 ${L("Urlop", "Break")}</button><button class="btn ghost sm" data-action="export-all" title="${L('Wszystkie nawyki w formacie CSV z Loop Habit Tracker (ZIP)', 'All habits as Loop Habit Tracker CSV (ZIP)')}">${icon('download', 16)} ${L('Eksport CSV', 'Export CSV')}</button></div></header>
+    ${view === 'rok' ? yearView(y, p.h) : view === 'historia' ? historyView(p.h) : view === 'wnioski' ? insightsView() : monthView(m)}`;
 }
 
 const scrollMem = {};
 export function mount(el, p, ctx) {
+  if (p.v === "wnioski") bindInsights(el, ctx);
   const wrap = el.querySelector('.mgrid-wrap');
   if (wrap) {
     const key = p.m || 'now';
@@ -315,6 +326,7 @@ export function mount(el, p, ctx) {
         ctx.rerender();
       } else ctx.go('dzis', { d: t.dataset.d });
     } else if (t.dataset.action === 'goto-day') ctx.go('dzis', { d: t.dataset.date });
+    else if (t.dataset.action === 'vacation') import('../vacation.js').then((x) => x.vacationModal(ctx));
     else if (t.dataset.action === 'export-all') import('../habitexport.js').then((x) => x.exportAllHabits());
     else if (t.dataset.action === 'hist-csv') { const h = M.activeHabits().find((x) => x.id === t.dataset.h); if (h) exportCsv(h); }
   });

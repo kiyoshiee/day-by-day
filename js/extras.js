@@ -58,7 +58,7 @@ function weekStats(ws) {
   const geo = M.geoByDate();
   const lang = db.list('lang').filter((r) => inW(r.data.date));
   return {
-    habits: Math.round((sc.pct || 0) * 100),
+    habits: sc.perHabit?.length ? Math.round((sc.pct || 0) * 100) : null, // null = cały tydzień urlopu
     runKm: sum(runs.map((r) => Number(r.data.km) || 0)), runs: runs.length,
     rideKm: sum(rides.map((r) => Number(r.data.km) || 0)), rides: rides.length,
     actMin: sum(db.list('act').filter((r) => inW(r.data.date)).map((r) => (Number(r.data.sec) || 0) / 60)),
@@ -72,16 +72,17 @@ function weekStats(ws) {
   };
 }
 
-// Pokazuje się w niedzielę (bieżący tydzień) i w poniedziałek (miniony tydzień).
+// Pokazuje się raz w tygodniu – w poniedziałek, za cały miniony tydzień (pon–nd). Domyślnie zwinięte do paska.
 export function weekSummaryHtml(d, force = false) {
-  if (d > today() && !force) return ''; // także wstecz: w każdą niedzielę i poniedziałek widać podsumowanie tamtego tygodnia
+  if (d > today() && !force) return '';
   const dow = (parseISO(d).getDay() + 6) % 7;
-  if (dow !== 6 && dow !== 0 && !force) return '';
-  const ws = dow === 6 ? weekStart(d) : addDays(weekStart(d), -7);
+  if (dow !== 0 && !force) return '';
+  const ws = addDays(weekStart(d), -7), we = addDays(ws, 6);
   const cur = weekStats(ws), prev = weekStats(addDays(ws, -7));
-  const delta = (a, b, fmt = (x) => fmtNum(x, 0)) => (a === b ? '' : `<small class="${a > b ? 'up' : 'down'}">${a > b ? '▲' : '▼'} ${fmt(Math.abs(a - b))}</small>`);
+  const until = stravaUntil(), stale = !!until && until < we; // Strava importowana przed końcem tego tygodnia
+  const delta = (a, b, fmt = (x) => fmtNum(x, 0)) => (a === b ? '<small class="same">=</small>' : `<small class="${a > b ? 'up' : 'down'}">${a > b ? '▲' : '▼'} ${fmt(Math.abs(a - b))}</small>`);
   const rows = [
-    [L('Nawyki', 'Habits'), `${cur.habits}%`, delta(cur.habits, prev.habits, (x) => `${fmtNum(x, 0)} ${L("p.p.", "pts")}`), '#7c6cf2', 'grid'],
+    cur.habits === null ? null : [L("Nawyki", "Habits"), `${cur.habits}%`, prev.habits === null ? "" : delta(cur.habits, prev.habits, (x) => `${fmtNum(x, 0)} ${L('p.p.', 'pts')}`), '#7c6cf2', 'grid'],
     M.moduleOn('bieganie') && cur.runKm + prev.runKm ? [M.pageTitle('bieganie', L('Bieganie', 'Running')), `${fmtNum(cur.runKm, 1)} km`, delta(cur.runKm, prev.runKm, (x) => `${fmtNum(x, 1)} km`), '#22c55e', 'run'] : null,
     M.moduleOn('rower') && cur.rideKm + prev.rideKm ? [M.pageTitle('rower', L('Rower', 'Cycling')), `${fmtNum(cur.rideKm, 0)} km`, delta(cur.rideKm, prev.rideKm, (x) => `${fmtNum(x, 0)} km`), '#0ea5e9', 'bike'] : null,
     M.moduleOn('aktywnosci') && cur.actMin + prev.actMin ? [L('Aktywności', 'Activities'), fmtMinutes(cur.actMin), delta(cur.actMin, prev.actMin, fmtMinutes), '#14b8a6', 'act'] : null,
@@ -90,15 +91,24 @@ export function weekSummaryHtml(d, force = false) {
     M.moduleOn('magia') && cur.magic + prev.magic ? [M.pageTitle('magia', L('Magia', 'Magic')), fmtMinutes(cur.magic), delta(cur.magic, prev.magic, fmtMinutes), '#f5a524', 'magic'] : null,
     M.moduleOn('kuchnia') && cur.meals + prev.meals ? [L('Ugotowane', 'Cooked'), `${cur.meals}`, delta(cur.meals, prev.meals), '#f97316', 'cook'] : null,
     M.moduleOn('zadania') && cur.tasks + prev.tasks ? [L('Zadania zrobione', 'Tasks done'), `${cur.tasks}`, delta(cur.tasks, prev.tasks), '#6366f1', 'tasks'] : null,
-    // wydatki: więcej = gorzej, więc kolory strzałek odwrotnie; pod spodem grupa, na którą poszło najwięcej
-    M.moduleOn('finanse') && cur.spend + prev.spend ? [L('Wydatki', 'Spending'), money(cur.spend), (cur.spend === prev.spend ? '' : `<small class="${cur.spend > prev.spend ? 'down' : 'up'}">${cur.spend > prev.spend ? '▲' : '▼'} ${money(Math.abs(cur.spend - prev.spend))}</small>`) + (cur.top ? `<small class="ws-note">${cur.top.emoji || ''} ${esc(cur.top.name)} · ${money(cur.top.amount)}</small>` : ''), '#10b981', 'wallet'] : null,
-    M.moduleOn('cialo') && cur.kg !== null ? [L('Waga (średnia)', 'Weight (avg)'), `${fmtNum(cur.kg, 1)} kg`, prev.kg !== null && Math.abs(cur.kg - prev.kg) >= 0.05 ? `<small class="${kgClass(cur.kg, prev.kg)}">${cur.kg > prev.kg ? '▲' : '▼'} ${fmtNum(Math.abs(cur.kg - prev.kg), 1)} kg</small>` : '', '#14b8a6', 'scale'] : null,
   ].filter(Boolean);
-  const until = stravaUntil(), stale = !!until && until < addDays(ws, 6); // Strava importowana przed końcem tego tygodnia
-  return `<section class="card week-sum"><div class="card-head"><h2>${L('Tydzień w skrócie', 'Week in review')}</h2><span class="muted small">${fmtDate(ws, false)} – ${fmtDate(addDays(ws, 6), false)}</span></div>
-    <div class="ws-grid">${rows.map(([l, v, dl, c, ic]) => `<div class="ws-item" style="--c:${c}"><span class="ws-ic">${icon(ic, 16)}</span><small>${esc(l)}</small><b>${v}</b>${stale && ['run', 'bike', 'act'].includes(ic) ? `<small class="ws-until">${L('Strava do', 'Strava until')} ${shortDay(until)}</small>` : dl || '<small class="same">=</small>'}</div>`).join('')}</div>
-    ${stale && rows.some((r) => ['run', 'bike', 'act'].includes(r[4])) ? `<p class="ws-stale">⏳ ${L(`Bieganie, rower i aktywności mają dane ze Stravy tylko do ${shortDay(until)} – resztę tygodnia uzupełni następny <a href="#/aktywnosci">import</a>.`, `Running, cycling and activities only have Strava data up to ${shortDay(until)} – the next <a href="#/aktywnosci">import</a> fills in the rest of the week.`)}</p>` : ''}
-    <p class="muted small">${L('▲▼ w porównaniu z poprzednim tygodniem.', '▲▼ compared with the week before.')}</p></section>`;
+  // Wydatki i waga – zdaniem pod listą, nie jako kolejne kafelki
+  const notes = [];
+  if (M.moduleOn('finanse') && cur.spend + prev.spend) {
+    const dd = cur.spend - prev.spend;
+    notes.push(`💸 ${L('Wydatki', 'Spending')}: <b>${money(cur.spend)}</b>${prev.spend && Math.abs(dd) >= 1 ? ` <span class="${dd > 0 ? 'down' : 'up'}">(${dd > 0 ? L(`o ${money(dd)} więcej`, `${money(dd)} more`) : L(`o ${money(-dd)} mniej`, `${money(-dd)} less`)} ${L('niż tydzień wcześniej', 'than the week before')})</span>` : ''}${cur.top ? `, ${L("najwięcej na", "most on")} ${cur.top.emoji || ''} ${esc(cur.top.name)} – ${money(cur.top.amount)}` : ''}.`);
+  }
+  if (M.moduleOn('cialo') && cur.kg !== null) {
+    const dk = prev.kg !== null ? cur.kg - prev.kg : null;
+    notes.push(`⚖️ ${L('Średnia waga', 'Average weight')}: <b>${fmtNum(cur.kg, 1)} kg</b>${dk !== null && Math.abs(dk) >= 0.05 ? ` <span class="${kgClass(cur.kg, prev.kg)}">(${dk > 0 ? '+' : '−'}${fmtNum(Math.abs(dk), 1)} kg)</span>` : ''}.`);
+  }
+  // pasek zwinięty: 3 najważniejsze liczby
+  const teaser = rows.slice(0, 3).map(([l, v]) => `<span><small>${esc(l)}</small> ${v}</span>`).join('');
+  return `<details class="card week-sum"><summary><span class="wsum-t">${icon('calendar', 16)} <b>${L('Tydzień w skrócie', 'Week in review')}</b><small class="muted">${fmtDate(ws, false)} – ${fmtDate(we, false)}</small></span><span class="wsum-teaser">${teaser}</span><span class="wsum-chev">${icon('right', 16)}</span></summary>
+    <ul class="ws-list">${rows.map(([l, v, dl, c, ic]) => `<li style="--c:${c}"><span class="ws-ic">${icon(ic, 14)}</span><span class="ws-l">${esc(l)}</span><b>${v}</b>${stale && ['run', 'bike', 'act'].includes(ic) ? `<small class="ws-until">${L('Strava do', 'Strava until')} ${shortDay(until)}</small>` : dl}</li>`).join('')}</ul>
+    ${notes.length ? `<div class="ws-notes">${notes.map((n) => `<p>${n}</p>`).join('')}</div>` : ''}
+    ${stale && rows.some((r) => ['run', 'bike', 'act'].includes(r[4])) ? `<p class="ws-stale">⏳ ${L(`Dane ze Stravy są tylko do ${shortDay(until)} – resztę uzupełni następny <a href="#/aktywnosci">import</a>.`, `Strava data only goes up to ${shortDay(until)} – the next <a href="#/aktywnosci">import</a> fills in the rest.`)}</p>` : ''}
+    <p class="muted small ws-foot">${L('▲▼ w porównaniu z tygodniem wcześniej.', '▲▼ compared with the week before.')}</p></details>`;
 }
 
 // ---------- Cele roczne (opcjonalne) ----------
