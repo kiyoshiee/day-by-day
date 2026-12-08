@@ -228,7 +228,14 @@ function spec(name) {
 }
 // Emoji pozycji: dokładna reguła, potem ogólny dział (np. 🥕), a jak nic nie pasuje – emoji listy
 const catOf = (name) => (CATS().find(([, , , re]) => re.test(norm(name)) || re.test(String(name).toLowerCase())) || []);
-const emojiOf = (name, list) => spec(name)?.e || catOf(name)[2] || list.emoji;
+// Ręcznie wybrane emoji pamiętamy dla nazwy (settings.shopEmoji: { nazwa → emoji }), więc kolejne
+// dodanie tej samej rzeczy od razu je dostaje; bez wyboru – automat.
+const ownEmoji = (name) => (M.settings().shopEmoji || {})[norm(name)] || '';
+const autoEmoji = (name, list) => spec(name)?.e || catOf(name)[2] || list.emoji;
+const emojiOf = (name, list) => ownEmoji(name) || autoEmoji(name, list);
+// Do wyboru w edycji: wszystkie emoji z reguł + emoji list, bez powtórzeń
+let PICK = null;
+const pickEmojis = () => (PICK ||= [...new Set([...SPEC.map(([e]) => e), ...EMOJIS, '🛒', '⭐', '❓'])]);
 const aisleOf = (name) => spec(name)?.g || catOf(name)[0] || 'other';
 const byOrder = (a, b) => (a.data.order ?? 1e12) - (b.data.order ?? 1e12) || (a.data.added || '').localeCompare(b.data.added || '') || a.data.name.localeCompare(b.data.name);
 
@@ -323,18 +330,32 @@ export function render(p = {}) {
 
 function editModal(r, ctx) {
   const lists = shopLists(), cur = listOf(r);
+  const curL = lists.find((x) => x.id === cur) || lists[0];
+  const own = ownEmoji(r.data.name), auto = autoEmoji(r.data.name, curL);
   openModal(`<h2>${itemTitle(r.data.name, L('Edytuj pozycję', 'Edit item'))}</h2><form class="form">
     <label>${L('Nazwa', 'Name')}<input name="name" value="${esc(r.data.name)}" placeholder="${L('np. mleko', 'e.g. milk')}" required></label>
     <label>${L('Ilość', 'Quantity')}<input name="qty" type="number" min="1" max="99" inputmode="numeric" value="${r.data.qty || 1}"></label>
+    <label>${L('Emoji', 'Emoji')}</label>
+    <div class="chips shop-emojis shop-emopick"><button type="button" class="chip shop-emoauto${own ? '' : ' on'}" data-emo="">${L('Auto', 'Auto')} <span data-auto>${auto}</span></button>${pickEmojis().map((e) => `<button type="button" class="chip${e === own ? ' on' : ''}" data-emo="${e}">${e}</button>`).join('')}</div>
+    <input type="hidden" name="emoji" value="${esc(own)}">
     ${lists.length > 1 ? `<label>${L('Lista', 'List')}<select name="list">${lists.map((x) => `<option value="${esc(x.id)}"${x.id === cur ? ' selected' : ''}>${x.emoji} ${esc(x.name)}</option>`).join('')}</select></label>` : ''}
     ${r.data.from ? `<p class="muted small">${L('Z przepisu', 'From recipe')}: ${esc(r.data.from)}</p>` : ''}
     <p class="muted small">${L('Dodane', 'Added')} ${fmtDate(r.data.added || today())}</p>
     <div class="form-actions"><button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button><button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {
     onMount(m) {
-      m.querySelector('form').onsubmit = async (e) => {
+      const f = m.querySelector('form');
+      m.querySelectorAll('[data-emo]').forEach((b) => b.addEventListener('click', () => { f.elements.namedItem('emoji').value = b.dataset.emo; m.querySelectorAll('[data-emo]').forEach((x) => x.classList.toggle('on', x === b)); }));
+      // podgląd automatu nadąża za zmianą nazwy
+      f.elements.namedItem('name').addEventListener('input', (e) => { m.querySelector('[data-auto]').textContent = autoEmoji(e.target.value, curL); });
+      f.onsubmit = async (e) => {
         e.preventDefault();
         const el = e.target.elements;
         const name = el.namedItem('name').value.trim();
+        const emo = el.namedItem('emoji').value, s = M.settings(), map = { ...(s.shopEmoji || {}) };
+        const before = JSON.stringify(map);
+        delete map[norm(r.data.name)];
+        if (emo) map[norm(name)] = emo; else delete map[norm(name)];
+        if (JSON.stringify(map) !== before) await db.saveSettings({ ...s, shopEmoji: map });
         const qty = Math.min(99, Math.max(1, Math.round(Number(el.namedItem('qty').value) || 1)));
         const list = el.namedItem('list')?.value || cur;
         // przeniesiona na inną listę – ląduje na jej końcu

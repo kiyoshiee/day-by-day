@@ -2064,6 +2064,10 @@ details.week-sum > .ws-foot.muted.small { margin: 12px 22px 16px; }
 .shop-list.sorting .shop-drag { cursor: grabbing; }
 .shop-item.dragging { background: var(--card-2); border-radius: 12px; box-shadow: 0 8px 24px -10px rgba(0, 0, 0, .6); position: relative; z-index: 2; }
 .shop-emojis { gap: 6px; } .shop-emojis .chip { font-size: 18px; padding: 6px 10px; }
+.shop-emopick { max-height: 168px; overflow-y: auto; overscroll-behavior: contain; padding: 2px; margin-bottom: 4px; }
+.shop-emopick .chip { padding: 4px 8px; }
+.shop-emopick .shop-emoauto { font-size: 13px; }
+.shop-emopick .shop-emoauto span { font-size: 16px; }
 .shop-tabrow { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .shop-tabrow .shop-tabs { min-width: 0; }
 .shop-editlist { flex: none; }
