@@ -101,11 +101,11 @@ function trendsCard({ days, habits }) {
   const rate = (h, xs) => { const v = xs.map((x) => x.hs.find(([y]) => y.id === h.id)).filter(Boolean); return v.length >= 20 ? v.filter(([, ok]) => ok).length / v.length : null; };
   const rows = habits.map((h) => ({ h, now: rate(h, now), was: rate(h, was) })).filter((r) => r.now !== null && r.was !== null).map((r) => ({ ...r, d: r.now - r.was }));
   const up = rows.filter((r) => r.d >= 0.05).sort((p, q) => q.d - p.d).slice(0, 4), down = rows.filter((r) => r.d <= -0.05).sort((p, q) => p.d - q.d).slice(0, 4);
-  const li = (r) => `<li><span class="in-name">${esc(r.h.name)}</span><span class="muted">${P(r.was)} →</span><b>${P(r.now)}</b><em class="${r.d > 0 ? 'up' : 'down'}">${r.d > 0 ? '▲' : '▼'} ${Math.round(Math.abs(r.d) * 100)} ${L('p.p.', 'pts')}</em></li>`;
+  const li = (r) => `<li><span class="in-name">${esc(r.h.name)}</span><span class="muted">${P(r.was)} →</span><b>${P(r.now)}</b><em class="${r.d > 0 ? 'up' : 'down'}">${r.d > 0 ? '▲' : '▼'} ${Math.round(Math.abs(r.d) * 100)} ${L('p.p.', 'pp')}</em></li>`;
   return `<section class="card in-card"><h3>📈 ${L('Co rośnie, co spada', 'Rising and falling')}</h3>
     <p class="muted small">${L('Ostatnie 3 miesiące w porównaniu z 3 wcześniejszymi.', 'The last 3 months compared with the 3 before.')}</p>
     ${!rows.length ? `<p class="muted">${L('Za mało danych – potrzeba pół roku wpisów.', 'Not enough data yet – half a year of entries is needed.')}</p>`
-      : !up.length && !down.length ? `<p>${L('Wszystkie nawyki trzymają poziom – bez zmian większych niż 5 p.p.', 'All habits are steady – no change bigger than 5 pts.')}</p>`
+      : !up.length && !down.length ? `<p>${L('Wszystkie nawyki trzymają poziom – bez zmian większych niż 5 p.p.', 'All habits are steady – no change bigger than 5 pp.')}</p>`
       : `${up.length ? `<h4 class="in-sub up">▲ ${L('W górę', 'Up')}</h4><ul class="in-trend">${up.map(li).join('')}</ul>` : ''}${down.length ? `<h4 class="in-sub down">▼ ${L('W dół', 'Down')}</h4><ul class="in-trend">${down.map(li).join('')}</ul>` : ''}`}
   </section>`;
 }

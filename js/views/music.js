@@ -8,7 +8,7 @@ import { today, addDays, weekStart, fmtDate, esc, sum } from '../util.js';
 import { L, plural } from '../i18n.js';
 
 const plays = (n) => `${n.toLocaleString()} ${plural(n, 'odsłuch', 'odsłuchy', 'odsłuchań', ['play', 'plays'])}`;
-const PERIODS = () => [['week', L('Tydzień', 'Week')], ['month', L('Miesiąc', 'Month')], ['year', L('Rok', 'Year')], ['all_time', L('Zawsze', 'All time')]];
+const PERIODS = () => [['week', L('Tydzień', 'Week')], ['month', L('Miesiąc', 'Month')], ['year', L('Rok', 'Year')], ['all_time', L('Od początku', 'All time')]];
 
 export function render(p) {
   const t = today();
@@ -30,8 +30,8 @@ export function render(p) {
   const syncedAt = MU.cfg().syncedAt;
   return `${head}
   <div class="grid-4 kpis">
-    <div class="card kpi"><small>${L('Dziś', 'Today')}</small><strong>${(byDate[t]?.plays || 0).toLocaleString()}</strong><span class="muted small">${L('odsłuchań', 'plays')}</span></div>
-    <div class="card kpi"><small>${L('Ten tydzień', 'This week')}</small><strong>${sumFrom(weekStart(t)).toLocaleString()}</strong><span class="muted small">${L('odsłuchań', 'plays')}</span></div>
+    <div class="card kpi"><small>${L('Dziś', 'Today')}</small><strong>${(byDate[t]?.plays || 0).toLocaleString()}</strong><span class="muted small">${plural(byDate[t]?.plays || 0, 'odsłuch', 'odsłuchy', 'odsłuchań', ['play', 'plays'])}</span></div>
+    <div class="card kpi"><small>${L('Ten tydzień', 'This week')}</small><strong>${sumFrom(weekStart(t)).toLocaleString()}</strong><span class="muted small">${plural(sumFrom(weekStart(t)), 'odsłuch', 'odsłuchy', 'odsłuchań', ['play', 'plays'])}</span></div>
     <div class="card kpi"><small>${L('Ten rok', 'This year')}</small><strong>${sumFrom(`${t.slice(0, 4)}-01-01`).toLocaleString()}</strong><span class="muted small">${((n) => `${n} ${plural(n, "dzień z muzyką", "dni z muzyką", "dni z muzyką", ["day with music", "days with music"])}`)(recs.filter((x) => x.date.startsWith(t.slice(0, 4)) && x.plays).length)}</span></div>
     <div class="card kpi"><small>${L('Łącznie', 'All time')}</small><strong>${sum(recs.map((x) => x.plays || 0)).toLocaleString()}</strong><span class="muted small">${syncedAt ? `${L('odświeżono', 'updated')} ${new Date(syncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}</span></div>
   </div>
@@ -92,8 +92,8 @@ function cfgModal(ctx) {
 async function runSync(ctx) {
   const t = toast(L('Pobieram z ListenBrainz…', 'Fetching from ListenBrainz…'), 600000);
   try {
-    const n = await MU.sync((pg, got) => { if (t) t.textContent = L(`Pobieram z ListenBrainz… ${got.toLocaleString()} odsłuchań`, `Fetching from ListenBrainz… ${got.toLocaleString()} listens`); });
-    t?.remove?.(); toast(L(`Gotowe: zaktualizowano dni: ${n}`, `Done: ${n} days updated`));
+    const n = await MU.sync((pg, got) => { if (t) t.textContent = L(`Pobieram z ListenBrainz… ${got.toLocaleString()} odsłuchań`, `Fetching from ListenBrainz… ${got.toLocaleString()} plays`); });
+    t?.remove?.(); toast(L(`Gotowe – zaktualizowane dni: ${n}`, `Done: ${n} days updated`));
   } catch (err) { t?.remove?.(); toast(`ListenBrainz: ${err.message}`, 6000); }
   ctx.rerender();
 }
@@ -130,7 +130,7 @@ function topHtml(a, t) {
     const sp = (x) => (isTrack ? MU.spotifyHtml({ t: x.name, a: x.artist, url: x.url }) : artistLink(x.name));
     return `<div class="tp-hero" style="--h:${hue(isTrack ? h.name + h.artist : h.name)}">
         <span class="tp-rank1">1</span>${isTrack ? thumb(h, 64) : avatar(h.name, 64)}
-        <span class="tp-hmeta"><b>${esc(h.name)}</b>${isTrack ? `<small>${esc(h.artist)}</small>` : ''}<span class="tp-plays">${Number(h.playcount).toLocaleString()} ${L('odsłuchań', 'plays')}</span></span>${sp(h)}</div>
+        <span class="tp-hmeta"><b>${esc(h.name)}</b>${isTrack ? `<small>${esc(h.artist)}</small>` : ''}<span class="tp-plays">${Number(h.playcount).toLocaleString()} ${plural(Number(h.playcount), 'odsłuch', 'odsłuchy', 'odsłuchań', ['play', 'plays'])}</span></span>${sp(h)}</div>
       <ol class="tp-rows">${rest.map((x, i) => `<li style="--w:${Math.max(6, Math.round((x.playcount / max) * 100))}%">
         <span class="tp-rk">${i + 2}</span>${isTrack ? thumb(x, 36) : avatar(x.name, 36)}
         <span class="tp-nm"><b>${esc(x.name)}</b>${isTrack ? `<small>${esc(x.artist)}</small>` : ''}</span>${sp(x)}<span class="tp-ct">${Number(x.playcount).toLocaleString()}</span></li>`).join('')}</ol>`;

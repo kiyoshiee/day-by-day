@@ -3,7 +3,7 @@
 
 import * as db from '../db.js';
 import * as M from '../model.js';
-import { icon, openModal, closeModal, formData, toast, pills, bindPills } from '../ui.js';
+import { icon, openModal, closeModal, formData, toast, savedToast, deletedToast, pills, bindPills } from '../ui.js';
 import { esc, num, today } from '../util.js';
 import { L, getLang, APP_NAME, plural, locale } from '../i18n.js';
 import { SUPABASE_URL } from '../config.js';
@@ -27,9 +27,9 @@ function syncCard() {
   }
   if (!s.user) {
     return `<section class="card">${h}
-      <p>${L('Bez konta wszystko zapisuje się tylko w tej przeglądarce. Załóż konto albo zaloguj się, żeby mieć swoje dane na każdym urządzeniu.', 'Without an account everything is saved only in this browser. Create an account or sign in to have your data on every device.')}</p>
+      <p class="muted small">${L('Bez konta wszystko zapisuje się tylko w tej przeglądarce. Załóż konto albo zaloguj się, żeby mieć swoje dane na każdym urządzeniu.', 'Without an account everything is saved only in this browser. Create an account or sign in to have your data on every device.')}</p>
       <form class="form" data-form="login">
-        <label>E-mail<input name="email" type="email" autocomplete="username" placeholder="${L('ty@przyklad.pl', 'you@example.com')}" required></label>
+        <label>${L('E-mail', 'Email')}<input name="email" type="email" autocomplete="username" placeholder="${L('ty@przyklad.pl', 'you@example.com')}" required></label>
         <label>${L('Hasło', 'Password')}<input name="password" type="password" autocomplete="current-password" minlength="6" placeholder="${L('min. 6 znaków', 'at least 6 characters')}" required></label>
         <div class="form-actions"><button type="button" class="btn ghost" data-action="signup">${L('Załóż konto', 'Create account')}</button><button class="btn">${L('Zaloguj', 'Sign in')}</button></div>
       </form>
@@ -213,7 +213,7 @@ function habitForm(i, ctx) {
         m.querySelector('.only-auto').hidden = t !== 'auto';
         m.querySelector('.only-num').hidden = !(t === 'number' || t === 'limit');
         m.querySelector('.only-weekly').hidden = f.freq.value !== 'weekly';
-        m.querySelector('.goal-label').textContent = t === 'limit' ? 'Limit (max)' : L('Cel dzienny', 'Daily goal');
+        m.querySelector('.goal-label').textContent = t === 'limit' ? L('Limit (maks.)', 'Limit (max)') : L('Cel dzienny', 'Daily goal');
       };
       m.addEventListener('click', (e) => { if (e.target.closest('[data-pill="type"], [data-pill="freq"]')) vis(); });
       vis();
@@ -226,12 +226,12 @@ function habitForm(i, ctx) {
         const habits = [...s.habits];
         if (i === null) { habit.created = today(); habits.push(habit); } else habits[i] = habit;
         await db.saveSettings({ ...s, habits });
-        closeModal(); ctx.rerender();
+        closeModal(); ctx.rerender(); savedToast();
       };
       m.querySelector('[data-del]')?.addEventListener('click', async () => {
-        if (!confirm(L(`Usunąć „${h.name}” z listy? Zapisane wartości zostaną w bazie, ale nie będą widoczne. Zamiast tego możesz go po prostu wyłączyć.`, `Remove “${h.name}”? Saved values stay in the database but won’t be shown. You can also just turn it off instead.`))) return;
+        if (!confirm(L(`Usunąć „${h.name}” z listy? Zapisane wartości zostaną w bazie, ale nie będą widoczne. Zamiast tego możesz go po prostu wyłączyć.`, `Remove “${h.name}” from the list? Saved values stay in the database but won’t be shown. You can also just turn it off instead.`))) return;
         await db.saveSettings({ ...s, habits: s.habits.filter((_, j) => j !== i) });
-        closeModal(); ctx.rerender();
+        closeModal(); ctx.rerender(); deletedToast();
       });
     },
   });
@@ -279,7 +279,7 @@ export function mount(el, p, ctx) {
     else if (a === 'forgot') {
       const m = openModal(`<h2>${L('Reset hasła', 'Reset password')}</h2><form class="form">
         <p class="muted small">${L('Wyślę na ten adres link do ustawienia nowego hasła.', 'I’ll send a link to set a new password to this address.')}</p>
-        <label>E-mail<input name="email" type="email" required value="${esc(el.querySelector('[data-form="login"] [name=email]')?.value || '')}" placeholder="${L('ty@przyklad.pl', 'you@example.com')}"></label>
+        <label>${L('E-mail', 'Email')}<input name="email" type="email" required value="${esc(el.querySelector('[data-form="login"] [name=email]')?.value || '')}" placeholder="${L('ty@przyklad.pl', 'you@example.com')}"></label>
         <div class="form-actions"><button class="btn">${L('Wyślij link', 'Send link')}</button></div></form>`);
       m.querySelector('form').onsubmit = async (e) => {
         e.preventDefault();
@@ -292,7 +292,7 @@ export function mount(el, p, ctx) {
       if (!f.reportValidity()) return;
       try {
         const res = await db.signUp(f.email.value.trim(), f.password.value);
-        toast(res.session ? L('Konto założone, zalogowano', 'Account created, signed in') : L('Sprawdź skrzynkę i potwierdź e-mail, potem się zaloguj', 'Check your inbox, confirm the e-mail, then sign in'), 5000);
+        toast(res.session ? L('Konto założone, zalogowano', 'Account created, signed in') : L('Sprawdź skrzynkę i potwierdź e-mail, potem się zaloguj', 'Check your inbox, confirm your email, then sign in'), 5000);
       } catch (err) { toast(authMsg(err), 6000); }
     } else if (a === 'export') {
       const blob = new Blob([db.exportJSON()], { type: 'application/json' });

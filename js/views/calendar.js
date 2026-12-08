@@ -9,7 +9,7 @@
 
 import * as db from '../db.js';
 import * as M from '../model.js';
-import { icon, openModal, closeModal, formData, toast, emptyState } from '../ui.js';
+import { icon, openModal, closeModal, formData, toast, savedToast, deletedToast, emptyState } from '../ui.js';
 import { today, addDays, fmtDate, fmtDow, esc, cap, parseISO, pad, MONTHS, MONTHS_SHORT, DOW_SHORT } from '../util.js';
 import { L, locale } from '../i18n.js';
 const fmtTime = (ts) => { const d = new Date(ts); const opt = { hour: '2-digit', minute: '2-digit' }; return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString(locale(), opt) : d.toLocaleString(locale(), { day: 'numeric', month: 'short', ...opt }); };
@@ -225,15 +225,16 @@ export function render(p) {
   return `<header class="page-head"><div><p class="eyebrow">${L('Plan', 'Plan')}</p><h1>${esc(M.pageTitle('kalendarz', L('Kalendarz', 'Calendar')))}</h1></div>
     <div class="head-actions"><div class="seg"><a href="#/kalendarz?v=list" class="${view === 'list' ? 'on' : ''}">${L('Lista', 'List')}</a><a href="#/kalendarz?v=month" class="${view === 'month' ? 'on' : ''}">${L('Miesiąc', 'Month')}</a></div><button class="btn" data-action="add">${icon('plus', 18)} ${L('Dodaj wydarzenie', 'Add event')}</button></div></header>
   <div class="cal-status">${status}</div>
-  <div class="card cal-body">${body}</div>`;
+  <div class="card cal-body">${body}</div>
+  <button class="fab" data-action="add" aria-label="${L('Dodaj wydarzenie', 'Add event')}">${icon('plus', 22)}<span>${L('Wydarzenie', 'Event')}</span></button>`;
 }
 
 // ---------- Wybór godziny: pełne godziny + :15/:30/:45 (natywne pole wstawia bieżące minuty, np. 14:26) ----------
 const pad2 = (n) => String(n).padStart(2, '0');
-const timeBtn = (name, v, ph) => `<span class="tp"><input type="hidden" name="${name}" value="${v || ''}"><button type="button" class="tp-btn${v ? '' : ' empty'}" data-tp="${name}" data-ph="${ph}">${icon('clock', 16)}<span>${v || ph}</span></button></span>`;
+export const timeBtn = (name, v, ph) => `<span class="tp"><input type="hidden" name="${name}" value="${v || ''}"><button type="button" class="tp-btn${v ? '' : ' empty'}" data-tp="${name}" data-ph="${ph}">${icon('clock', 16)}<span>${v || ph}</span></button></span>`;
 let tpPop = null;
 const tpClose = () => { tpPop?.remove(); tpPop = null; };
-function tpOpen(btn, onPick) {
+export function tpOpen(btn, onPick) {
   tpClose();
   const inp = btn.parentElement.querySelector('input'), cur = inp.value || '';
   const [ch, cm] = cur ? cur.split(':') : ['', '00'];
@@ -306,19 +307,22 @@ function eventForm(e = {}, ctx) {
         const saved = await db.save('event', { ...(e.id ? db.get(e.id)?.data : {}), ...x }, e.id || null);
         closeModal(); ctx.rerender();
         if (!e.id) toast(L('Zapisano. Kliknij wydarzenie → „Do kalendarza telefonu”.', 'Saved. Tap the event → “Add to phone calendar”.'), 4000);
+        else savedToast();
         return saved;
       };
       m.querySelector('[data-del]')?.addEventListener('click', async () => {
-        if (!confirm(L('Usunąć wydarzenie?', 'Delete this event?'))) return;
+        if (!confirm(L('Usunąć to wydarzenie?', 'Delete this event?'))) return;
         // Urodziny z Kontaktów Google (i inne wydarzenia, których Google nie pozwala usunąć) ukrywamy w aplikacji.
         const hide = async () => { const s = M.settings(); await db.saveSettings({ ...s, calendar: { ...(s.calendar || {}), hidden: [...new Set([...(s.calendar?.hidden || []), e.gid])] } }); };
+        let hidden = false; // ukrycie ma własny komunikat – wtedy bez „Usunięto”
         if (e.gid) {
           if (!google && e.kind !== 'birthday') { toast(L('Połącz Kalendarz Google, żeby usunąć to wydarzenie', 'Connect Google Calendar to delete this event'), 4000); return; }
-          if (e.kind === 'birthday') { await hide(); toast(L('Ukryto w aplikacji (urodzin z Kontaktów Google nie da się tu usunąć)', 'Hidden in the app (birthdays from Google Contacts can’t be deleted here)'), 4000); }
-          else { try { await gapi(`${API}/${encodeURIComponent(e.gid)}`, { method: 'DELETE' }); } catch { await hide(); toast(L('Google nie pozwolił usunąć – ukryto w aplikacji', 'Google refused to delete it – hidden in the app')); } }
+          if (e.kind === 'birthday') { await hide(); hidden = true; toast(L('Ukryto w aplikacji (urodzin z Kontaktów Google nie da się tu usunąć)', 'Hidden in the app (birthdays from Google Contacts can’t be deleted here)'), 4000); }
+          else { try { await gapi(`${API}/${encodeURIComponent(e.gid)}`, { method: 'DELETE' }); } catch { await hide(); hidden = true; toast(L('Google nie pozwolił usunąć – ukryto w aplikacji', 'Google refused to delete it – hidden in the app')); } }
         }
         if (e.id) await db.remove(e.id);
         closeModal(); if (e.gid && google) fetchGoogle(ctx); else ctx.rerender();
+        if (!hidden) deletedToast();
       });
     },
   });
@@ -331,7 +335,7 @@ function setupModal(ctx) {
     <ol class="steps-list small">
       <li>${L('Wejdź na', 'Go to')} <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">console.cloud.google.com</a> ${L('i utwórz projekt (np. „Day by day”).', 'and create a project (e.g. “Day by day”).')}</li>
       <li>${L('Włącz', 'Enable')} <a href="https://console.cloud.google.com/apis/library/calendar-json.googleapis.com" target="_blank" rel="noopener">Google Calendar API</a>.</li>
-      <li><a href="https://console.cloud.google.com/auth/branding" target="_blank" rel="noopener">OAuth consent screen</a>: ${L('typ „External”, nazwa aplikacji, Twój e-mail. W „Audience → Test users” dodaj e-maile osób, które będą używać kalendarza (Ty i np. bliscy).', 'type “External”, app name, your e-mail. Under “Audience → Test users” add the e-mails of everyone who will use the calendar (you and e.g. family).')}</li>
+      <li><a href="https://console.cloud.google.com/auth/branding" target="_blank" rel="noopener">OAuth consent screen</a>: ${L('typ „External”, nazwa aplikacji, Twój e-mail. W „Audience → Test users” dodaj e-maile osób, które będą używać kalendarza (Ty i np. bliscy).', 'type “External”, app name, your email. Under “Audience → Test users” add the emails of everyone who will use the calendar (you and e.g. family).')}</li>
       <li><a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener">Clients → Create client</a>: ${L('typ „Web application”, w „Authorized JavaScript origins” wpisz', 'type “Web application”, under “Authorized JavaScript origins” add')} <code>${esc(origin)}</code>.</li>
       <li>${L('Skopiuj „Client ID” (kończy się na .apps.googleusercontent.com) i wklej poniżej.', 'Copy the “Client ID” (ends with .apps.googleusercontent.com) and paste it below.')}</li>
     </ol>
@@ -344,7 +348,7 @@ function setupModal(ctx) {
         ev.preventDefault();
         const s = M.settings();
         await db.saveSettings({ ...s, calendar: { ...(s.calendar || {}), clientId: formData(ev.target).cid.trim() } });
-        closeModal(); ctx.rerender();
+        closeModal(); ctx.rerender(); savedToast();
       };
     },
   });

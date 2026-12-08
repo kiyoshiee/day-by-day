@@ -8,7 +8,7 @@
 import * as db from '../db.js';
 import * as M from '../model.js';
 import { barChart, yearHeatmap } from '../charts.js';
-import { icon, openModal, closeModal, formData, toast, pills, bindPills, emptyState } from '../ui.js';
+import { icon, openModal, closeModal, formData, toast, savedToast, deletedToast, pills, bindPills, emptyState } from '../ui.js';
 import { today, addDays, weekStart, fmtDate, esc, num, sum, fmtMinutes, parseISO, dm } from '../util.js';
 import { L, plural, locale } from '../i18n.js';
 import { ES_WORDS as ES_MORE } from '../data/es-words.js';
@@ -192,7 +192,7 @@ export function render(p) {
       ${list.length ? `<ul class="word-list">${list.slice(0, 60).map((w) => `<li><button data-action="word" data-id="${w.id}"><b>${esc(w.data.word)}</b><span class="muted">${esc(w.data.tr || '')}</span><span class="box b${w.data.box || 0}">${BOX_LABEL()[w.data.box || 0]}</span></button></li>`).join('')}</ul>${list.length > 60 ? `<p class="muted small">+${list.length - 60}</p>` : ''}`
         : emptyState(words.length ? L('Brak wyników.', 'No results.') : L('Zapisuj tu tylko trudniejsze słowa i zwroty, na które trafisz. Nie wszystko, od tego jest Anki.', 'Only save the tricky words and phrases you run into. Not everything, that’s what Anki is for.'))}
     </section>
-  `;
+  <button class="fab" data-action="new-word" aria-label="${L('Dodaj słówko', 'Add word')}">${icon('plus', 22)}<span>${L('Słówko', 'Word')}</span></button>`;
 }
 
 function wordForm(w = {}, ctx) {
@@ -209,9 +209,9 @@ function wordForm(w = {}, ctx) {
         const d = formData(e.target);
         const prev = w.id ? db.get(w.id).data : { box: 0, due: today(), added: today(), lang: cfg().code };
         await db.save('word', { ...prev, word: d.word.trim(), tr: d.tr.trim(), note: d.note.trim() }, w.id || null);
-        closeModal(); ctx.rerender(); toast(L('Zapisano słówko', 'Word saved'));
+        closeModal(); ctx.rerender(); savedToast(L('Zapisano słówko', 'Word saved'));
       };
-      m.querySelector('[data-del]')?.addEventListener('click', async () => { if (confirm(L('Usunąć słówko?', 'Delete this word?'))) { await db.remove(w.id); closeModal(); ctx.rerender(); } });
+      m.querySelector('[data-del]')?.addEventListener('click', async () => { if (confirm(L('Usunąć to słówko?', 'Delete this word?'))) { await db.remove(w.id); closeModal(); ctx.rerender(); deletedToast(); } });
     },
   });
 }
@@ -268,7 +268,7 @@ function cfgModal(ctx) {
         e.preventDefault();
         const d = formData(e.target);
         await db.saveSettings({ ...M.settings(), langCfg: { code: d.code, name: d.name.trim(), goal: num(d.goal) || 0, memeSubs: d.memeSubs.trim() === (MEME_SUBS[c.code] || '') ? undefined : d.memeSubs.trim() } });
-        closeModal(); ctx.rerender();
+        closeModal(); ctx.rerender(); savedToast();
       };
     },
   });

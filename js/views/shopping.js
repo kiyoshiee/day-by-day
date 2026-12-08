@@ -6,7 +6,7 @@
 
 import * as db from '../db.js';
 import * as M from '../model.js';
-import { icon, openModal, closeModal, toast, emptyState } from '../ui.js';
+import { icon, openModal, closeModal, toast, savedToast, emptyState } from '../ui.js';
 import { today, esc, fmtDate } from '../util.js';
 import { L, getLang, plural, isPL } from '../i18n.js';
 
@@ -139,7 +139,7 @@ export function render() {
 function editModal(r, ctx) {
   openModal(`<h2>${L('Pozycja', 'Item')}</h2><form class="form">
     <label>${L('Nazwa', 'Name')}<input name="name" value="${esc(r.data.name)}" placeholder="${L('np. mleko', 'e.g. milk')}" required></label>
-    <label>${L('Ile razy', 'How many times')}<input name="qty" type="number" min="1" max="99" inputmode="numeric" value="${r.data.qty || 1}"></label>
+    <label>${L('Ilość', 'Quantity')}<input name="qty" type="number" min="1" max="99" inputmode="numeric" value="${r.data.qty || 1}"></label>
     ${r.data.from ? `<p class="muted small">${L('Z przepisu', 'From recipe')}: ${esc(r.data.from)}</p>` : ''}
     <p class="muted small">${L('Dodane', 'Added')} ${fmtDate(r.data.added || today())}</p>
     <div class="form-actions"><button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button><button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {
@@ -148,9 +148,9 @@ function editModal(r, ctx) {
         e.preventDefault();
         const name = e.target.elements.namedItem('name').value.trim();
         const qty = Math.min(99, Math.max(1, Math.round(Number(e.target.elements.namedItem('qty').value) || 1)));
-        await db.save('shop', { ...r.data, name, qty, cat: catOf(name) }, r.id); closeModal(); ctx.rerender();
+        await db.save('shop', { ...r.data, name, qty, cat: catOf(name) }, r.id); closeModal(); ctx.rerender(); savedToast();
       };
-      m.querySelector('[data-del]').onclick = async () => { if (!confirm(L('Usunąć z listy?', 'Delete from the list?'))) return; await db.remove(r.id); closeModal(); ctx.rerender(); toast(L('Usunięto', 'Deleted')); };
+      m.querySelector('[data-del]').onclick = async () => { if (!confirm(L('Usunąć tę pozycję z listy?', 'Delete this item from the list?'))) return; await db.remove(r.id); closeModal(); ctx.rerender(); toast(L('Usunięto', 'Deleted')); };
     },
   });
 }
@@ -186,7 +186,7 @@ function dictate(el, ctx) {
     if (!items.length) return;
     const { added, dup } = await addItems(items);
     ctx.rerender();
-    toast(L(`Dodano: ${added}${dup ? ` (zwiększono ilość: ${dup})` : ''}`, `Added: ${added}${dup ? ` (quantity raised: ${dup})` : ''}`), 3000);
+    toast(L(`Dodano: ${added}${dup ? ` (zwiększono ilość: ${dup})` : ''}`, `Added: ${added}${dup ? ` (quantity increased: ${dup})` : ''}`), 3000);
   };
   rec.start();
 }

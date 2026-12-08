@@ -7,7 +7,7 @@
 
 import * as db from '../db.js';
 import * as M from '../model.js';
-import { icon, openModal, closeModal, toast, emptyState, formData, hydrateImages } from '../ui.js';
+import { icon, openModal, closeModal, toast, savedToast, deletedToast, emptyState, formData, hydrateImages } from '../ui.js';
 import { progressBar } from '../charts.js';
 import { today, esc, fmtDate, fmtNum, fmtMinutes } from '../util.js';
 import { L, plural, locale, isPL } from '../i18n.js';
@@ -390,7 +390,8 @@ export function render(p) {
       <button class="btn" data-action="geo-cities">${icon('geo', 16)} ${L('Dodaj miasta', 'Add cities')}</button></div>`) : ''}
   <div class="seg tv-tabs"><a href="#/podroze?tab=staty${p.z ? `&z=${p.z}` : ''}" class="${tab === 'staty' ? 'on' : ''}">${L('Statystyki', 'Stats')}</a><a href="${q({ tab: 'kraje' })}" class="${tab === 'kraje' ? 'on' : ''}">${L('Kraje', 'Countries')} <small>${ccs.length}</small></a><a href="${q({ tab: 'miasta' })}" class="${tab === 'miasta' ? 'on' : ''}">${L('Miasta', 'Cities')} <small>${pl.length}</small></a></div>
   ${tab === 'miasta' ? citiesHtml(pl) : tab === 'kraje' ? countriesHtml(vis) : statsHtml(vis, pl)}
-  <p class="muted small tv-note">${cfg().useGeo === false ? L('Kraje z geocachingu są wyłączone.', 'Countries from geocaching are off.') : L('Kraje uzupełniają się też ze znalezionych skrytek geocachingowych.', 'Countries also fill in from your geocaching finds.')} <button class="link-btn" data-action="settings">${L('ustawienia', 'settings')}</button>${db.list('find').length ? ` · <button class="link-btn" data-action="geo-cities">${L('dodaj miasta ze skrytek', 'add cities from caches')}</button>` : ''}</p>`;
+  <p class="muted small tv-note">${cfg().useGeo === false ? L('Kraje z geocachingu są wyłączone.', 'Countries from geocaching are off.') : L('Kraje uzupełniają się też ze znalezionych skrytek geocachingowych.', 'Countries also fill in from your geocaching finds.')} <button class="link-btn" data-action="settings">${L('ustawienia', 'settings')}</button>${db.list('find').length ? ` · <button class="link-btn" data-action="geo-cities">${L('dodaj miasta ze skrytek', 'add cities from caches')}</button>` : ''}</p>
+  <button class="fab" data-action="add" aria-label="${L('Dodaj miasto', 'Add city')}">${icon('plus', 22)}<span>${L('Miasto', 'City')}</span></button>`;
 }
 
 // ---------- Okna ----------
@@ -490,7 +491,7 @@ function placeModal(id, ctx) {
   const save = async (patch) => { await db.save('place', { ...p, visits, ...patch }, id); };
   m.querySelector('[data-add]').onclick = async () => { const v = m.querySelector('[name=date]').value; if (!v) return; await save({ visits: [...new Set([...visits, v])].sort() }); placeModal(id, ctx); ctx.rerender(); };
   m.querySelectorAll('[data-rm]').forEach((b) => { b.onclick = async () => { await save({ visits: visits.filter((_, i) => i !== Number(b.dataset.rm)) }); placeModal(id, ctx); ctx.rerender(); }; });
-  m.querySelector('[data-del]').onclick = async () => { if (!confirm(L(`Usunąć „${p.name}”?`, `Delete “${p.name}”?`))) return; await db.remove(id); closeModal(); ctx.rerender(); };
+  m.querySelector('[data-del]').onclick = async () => { if (!confirm(L(`Usunąć „${p.name}”?`, `Delete “${p.name}”?`))) return; await db.remove(id); closeModal(); ctx.rerender(); deletedToast(); };
   m.querySelector('[data-home]').onclick = async () => { await db.saveSettings({ ...M.settings(), travel: { ...cfg(), home: { name: p.name, lat: p.lat, lon: p.lon, cc: p.cc } } }); toast(L(`Dom: ${p.name}`, `Home: ${p.name}`)); closeModal(); ctx.rerender(); };
   m.querySelector('form').onsubmit = async (e) => { e.preventDefault(); await save({ note: e.target.note.value.trim() }); closeModal(); ctx.rerender(); toast(L('Zapisano', 'Saved')); };
 }
@@ -562,9 +563,9 @@ function countryModal(cc, ctx) {
     if (e.target.closest('[data-mark]')) {
       const mm = openModal(`<h2>${flag(cc)} ${esc(cName(cc))}</h2><form class="form"><label>${L('Kiedy pierwszy raz? (opcjonalnie)', 'When was the first time? (optional)')}<input type="date" name="first"></label>
         <div class="form-actions"><button class="btn">${L('Zaznacz', 'Mark')}</button></div></form>`);
-      mm.querySelector('form').onsubmit = async (ev) => { ev.preventDefault(); await db.save('country', { cc, first: ev.target.first.value || null }, `country:${cc}`); closeModal(); ctx.rerender(); };
+      mm.querySelector('form').onsubmit = async (ev) => { ev.preventDefault(); await db.save('country', { cc, first: ev.target.first.value || null }, `country:${cc}`); closeModal(); ctx.rerender(); savedToast(); };
     }
-    if (e.target.closest('[data-unmark]')) { await db.remove(`country:${cc}`); closeModal(); ctx.rerender(); }
+    if (e.target.closest('[data-unmark]')) { if (!confirm(L('Usunąć ten kraj z odwiedzonych?', 'Remove this country from visited?'))) return; await db.remove(`country:${cc}`); closeModal(); ctx.rerender(); deletedToast(); }
     const cs = e.target.closest('[data-csort]'); if (cs) { e.preventDefault(); cs.parentElement.querySelectorAll('a').forEach((a) => a.classList.toggle('on', a === cs)); m.querySelector('[data-clist]').innerHTML = cardCities(pl, cs.dataset.csort); return; }
     const nbb = e.target.closest('[data-nb]'); if (nbb) { countryModal(nbb.dataset.nb, ctx); return; }
     if (e.target.closest('[data-addcity]')) addCity(ctx);
@@ -604,13 +605,13 @@ function settingsModal(ctx) {
     const list = pl.filter((p) => p.src === 'geo');
     if (!confirm(L(`Usunąć ${list.length} ${plural(list.length, 'miasto dodane', 'miasta dodane', 'miast dodanych')} ze skrytek? Miasta dodane ręcznie zostają.`, `Remove ${list.length} cities added from caches? Cities you added yourself stay.`))) return;
     for (const p of list) await db.remove(p.id);
-    closeModal(); ctx.rerender();
+    closeModal(); ctx.rerender(); deletedToast();
   });
   m.querySelector('form').onsubmit = async (e) => {
     e.preventDefault();
     const hp = pl.find((p) => p.id === e.target.home.value);
     await db.saveSettings({ ...M.settings(), travel: { ...c, useGeo: e.target.useGeo.checked, homeCc: e.target.homeCc.value || null, homeCity: e.target.home.value === 'none' ? 'none' : null, home: hp ? { name: hp.name, lat: hp.lat, lon: hp.lon, cc: hp.cc } : null } });
-    closeModal(); ctx.rerender();
+    closeModal(); ctx.rerender(); savedToast();
   };
 }
 
@@ -736,7 +737,7 @@ function geoCitiesModal(ctx) {
       ${left0 ? L(` Do sprawdzenia: najwyżej <b>${left0}</b> skrytek – zwykle wychodzi dużo mniej zapytań, bo jedna odpowiedź obejmuje całą miejscowość. Usługa pozwala na 1 zapytanie na sekundę; nie zamykaj okna. Jeśli przerwiesz, następnym razem zacznę od miejsca przerwania.`, ` To check: at most <b>${left0}</b> caches – usually far fewer requests, since one answer covers a whole town. The service allows 1 request per second; keep this window open. If you stop, it resumes next time.`) : L(' Wszystko już sprawdzone – zapis zajmie chwilę.', ' Everything is looked up already – saving takes a moment.')}</p>
     <div class="tv-progress" hidden>${progressBar(0)}<span class="muted small" data-st></span></div>
     <p class="muted small">${L('Do OpenStreetMap trafiają tylko współrzędne skrytek. Miasta dodane wcześniej ze skrytek zostaną zastąpione nowymi; dodane ręcznie zostają.', 'Only cache coordinates are sent to OpenStreetMap. Cities added from caches before are replaced; ones you added yourself stay.')}</p>
-    <div class="form-actions"><button class="btn" data-go>${L('Start', 'Start')}</button></div>`);
+    <div class="form-actions"><button class="btn" data-go>${L('Zacznij', 'Start')}</button></div>`);
   m.querySelector('[data-go]').onclick = async (e) => {
     e.target.disabled = true;
     const prog = m.querySelector('.tv-progress'), st = m.querySelector('[data-st]'), bar = prog.querySelector('.pbar span');

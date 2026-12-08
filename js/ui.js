@@ -66,6 +66,9 @@ export function toast(msg, ms = 2200) {
   setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 300); }, ms);
   return el;
 }
+// Jednolite potwierdzenia po zapisie/usunięciu (z własnym tekstem albo domyślnym)
+export const savedToast = (what) => toast(what || L('Zapisano', 'Saved'));
+export const deletedToast = (what) => toast(what || L('Usunięto', 'Deleted'));
 
 // ---------- Modal ----------
 let modalCleanup = null;

@@ -8,7 +8,7 @@
 import * as db from '../db.js';
 import * as M from '../model.js';
 import { barChart, lineChart, progressBar } from '../charts.js';
-import { icon, openModal, closeModal, toast, pills, bindPills, emptyState } from '../ui.js';
+import { icon, openModal, closeModal, toast, savedToast, deletedToast, pills, bindPills, emptyState } from '../ui.js';
 import { today, esc, num, sum, fmtDate, fmtDow, cap, MONTHS, MONTHS_SHORT, DOW_SHORT, dm } from '../util.js';
 import { L, plural, isPL } from '../i18n.js';
 import { GROUPS, OUT, catInfo, catSelect, syncCatPick, isSpecial, isPayback, forcedCat, canon } from '../fincats.js';
@@ -115,7 +115,7 @@ function yearTab(p) {
       <ul class="fc-sub yr-cats">${cats.map(({ c, g, v }) => `<li><span>${c[2]} ${esc(L(c[3], c[4]))}</span><span class="fc-subbar"><span style="width:${Math.round((v / maxC) * 100)}%;background:${g[4]}"></span></span><b>${money(v)}</b></li>`).join('')}</ul></section>
   </div>
   <div class="grid-2 fin-grid">
-    <section class="card"><h3>${L('Gdzie płaciłeś najwięcej', 'Where you paid the most')}</h3><ul class="fin-rank">${payees.map((e) => `<li><span class="fr-ic">${e.emoji}</span><span class="fr-n">${esc(e.name)}<small class="muted">${e.n}× ${L('w roku', 'this year')}</small></span><b>${money(e.v)}</b></li>`).join('')}</ul></section>
+    <section class="card"><h3>${L('Gdzie poszło najwięcej pieniędzy', 'Where you paid the most')}</h3><ul class="fin-rank">${payees.map((e) => `<li><span class="fr-ic">${e.emoji}</span><span class="fr-n">${esc(e.name)}<small class="muted">${e.n}× ${L('w roku', 'this year')}</small></span><b>${money(e.v)}</b></li>`).join('')}</ul></section>
     <section class="card"><h3>${L('Największe pojedyncze wydatki', 'Biggest single expenses')}</h3><ul class="fin-list">${big.map((x) => txRow(x, true)).join('')}</ul></section>
   </div>`;
 }
@@ -176,7 +176,7 @@ function overviewTab(p) {
     <div class="card kpi"><small>${L('Przychody', 'Income')}</small><strong>${money(inc)}</strong><span class="muted small">${(() => { const n = cur.filter((x) => x.type === 'in').length; return L(`${n} ${plural(n, 'wpływ', 'wpływy', 'wpływów')}`, `${n} ${n === 1 ? 'entry' : 'entries'}`); })()}</span></div>
     <div class="card kpi"><small>${L('Wydatki', 'Expenses')}</small><strong>${money(out)}</strong><span class="muted small">${delta === null ? '&nbsp;' : `<span class="${delta > 0 ? 'late' : 'ok-txt'}">${delta > 0 ? '▲' : '▼'} ${Math.abs(delta)}%</span> ${L('vs poprzedni miesiąc', 'vs last month')}`}</span></div>
     <div class="card kpi"><small>${L('Bilans', 'Balance')}</small><strong class="${bal < 0 ? 'neg' : 'pos'}">${bal < 0 ? '−' : '+'}${money(Math.abs(bal))}</strong><span class="muted small">${rate === null ? '&nbsp;' : L(`oszczędzasz ${rate}% przychodów`, `saving ${rate}% of income`)}</span></div>
-    <div class="card kpi"><small>${isCur ? L('Prognoza wydatków', 'Spending forecast') : L('Średnio dziennie', 'Per day')}</small><strong>${money(isCur ? forecast : perDay)}</strong><span class="muted small">${isCur ? L(`${money(perDay)} dziennie`, `${money(perDay)} a day`) : '&nbsp;'}</span></div>
+    <div class="card kpi"><small>${isCur ? L('Prognoza wydatków', 'Spending forecast') : L('Średnio dziennie', 'Daily average')}</small><strong>${money(isCur ? forecast : perDay)}</strong><span class="muted small">${isCur ? L(`${money(perDay)} dziennie`, `${money(perDay)} a day`) : '&nbsp;'}</span></div>
   </div>
   <div class="grid-2 fin-grid">
     <section class="card"><div class="row-between"><h3>${L('Na co idą pieniądze', 'Where the money goes')}</h3><button class="link-btn small" data-action="budgets">${L('Budżety', 'Budgets')}</button></div>
@@ -200,7 +200,7 @@ function overviewTab(p) {
   <div class="grid-2 fin-grid">
     <section class="card"><div class="row-between"><h3>${L('Tempo wydatków', 'Spending pace')}</h3><span class="legend"><i style="--c:#ef4444"></i>${L('ten miesiąc', 'this month')} <i style="--c:#94a3b8"></i>${L('poprzedni', 'last month')}</span></div>
       ${lineChart({ series: [{ values: cum, color: '#ef4444', area: true }, { values: cumP, color: '#94a3b8', dash: true }], labels: days.map((d) => String(Number(d.slice(8)))), height: 160, labelEvery: 5, yFmt: (v) => (v >= 1000 ? `${Math.round(v / 100) / 10}k` : v), tips: days.map((d, i) => `${dm(d)}: ${money(cum[i] ?? 0)} · ${L('poprz.', 'prev.')} ${money(cumP[i] ?? 0)}`) })}
-      <p class="muted small fin-note">${cum[todayIdx] == null ? '' : paceDiff > 0 ? L(`Do tego dnia wydałeś <b class="late">${money(paceDiff)} więcej</b> niż w poprzednim miesiącu.`, `By this day you spent <b class="late">${money(paceDiff)} more</b> than last month.`) : L(`Do tego dnia wydałeś <b class="ok-txt">${money(-paceDiff)} mniej</b> niż w poprzednim miesiącu.`, `By this day you spent <b class="ok-txt">${money(-paceDiff)} less</b> than last month.`)}</p></section>
+      <p class="muted small fin-note">${cum[todayIdx] == null ? '' : paceDiff > 0 ? L(`Do tego dnia wydatki są o <b class="late">${money(paceDiff)} wyższe</b> niż w poprzednim miesiącu.`, `By this day you spent <b class="late">${money(paceDiff)} more</b> than last month.`) : L(`Do tego dnia wydatki są o <b class="ok-txt">${money(-paceDiff)} niższe</b> niż w poprzednim miesiącu.`, `By this day you spent <b class="ok-txt">${money(-paceDiff)} less</b> than last month.`)}</p></section>
     <section class="card"><h3>${L('Ostatnie 6 miesięcy według grup', 'Last 6 months by group')}</h3>
       <div class="stack-bars">${stack.map((s) => { const tot = sum(s.parts.map((p) => p.v)); return `<div class="sb-col${s.k === m ? ' cur' : ''}" title="${esc(monthLabel(s.k))}: ${money(tot)}"><span class="sb-v">${tot ? (tot >= 1000 ? `${Math.round(tot / 100) / 10}k` : Math.round(tot)) : ''}</span><div class="sb-bar" style="height:${Math.round((tot / maxStack) * 100)}%">${s.parts.map((p) => `<i style="flex:${p.v};background:${p.g[4]}" title="${esc(L(p.g[2], p.g[3]))}: ${money(p.v)}"></i>`).join('')}</div><small>${MONTHS_SHORT[Number(s.k.slice(5)) - 1]}</small></div>`; }).join('')}</div>
       <div class="legend sb-legend">${GROUPS.filter((g) => stack.some((s) => s.parts.some((p) => p.g === g))).map((g) => `<span><i style="--c:${g[4]}"></i>${esc(L(g[2], g[3]))}</span>`).join('')}</div></section>
@@ -211,7 +211,7 @@ function overviewTab(p) {
   </div>
   <div class="fin-grid fin-row-wd">
       <section class="card"><h3>${L('Dni tygodnia', 'Days of the week')}</h3><p class="muted small fin-sub">${L('średnie wydatki z 3 miesięcy', 'average spending, last 3 months')}</p>${barChart({ values: wdAvg, labels: L(DOW_SHORT, ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']), color: '#f97316', fmt: (v) => (v ? Math.round(v) : ''), height: 120, labelEvery: 1, tips: wdAvg.map((v, i) => `${L(DOW_SHORT, ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])[i]}: ${money(v)}`) })}
-        ${Math.max(...wdAvg) > 0 ? `<p class="muted small fin-note">${L(`Najwięcej wydajesz w <b>${L(['poniedziałki', 'wtorki', 'środy', 'czwartki', 'piątki', 'soboty', 'niedziele'][wdTop], ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'][wdTop])}</b> – średnio ${money(wdAvg[wdTop])}.`, `You spend the most on <b>${L(['poniedziałki', 'wtorki', 'środy', 'czwartki', 'piątki', 'soboty', 'niedziele'][wdTop], ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'][wdTop])}</b> – ${money(wdAvg[wdTop])} on average.`)}</p>` : ''}</section>
+        ${Math.max(...wdAvg) > 0 ? `<p class="muted small fin-note">${L(`Najwięcej wydajesz <b>${L(['w poniedziałki', 'we wtorki', 'w środy', 'w czwartki', 'w piątki', 'w soboty', 'w niedziele'][wdTop], ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'][wdTop])}</b> – średnio ${money(wdAvg[wdTop])}.`, `You spend the most on <b>${L(['poniedziałki', 'wtorki', 'środy', 'czwartki', 'piątki', 'soboty', 'niedziele'][wdTop], ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'][wdTop])}</b> – ${money(wdAvg[wdTop])} on average.`)}</p>` : ''}</section>
   <section class="card"><div class="row-between"><h3>${L('Przychody i wydatki', 'Income and expenses')}</h3><span class="legend"><i style="--c:#22c55e"></i>${L('przychody', 'income')} <i style="--c:#ef4444"></i>${L('wydatki', 'expenses')}</span></div>
     ${lineChart({ series: [{ values: mIn2, color: '#22c55e', area: true }, { values: mOut2, color: '#ef4444', area: true }], labels: ms2.map((k) => MONTHS_SHORT[Number(k.slice(5)) - 1]), height: 180, showDots: true, labelEvery: 1, yFmt: (v) => (v >= 1000 ? `${Math.round(v / 100) / 10}k` : v), tips: ms2.map((k, i) => `${monthLabel(k)}: +${money(mIn2[i])} / −${money(mOut2[i])}`) })}
   </section>
@@ -522,9 +522,9 @@ function assetForm(a = {}, ctx) {
         const rec = await db.save('asset', { name: f.name.value.trim(), kind: f.kind.value, value: num(f.value.value) || 0, valueDate: f.valueDate.value || today(), note: f.note.value.trim() }, a.id || null);
         const start = num(f.start?.value);
         if (!a.id && start > 0) await db.save('invop', { date: f.valueDate.value || today(), asset: rec.id, amount: start, note: L('stan początkowy', 'starting balance') });
-        closeModal(); ctx.rerender();
+        closeModal(); ctx.rerender(); savedToast();
       };
-      m.querySelector('[data-del]')?.addEventListener('click', async () => { if (!confirm(L('Usunąć pozycję razem z jej wpłatami?', 'Delete this holding with its contributions?'))) return; for (const o of db.list('invop').filter((o) => o.data.asset === a.id)) await db.remove(o.id); await db.remove(a.id); closeModal(); ctx.rerender(); });
+      m.querySelector('[data-del]')?.addEventListener('click', async () => { if (!confirm(L('Usunąć pozycję razem z jej wpłatami?', 'Delete this holding with its contributions?'))) return; for (const o of db.list('invop').filter((o) => o.data.asset === a.id)) await db.remove(o.id); await db.remove(a.id); closeModal(); ctx.rerender(); deletedToast(); });
     },
   });
 }
@@ -547,7 +547,7 @@ function invopForm(o = {}, ctx) {
         await db.save('invop', { date: f.date.value, asset: f.asset.value, amount: f.dir.value === 'out' ? -v : v, note: f.note.value.trim() }, o.id || null);
         closeModal(); ctx.rerender(); toast(L('Zapisano', 'Saved'));
       };
-      m.querySelector('[data-del]')?.addEventListener('click', async () => { await db.remove(o.id); closeModal(); ctx.rerender(); });
+      m.querySelector('[data-del]')?.addEventListener('click', async () => { if (!confirm(L('Usunąć tę operację?', 'Delete this operation?'))) return; await db.remove(o.id); closeModal(); ctx.rerender(); deletedToast(); });
     },
   });
 }

@@ -140,7 +140,7 @@ export function render(p) {
   const tab = ['rok', 'import'].includes(p.tab) ? p.tab : 'dzien';
   const md = /^\d{2}-\d{2}$/.test(p.d || '') ? p.d : today().slice(5);
   const y = Number(p.y) || yearsWithFrames()[0] || new Date().getFullYear();
-  return `<header class="page-head"><div><p class="eyebrow">${L('zdjęcie dnia', 'a photo a day')}</p><h1>${esc(M.pageTitle('sekunda', L('Ten dzień w historii', 'This day in history')))}</h1></div>
+  return `<header class="page-head"><div><p class="eyebrow">${L('Zdjęcie dnia', 'A photo a day')}</p><h1>${esc(M.pageTitle('sekunda', L('Ten dzień w historii', 'This day in history')))}</h1></div>
     <div class="seg"><a href="#/sekunda?d=${md}" class="${tab === 'dzien' ? 'on' : ''}">${L('Dzień', 'Day')}</a><a href="#/sekunda?tab=rok&y=${y}" class="${tab === 'rok' ? 'on' : ''}">${L('Rok', 'Year')}</a><a href="#/sekunda?tab=import" class="${tab === 'import' ? 'on' : ''}">${L('Import filmu', 'Video import')}</a></div></header>
     ${tab === 'dzien' ? dayTab(md) : tab === 'rok' ? yearTab(y) : importTab(Number(p.y) || new Date().getFullYear() - 1)}`;
 }
@@ -203,7 +203,7 @@ function adjustModal(date, { url, offset, onOffset }, onSaved) {
         <p class="small">${L(`<b>Film pokazuje inny dzień?</b> Przesuń start filmu, aż obraz będzie z ${fmtDate(date, false)}. Ustawienie zapisze się dla całego roku.`, `<b>Video showing a different day?</b> Shift the video start until the picture is from ${fmtDate(date, false)}. The setting is saved for the whole year.`)}</p>
         <div class="nudge"><span class="small muted">${L('1 stycznia', '1 January')} = <b class="offv">${fmtNum(offset, 1)}</b> s</span>
           <button type="button" class="btn ghost sm" data-off="-1">−1 s</button><button type="button" class="btn ghost sm" data-off="-0.1">${L('−0,1 s', '−0.1 s')}</button>
-          <button type="button" class="btn ghost sm" data-off="0.1">${L('+0,1', '+0.1')}</button><button type="button" class="btn ghost sm" data-off="1">+1 s</button></div>
+          <button type="button" class="btn ghost sm" data-off="0.1">${L('+0,1 s', '+0.1 s')}</button><button type="button" class="btn ghost sm" data-off="1">+1 s</button></div>
       </div>
       <div class="form-actions"><button type="button" class="btn" data-save>${icon('check', 16)} ${L('Zapisz ten kadr', 'Save this shot')}</button></div>
     </div>`, { wide: true });

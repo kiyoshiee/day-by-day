@@ -21,7 +21,7 @@ const shiftMonth = (m, n) => { const [y, mo] = m.split('-').map(Number); const d
 function totalFor(h, dates, idx) {
   const vals = dates.map((d) => M.habitValue(h, d, idx)).filter((v) => v !== null && v !== '' && typeof v !== 'boolean'); // ptaszek bez liczby nie wchodzi do sum
   if (h.type === 'check' || !vals.some((v) => Number(v) >= 0.001)) return null; // brak prawdziwych liczb = bez sumy
-  if (h.type === 'auto' && h.source === 'meal') return `${sum(vals)} ${plural(sum(vals), 'danie', 'dania', 'dań', ['meal', 'meals'])}`;
+  if (h.type === 'auto' && h.source === 'meal') return `${sum(vals)} ${plural(sum(vals), 'danie', 'dania', 'dań', ['dish', 'dishes'])}`;
   if (h.type === 'auto' && h.source === 'run') return `${fmtNum(sum(vals))} km`;
   if (h.unit === 'min') return fmtMinutes(h.type === 'limit' ? sum(vals) / (vals.length || 1) : sum(vals)) + (h.type === 'limit' ? L(' / dzień', ' / day') : '');
   if (h.unit === 'h') return `${fmtNum(sum(vals) / (vals.length || 1))} ${L('h / noc', 'h / night')}`;
@@ -171,7 +171,7 @@ function yearCard(h, idx, t, start) {
   }
   return `<section class="card hist-yearcard" style="--c:${h.color}"><h3>${L(`Rok ${y}`, `Year ${y}`)}</h3>
     <div class="hist-ystats"><div><small>${L('Zrobione w tym roku', 'Done this year')}</small><b>${done} ${plural(done, 'dzień', 'dni', 'dni', ['day', 'days'])}</b></div>
-    <div><small>${L('Tempo na koniec roku', 'Pace for the year')}</small><b>≈ ${proj} ${plural(proj, 'dzień', 'dni', 'dni', ['day', 'days'])}</b></div></div>
+    <div><small>${L('Tempo na koniec roku', 'Projected for the year')}</small><b>≈ ${proj} ${plural(proj, 'dzień', 'dni', 'dni', ['day', 'days'])}</b></div></div>
     ${goalHtml || (gk ? `<p class="muted small">${L('Cel roczny dla tego modułu ustawisz w Ustawieniach → Cele.', 'Set a yearly goal for this module in Settings → Goals.')}</p>` : '')}</section>`;
 }
 // Eksport historii nawyku do CSV (data, wartość, zrobione)

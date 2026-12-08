@@ -6,7 +6,7 @@
 import * as db from '../db.js';
 import { pageTitle } from '../model.js';
 import { barChart } from '../charts.js';
-import { icon, openModal, closeModal, formData, toast, emptyState, pickYear, yearChips } from '../ui.js';
+import { icon, openModal, closeModal, formData, savedToast, deletedToast, emptyState, pickYear, yearChips } from '../ui.js';
 import { today, fmtDate, esc, num, sum, fmtDuration, parseDuration, fmtMinutes, MONTHS_SHORT } from '../util.js';
 import { L, plural, locale } from '../i18n.js';
 import { stravaImportModal } from './sport.js';
@@ -117,9 +117,9 @@ function form(a = {}, ctx) {
         const hit = Object.entries(SPORTS).find(([, x]) => [x[1], x[2]].some((n) => n.toLowerCase() === d.sport.trim().toLowerCase()));
         const sport = hit ? hit[1][2] : d.sport.trim();
         await db.save('act', { ...(a.id ? db.get(a.id).data : {}), sport, date: d.date, time: d.time, sec: parseDuration(d.dur) || 0, km: num(d.km), name: d.name.trim(), note: d.note.trim() }, a.id || null);
-        closeModal(); ctx.rerender(); toast(L('Zapisano', 'Saved'));
+        closeModal(); ctx.rerender(); savedToast();
       };
-      m.querySelector('[data-del]')?.addEventListener('click', async () => { if (confirm(L('Usunąć tę aktywność?', 'Delete this activity?'))) { await db.remove(a.id); closeModal(); ctx.rerender(); } });
+      m.querySelector('[data-del]')?.addEventListener('click', async () => { if (confirm(L('Usunąć tę aktywność?', 'Delete this activity?'))) { await db.remove(a.id); closeModal(); ctx.rerender(); deletedToast(); } });
     },
   });
 }

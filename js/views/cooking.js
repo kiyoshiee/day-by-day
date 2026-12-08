@@ -6,7 +6,7 @@ import * as M from '../model.js';
 import { pageTitle } from '../model.js';
 import { addItems } from './shopping.js';
 import { stars } from '../charts.js';
-import { icon, openModal, closeModal, formData, toast, pills, bindPills, bindStars, compressImage, hydrateImages, emptyState, downloadText } from '../ui.js';
+import { icon, openModal, closeModal, formData, toast, deletedToast, pills, bindPills, bindStars, compressImage, hydrateImages, emptyState, downloadText } from '../ui.js';
 import { today, fmtDate, esc, num, uid, sum, groupBy, addDays, cap, MONTHS } from '../util.js';
 import { parseRecipes, toMarkdown, allToMarkdown, linesToList, listToLines, chatPrompt, RECIPE_CATS } from '../recipes.js';
 import { L, isPL, plural, locale } from '../i18n.js';
@@ -149,7 +149,7 @@ function recipesTab(p, recipes, meals) {
   <div class="recipe-filters">
     <div class="chips">${TIMES().map(([k, l]) => `<a class="chip sm${tm === k ? ' on' : ''}" href="${href({ tm: k })}">${k ? '⏱ ' : ''}${l}</a>`).join('')}</div>
     <div class="chips">${stChip('new', L('Jeszcze niegotowane', 'Not cooked yet'))}${stChip('fav', '★ 4+')}${stChip('plan', L('Zaplanowane', 'Planned'))}</div>
-    <label class="sort-sel">${L('Sortuj', 'Sort')}<select data-action="sort">${[['az', L('A–Z', 'A–Z')], ['most', L('Najczęściej gotowane', 'Cooked most')], ['recent', L('Ostatnio gotowane', 'Cooked recently')], ['rating', L('Najwyżej oceniane', 'Best rated')], ['fast', L('Najszybsze', 'Quickest')]].map(([k, l]) => `<option value="${k}"${so === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+    <label class="sort-sel">${L('Sortuj', 'Sort')}<select data-action="sort">${[['az', L('A–Z', 'A–Z')], ['most', L('Najczęściej gotowane', 'Most cooked')], ['recent', L('Ostatnio gotowane', 'Cooked recently')], ['rating', L('Najwyżej oceniane', 'Best rated')], ['fast', L('Najszybsze', 'Quickest')]].map(([k, l]) => `<option value="${k}"${so === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
   </div>
   ${list.length ? `<div class="meal-grid">${cards}</div>` : `<div class="card">${emptyState(recipes.length ? L('Nic nie pasuje do filtra.', 'Nothing matches this filter.') : L('Nie masz jeszcze przepisów. Zaimportuj plik .md z czatu albo wpisz przepis ręcznie.', 'No recipes yet. Import a .md file from a chat or add one by hand.'), `<button class="btn ghost" data-action="import">${icon('upload', 18)} ${L('Import', 'Import')}</button><button class="btn" data-action="new-recipe">${icon('plus', 18)} ${L('Nowy przepis', 'New recipe')}</button>`)}</div>`}`;
 }
@@ -197,7 +197,7 @@ export function mealForm(m = {}, ctx) {
     <div class="photos">${photosHtml()}</div>
     <label>${L('Danie', 'Dish')}<input name="name" value="${esc(m.name || '')}" required list="meal-names" placeholder="${L('np. Ramen z boczkiem', 'e.g. Pork belly ramen')}"><datalist id="meal-names">${[...new Set([...names, ...recipes.map((r) => r.data.title)])].map((n) => `<option value="${esc(n)}">`).join('')}</datalist></label>
     <div class="row2"><label>${L('Data', 'Date')}<input type="date" name="date" value="${m.date || today()}" required></label>
-    <label>${L('Czas przygotowania (min)', 'Cooking time (min)')}<input name="minutes" inputmode="numeric" value="${m.minutes || ''}" placeholder="${L('np. 40', 'e.g. 40')}"></label></div>
+    <label>${L('Czas gotowania (min)', 'Cooking time (min)')}<input name="minutes" inputmode="numeric" value="${m.minutes || ''}" placeholder="${L('np. 40', 'e.g. 40')}"></label></div>
     <label>${L('Ocena', 'Rating')} <small class="muted">${L('(kliknij lewą połowę gwiazdki, żeby dać pół)', '(click the left half of a star for a half)')}</small></label><input type="hidden" name="rating" value="${m.rating || 0}">${stars(m.rating || 0, { interactive: true })}
     <label>${L('Werdykt', 'Verdict')}</label>${pills('verdict', VERDICT, m.verdict)}
     <label>${L('Rodzaj', 'Type')}</label>${pills('cat', CATS, m.cat)}
@@ -250,7 +250,7 @@ export function mealForm(m = {}, ctx) {
       mod.querySelector('[data-del]')?.addEventListener('click', async () => {
         if (!confirm(L('Usunąć to danie razem ze zdjęciami?', 'Delete this dish along with its photos?'))) return;
         for (const path of m.photos || []) await db.deleteBlob(path);
-        await db.remove(m.id); closeModal(); ctx.rerender();
+        await db.remove(m.id); closeModal(); ctx.rerender(); deletedToast();
       });
       mod.querySelector('[data-again]')?.addEventListener('click', () => mealForm({ name: m.name, link: m.link, cat: m.cat, tags: m.tags, recipeId: m.recipeId, notes: '' }, ctx));
     },
@@ -521,7 +521,7 @@ function shopModal(r, rec, ctx) {
   const back = () => { const fresh = rec && db.get(rec.id); if (fresh && ctx) recipeView(fresh, ctx); else closeModal(); };
   openModal(`<h2>🛒 ${esc(r.title)}</h2>
     <p class="muted small">${L('Odznacz to, co masz w domu. Zapamiętam, że np. sól zwykle masz.', 'Untick what you already have at home. I’ll remember that you usually have e.g. salt.')}${fromShop ? ` ${L('Szarym drukiem – ile jest w przepisie.', 'In grey – how much the recipe uses.')}` : ''}</p>
-    <ul class="shop-pick">${items.map((x, i) => { const hint = fromShop ? recipeLines(x, ingr) : []; return `<li><label><input type="checkbox" data-i="${i}" ${isPantry(x) ? '' : 'checked'}><span>${esc(x)}${hint.length ? `<small class="sp-recipe">${L('w przepisie', 'recipe')}: ${hint.map(esc).join(' · ')}</small>` : ''}</span></label></li>`; }).join('')}</ul>
+    <ul class="shop-pick">${items.map((x, i) => { const hint = fromShop ? recipeLines(x, ingr) : []; return `<li><label><input type="checkbox" data-i="${i}" ${isPantry(x) ? '' : 'checked'}><span>${esc(x)}${hint.length ? `<small class="sp-recipe">${L('w przepisie', 'in recipe')}: ${hint.map(esc).join(' · ')}</small>` : ''}</span></label></li>`; }).join('')}</ul>
     <div class="form-actions">${rec && ctx ? `<button type="button" class="btn ghost" data-back>${icon('left', 16)} ${L('Wróć do przepisu', 'Back to recipe')}</button>` : ''}<button class="btn" data-go>${L('Dodaj zaznaczone', 'Add selected')}</button></div>`, {
     onMount(m) {
       m.querySelector('[data-back]')?.addEventListener('click', back);
@@ -534,7 +534,7 @@ function shopModal(r, rec, ctx) {
         await db.saveSettings({ ...M.settings(), pantry: [...p] });
         const { added, dup } = await addItems(chosen, r.title);
         back(); // zostajesz w przepisie
-        toast(L(`Na liście zakupów: +${added}${dup ? ` (zwiększono ilość: ${dup})` : ''}`, `On the shopping list: +${added}${dup ? ` (quantity raised: ${dup})` : ''}`), 3000);
+        toast(L(`Na liście zakupów: +${added}${dup ? ` (zwiększono ilość: ${dup})` : ''}`, `On the shopping list: +${added}${dup ? ` (quantity increased: ${dup})` : ''}`), 3000);
       };
     },
   });
