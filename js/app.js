@@ -62,7 +62,7 @@ const enabledRoutes = () => {
 };
 const navHref = (k) => (k === 'aktywnosci' ? `#/${lastSport()}` : `#/${k}`);
 const navActive = (k) => current.route === k || (k === 'aktywnosci' && SPORT_ROUTES.includes(current.route));
-const label = (k) => (k === 'ustawienia' ? L('Ustawienia', 'Settings') : k === 'admin' ? 'Admin' : tabName(k));
+const label = (k) => (k === 'ustawienia' ? L('Ustawienia', 'Settings') : k === 'admin' ? 'Admin' : k === 'cialo' ? L('Ciało', 'Body') : tabName(k));
 // Na telefonie: 4 pierwsze zakładki na dole, reszta pod „Więcej” (Ustawienia zawsze w „Więcej”).
 
 let current = { route: 'dzis', params: {} };

@@ -15,6 +15,7 @@ import { GROUPS, OUT, catInfo, catSelect, syncCatPick, isSpecial, isPayback, for
 import { markImported, importBadge } from '../imports.js';
 import * as FI from '../finimport.js';
 import { subsCard, bindSubs } from '../subs.js';
+import { shortName } from '../stats.js';
 
 const KINDS = () => ({ etf: 'ETF', stock: L('Akcje', 'Stocks'), bond: L('Obligacje', 'Bonds'), deposit: L('Lokata / konto oszcz.', 'Savings'), crypto: L('Krypto', 'Crypto'), ppk: L('IKE / IKZE / PPK', 'Retirement'), other: L('Inne', 'Other') });
 const money = (v, dec = 0) => `${Number(v || 0).toLocaleString(isPL() ? 'pl-PL' : 'en-GB', { minimumFractionDigits: dec, maximumFractionDigits: dec })} zł`;
@@ -124,7 +125,7 @@ function overviewTab(p) {
   const t = today();
   const m = /^\d{4}-\d{2}$/.test(p.m || '') ? p.m : t.slice(0, 7);
   const all = txs().map(net);
-  if (!all.length) return `<div class="card">${emptyState(L('Zapisuj wydatki i przychody albo zaimportuj historię z banku – tu zobaczysz, na co idą pieniądze, bilans miesiąca, budżety i trendy.', 'Log expenses and income or import your bank history – here you’ll see where the money goes, the monthly balance, budgets and trends.'), `<button class="btn ghost" data-action="import-bank">${icon('upload', 18)} ${L('Import z banku', 'Bank import')}</button><button class="btn" data-action="add-out">${icon('plus', 18)} ${L('Pierwszy wydatek', 'First expense')}</button>`)}</div>`;
+  if (!all.length) return `<div class="card">${emptyState(L('Zapisuj wydatki i przychody albo zaimportuj historię z banku – tu zobaczysz, na co idą pieniądze, bilans miesiąca, budżety i trendy.', 'Log expenses and income or import your bank history – here you’ll see where the money goes, the monthly balance, budgets and trends.'), `<button class="btn ghost" data-action="import-bank">${icon('upload', 18)} ${L('Import z banku', 'Bank import')}</button><button class="btn" data-action="add-out">${icon('plus', 18)} ${L('Pierwszy wydatek', 'First expense')}</button>`)}</div>${subsCard()}`;
   const cur = all.filter((x) => monthKey(x.date) === m && real(x)), prev = all.filter((x) => monthKey(x.date) === shiftMonth(m, -1) && real(x));
   const tot = (list, type) => sum(list.filter((x) => x.type === type).map((x) => x.amount));
   const inc = tot(cur, 'in'), out = tot(cur, 'out'), bal = inc - out, pOut = tot(prev, 'out');
@@ -218,26 +219,8 @@ function overviewTab(p) {
   ${subsCard()}`;
 }
 
-// Krótka nazwa do listy: „BIEDRONKA NR 1234 KRAKOW UL. DLUGA” → „Biedronka”; reszta opisu trafia do drugiej linii
-const LEGAL = /^(sp\.?|s\.?a\.?|sp\.?j\.?|z|o\.?o\.?|sp\.k\.?|spolka|spółka|ltd\.?|gmbh|inc\.?|llc|bv|ab|as)$/i;
-const STOP = /^(nr|ul\.?|al\.?|k\.?|pl\.?|os\.?|www\..*|https?:.*)$/i;
-function shortName(note) {
-  const segs = String(note || '').split(' · ').map((s) => s.trim()).filter(Boolean);
-  if (!segs.length) return { name: '', rest: '' };
-  const words = [];
-  for (const w of segs[0].split(/\s+/)) {
-    if (STOP.test(w) || (/\d/.test(w) && w.replace(/\D/g, '').length >= 2 && words.length) || (LEGAL.test(w) && words.length)) break;
-    words.push(w);
-    if (words.length >= 4) break;
-  }
-  const shout = segs[0] === segs[0].toUpperCase() && /[A-ZĄĆĘŁŃÓŚŹŻ]{3}/.test(segs[0]);
-  let name = words.join(' ').replace(/[,;:*/-]+$/, '');
-  if (shout) name = name.split(' ').map((w) => (w.length <= 3 && !/^(sp|nr|ul|na|za|do|od|i|w|z)$/i.test(w) ? w : w.charAt(0) + w.slice(1).toLowerCase())).join(' ');
-  if (!name) name = segs[0];
-  return { name, rest: segs.slice(1).join(' · ') };
-}
 const txRow = (x, withDate = false) => {
-  const c = catInfo(x.type, x.cat), sn = shortName(x.note);
+  const c = catInfo(x.type, x.cat), sn = shortName(x.note, !!x.src);
   return `<li><button data-action="edit-tx" data-id="${x.id}" title="${esc(x.note || c.name)}"><span class="fl-ic" style="--c:${c.color}">${c.emoji}</span><span class="fl-main"><b>${esc(sn.name || c.name)}</b><small class="muted">${esc(c.name)}${isPayback(x) ? ` · ↩️ ${L('zwrot', 'paid back')}` : ''}${withDate ? ` · ${fmtDate(x.date, false)}` : ''}${sn.rest ? ` · ${esc(sn.rest)}` : ''}</small></span><b class="fl-amt ${c.special ? 'sp' : x.type}">${x.type === 'in' ? '+' : '−'}${money(x.amount, 2)}</b></button></li>`;
 };
 // Miesiąc: pasek podziału wydatków na grupy + dni z sumą dnia
@@ -248,7 +231,7 @@ function monthBody(g) {
   const bar = tot > 0 && byG.length ? `<div class="fl-split"><div class="fl-bar">${byG.map((x) => `<i style="flex:${x.v};background:${x.g[4]}" title="${esc(L(x.g[2], x.g[3]))}: ${money(x.v)}"></i>`).join('')}</div>
     <div class="fl-legend">${byG.slice(0, 4).map((x) => `<span><i style="background:${x.g[4]}"></i>${x.g[1]} ${esc(L(x.g[2], x.g[3]))} <b>${Math.round((x.v / tot) * 100)}%</b></span>`).join('')}</div></div>` : '';
   const days = []; for (const x of g.list) { const d = days[days.length - 1]; if (d && d.d === x.date) d.list.push(x); else days.push({ d: x.date, list: [x] }); }
-  return `${bar}<ul class="fin-list">${days.map((d) => { const o = sum(d.list.filter(real).map(net).filter((x) => x.type === 'out').map((x) => x.amount)); return `<li class="fl-day"><span>${cap(fmtDow(d.d))}, ${Number(d.d.slice(8))} ${MONTHS_SHORT[Number(d.d.slice(5, 7)) - 1]}</span>${o > 0 && d.list.length > 1 ? `<span>−${money(o, o % 1 ? 2 : 0)}</span>` : ''}</li>${d.list.map((x) => txRow(x)).join('')}`; }).join('')}</ul>`;
+  return `${bar}<ul class="fin-list">${days.map((d) => { const o = sum(d.list.filter(real).map(net).filter((x) => x.type === 'out').map((x) => x.amount)); return `<li class="fl-day"><span>${cap(fmtDow(d.d))}, ${Number(d.d.slice(8))} ${MONTHS_SHORT[Number(d.d.slice(5, 7)) - 1]}</span>${o > 0 && d.list.length > 1 ? `<span class="fl-dsum">−${money(o, o % 1 ? 2 : 0)}</span>` : ''}</li>${d.list.map((x) => txRow(x)).join('')}`; }).join('')}</ul>`;
 }
 
 // ---------- Lista transakcji ----------
@@ -263,7 +246,7 @@ function listTab(p) {
   return `<div class="filter-bar"><div class="chips"><a class="chip${!ty ? ' on' : ''}" href="${href({ ty: '', c: '' })}">${L('Wszystko', 'All')}</a><a class="chip${ty === 'out' ? ' on' : ''}" href="${href({ ty: 'out', c: '' })}">${L('Wydatki', 'Expenses')}</a><a class="chip${ty === 'in' ? ' on' : ''}" href="${href({ ty: 'in', c: '' })}">${L('Przychody', 'Income')}</a></div>
     <input class="search" type="search" placeholder="${L('Szukaj w opisach…', 'Search notes…')}" value="${esc(p.q || '')}" data-action="search"></div>
   ${usedCats.length > 1 ? `<div class="chips cat-chips">${usedCats.map((k) => { const [t, cc] = k.split(':'); const ci = catInfo(t, cc); return `<a class="chip sm${c === cc ? ' on' : ''}" href="${href({ c: c === cc ? '' : cc })}">${ci.emoji} ${esc(ci.name)}</a>`; }).join('')}</div>` : ''}
-  ${groups.length ? groups.map((g, i) => { const r = g.list.filter(real).map(net), o = sum(r.filter((x) => x.type === 'out').map((x) => x.amount)), n = sum(r.filter((x) => x.type === 'in').map((x) => x.amount)); return `<details class="month-group"${i === 0 || q || c ? ' open' : ''}><summary><b>${monthLabel(g.k)}</b><small class="muted fl-n">${g.list.length}</small><span class="muted small">${n ? `<span class="ok-txt">+${money(n)}</span> · ` : ''}<span class="late">−${money(o)}</span></span></summary>${monthBody(g)}</details>`; }).join('')
+  ${groups.length ? groups.map((g, i) => { const r = g.list.filter(real).map(net), o = sum(r.filter((x) => x.type === 'out').map((x) => x.amount)), n = sum(r.filter((x) => x.type === 'in').map((x) => x.amount)); return `<details class="month-group"${i === 0 || q || c ? ' open' : ''}><summary><b>${monthLabel(g.k)}</b><small class="muted fl-n">${g.list.length}</small><span class="muted small">${n ? `<span class="ok-txt">+${money(n)}</span>` : ""}${n && o > 0 ? " · " : ""}${o > 0 ? `<span class="late">−${money(o)}</span>` : ""}</span></summary>${monthBody(g)}</details>`; }).join('')
     : `<div class="card">${emptyState(all.length ? L('Nic nie pasuje do filtra.', 'Nothing matches this filter.') : L('Jeszcze nic tu nie ma – dodaj pierwszy wydatek albo zaimportuj historię z banku.', 'Nothing here yet – add your first expense or import your bank history.'))}</div>`}`;
 }
 
@@ -589,6 +572,7 @@ async function migrateFin(ctx) {
 export function mount(el, p, ctx) {
   { const sg = el.querySelector('.seg.block'), on = sg && sg.querySelector('a.on'); if (on && sg.scrollWidth > sg.clientWidth) sg.scrollLeft = on.offsetLeft - (sg.clientWidth - on.offsetWidth) / 2; }
   bindSubs(el, ctx);
+  if (p.sub) { history.replaceState(null, "", location.hash.replace(/[&?]sub=1/, "")); setTimeout(() => el.querySelector(".subs-card")?.scrollIntoView({ block: "start", behavior: "smooth" }), 80); } // po przewinięciu strony na górę przez router
   migrateFin(ctx);
   el.addEventListener('click', (e) => { const b = e.target.closest('[data-ringtab]'); if (!b) return; const card = b.closest('.ring-card'); card.querySelectorAll('[data-ringtab]').forEach((x) => x.classList.toggle('on', x === b)); card.querySelectorAll('[data-ring]').forEach((r) => (r.hidden = r.dataset.ring !== b.dataset.ringtab)); });
   bindPending(el, ctx);

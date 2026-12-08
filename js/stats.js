@@ -32,3 +32,24 @@ export function topCat(a, b) {
   return top && top.amount > 0 ? top : null;
 }
 export { GROUPS };
+
+// Krótka nazwa z opisu z banku: „BIEDRONKA NR 1234 KRAKOW UL. DLUGA” → „Biedronka”; reszta → rest (druga linia).
+// Opisy wpisane ręcznie (bez src) zostają w całości.
+const LEGAL = /^(sp\.?|s\.?a\.?|sp\.?j\.?|o\.?o\.?|sp\.k\.?|spolka|spółka|ltd\.?|gmbh|inc\.?|llc)$/i;
+const STOP = /^(nr|ul\.?|al\.?|k\.?|pl\.?|os\.?|www\..*|https?:.*)$/i;
+export function shortName(note, fromBank = true) {
+  const segs = String(note || '').split(' · ').map((s) => s.trim()).filter(Boolean);
+  if (!segs.length) return { name: '', rest: '' };
+  if (!fromBank) return { name: segs[0], rest: segs.slice(1).join(' · ') };
+  const all = segs[0].split(/\s+/), words = [];
+  for (const w of all) {
+    if (STOP.test(w) || (/\d/.test(w) && w.replace(/\D/g, '').length >= 2 && words.length) || (LEGAL.test(w) && words.length)) break;
+    words.push(w);
+    if (words.length >= 4) break;
+  }
+  const shout = segs[0] === segs[0].toUpperCase() && /[A-ZĄĆĘŁŃÓŚŹŻ]{3}/.test(segs[0]);
+  let name = words.join(' ').replace(/[,;:*/-]+$/, '');
+  if (shout) name = name.split(' ').map((w) => (w.length <= 3 && !/^(sp|nr|ul|na|za|do|od|i|w|z)$/i.test(w) ? w : w.charAt(0) + w.slice(1).toLowerCase())).join(' ');
+  if (!name) return { name: segs[0], rest: segs.slice(1).join(' · ') };
+  return { name, rest: segs.slice(1).join(' · ') };
+}

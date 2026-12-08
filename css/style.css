@@ -1819,7 +1819,7 @@ form .catpick { display: flex; }
 .month-group > summary .fl-n { margin-left: 2px; padding: 1px 7px; border-radius: 99px; background: var(--card-2); font-size: 11px; font-weight: 700; }
 .fin-list .fl-day { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 14px 6px 4px; font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 .fin-list .fl-day:first-child { padding-top: 2px; }
-.fin-list .fl-day span:last-child { text-transform: none; letter-spacing: 0; font-weight: 600; }
+.fin-list .fl-day .fl-dsum { text-transform: none; letter-spacing: 0; font-weight: 600; }
 .fl-split { margin: 0 4px 10px; }
 .fl-bar { display: flex; height: 10px; border-radius: 99px; overflow: hidden; gap: 2px; background: var(--track); }
 .fl-bar i { display: block; min-width: 3px; }
@@ -1873,3 +1873,8 @@ form .catpick { display: flex; }
 .story .st-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 .story .st-actions .btn.ghost { color: #fff; border-color: rgba(255,255,255,.3); }
 @media (max-width: 520px) { .yr-wrap-card { flex-wrap: wrap; } .yr-wrap-card b { font-size: 22px; } .yr-tiles { grid-template-columns: 1fr 1fr; } }
+/* Telefon: ten sam przycisk nie dwa razy – gdy jest pływający (FAB), chowamy jego odpowiednik w nagłówku */
+@media (max-width: 720px) {
+  body:has(.fab[data-action="add"]) .page-head .head-actions [data-action="add"],
+  body:has(.fab[data-action="new-recipe"]) .page-head .head-actions [data-action="new-recipe"] { display: none; }
+}

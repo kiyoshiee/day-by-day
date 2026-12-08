@@ -4,6 +4,8 @@ import * as M from './model.js';
 import { today, addDays, sum } from './util.js';
 import { outsBetween } from './stats.js';
 import { catInfo, canon, isSpecial, isPayback } from './fincats.js';
+import { sportInfo } from './views/activities.js';
+const studied = (x) => !!(x && (x.anki || Number(x.minutes) > 0 || x.acts?.length));
 
 const inY = (y) => (d) => !!d && d.slice(0, 4) === String(y);
 const top = (map) => Object.entries(map).sort((a, b) => b[1] - a[1])[0] || null;
@@ -16,7 +18,8 @@ function payee(note) {
   const w = fold(first).replace(/[^a-z0-9& ]+/g, ' ').split(/\s+/).filter((s) => s.length > 1 && !/^\d+$/.test(s));
   if (!w.length) return null;
   const key = GENERIC.test(w[0]) && w[1] ? `${w[0]} ${w[1]}` : w[0];
-  const words = first.split(/\s+/).slice(0, key.split(' ').length).join(' ');
+  // nazwa z tych samych słów co klucz (bez numerów i jednoliterowych śmieci), z oryginalną pisownią
+  const words = first.split(/\s+/).filter((s) => { const f = fold(s).replace(/[^a-z0-9&]+/g, ''); return f.length > 1 && !/^\d+$/.test(f); }).slice(0, key.split(' ').length).join(' ') || key;
   const name = words === words.toUpperCase() && words.length > 4 ? words.charAt(0) + words.slice(1).toLowerCase() : words;
   return { key, name };
 }
@@ -28,7 +31,7 @@ export function dayMap(y) {
   const move = by('run', (m, d) => { (m[d.date] ||= { km: 0, min: 0 }).km += Number(d.km) || 0; m[d.date].min += (Number(d.sec) || 0) / 60; });
   for (const k of ['ride', 'act']) by(k, (m, d) => { (move[d.date] ||= { km: 0, min: 0 }).min += (Number(d.sec) || 0) / 60; });
   const meals = by('meal', (m, d) => { (m[d.date] ||= []).push(d.name); });
-  const lang = by('lang', (m, d) => { if (Number(d.minutes) || d.anki) m[d.date] = Number(d.minutes) || 0; });
+  const lang = by('lang', (m, d) => { if (studied(d)) m[d.date] = Number(d.minutes) || 0; });
   const frames = by('frame', (m, d) => { m[d.date] = 1; });
   const magic = by('magic', (m, d) => { m[d.date] = (m[d.date] || 0) + (Number(d.minutes) || 0); });
   const geo = M.geoByDate();
@@ -59,9 +62,9 @@ export function yearSummary(y) {
   const mAvg = [...Array(12)].map((_, i) => { const xs = list.filter((x) => Number(x.d.slice(5, 7)) === i + 1); return xs.length ? sum(xs.map((x) => x.score)) / xs.length : null; });
   S.monthAvg = mAvg;
   const bm = mAvg.map((v, i) => [i, v]).filter(([, v]) => v !== null).sort((a, b) => b[1] - a[1])[0];
-  S.bestMonth = bm ? bm[0] : null;
-  const wd = [...Array(7)].map((_, i) => { const xs = list.filter((x) => (new Date(x.d).getDay() + 6) % 7 === i); return xs.length ? sum(xs.map((x) => x.score)) / xs.length : 0; });
-  S.bestWeekday = wd.indexOf(Math.max(...wd));
+  S.bestMonth = bm && bm[1] > 0 ? bm[0] : null;
+  const wd = [...Array(7)].map((_, i) => { const xs = list.filter((x) => (new Date(`${x.d}T12:00:00`).getDay() + 6) % 7 === i); return xs.length ? sum(xs.map((x) => x.score)) / xs.length : 0; });
+  S.bestWeekday = Math.max(...wd) > 0 ? wd.indexOf(Math.max(...wd)) : null;
   // Ruch
   const runs = db.list('run').filter((r) => ok(r.data.date)), rides = db.list('ride').filter((r) => ok(r.data.date)), acts = db.list('act').filter((r) => ok(r.data.date));
   S.runKm = sum(runs.map((r) => Number(r.data.km) || 0)); S.runs = runs.length;
@@ -70,8 +73,8 @@ export function yearSummary(y) {
   S.actMin = sum(acts.map((r) => (Number(r.data.sec) || 0) / 60)); S.acts = acts.length;
   S.moveMin = sum([...runs, ...rides, ...acts].map((r) => (Number(r.data.sec) || 0) / 60));
   S.moveDays = new Set([...runs, ...rides, ...acts].map((r) => r.data.date)).size;
-  const sp = top(count(acts.map((r) => r.data.sport)));
-  S.topSport = sp ? { name: sp[0], n: sp[1] } : null;
+  const sk = {}; for (const r of acts) { const i = sportInfo(r.data); (sk[i.k] ||= { name: i.label, emoji: i.emoji, n: 0 }).n++; }
+  S.topSport = Object.values(sk).sort((a, b) => b.n - a.n)[0] || null;
   // Kuchnia
   const meals = db.list('meal').filter((r) => ok(r.data.date));
   S.meals = meals.length;
@@ -80,7 +83,7 @@ export function yearSummary(y) {
   S.bestMeal = meals.filter((r) => Number(r.data.rating) >= 4.5).map((r) => r.data.name)[0] || null;
   // Język, magia, geo, migawki, zadania
   const lang = db.list('lang').filter((r) => ok(r.data.date));
-  S.langMin = sum(lang.map((r) => Number(r.data.minutes) || 0)); S.langDays = lang.filter((r) => Number(r.data.minutes) || r.data.anki).length;
+  S.langMin = sum(lang.map((r) => Number(r.data.minutes) || 0)); S.langDays = lang.filter((r) => studied(r.data)).length;
   S.magicMin = sum(db.list('magic').filter((r) => ok(r.data.date)).map((r) => Number(r.data.minutes) || 0));
   const geo = M.geoByDate(); S.finds = Math.round(sum(Object.entries(geo).filter(([d]) => ok(d)).map(([, v]) => v)));
   S.frames = db.list('frame').filter((r) => ok(r.data.date)).length;
@@ -112,7 +115,10 @@ export function yearSummary(y) {
 // Lata, dla których jest cokolwiek
 export function yearsWithData() {
   const ys = new Set();
-  for (const k of ['day', 'run', 'ride', 'act', 'meal', 'lang', 'tx', 'frame', 'music', 'body', 'magic']) for (const r of db.list(k)) { const d = r.data.date; if (d) ys.add(Number(d.slice(0, 4))); }
+  const add = (d) => { if (d) ys.add(Number(String(d).slice(0, 4))); };
+  for (const k of ['day', 'run', 'ride', 'act', 'meal', 'lang', 'tx', 'frame', 'music', 'body', 'magic', 'geo', 'find']) for (const r of db.list(k)) add(r.data.date);
+  for (const r of db.list('task')) if (r.data.done) add(r.data.doneAt);
+  for (const r of db.list('place')) (r.data.visits || []).forEach(add);
   ys.add(Number(today().slice(0, 4)));
   return [...ys].filter((y) => y > 1990).sort();
 }
