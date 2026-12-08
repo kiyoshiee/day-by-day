@@ -44,8 +44,21 @@ function pace(list) {
 export function bmiInfo(w, h) {
   if (!w || !h) return null;
   const b = w / ((h / 100) ** 2);
-  const [label, cls] = b < 18.5 ? [L('niedowaga', 'underweight'), 'warn'] : b < 25 ? [L('w normie', 'healthy'), 'ok'] : b < 30 ? [L('nadwaga', 'overweight'), 'warn'] : [L('otyłość', 'obesity'), 'bad'];
-  return { b, label, cls };
+  // łagodniejsze opisy niż suche kategorie WHO – progi te same (18,5 / 25 / 30)
+  const [label, cls] = b < 18.5 ? [L('poniżej normy', 'below the range'), 'warn'] : b < 25 ? [L('w normie', 'in the healthy range'), 'ok']
+    : b < 27.5 ? [L('trochę powyżej normy', 'a bit above the range'), 'warn'] : b < 30 ? [L('powyżej normy', 'above the range'), 'warn'] : [L('wyraźnie powyżej normy', 'well above the range'), 'bad'];
+  const m2 = (h / 100) ** 2;
+  return { b, label, cls, lo: 18.5 * m2, hi: 24.9 * m2 };
+}
+// Pasek BMI 15–35 ze strefami i znacznikiem + zakres wagi w normie dla Twojego wzrostu
+export function bmiScale(x, now) {
+  const MIN = 15, MAX = 35, pos = (v) => ((Math.min(MAX, Math.max(MIN, v)) - MIN) / (MAX - MIN)) * 100;
+  const zones = [[MIN, 18.5, '#38bdf8'], [18.5, 25, '#22c55e'], [25, 30, '#f5a524'], [30, MAX, '#f97316']];
+  const toRange = now > x.hi ? L(`do górnej granicy normy: −${fmtNum(now - x.hi, 1)} kg`, `to the top of the range: −${fmtNum(now - x.hi, 1)} kg`)
+    : now < x.lo ? L(`do normy: +${fmtNum(x.lo - now, 1)} kg`, `to the range: +${fmtNum(x.lo - now, 1)} kg`) : '';
+  return `<div class="bmi-scale"><div class="bmi-bar">${zones.map(([a, b, c]) => `<i style="left:${pos(a)}%;width:${pos(b) - pos(a)}%;background:${c}"></i>`).join('')}<b style="left:${pos(x.b)}%" title="BMI ${fmtNum(x.b, 1)}"></b></div>
+    <div class="bmi-ticks">${[18.5, 25, 30].map((v) => `<span style="left:${pos(v)}%">${fmtNum(v, 1)}</span>`).join('')}</div>
+    <small class="muted">${L('norma dla Twojego wzrostu', 'healthy range for your height')}: <b>${fmtNum(x.lo, 0)}–${fmtNum(x.hi, 0)} kg</b>${toRange ? ` · ${toRange}` : ''}</small></div>`;
 }
 // Minuty ruchu (bieg + rower + inne) w dniach [a, b]
 const moveMin = (a, b) => sum(['run', 'ride', 'act'].flatMap((k) => db.list(k)).filter((r) => r.data.date >= a && r.data.date <= b).map((r) => (Number(r.data.sec) || 0) / 60));
@@ -106,7 +119,7 @@ export function render(p) {
     <div class="card kpi"><small>${L('30 dni', '30 days')}</small><strong class="kpi-txt">${signed(ch30)}</strong><span class="muted small">${pc !== null ? `${L('tempo', 'pace')} ${signed(pc, L('kg/tydz.', 'kg/wk'), 2)}` : L('za mało pomiarów na tempo', 'not enough data for pace')}</span></div>
     ${ch90 !== null ? `<div class="card kpi"><small>${L('90 dni', '90 days')}</small><strong class="kpi-txt">${signed(ch90)}</strong><span class="muted small">${L('od', 'since')} ${fmtDate(list[0].date, false)}: ${signed(now - list[0].kg)}</span></div>`
       : `<div class="card kpi"><small>${L('Od pierwszego pomiaru', 'Since first weigh-in')}</small><strong class="kpi-txt">${signed(now - list[0].kg)}</strong><span class="muted small">${fmtDate(list[0].date, false)}: ${kg(list[0].kg)} · ${list.length} ${plural(list.length, 'pomiar', 'pomiary', 'pomiarów', ['weigh-in', 'weigh-ins'])}</span></div>`}
-    <div class="card kpi"><small>${goal ? L('Do celu', 'To goal') : 'BMI'}</small><strong class="kpi-txt">${goal ? (Math.abs(goalLeft) <= 0.2 ? '🎯' : signed(-goalLeft)) : bmi ? fmtNum(bmi.b, 1) : '–'}</strong><span class="muted small">${goal ? `${L('cel', 'goal')} ${kg(goal)}${eta ? ` · ${L('ok.', 'about')} ${eta} ${plural(eta, 'tydzień', 'tygodnie', 'tygodni', ['week', 'weeks'])}` : ''}${bmi ? ` · BMI ${fmtNum(bmi.b, 1)}` : ''}` : bmi ? `<span class="bmi-${bmi.cls}">${bmi.label}</span>` : `<button class="link-btn small" data-action="body-cfg">${L('podaj wzrost', 'add your height')}</button>`}</span></div>
+    <div class="card kpi${bmi ? " bmi-kpi" : ""}"><div class="bk-main"><small>${goal ? L("Do celu", "To goal") : "BMI"}</small><strong class="kpi-txt">${goal ? (Math.abs(goalLeft) <= 0.2 ? '🎯' : signed(-goalLeft)) : bmi ? fmtNum(bmi.b, 1) : '–'}</strong><span class="muted small">${goal ? `${L('cel', 'goal')} ${kg(goal)}${eta ? ` · ${L('ok.', 'about')} ${eta} ${plural(eta, 'tydzień', 'tygodnie', 'tygodni', ['week', 'weeks'])}` : ''}${bmi ? ` · BMI ${fmtNum(bmi.b, 1)}` : ''}` : bmi ? `<span class="bmi-${bmi.cls}">${bmi.label}</span>` : `<button class="link-btn small" data-action="body-cfg">${L('podaj wzrost', 'add your height')}</button>`}</span></div>${bmi ? bmiScale(bmi, now) : ""}</div>
   </div>
   <section class="card body-chart"><div class="card-head"><h3>${L('Waga', 'Weight')}</h3><div class="seg sm">${[['3m', L('3 mies.', '3 mo')], ['1y', L('Rok', 'Year')], ['all', L('Wszystko', 'All')]].map(([k, l]) => `<a href="#/${ROUTE}?r=${k}" class="${range === k ? 'on' : ''}">${l}</a>`).join('')}</div></div>
     ${chart}

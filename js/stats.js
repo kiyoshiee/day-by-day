@@ -37,10 +37,27 @@ export { GROUPS };
 // Opisy wpisane ręcznie (bez src) zostają w całości.
 const LEGAL = /^(sp\.?|s\.?a\.?|sp\.?j\.?|o\.?o\.?|sp\.k\.?|spolka|spółka|ltd\.?|gmbh|inc\.?|llc)$/i;
 const STOP = /^(nr|ul\.?|al\.?|k\.?|pl\.?|os\.?|www\..*|https?:.*)$/i;
+const BRANDS = [[/biedronk/, 'Biedronka'], [/\blidl\b/, 'Lidl'], [/zabk/, 'Żabka'], [/kaufland/, 'Kaufland'], [/auchan/, 'Auchan'], [/carrefour/, 'Carrefour'],
+  [/\bnetto\b/, 'Netto'], [/\baldi\b/, 'Aldi'], [/\bdino\b/, 'Dino'], [/stokrotk/, 'Stokrotka'], [/lewiatan/, 'Lewiatan'], [/\bpolo ?market/, 'Polomarket'], [/intermarche/, 'Intermarché'],
+  [/rossmann/, 'Rossmann'], [/\bhebe\b/, 'Hebe'], [/super-?pharm/, 'Super-Pharm'], [/\bdm ?drogerie/, 'dm'], [/pepco/, 'Pepco'], [/\baction\b/, 'Action'], [/\bikea\b/, 'IKEA'],
+  [/castorama/, 'Castorama'], [/leroy/, 'Leroy Merlin'], [/\bobi\b/, 'OBI'], [/media ?markt/, 'MediaMarkt'], [/media ?expert/, 'Media Expert'], [/\brtv ?euro/, 'RTV Euro AGD'],
+  [/decathlon/, 'Decathlon'], [/empik/, 'Empik'], [/\bh ?& ?m\b|hennes/, 'H&M'], [/zalando/, 'Zalando'], [/allegro/, 'Allegro'], [/amazon/, 'Amazon'], [/aliexpress/, 'AliExpress'],
+  [/\borlen\b/, 'Orlen'], [/\bshell\b/, 'Shell'], [/\bbp\b/, 'BP'], [/circle ?k/, 'Circle K'], [/\bmol\b/, 'MOL'], [/\bmoya\b/, 'Moya'], [/\bamic\b/, 'Amic'],
+  [/mcdonald/, 'McDonald’s'], [/\bkfc\b/, 'KFC'], [/burger ?king/, 'Burger King'], [/starbucks/, 'Starbucks'], [/costa ?coffee/, 'Costa Coffee'], [/pyszne/, 'Pyszne.pl'], [/glovo/, 'Glovo'], [/\bwolt\b/, 'Wolt'],
+  [/\buber\b/, 'Uber'], [/\bbolt\b/, 'Bolt'], [/jakdojade/, 'Jakdojade'], [/\bpkp\b|intercity/, 'PKP'], [/netflix/, 'Netflix'], [/spotify/, 'Spotify'], [/youtube/, 'YouTube'], [/apple\.com|itunes/, 'Apple'],
+  [/disney/, 'Disney+'], [/\bhbo\b|\bmax\.com/, 'Max'], [/\bvinted\b/, 'Vinted'], [/\bolx\b/, 'OLX'], [/inpost|paczkomat/, 'InPost'], [/apteka\s+gemini|\bgemini\b/, 'Gemini'], [/\bdoz\b/, 'DOZ']];
+export function brandOf(text) {
+  const f = String(text || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l');
+  const b = BRANDS.find(([re]) => re.test(f));
+  return b ? b[1] : null;
+}
 export function shortName(note, fromBank = true) {
   const segs = String(note || '').split(' · ').map((s) => s.trim()).filter(Boolean);
   if (!segs.length) return { name: '', rest: '' };
   if (!fromBank) return { name: segs[0], rest: segs.slice(1).join(' · ') };
+  // znane marki wygrywają z nazwą spółki („JMP S.A. BIEDRONKA 123” → „Biedronka”)
+  const brand = brandOf(segs[0]);
+  if (brand) return { name: brand, rest: segs.slice(1).join(' · ') };
   const all = segs[0].split(/\s+/), words = [];
   for (const w of all) {
     if (STOP.test(w) || (/\d/.test(w) && w.replace(/\D/g, '').length >= 2 && words.length) || (LEGAL.test(w) && words.length)) break;
