@@ -224,11 +224,25 @@ export function habitStart(h, idx) {
 export const hasEntries = (h, idx) => { habitStart(h, idx); return startCache.get(idx || startCache)['?' + h.id]; };
 export const started = (h, date, idx) => date >= habitStart(h, idx);
 
+// Urlop: settings.vacations = [{ from, to }]. Dni urlopu nie obniżają procentów i nie przerywają serii
+// (zrobiony nawyk w czasie urlopu nadal się liczy na plus).
+let vacMemo = { raw: 0, v: [] }; // isOff woła się tysiące razy (rok × nawyki) – liczymy raz na wersję ustawień
+export const vacations = () => { const raw = db.get('settings'); if (raw !== vacMemo.raw) vacMemo = { raw, v: (settings().vacations || []).filter((v) => v.from && v.to) }; return vacMemo.v; };
+export const isOff = (d, vs = vacations()) => vs.some((v) => v.from && v.to && d >= v.from && d <= v.to);
+export const counts = (h, d, idx) => started(h, d, idx) && !isOff(d);
+// Cel tygodniowy pomniejszony o dni urlopu w tym tygodniu (null = cały tydzień wolny)
+export function weekTarget(h, ws) {
+  const off = [0, 1, 2, 3, 4, 5, 6].filter((i) => isOff(addDays(ws, i))).length;
+  if (off >= 7) return null;
+  const n = Math.min(h.perWeek, 7);
+  return off ? Math.max(1, Math.round((n * (7 - off)) / 7)) : n;
+}
+
 // Dzienny wynik: tylko nawyki codzienne, które już wtedy istniały.
 export function dayScore(date, idx, habits = activeHabits()) {
-  const daily = habits.filter((h) => isDaily(h) && started(h, date, idx));
+  const daily = habits.filter((h) => isDaily(h) && counts(h, date, idx));
   const done = daily.filter((h) => isDone(h, habitValue(h, date, idx))).length;
-  return { done, total: daily.length, pct: daily.length ? done / daily.length : 0, any: done > 0 };
+  return { done, total: daily.length, pct: daily.length ? done / daily.length : 0, any: done > 0, off: isOff(date) };
 }
 
 // Tydzień (pon–nd) zawierający datę; liczy tylko dni do "dziś".
@@ -238,10 +252,11 @@ export function weekScore(date, idx, habits = activeHabits()) {
   const days = [...Array(7)].map((_, i) => addDays(start, i)).filter((d) => d <= t);
   if (!days.length) return { pct: 0, perHabit: [] };
   const perHabit = habits.map((h) => {
-    const hd = days.filter((d) => started(h, d, idx));
+    const hd = days.filter((d) => counts(h, d, idx));
     if (!hd.length) return null;
     const done = hd.filter((d) => isDone(h, habitValue(h, d, idx))).length;
-    const target = h.perWeek ? Math.min(h.perWeek, 7) : hd.length;
+    const target = h.perWeek ? weekTarget(h, start) : hd.length;
+    if (!target) return null;
     return { habit: h, done, target, pct: Math.min(1, done / target) };
   }).filter(Boolean);
   return { pct: perHabit.length ? sum(perHabit.map((p) => p.pct)) / perHabit.length : 0, perHabit, days };
@@ -251,7 +266,7 @@ export function weekScore(date, idx, habits = activeHabits()) {
 export function streaks(habit, idx, fromDate, toDate) {
   let best = 0, cur = 0;
   for (let d = fromDate; d <= toDate; d = addDays(d, 1)) {
-    if (isDone(habit, habitValue(habit, d, idx))) { cur++; best = Math.max(best, cur); } else cur = 0;
+    if (isDone(habit, habitValue(habit, d, idx))) { cur++; best = Math.max(best, cur); } else if (!isOff(d)) cur = 0;
   }
   return { best, current: cur };
 }

@@ -7,6 +7,8 @@ import { icon, toast } from '../ui.js';
 import { today, addDays, fmtDate, fmtDow, cap, esc, num, parseMinutes, weekStart, DOW_SHORT, parseISO, pad } from '../util.js';
 import { L, isPL } from '../i18n.js';
 import { quickAddButton, quickAddModal, weekSummaryHtml, goalsHtml, reminderBanner } from '../extras.js';
+import { vacationBanner } from '../vacation.js';
+import { weatherChip, weatherOn, syncWeather, weatherOf } from '../weather.js';
 import * as MU from '../music.js';
 import { subsDueHtml } from '../subs.js';
 import { wrapCard } from './year.js';
@@ -56,7 +58,7 @@ function topCards(d) {
   const frames = db.list('frame').filter((f) => f.date?.slice(5) === mmdd && f.date < d).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4);
   return `
     <div class="card stat-card">
-      ${donut(sc.pct, { size: 112, label: `${Math.round(sc.pct * 100)}%`, sub: L(`${sc.done} z ${sc.total}`, `${sc.done} of ${sc.total}`) })}
+      ${sc.off && !sc.total ? donut(0, { size: 112, label: "🏖", sub: L("urlop", "break") }) : donut(sc.pct, { size: 112, label: `${Math.round(sc.pct * 100)}%`, sub: L(`${sc.done} z ${sc.total}`, `${sc.done} of ${sc.total}`) })}
       <div><h3>${L('Ten dzień', 'This day')}</h3><p class="muted">${sc.done === sc.total && sc.total ? L('Wszystko odhaczone. Pięknie.', 'All done. Lovely.') : sc.done ? L(`Dobrze idzie – jeszcze ${sc.total - sc.done} do pełnego dnia.`, `Going well – ${sc.total - sc.done} more for a full day.`) : L('Każdy ptaszek się liczy.', 'Every tick counts.')}</p></div>
     </div>
     <div class="card">
@@ -134,7 +136,7 @@ export function render(params) {
   return `
   <header class="page-head">
     <div>
-      <p class="eyebrow">${isToday ? L('Dziś · ', 'Today · ') : ''}${cap(fmtDow(d))}</p>
+      <p class="eyebrow">${isToday ? L('Dziś · ', 'Today · ') : ''}${cap(fmtDow(d))}${weatherChip(d)}</p>
       <h1>${fmtDate(d, parseISO(d).getFullYear() !== new Date().getFullYear())}</h1>
     </div>
     <div class="date-nav">
@@ -145,7 +147,7 @@ export function render(params) {
       <a class="icon-btn${d >= today() ? ' disabled' : ''}" href="#/dzis?d=${addDays(d, 1)}" aria-label="${L('Następny dzień', 'Next day')}">${icon('right')}</a>
     </div>
   </header>
-  ${reminderBanner(d)}${subsDueHtml(d)}
+  ${reminderBanner(d)}${subsDueHtml(d)}${vacationBanner(d)}
   <div class="grid-3" id="today-top">${topCards(d)}</div>
   ${wrapCard(d)}${weekSummaryHtml(d)}${goalsHtml()}
   <div class="grid-2 today-main">
@@ -183,6 +185,8 @@ async function openModuleForm(src, d, ctx) {
 
 export function mount(el, params, ctx) {
   const d = params.d && /^\d{4}-\d{2}-\d{2}$/.test(params.d) ? params.d : today();
+  // pogoda: dociągamy w tle; gdy przyszła dla oglądanego dnia, odświeżamy widok
+  if (weatherOn()) { const had = !!weatherOf(d); syncWeather({ history: d < addDays(today(), -85) }).then((ch) => { if (ch && !had && weatherOf(d) && location.hash.startsWith('#/dzis')) ctx.rerender(); }); }
   const habits = M.activeHabits();
   const hab = (id) => habits.find((h) => h.id === id);
   const refreshSong = () => { const c = el.querySelector('.mu-day'); if (c) c.outerHTML = MU.songCard(d, { link: true }); };

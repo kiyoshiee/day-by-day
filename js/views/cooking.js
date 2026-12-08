@@ -499,7 +499,7 @@ export function mount(el, p, ctx) {
 const PANTRY_DEFAULT = ['sól', 'pieprz', 'woda', 'cukier', 'olej', 'oliwa', 'salt', 'pepper', 'water', 'sugar', 'oil'];
 const pnorm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l');
 // „karkówka – ok. 600 g” / „2 łyżki oliwy” → „karkówka” / „oliwy”
-const shopKey = (x) => pnorm(x).replace(/^[\d\s,./]+(g|kg|ml|l|szt|łyżk\w*|lyzk\w*|łyżeczk\w*|lyzeczk\w*|szklank\w*|opak\w*|pęczek|peczek|ząb\w*|zab\w*|tbsp|tsp|cups?|pinch)?\.?\s*/i, '').split(/[,(]|\s[–—-]\s/)[0].trim();
+const shopKey = (x) => pnorm(x).replace(/^[\d\s,./]+(kg|g|gram\w*|ml|l|szt\w*|lyzeczk\w*|lyzk\w*|szklank\w*|opak\w*|peczek|zab\w*|tbsp|tsp|cups?|pinch)?\b\.?\s*/i, '') /* \b: „2 limonki” nie traci „l” */.split(/[,(]|\s[–—-]\s/)[0].trim();
 // Linie składników przepisu pasujące do pozycji zakupów („Ryż – 1 opakowanie” → „200 g ryżu basmati”).
 // Słowa-opakowania (puszka, słoik…) się nie liczą; zostają linie z największą liczbą trafień.
 const SHOP_STOP = /^(pusz|opak|sloi|sztu|szt|garsc|pecz|swie|mroz|susz|duz|mal|sredn|lub|oraz|ok|okol|the|and|with|can|pack|fresh)/;

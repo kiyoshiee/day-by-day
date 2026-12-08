@@ -56,7 +56,7 @@ export function yearSummary(y) {
   S.activeDays = list.filter((x) => x.score > 0).length;
   S.perfect = list.filter((x) => x.hs.total && x.hs.done === x.hs.total).length;
   const daily = habits.filter((h) => !h.perWeek);
-  const per = daily.map((h) => { const ds = list.map((x) => x.d).filter((d) => M.started(h, d, idx)); const done = ds.filter((d) => M.isDone(h, M.habitValue(h, d, idx))).length; return { h, done, rate: ds.length ? done / ds.length : 0, n: ds.length, best: M.streaks(h, idx, from, to).best }; }).filter((x) => x.n >= 14);
+  const per = daily.map((h) => { const ds = list.map((x) => x.d).filter((d) => M.counts(h, d, idx)); const done = ds.filter((d) => M.isDone(h, M.habitValue(h, d, idx))).length; return { h, done, rate: ds.length ? done / ds.length : 0, n: ds.length, best: M.streaks(h, idx, from, to).best }; }).filter((x) => x.n >= 14);
   S.bestHabit = per.slice().sort((a, b) => b.rate - a.rate)[0] || null;
   S.streak = per.slice().sort((a, b) => b.best - a.best)[0] || null;
   // najlepszy miesiąc i dzień tygodnia (średni wynik dnia)
