@@ -28,14 +28,29 @@ const CATS = () => [
   ['home', L('Dom i chemia', 'Household'), '🧴', /(papier|ręcznik|recznik|płyn|plyn|proszek|kapsułk|kapsulk|mydł|mydl|szampon|pasta do zęb|szczoteczk|gąbk|gabk|worki|folia|chusteczk|soap|shampoo|toothpaste|detergent|towel|tissue|sponge|bags)/],
 ];
 
-// Dzielenie podyktowanego/wklejonego tekstu na pozycje: przecinki, średniki, nowe linie, "i", "oraz", "a także", "and"
-export function splitItems(text) {
+// Dzielenie podyktowanego/wklejonego tekstu na pozycje. Zawsze: przecinki, średniki, nowe linie.
+// Spójniki („i”, „oraz”, „and”…) dzielą tylko na liście spożywczej i tylko gdy po obu stronach jest
+// rozpoznany produkt („mleko i chleb” → 2 pozycje, „Kupcy i Budowniczowie” → 1). Na własnych listach
+// (planszówki, prezenty…) tytuły zostają w całości – rozdziela tylko przecinek.
+const CONJ = /(\s+(?:i|oraz|a także|a takze|and|plus|potem|jeszcze)\s+)/i;
+const known = (s) => !!spec(s) || isProduct(s);
+function splitConj(chunk) {
+  const parts = chunk.split(CONJ), out = [parts[0]];
+  for (let k = 1; k < parts.length; k += 2) {
+    const next = parts[k + 1] || '';
+    if (known(out[out.length - 1]) && known(next)) out.push(next);
+    else out[out.length - 1] += parts[k] + next;
+  }
+  return out;
+}
+export function splitItems(text, list = MAIN) {
   let t = ` ${String(text || '').trim()} `;
   // słowo "przecinek" z dyktowania = przecinek
   t = t.replace(/\s+(przecinek|kropka|comma)\b/gi, ',');
   t = t.replace(/^\s*(wpisz|dodaj|dopisz|kup|kupić|add|put|buy)( mi)?( na listę| do listy| na liste| to the list| on the list)?( zakupów| zakupow)?[:,]?\s*/i, ' ');
-  return t.split(/\s*(?:,|;|\n|\.\s|\s+i\s+|\s+oraz\s+|\s+a także\s+|\s+a takze\s+|\s+and\s+|\s+plus\s+|\s+potem\s+|\s+jeszcze\s+)\s*/i)
-    .flatMap(smartSplit)
+  const grocery = list === MAIN;
+  return t.split(/\s*(?:,|;|\n|\.\s)\s*/)
+    .flatMap((c) => (grocery ? splitConj(c).flatMap(smartSplit) : [c]))
     .map((s) => s.trim().replace(/[.!?]$/, ''))
     .filter((s) => s.length > 0)
     .map((s) => s.charAt(0).toUpperCase() + s.slice(1));
@@ -178,7 +193,7 @@ const SPEC = [
   ['🍕', 'frozen', 'pizz|zapiekank|casero|feliciana'], ['🥟', 'frozen', 'pierog|uszk|dumpling|kopytk|knedl|kluski slask|pyzy|gyoza|pelmen|kolduny|krokiet|nalesniki z'],
   ['🍟', 'frozen', 'frytk|fries|talarki|ziemniaczki z piek|pieczone ziemn'], ['🧊', 'frozen', 'mrozon|frozen|lod(?![a-z])|lodu(?![a-z])|na patelni|mieszanka warzyw|bukiet warzyw'],
   // dom, chemia, kosmetyki
-  ['🧻', 'home', 'papier(?! do piecz| do drukark| sniadaniow| sciern)|papier toalet|recznik|chusteczk|tissue|toilet|serwet|ligni|reczniki papier|velvet|regina|foxy'],
+  ['🧻', 'home', 'papier(?!os| do piecz| do drukark| sniadaniow| sciern)|papier toalet|recznik|chusteczk|tissue|toilet|serwet|ligni|reczniki papier|velvet|regina|foxy'],
   ['🪥', 'home', 'szczoteczk|pasta do zeb|nic dentyst|toothpaste|toothbrush|plyn do plukania ust|wykalacz|listerin|colgate|elmex|sensodyne|blend a med|aquafresh|irygator'],
   ['🧼', 'home', 'mydl|soap|zel pod prysznic|plyn do mycia|plyn do nacz|zmywark|kapsulk(?! do pran| do kaw)|tabletki do zmyw|tabletka do zmyw|plyn do szyb|fairy|ludwik|pur(?![a-z])|finish|sol do zmyw|nablyszczacz|plyn do rak|dove|palmolive|luksja'],
   ['🧴', 'home', 'szampon|odzywk|balsam|krem(?! czekolad| orzech| kakao| pistacj)|dezodorant|antyperspir|shampoo|lotion|zel do (?!pran|gol)|perfum|woda toaletow|tonik|micel|demakijaz|wacik|patyczk|kosmetyk|maseczk|serum|olejek|spf|filtr przeciwsl|nivea|garnier|ziaja|lakier|pianka do wlos|zel do wlos|plyn do soczew|pomadk|szminka|tusz do rzes|podklad|puder(?![a-z])'],
@@ -296,7 +311,7 @@ export function render(p = {}) {
     ${speech ? `<button type="button" class="icon-btn mic" data-action="mic" aria-label="${L('Dyktuj', 'Dictate')}" title="${L('Dyktuj', 'Dictate')}"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>` : ''}
     <button class="btn" aria-label="${L('Dodaj', 'Add')}">${icon('plus', 18)}</button>
   </form>
-  <p class="muted small shop-hint" data-hint>${speech ? L('Możesz wpisać albo podyktować kilka rzeczy naraz – rozdzielę je na osobne pozycje.', 'Type or dictate several things at once – I’ll split them into separate items.') : L(`Możesz wpisać kilka rzeczy naraz, po przecinku.${isOpera ? ' Dyktowanie: Win + H na komputerze albo mikrofon na klawiaturze telefonu – nawet bez przecinków rozdzielę rzeczy.' : ''}`, `You can type several things at once, separated by commas.${isOpera ? ' To dictate: Win + H on a computer or the mic on your phone keyboard – I’ll split items even without commas.' : ''}`)}</p>
+  <p class="muted small shop-hint" data-hint>${!list.main ? L('Kilka rzeczy naraz? Oddziel je przecinkami – tytuły z „i” zostaną w całości.', 'Several at once? Separate them with commas – titles with “and” stay whole.') : speech ? L('Możesz wpisać albo podyktować kilka rzeczy naraz – rozdzielę je na osobne pozycje.', 'Type or dictate several things at once – I’ll split them into separate items.') : L(`Możesz wpisać kilka rzeczy naraz, po przecinku.${isOpera ? ' Dyktowanie: Win + H na komputerze albo mikrofon na klawiaturze telefonu – nawet bez przecinków rozdzielę rzeczy.' : ''}`, `You can type several things at once, separated by commas.${isOpera ? ' To dictate: Win + H on a computer or the mic on your phone keyboard – I’ll split items even without commas.' : ''}`)}</p>
   ${open.length ? `<p class="shop-sum"><b>${open.length}</b> ${L('do kupienia', 'to buy')}${open.length > 1 ? `<span class="muted small"> · ${L('przeciągnij za ⋮⋮, żeby ustawić kolejność', 'drag ⋮⋮ to set the order')}</span>` : ''}</p>` : ''}
   <section class="card shop-card">${open.length ? `<ul class="shop-list" data-sortable>${open.map((r) => row(r, open.length > 1)).join('')}</ul>`
     : emptyState(list.main ? L('Lista jest pusta. Dopisz coś albo dodaj składniki z przepisu w Kuchni.', 'The list is empty. Add something or add ingredients from a recipe in Kitchen.') : L(`Lista „${esc(list.name)}” jest pusta – dopisz pierwszą rzecz powyżej.`, `“${esc(list.name)}” is empty – add the first thing above.`))}</section>
@@ -409,7 +424,7 @@ export function mount(el, p, ctx) {
   if (p.add) { setTimeout(() => f.elements.namedItem('t').focus(), 50); history.replaceState(null, '', `#/zakupy?l=${encodeURIComponent(curList)}`); }
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const items = splitItems(f.elements.namedItem('t').value);
+    const items = splitItems(f.elements.namedItem('t').value, curList);
     if (!items.length) return;
     const { dup } = await addItems(items, '', curList);
     ctx.rerender();
@@ -473,7 +488,7 @@ function dictate(el, ctx) {
     const msg = { 'not-allowed': L('Brak zgody na mikrofon – zezwól w ustawieniach strony.', 'Microphone permission denied – allow it in the site settings.'), 'service-not-allowed': L('Ta przeglądarka nie obsługuje dyktowania. Działa w Chrome i Edge.', 'This browser doesn’t support dictation. It works in Chrome and Edge.'), network: L('Dyktowanie potrzebuje internetu (rozpoznawanie mowy działa na serwerze przeglądarki).', 'Dictation needs the internet (speech is recognised by the browser’s server).'), 'audio-capture': L('Nie znaleziono mikrofonu.', 'No microphone found.'), 'no-speech': L('Nic nie słychać – spróbuj jeszcze raz.', 'Didn’t hear anything – try again.'), silent: L('Przeglądarka nie zwraca rozpoznanego tekstu. Dyktowanie działa w Chrome i Edge.', 'The browser returns no recognised text. Dictation works in Chrome and Edge.') }[err];
     if (msg) { btn.classList.remove('rec'); rec = null; hint.textContent = msg; return; }
     btn.classList.remove('rec'); rec = null;
-    const items = splitItems(finalText);
+    const items = splitItems(finalText, curList);
     if (!items.length) return;
     const { added, dup } = await addItems(items, "", curList);
     ctx.rerender();
