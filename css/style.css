@@ -33,6 +33,7 @@ h1 { font: 900 clamp(28px, 4vw, 40px)/1.05 var(--display); letter-spacing: -.02e
 h2 { font: 800 19px/1.2 var(--display); letter-spacing: -.01em; }
 h2 > svg.ic { vertical-align: -3px; margin-right: 4px; color: var(--accent); }
 h3 { font: 700 15px/1.3 var(--font); display: flex; align-items: center; gap: 8px; }
+h3 > svg.ic { flex-shrink: 0; color: var(--accent); }
 .card > h2 { display: flex; align-items: center; gap: 8px; }
 h4 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 p { margin: 0 0 .6em; }
@@ -406,7 +407,7 @@ details[open] summary { margin-bottom: 8px; }
 @media (max-width: 1100px) { .settings-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .settings-tiles { grid-template-columns: minmax(0, 1fr); } }
 .card-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; }
-.card-head h2 { margin: 0; }
+.card-head h2, .card-head h3 { margin: 0; }
 .lang-row { margin-top: 10px; }
 .look-row { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; }
 .year-sel { margin-top: -6px; }
@@ -1042,7 +1043,7 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 .admin .adm-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
 @media (max-width: 900px) { .admin .adm-cols { grid-template-columns: 1fr; } .about-cols { grid-template-columns: 1fr; } }
 .tpl-box.first { margin-top: 0; padding-top: 0; border-top: 0; }
-.tpl-box h2 { margin: 0; display: flex; align-items: center; gap: 8px; }
+.tpl-box h3 { margin: 0; }
 .adm-table-wrap { overflow-x: auto; margin: 4px -4px 8px; }
 .adm-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .adm-table th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
@@ -1065,7 +1066,7 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 .adm-note { margin: -4px 2px 0; line-height: 1.55; }
 .adm-acc > summary { list-style: none; cursor: pointer; display: flex; align-items: center; }
 .adm-acc > summary::-webkit-details-marker { display: none; }
-.adm-acc > summary h2 { margin: 0; display: flex; align-items: center; gap: 8px; flex: 1; }
+.adm-acc > summary h3 { margin: 0; flex: 1; }
 .adm-acc > summary::after { content: '▾'; color: var(--muted); transition: transform .15s; }
 .adm-acc:not([open]) > summary::after { transform: rotate(-90deg); }
 .adm-acc[open] > summary { margin-bottom: 12px; }
@@ -1208,8 +1209,6 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 
 /* ---------- Dziś: wizytówka – ten sam minimalizm, trochę więcej ciepła ---------- */
 .view-dzis { --mc: var(--accent); }
-.view-dzis .card h2 { display: flex; align-items: center; gap: 9px; }
-.view-dzis .card h2 .ic { color: var(--accent); }
 .view-dzis .stat-card, .view-dzis #today-top > .card:nth-child(2) {
   background: radial-gradient(120% 120% at 0% 0%, color-mix(in srgb, var(--accent) 12%, transparent) 0%, transparent 55%), var(--card); }
 .view-dzis #today-top > .card:nth-child(2) { background: radial-gradient(120% 120% at 100% 0%, color-mix(in srgb, var(--accent-2) 14%, transparent) 0%, transparent 55%), var(--card); }
@@ -1341,8 +1340,8 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 
 /* Przełączniki podzakładek: na komputerze od lewej, na telefonie na całą szerokość, równe części */
 @media (max-width: 700px) {
-  .seg.block, .page-head .seg, .head-actions > .seg, .seg.tv-tabs { display: flex; width: 100%; box-sizing: border-box; align-self: stretch; }
-  .seg.block > a, .page-head .seg > a, .head-actions > .seg > a, .seg.tv-tabs > a { flex: 1; text-align: center; padding-left: 8px; padding-right: 8px; }
+  .seg.block, .head-actions > .seg, .seg.tv-tabs { display: flex; width: 100%; box-sizing: border-box; align-self: stretch; }
+  .seg.block > a, .head-actions > .seg > a, .seg.tv-tabs > a { flex: 1; text-align: center; padding-left: 8px; padding-right: 8px; }
 }
 .hist-csv { margin-top: 8px; }
 .hist-yearcard h3 { margin-top: 0; }

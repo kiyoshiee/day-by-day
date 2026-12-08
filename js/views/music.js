@@ -57,7 +57,7 @@ export function render(p) {
 
 function setupCard() {
   const A = (href, text) => `<a href="${href}" target="_blank" rel="noopener">${text}</a>`;
-  return `<section class="card"><h2>${icon('music', 20)} ${L('Połącz ListenBrainz', 'Connect ListenBrainz')}</h2>
+  return `<section class="card"><h3>${icon('music', 18)} ${L('Połącz ListenBrainz', 'Connect ListenBrainz')}</h3>
     <p class="muted small">${L('ListenBrainz to darmowy, otwarty odpowiednik Last.fm. Zapisuje, czego słuchasz na Spotify, a ta zakładka robi z tego piosenkę dnia, mapę i statystyki. Klucz API nie jest potrzebny.', 'ListenBrainz is a free, open alternative to Last.fm. It records what you play on Spotify, and this tab turns it into a song of the day, a map and stats. No API key needed.')}</p>
     <ol class="steps">
       <li>${L(`Załóż konto na ${A('https://listenbrainz.org/login/', 'listenbrainz.org')} (logowanie przez MusicBrainz – „Create account”, potem potwierdź e-mail).`, `Create an account at ${A('https://listenbrainz.org/login/', 'listenbrainz.org')} (sign-in goes through MusicBrainz – “Create account”, then confirm the email).`)}</li>

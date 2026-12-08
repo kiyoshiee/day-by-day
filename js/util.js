@@ -29,6 +29,11 @@ export const fmtDow = (s) => DOW_FULL[dowMon(parseISO(s))];
 export const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Tytuł okna edycji: nazwa pozycji (przycięta, ze znakami ucieczki) albo zapasowy tekst, gdy nazwy brak.
+export const itemTitle = (name, fallback, max = 40) => {
+  const s = String(name ?? '').replace(/\s+/g, ' ').trim();
+  return s ? esc(s.length > max ? s.slice(0, max - 1).trimEnd() + '…' : s) : fallback;
+};
 
 export const num = (v) => {
   if (v === null || v === undefined || v === '') return null;

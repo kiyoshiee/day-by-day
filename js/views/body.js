@@ -105,7 +105,7 @@ export function render(p) {
   if (goal) series.push({ values: keys.map(() => goal), color: '#f5a524', dash: true });
   const labels = keys.map((d) => `${Number(d.slice(8))} ${MONTHS_SHORT[Number(d.slice(5, 7)) - 1]}`);
   const tips = keys.map((d, i) => (raw[i] !== null ? `${fmtDate(d, false)}${weekly ? ' (' + L('tydzień', 'week') + ')' : ''}: ${kg(raw[i])} · ${L('trend', 'trend')} ${kg(trend[i])}` : ''));
-  const chart = shown.length ? lineChart({ series, labels, height: 200, yMin: lo, yMax: hi, yFmt: (v) => fmtNum(v, 0), labelEvery: Math.max(1, Math.round(keys.length / 6)), tips }) : `<p class="muted small" style="padding:24px 0;text-align:center">${L("Brak pomiarów w tym okresie – wybierz dłuższy zakres.", "No weigh-ins in this period – pick a longer range.")}</p>`;
+  const chart = shown.length ? lineChart({ series, labels, height: 200, yMin: lo, yMax: hi, yFmt: (v) => fmtNum(v, 0), labelEvery: Math.max(1, Math.round(keys.length / 6)), tips }) : emptyState(L("Brak pomiarów w tym okresie – wybierz dłuższy zakres.", "No weigh-ins in this period – pick a longer range."));
 
   // Tygodnie: średnia waga, zmiana, ruch
   const ws0 = weekStart(t);

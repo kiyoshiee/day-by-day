@@ -9,7 +9,7 @@ import * as db from '../db.js';
 import * as M from '../model.js';
 import { barChart, lineChart, progressBar } from '../charts.js';
 import { icon, openModal, closeModal, toast, savedToast, deletedToast, pills, bindPills, emptyState } from '../ui.js';
-import { today, esc, num, sum, fmtDate, fmtDow, cap, MONTHS, MONTHS_SHORT, DOW_SHORT, dm } from '../util.js';
+import { today, esc, itemTitle, num, sum, fmtDate, fmtDow, cap, MONTHS, MONTHS_SHORT, DOW_SHORT, dm } from '../util.js';
 import { L, plural, isPL } from '../i18n.js';
 import { GROUPS, OUT, catInfo, catSelect, syncCatPick, isSpecial, isPayback, forcedCat, canon } from '../fincats.js';
 import { markImported, importBadge } from '../imports.js';
@@ -466,7 +466,7 @@ function investTab() {
 // ---------- Formularze ----------
 export function txForm(x = {}, ctx) {
   let type = x.type || 'out';
-  openModal(`<h2>${x.id ? L('Transakcja', 'Transaction') : type === 'in' ? L('Nowy przychód', 'New income') : L('Nowy wydatek', 'New expense')}</h2><form class="form">
+  openModal(`<h2>${x.id ? itemTitle(shortName(x.note, !!x.src).name, L('Edytuj transakcję', 'Edit transaction')) : type === 'in' ? L('Nowy przychód', 'New income') : L('Nowy wydatek', 'New expense')}</h2><form class="form">
     ${pills('type', { out: L('Wydatek', 'Expense'), in: L('Przychód', 'Income') }, type, { toggleable: false })}
     <div class="row2"><label>${L('Kwota (zł)', 'Amount (zł)')}<input name="amount" inputmode="decimal" value="${x.amount ? String(x.amount).replace('.', isPL() ? ',' : '.') : ''}" placeholder="${L('np. 42,50', 'e.g. 42.50')}" required autofocus></label>
     <label>${L('Data', 'Date')}<input type="date" name="date" value="${x.date || today()}" required></label></div>
@@ -475,7 +475,7 @@ export function txForm(x = {}, ctx) {
     <div class="form-actions">${x.id ? `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button><button type="button" class="btn ghost" data-split>${icon('split', 16)} ${L('Podziel', 'Split')}</button>` : ''}<button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {
     onMount(m) {
       bindPills(m);
-      m.addEventListener('click', (e) => { const b = e.target.closest('[data-pill="type"]'); if (!b || b.dataset.value === type) return; type = b.dataset.value; m.querySelector('[data-cats]').innerHTML = catSelect(type, type === 'in' ? 'salary' : '', 'name="cat" required'); m.querySelector('h2').textContent = type === 'in' ? L('Nowy przychód', 'New income') : L('Nowy wydatek', 'New expense'); });
+      m.addEventListener('click', (e) => { const b = e.target.closest('[data-pill="type"]'); if (!b || b.dataset.value === type) return; type = b.dataset.value; m.querySelector('[data-cats]').innerHTML = catSelect(type, type === 'in' ? 'salary' : '', 'name="cat" required'); if (!x.id) m.querySelector('h2').textContent = type === 'in' ? L('Nowy przychód', 'New income') : L('Nowy wydatek', 'New expense'); });
       m.querySelector('form').onsubmit = async (e) => {
         e.preventDefault();
         const f = e.target.elements, amount = num(f.amount.value);
@@ -532,7 +532,7 @@ function assetForm(a = {}, ctx) {
 function invopForm(o = {}, ctx) {
   const assets = db.list('asset').sort((x, y) => x.data.name.localeCompare(y.data.name));
   if (!assets.length) { toast(L('Najpierw dodaj pozycję (np. ETF).', 'Add a holding first (e.g. an ETF).')); assetForm({}, ctx); return; }
-  openModal(`<h2>${o.id ? L('Operacja', 'Operation') : L('Wpłata', 'Contribution')}</h2><form class="form">
+  openModal(`<h2>${o.id ? itemTitle(o.note || assets.find((a) => a.id === o.asset)?.data.name, L('Edytuj operację', 'Edit operation')) : L('Nowa wpłata', 'New contribution')}</h2><form class="form">
     <label>${L('Pozycja', 'Holding')}<select name="asset">${assets.map((a) => `<option value="${a.id}"${o.asset === a.id ? ' selected' : ''}>${esc(a.data.name)}</option>`).join('')}</select></label>
     ${pills('dir', { in: L('Wpłata', 'Contribution'), out: L('Wypłata', 'Withdrawal') }, (o.amount ?? 1) < 0 ? 'out' : 'in', { toggleable: false })}
     <div class="row2"><label>${L('Kwota (zł)', 'Amount (zł)')}<input name="amount" inputmode="decimal" value="${o.amount ? Math.abs(o.amount) : ''}" required></label>

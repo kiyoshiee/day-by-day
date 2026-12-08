@@ -7,7 +7,7 @@ import { pageTitle } from '../model.js';
 import { addItems } from './shopping.js';
 import { stars } from '../charts.js';
 import { icon, openModal, closeModal, formData, toast, deletedToast, pills, bindPills, bindStars, compressImage, hydrateImages, emptyState, downloadText } from '../ui.js';
-import { today, fmtDate, esc, num, uid, sum, groupBy, addDays, cap, MONTHS } from '../util.js';
+import { today, fmtDate, esc, itemTitle, num, uid, sum, groupBy, addDays, cap, MONTHS } from '../util.js';
 import { parseRecipes, toMarkdown, allToMarkdown, linesToList, listToLines, chatPrompt, RECIPE_CATS } from '../recipes.js';
 import { L, isPL, plural, locale } from '../i18n.js';
 
@@ -60,7 +60,7 @@ export function render(p) {
   const planned = recipes.filter(planOf);
   const head = `<header class="page-head"><div><p class="eyebrow">${L('Gotowanie', 'Cooking')}</p><h1>${esc(pageTitle('kuchnia', L('Kuchnia', 'Kitchen')))}</h1></div>
     <div class="head-actions">${tab === 'przepisy'
-      ? `<button class="btn ghost" data-action="import">${icon('upload', 18)} ${L('Import', 'Import')}</button><button class="btn ghost" data-action="export-all" ${recipes.length ? '' : 'disabled'}>${icon('download', 18)} ${L('Eksport', 'Export')}</button><button class="btn" data-action="new-recipe">${icon('plus', 18)} ${L('Nowy przepis', 'New recipe')}</button>`
+      ? `<button class="btn ghost" data-action="import">${icon('upload', 18)} ${L('Import', 'Import')}</button><button class="btn ghost" data-action="export-all" ${recipes.length ? '' : 'disabled'}>${icon('download', 18)} ${L('Eksport', 'Export')}</button><button class="btn" data-action="new-recipe">${icon('plus', 18)} ${L('Dodaj przepis', 'Add recipe')}</button>`
       : `<button class="btn" data-action="add">${icon('camera', 18)} ${L('Dodaj danie', 'Add dish')}</button>`}</div></header>
   <div class="grid-4 kpis">
     <div class="card kpi"><small>${L('W tym miesiącu', 'This month')}</small><strong>${monthN}</strong><span class="muted small">${plural(monthN, 'danie', 'dania', 'dań', ['dish', 'dishes'])}</span></div>
@@ -70,7 +70,7 @@ export function render(p) {
   </div>
   ${cookBanner()}
   <div class="seg block"><a href="#/kuchnia?tab=dziennik" class="${tab === 'dziennik' ? 'on' : ''}">${L('Dziennik', 'Journal')}</a><a href="#/kuchnia?tab=przepisy" class="${tab === 'przepisy' ? 'on' : ''}">${L('Przepisy', 'Recipes')}</a><a href="#/kuchnia?tab=plan" class="${tab === 'plan' ? 'on' : ''}">${L('Zaplanowane', 'Planned')}${planned.length ? ` <span class="seg-n">${planned.length}</span>` : ''}</a></div>`;
-  const fab = tab !== 'przepisy' ? `<button class="fab" data-action="add" aria-label="${L('Dodaj danie', 'Add dish')}">${icon('camera', 22)}<span>${L('Dodaj danie', 'Add dish')}</span></button>` : `<button class="fab" data-action="new-recipe" aria-label="${L('Nowy przepis', 'New recipe')}">${icon('plus', 22)}<span>${L('Przepis', 'Recipe')}</span></button>`;
+  const fab = tab !== 'przepisy' ? `<button class="fab" data-action="add" aria-label="${L('Dodaj danie', 'Add dish')}">${icon('camera', 22)}<span>${L('Dodaj danie', 'Add dish')}</span></button>` : `<button class="fab" data-action="new-recipe" aria-label="${L('Dodaj przepis', 'Add recipe')}">${icon('plus', 22)}<span>${L('Przepis', 'Recipe')}</span></button>`;
   return head + (tab === 'przepisy' ? recipesTab(p, recipes, meals) : tab === 'plan' ? planTab(planned, meals) : journalTab(p, meals, byName)) + fab;
 }
 
@@ -151,7 +151,7 @@ function recipesTab(p, recipes, meals) {
     <div class="chips">${stChip('new', L('Jeszcze niegotowane', 'Not cooked yet'))}${stChip('fav', '★ 4+')}${stChip('plan', L('Zaplanowane', 'Planned'))}</div>
     <label class="sort-sel">${L('Sortuj', 'Sort')}<select data-action="sort">${[['az', L('A–Z', 'A–Z')], ['most', L('Najczęściej gotowane', 'Most cooked')], ['recent', L('Ostatnio gotowane', 'Cooked recently')], ['rating', L('Najwyżej oceniane', 'Best rated')], ['fast', L('Najszybsze', 'Quickest')]].map(([k, l]) => `<option value="${k}"${so === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
   </div>
-  ${list.length ? `<div class="meal-grid">${cards}</div>` : `<div class="card">${emptyState(recipes.length ? L('Nic nie pasuje do filtra.', 'Nothing matches this filter.') : L('Nie masz jeszcze przepisów. Zaimportuj plik .md z czatu albo wpisz przepis ręcznie.', 'No recipes yet. Import a .md file from a chat or add one by hand.'), `<button class="btn ghost" data-action="import">${icon('upload', 18)} ${L('Import', 'Import')}</button><button class="btn" data-action="new-recipe">${icon('plus', 18)} ${L('Nowy przepis', 'New recipe')}</button>`)}</div>`}`;
+  ${list.length ? `<div class="meal-grid">${cards}</div>` : `<div class="card">${emptyState(recipes.length ? L('Nic nie pasuje do filtra.', 'Nothing matches this filter.') : L('Nie masz jeszcze przepisów. Zaimportuj plik .md z czatu albo wpisz przepis ręcznie.', 'No recipes yet. Import a .md file from a chat or add one by hand.'), `<button class="btn ghost" data-action="import">${icon('upload', 18)} ${L('Import', 'Import')}</button><button class="btn" data-action="new-recipe">${icon('plus', 18)} ${L('Dodaj przepis', 'Add recipe')}</button>`)}</div>`}`;
 }
 
 // Zaplanowane: przepisy do ugotowania (z datą albo „kiedyś”); „Ugotowane” zapisuje danie i zdejmuje z planu
@@ -377,7 +377,7 @@ function recipeView(rec, ctx) {
 
 function recipeForm(rec, ctx) {
   const r = rec?.data || { title: '', ingredients: [], steps: [] };
-  openModal(`<h2>${rec ? L('Edytuj przepis', 'Edit recipe') : L('Nowy przepis', 'New recipe')}</h2><form class="form">
+  openModal(`<h2>${rec ? itemTitle(r.title, L('Edytuj przepis', 'Edit recipe')) : L('Nowy przepis', 'New recipe')}</h2><form class="form">
     <label>${L('Nazwa', 'Title')}<input name="title" value="${esc(r.title)}" required placeholder="${L('np. Shakshuka', 'e.g. Shakshuka')}"></label>
     <div class="row2"><label>${L('Czas', 'Time')}<input name="time" value="${esc(r.time || '')}" placeholder="${L('np. 30 min', 'e.g. 30 min')}"></label>
     <label>${L('Porcje', 'Servings')}<input name="servings" value="${esc(r.servings || '')}" placeholder="${L('np. 2', 'e.g. 2')}"></label></div>

@@ -152,22 +152,22 @@ export function render(params) {
   ${wrapCard(d)}${weekSummaryHtml(d)}${goalsHtml()}
   <div class="grid-2 today-main">
     <section class="card">
-      <div class="row-between"><h2>${icon('grid', 18)} ${L('Nawyki', 'Habits')}</h2><a href="#/ustawienia" class="muted small">${L('edytuj listę', 'edit list')}</a></div>
+      <div class="row-between"><h3>${icon('grid', 18)} ${L('Nawyki', 'Habits')}</h3><a href="#/ustawienia" class="muted small">${L('edytuj listę', 'edit list')}</a></div>
       <div class="habit-list">${habitsHtml(habits, d, idx)}</div>
     </section>
     <div class="stack">
       <section class="card">
-        <h2>${icon('star', 18)} ${L('Samopoczucie', 'Wellbeing')}</h2>
+        <h3>${icon('star', 18)} ${L('Samopoczucie', 'Wellbeing')}</h3>
         <div class="wb-block"><div class="wb-head"><span>${L('Nastrój', 'Mood')}</span><b data-wb="mood">${day.mood ? WB_LABEL().mood[day.mood - 1] : ''}</b></div><div class="moods">${MOODS.map((m, i) => `<button class="mood${day.mood === i + 1 ? ' on' : ''}" data-action="mood" data-key="mood" data-v="${i + 1}" title="${WB_LABEL().mood[i]}">${m}</button>`).join('')}</div></div>
         <div class="wb-block"><div class="wb-head"><span>${L('Energia', 'Energy')}</span><b data-wb="energy">${day.energy ? WB_LABEL().energy[day.energy - 1] : ''}</b></div><div class="moods">${[1, 2, 3, 4, 5].map((i) => `<button class="mood num${day.energy === i ? ' on' : ''}" data-action="mood" data-key="energy" data-v="${i}" title="${WB_LABEL().energy[i - 1]}">${i}</button>`).join('')}</div></div>
       </section>
       <section class="card">
-        <h2>${icon('edit', 18)} ${L('Zdanie dnia', 'Line of the day')}</h2>
+        <h3>${icon('edit', 18)} ${L('Zdanie dnia', 'Line of the day')}</h3>
         <textarea class="note" data-action="note" rows="2" placeholder="${L('Jak minął dzień?', 'How was the day?')}">${esc(day.note || '')}</textarea>
         <div class="grat-block"><div class="wb-head"><span>${icon('heart', 15)} ${L('Wdzięczność', 'Grateful for')}</span></div><input class="grat-input" data-action="gratitude" value="${esc(day.gratitude || '')}" placeholder="${L('Jedna dobra rzecz z dzisiaj', 'One good thing from today')}" aria-label="${L('Wdzięczność', 'Grateful for')}"></div>
       </section>
       ${M.moduleOn('zadania') ? `<section class="card">
-        <div class="row-between"><h2>${icon('tasks', 18)} ${L('Zadania', 'Tasks')}</h2><a href="#/zadania" class="muted small">${L('wszystkie', 'all')}</a></div>
+        <div class="row-between"><h3>${icon('tasks', 18)} ${L('Zadania', 'Tasks')}</h3><a href="#/zadania" class="muted small">${L('wszystkie', 'all')}</a></div>
         <div id="today-tasks">${tasksHtml(d)}</div>
       </section>` : ''}
       ${M.moduleOn('muzyka') ? MU.songCard(d, { link: true }) : ''}

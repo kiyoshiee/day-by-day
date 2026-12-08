@@ -70,7 +70,7 @@ export function render(p) {
   const i = years.indexOf(y);
   const tiles = slides(S).slice(1);
   return `<header class="page-head"><div><p class="eyebrow">${L('Podsumowanie', 'Summary')}</p><h1>${L(`Twój ${y}`, `Your ${y}`)}</h1></div>
-    <div class="head-actions"><button class="btn" data-action="story">▶ ${L('Opowieść', 'Story')}</button></div></header>
+    <div class="head-actions"><button class="btn" data-action="story">${icon('film', 18)} ${L('Opowieść', 'Story')}</button></div></header>
   <div class="toolbar"><a class="icon-btn${i > 0 ? '' : ' disabled'}" href="#/rok?y=${years[i - 1] || y}">${icon('left')}</a><h2 class="month-title">${y}</h2><a class="icon-btn${i < years.length - 1 ? '' : ' disabled'}" href="#/rok?y=${years[i + 1] || y}">${icon('right')}</a></div>
   <section class="panel-dark heat-wrap yr-heat"><h3>${L('Każdy dzień roku', 'Every day of the year')}</h3>
     ${yearHeatmap(y, (d) => { const x = S.days[d]; return x && x.score > 0 ? Math.max(0.08, x.score) : 0; }, { color: '#7c6cf2', onClickAttr: 'goto-day', titleFn: (d) => tip(S.days[d]) || fmtDate(d) })}

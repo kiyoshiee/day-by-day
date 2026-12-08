@@ -7,7 +7,7 @@
 import * as db from '../db.js';
 import * as M from '../model.js';
 import { icon, openModal, closeModal, toast, savedToast, emptyState } from '../ui.js';
-import { today, esc, fmtDate } from '../util.js';
+import { today, esc, itemTitle, fmtDate } from '../util.js';
 import { L, getLang, plural, isPL } from '../i18n.js';
 
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l').replace(/\s+/g, ' ').trim();
@@ -137,7 +137,7 @@ export function render() {
 }
 
 function editModal(r, ctx) {
-  openModal(`<h2>${L('Pozycja', 'Item')}</h2><form class="form">
+  openModal(`<h2>${itemTitle(r.data.name, L('Edytuj pozycję', 'Edit item'))}</h2><form class="form">
     <label>${L('Nazwa', 'Name')}<input name="name" value="${esc(r.data.name)}" placeholder="${L('np. mleko', 'e.g. milk')}" required></label>
     <label>${L('Ilość', 'Quantity')}<input name="qty" type="number" min="1" max="99" inputmode="numeric" value="${r.data.qty || 1}"></label>
     ${r.data.from ? `<p class="muted small">${L('Z przepisu', 'From recipe')}: ${esc(r.data.from)}</p>` : ''}
