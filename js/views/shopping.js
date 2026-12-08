@@ -24,7 +24,7 @@ const CATS = () => [
   ['bread', L('Pieczywo', 'Bakery'), '🥖', /(chleb|bułk|bulk|bagiet|tortill|pieczyw|rogal|bread|roll|baguette|bagel)/],
   ['meat', L('Mięso i ryby', 'Meat & fish'), '🍗', /(kurczak|piers|mięs|mies|wołow|wolow|wieprz|szynk|boczek|kiełbas|kielbas|parów|parow|indyk|ryb|łosoś|losos|tuńczyk|tunczyk|krewet|chicken|beef|pork|ham|bacon|sausage|turkey|fish|salmon|tuna|shrimp|meat)/],
   ['dry', L('Spiżarnia', 'Pantry'), '🍝', /(makaron|ryż|ryz|kasz|mąk|mak\b|cukier|sól|sol\b|pieprz|olej|oliw|ocet|sos|ketchup|musztard|majonez|przypraw|ziół|ziol|płatk|platk|musli|fasol|ciecierzyc|soczewic|puszk|koncentrat|bulion|kaw|herbat|miód|miod|dżem|dzem|orzech|pasta(?! do z)|rice|flour|sugar|salt|oil|vinegar|sauce|spice|beans|coffee|tea|honey|jam|nuts|oats)/],
-  ['drinks', L('Napoje', 'Drinks'), '🧃', /(wod|sok|piw|win|napój|napoj|cola|lemoniad|water|juice|beer|wine|soda)/],
+  ['drinks', L('Napoje', 'Drinks'), '🧃', /(wod[aey]|sok|piw|win[oa](?![a-z])|winem|napój|napoj|cola|lemoniad|water|juice|beer|wine|soda)/],
   ['home', L('Dom i chemia', 'Household'), '🧴', /(papier|ręcznik|recznik|płyn|plyn|proszek|kapsułk|kapsulk|mydł|mydl|szampon|pasta do zęb|szczoteczk|gąbk|gabk|worki|folia|chusteczk|soap|shampoo|toothpaste|detergent|towel|tissue|sponge|bags)/],
 ];
 
@@ -92,17 +92,76 @@ function pickList(p) {
   try { localStorage.setItem(LAST, id); } catch { /* brak */ }
   return (curList = id);
 }
-// Emoji pozycji: rozpoznany rodzaj (np. 🥕), a jak nic nie pasuje – emoji listy
-const emojiOf = (name, list) => (CATS().find(([, , , re]) => re.test(norm(name)) || re.test(String(name).toLowerCase())) || [])[2] || list.emoji;
+// Dokładniejsze rozpoznawanie: [emoji, dział, początki słów (bez polskich znaków)].
+// Wygrywa słowo, które stoi najwcześniej w nazwie („sok owocowy” → sok 🧃, „pasta do zębów” → 🪥),
+// a przy remisie dłuższe dopasowanie („masło orzechowe” → 🥜, nie 🧈). Słowa muszą zaczynać wyraz
+// (np. „Wingspan” nie jest winem). Dział służy do ustawiania nowych rzeczy obok podobnych.
+const SPEC = [
+  // napoje
+  ['🧃', 'drinks', 'sok|soki|soczek|juice|nektar'], ['💧', 'drinks', 'wod[aey]|woda|water|mineral'], ['🍷', 'drinks', 'win(o|a|em)(?![a-z])|wine|prosecco|szampan'],
+  ['🍺', 'drinks', 'piw|beer|cydr|cider'], ['☕', 'drinks', 'kaw(a|y|e|ka)(?![a-z])|coffee|espresso'], ['🍵', 'drinks', 'herbat|tea(?![a-z])|yerba|matcha'],
+  ['🥤', 'drinks', 'cola|pepsi|napoj|lemoniad|sprite|fanta|energetyk|tonic|oranzad|soda'],
+  // nabiał
+  ['🥛', 'dairy', 'mlek|mleczk|milk|kefir|maslank|jogurt|yog|smietan|cream|skyr|serek homo'], ['🧀', 'dairy', 'ser(?![wc])|serek|twarog|mozzarell|parmezan|feta|gouda|cheese|halloumi|camembert|brie|ricott|mascarpone'],
+  ['🧈', 'dairy', 'masl(o|a|em)(?![a-z])|butter|margaryn'], ['🥚', 'dairy', 'jaj|egg'],
+  // pieczywo
+  ['🍞', 'bread', 'chleb|pieczyw|bread|tost'], ['🥖', 'bread', 'bagiet|baguet|bulk|bulecz|kajzer|roll'], ['🥐', 'bread', 'rogal|croissant|drozdzowk'], ['🫓', 'bread', 'tortill|wrap|pita|lawasz'],
+  // mięso i ryby
+  ['🍗', 'meat', 'kurcz|piers|udk|udzik|skrzyd|indyk|chicken|turkey'], ['🥩', 'meat', 'mies|mielon|wolow|wieprz|schab|karkow|poledwic|beef|pork|steak|stek'], ['🥓', 'meat', 'boczek|bacon'],
+  ['🌭', 'meat', 'kielbas|parow|sausage|hot dog'], ['🍖', 'meat', 'szynk|ham(?![a-z])|salam|kabanos|wedlin|pasztet'], ['🐟', 'meat', 'ryb|losos|tunczyk|dorsz|makrel|sledz|pstrag|fish|salmon|tuna|cod(?![a-z])'],
+  ['🦐', 'meat', 'krewet|shrimp|owoce morza|kalmar'],
+  // owoce i warzywa
+  ['🍎', 'veg', 'jabl|apple'], ['🍌', 'veg', 'banan'], ['🍋', 'veg', 'cytryn|limonk|lemon|lime'], ['🍊', 'veg', 'pomarancz|mandaryn|klementyn|orange'], ['🍐', 'veg', 'grusz|pear'],
+  ['🍇', 'veg', 'winogr|grape'], ['🍓', 'veg', 'truskaw|poziomk|malin|strawberr|raspberr'], ['🫐', 'veg', 'borowk|jagod|blueberr'], ['🍒', 'veg', 'wisn|czeresn|cherr'],
+  ['🍉', 'veg', 'arbuz|watermelon'], ['🍈', 'veg', 'melon'], ['🍑', 'veg', 'brzoskwin|nektaryn|morel|peach|apricot'], ['🥭', 'veg', 'mango'], ['🍍', 'veg', 'ananas|pineapple'], ['🥝', 'veg', 'kiwi'],
+  ['🥑', 'veg', 'awokad|avocado'], ['🍅', 'veg', 'pomidor|tomato'], ['🥒', 'veg', 'ogor|cucumber|cukini|zucchini'], ['🧅', 'veg', 'cebul|onion|szalotk|por(?![a-z])|pora(?![a-z])'],
+  ['🧄', 'veg', 'czosn|garlic'], ['🥔', 'veg', 'ziemniak|ziemniacz|kartofl|batat|potato'], ['🥕', 'veg', 'marchew|marchw|carrot|pietruszk|seler|pasternak|burak|rzodkiew'], ['🫑', 'veg', 'papryk(?! slodk| ostr| wedzon)|pepper(?! corn)'],
+  ['🥬', 'veg', 'salat|rukol|szpinak|kapust|jarmuz|roszpon|lettuce|spinach|kale|cabbage'], ['🥦', 'veg', 'brokul|kalafior|broccoli|cauliflower|brukselk'], ['🍆', 'veg', 'baklaz|eggplant'],
+  ['🍄', 'veg', 'pieczark|grzyb|mushroom|boczniak'], ['🌽', 'veg', 'kukurydz|corn'], ['🌿', 'veg', 'koper|natk|szczypior|bazyli|kolendr|miet|rozmaryn|tymianek|herb'], ['🫚', 'veg', 'imbir|ginger'],
+  ['🎃', 'veg', 'dyni|pumpkin'], ['🫛', 'veg', 'groszek|fasolk|edamame'],
+  // spiżarnia
+  ['🍝', 'dry', 'makaron|spaghetti|penne|fusilli|tagliatell|pasta(?! do z)|noodle|lasagn|gnocchi'], ['🍚', 'dry', 'ryz|rice|kasz|kuskus|quinoa|bulgur'],
+  ['🌾', 'dry', 'mak[ai](?![a-z])|flour|platk|owsian|musli|granol|oats|otreb|drozdz'], ['🧂', 'dry', 'sol(?![a-z])|soli(?![a-z])|salt|pieprz|przypraw|cynamon|papryka slodk|papryka ostr|papryka wedzon|kurkum|oregano|majeranek|vegeta|curry'],
+  ['🍬', 'dry', 'cukier(?!k)|sugar|slodzik|ksylitol'], ['🫒', 'dry', 'oliw|olej|oil'], ['🥫', 'dry', 'puszk|koncentrat|passat|fasol|ciecierzyc|soczewic|bulion|konserw|ketchup|musztard|majonez|sos|ocet|vinegar|sauce|mayo|pesto'],
+  ['🍯', 'dry', 'miod|honey|dzem|jam(?![a-z])|nutell|powidl|syrop'], ['🥜', 'dry', 'orzech|orzesz|migdal|nerkow|pistacj|nuts|almond|pestk|slonecznik|maslo orzech|peanut'],
+  // słodycze i przekąski
+  ['🍫', 'sweets', 'czekolad|chocolate|baton|praliny|kakao|cocoa'], ['🍪', 'sweets', 'ciastk|ciasteczk|herbatnik|cookie|biszkopt|wafel|wafl|pierniczk'], ['🍬', 'sweets', 'cukierk|zelk|candy|lizak|guma do zucia|zelki'],
+  ['🍿', 'sweets', 'chips|popcorn|paluszk|krakers|snack|nachos'], ['🍰', 'sweets', 'ciast(o|a)(?![a-z])|tort|cake|sernik|szarlotk|paczk'],
+  // mrożonki
+  ['🍦', 'frozen', 'lod(y|ow)(?![a-z])|ice cream'], ['🍕', 'frozen', 'pizz'], ['🥟', 'frozen', 'pierog|uszk|dumpling|kopytk'], ['🍟', 'frozen', 'frytk|fries'], ['🧊', 'frozen', 'mrozon|frozen|lod(?![a-z])'],
+  // dom i chemia
+  ['🧻', 'home', 'papier toalet|recznik|chusteczk|tissue|toilet|serwetk'], ['🪥', 'home', 'szczoteczk|pasta do zeb|nic dentyst|toothpaste|toothbrush|plyn do plukania ust'],
+  ['🧼', 'home', 'mydl|soap|zel pod prysznic|plyn do mycia|plyn do nacz|zmywark|kapsulk|tabletk do zmyw|plyn do szyb'], ['🧴', 'home', 'szampon|odzywk|balsam|krem|dezodorant|antyperspir|shampoo|lotion|zel do'],
+  ['🧽', 'home', 'gabk|gabek|sponge|scierk|zmywak|scierecz'], ['🧺', 'home', 'proszek|plyn do plukan|plyn do pran|kapsulki do pran|detergent|laundry'], ['🗑️', 'home', 'worki|worek|bags'],
+  ['🧹', 'home', 'domestos|cif|ludwik|kret(?![a-z])|wc(?![a-z])|odkamieniacz|odplamiacz|clean'], ['🔋', 'home', 'bateri|batter|zarowk|bulb'], ['📦', 'home', 'foli|papier do piecz|reklamow|woreczk'],
+  ['💊', 'home', 'lek(?![a-z])|leki|tabletk|apap|ibuprom|witamin|plaster|vitamin|syrop na'], ['🐾', 'home', 'karma|zwirek|kuwet|pet food|przysmak dla'], ['👶', 'home', 'pieluch|nappy|diaper'],
+].map(([e, g, s]) => [e, g, new RegExp(`(^|[^a-z0-9])(${s})`)]);
+function spec(name) {
+  const t = norm(name);
+  let best = null;
+  for (const [e, g, re] of SPEC) {
+    const m = re.exec(t); if (!m) continue;
+    const at = m.index + m[1].length, len = m[2].length;
+    if (!best || at < best.at || (at === best.at && len > best.len)) best = { e, g, at, len };
+  }
+  return best;
+}
+// Emoji pozycji: dokładna reguła, potem ogólny dział (np. 🥕), a jak nic nie pasuje – emoji listy
+const catOf = (name) => (CATS().find(([, , , re]) => re.test(norm(name)) || re.test(String(name).toLowerCase())) || []);
+const emojiOf = (name, list) => spec(name)?.e || catOf(name)[2] || list.emoji;
+const aisleOf = (name) => spec(name)?.g || catOf(name)[0] || 'other';
 const byOrder = (a, b) => (a.data.order ?? 1e12) - (b.data.order ?? 1e12) || (a.data.added || '').localeCompare(b.data.added || '') || a.data.name.localeCompare(b.data.name);
 
 // Dodawanie pozycji: ta sama rzecz (np. „400 g kurczaka” z dwóch przepisów) nie dubluje wiersza,
 // tylko zwiększa mnożnik qty na istniejącej pozycji (×2, ×3…); źródła (przepisy) się sumują.
-// Z Kuchni (i domyślnie) trafia na listę bazową; nowe pozycje dopisujemy na koniec listy.
+// Z Kuchni (i domyślnie) trafia na listę bazową. Na bazowej (spożywczej) nowa rzecz staje za ostatnią
+// podobną (owoc obok owoców, nabiał obok nabiału); jak podobnych nie ma – i na pozostałych listach – na koniec.
 export async function addItems(names, from = '', list = MAIN) {
   const mine = db.list('shop').filter((r) => listOf(r) === list);
-  const open = new Map(mine.filter((r) => !r.data.done).map((r) => [norm(r.data.name), { id: r.id, data: { ...r.data } }]));
+  const live = mine.filter((r) => !r.data.done).sort(byOrder).map((r) => ({ id: r.id, data: { ...r.data } }));
+  const open = new Map(live.map((x) => [norm(x.data.name), x]));
   let next = Math.max(0, ...mine.map((r) => r.data.order || 0)) + 1;
+  const seq = list === MAIN ? [...live] : null;
   const items = [], bumped = new Map();
   let more = 0;
   for (const n of names) {
@@ -116,6 +175,20 @@ export async function addItems(names, from = '', list = MAIN) {
     }
     const rec = { kind: 'shop', id: null, data: { name: n.trim(), qty: 1, done: false, doneAt: null, added: today(), from, list, order: next++ } };
     items.push(rec); open.set(k, rec);
+    if (seq) {
+      const g = aisleOf(rec.data.name);
+      let at = -1;
+      if (g !== 'other') for (let i = seq.length - 1; i >= 0; i--) if (aisleOf(seq[i].data.name) === g) { at = i; break; }
+      if (at < 0) seq.push(rec); else seq.splice(at + 1, 0, rec);
+    }
+  }
+  if (seq && items.length) {
+    // przenumeruj kolejność; zapisujemy tylko te istniejące, którym się zmieniła
+    seq.forEach((x, i) => {
+      if (x.data.order === i + 1) return;
+      x.data.order = i + 1;
+      if (x.id) bumped.set(x.id, x);
+    });
   }
   const all = [...items, ...[...bumped.values()].map((x) => ({ kind: 'shop', id: x.id, data: x.data }))];
   if (all.length) await db.saveMany(all);
