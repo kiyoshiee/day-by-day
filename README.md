@@ -13,7 +13,7 @@ Działa w przeglądarce na komputerze i telefonie (można dodać do ekranu głó
 
 | Zakładka | Co robi |
 |---|---|
-| **Dziś** | odhaczanie nawyków, nastrój i energia, zdanie dnia, wdzięczność, zadania na dziś, „tego dnia kiedyś” |
+| **Dziś** | odhaczanie nawyków, nastrój i energia, dzień w skrócie, wdzięczność, zadania na dziś, „tego dnia kiedyś” |
 | **Nawyki** | siatka miesiąca (kolorowe kratki), % dzienny/tygodniowy, nastrój, trendy (sen, telefon, czytanie…), mapa całego roku |
 | **Bieganie** | dziennik biegów (data, godzina, dystans, czas, tempo, trasa, rodzaj, samopoczucie, link do Stravy), rekordy, wykresy, import historii ze Stravy |
 | **Magia** | sesje ćwiczeń (czas, co ćwiczyłem, czego się nauczyłem) + biblioteka (Trick / Sleight / Flourish / Routine / Theory) ze statusem, linkami, notatkami i licznikiem pokazów |

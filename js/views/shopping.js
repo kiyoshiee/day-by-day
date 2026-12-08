@@ -228,6 +228,9 @@ function spec(name) {
 }
 // Emoji pozycji: dokładna reguła, potem ogólny dział (np. 🥕), a jak nic nie pasuje – emoji listy
 const catOf = (name) => (CATS().find(([, , , re]) => re.test(norm(name)) || re.test(String(name).toLowerCase())) || []);
+// Pierwszy adres http(s) z notatki pozycji
+const URL_RE = /https?:\/\/[^\s<>"']+/gi;
+const linkOf = (r) => ((r.data.note || '').match(URL_RE) || [])[0] || '';
 // Ręcznie wybrane emoji pamiętamy dla nazwy (settings.shopEmoji: { nazwa → emoji }), więc kolejne
 // dodanie tej samej rzeczy od razu je dostaje; bez wyboru – automat.
 const ownEmoji = (name) => (M.settings().shopEmoji || {})[norm(name)] || '';
@@ -305,11 +308,17 @@ export function render(p = {}) {
   // Opera (i Opera GX) ma interfejs rozpoznawania mowy, ale bez usługi, która go obsługuje – tam nie pokazujemy mikrofonu.
   const isOpera = /OPR\/|Opera|OPX/.test(navigator.userAgent);
   const speech = !isOpera && !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+  // druga linijka pod nazwą: przepis i notatka (sam adres pokazujemy jako domenę, link otwiera ikonka obok)
+  const sub = (r) => {
+    const n = (r.data.note || '').replace(URL_RE, (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } }).trim();
+    const t = [r.data.from, n].filter(Boolean).join(' · ');
+    return t ? `<small>${esc(t)}</small>` : '';
+  };
   const row = (r, drag) => `<li class="shop-item${r.data.done ? ' done' : ''}" data-id="${r.id}">
       ${drag ? `<span class="shop-drag" data-drag title="${L('Przeciągnij, żeby zmienić kolejność', 'Drag to reorder')}" aria-hidden="true"><svg width="12" height="18" viewBox="0 0 12 18" fill="currentColor"><circle cx="3" cy="3" r="1.6"/><circle cx="9" cy="3" r="1.6"/><circle cx="3" cy="9" r="1.6"/><circle cx="9" cy="9" r="1.6"/><circle cx="3" cy="15" r="1.6"/><circle cx="9" cy="15" r="1.6"/></svg></span>` : ''}
       <button class="tick${r.data.done ? ' on' : ''}" data-action="toggle" data-id="${r.id}" aria-label="${L('Kupione', 'Bought')}">${icon('check', 18)}</button>
       <span class="shop-emo" aria-hidden="true">${emojiOf(r.data.name, list)}</span>
-      <button class="shop-name" data-action="edit" data-id="${r.id}"><span class="shop-line">${esc(r.data.name)}${(r.data.qty || 1) > 1 ? ` <span class="shop-x">×${r.data.qty}</span>${qtyTotal(r.data.name, r.data.qty) ? `<span class="shop-tot">${L('razem', 'total')} ${esc(qtyTotal(r.data.name, r.data.qty))}</span>` : ''}` : ''}</span>${r.data.from ? `<small>${esc(r.data.from)}</small>` : ''}</button></li>`;
+      <button class="shop-name" data-action="edit" data-id="${r.id}"><span class="shop-line">${esc(r.data.name)}${(r.data.qty || 1) > 1 ? ` <span class="shop-x">×${r.data.qty}</span>${qtyTotal(r.data.name, r.data.qty) ? `<span class="shop-tot">${L('razem', 'total')} ${esc(qtyTotal(r.data.name, r.data.qty))}</span>` : ''}` : ''}</span>${sub(r)}</button>${linkOf(r) ? `<a class="icon-btn shop-link" href="${esc(linkOf(r))}" target="_blank" rel="noopener noreferrer" aria-label="${L('Otwórz link', 'Open link')}" title="${esc(linkOf(r))}">${icon('link', 16)}</a>` : ''}</li>`;
 
   return `<header class="page-head"><div><p class="eyebrow">${L('Lista', 'List')}</p><h1>${esc(M.pageTitle('zakupy', L('Zakupy', 'Shopping')))}</h1></div></header>
   <div class="shop-tabrow"><div class="seg block shop-tabs">${lists.map((x) => `<a href="#/zakupy?l=${encodeURIComponent(x.id)}" class="${x.id === id ? 'on' : ''}">${x.emoji} ${esc(x.name)}${cnt[x.id] ? ` <small class="shop-tn">${cnt[x.id]}</small>` : ''}</a>`).join('')}<button type="button" class="shop-newlist" data-action="new-list">${icon('plus', 16)} ${L('Nowa lista', 'New list')}</button></div><button type="button" class="icon-btn shop-editlist" data-action="edit-list" aria-label="${L('Edytuj listę', 'Edit list')}" title="${L('Edytuj listę', 'Edit list')}">${icon('edit', 18)}</button></div>
@@ -333,20 +342,33 @@ function editModal(r, ctx) {
   const curL = lists.find((x) => x.id === cur) || lists[0];
   const own = ownEmoji(r.data.name), auto = autoEmoji(r.data.name, curL);
   openModal(`<h2>${itemTitle(r.data.name, L('Edytuj pozycję', 'Edit item'))}</h2><form class="form">
-    <label>${L('Nazwa', 'Name')}<input name="name" value="${esc(r.data.name)}" placeholder="${L('np. mleko', 'e.g. milk')}" required></label>
-    <label>${L('Ilość', 'Quantity')}<input name="qty" type="number" min="1" max="99" inputmode="numeric" value="${r.data.qty || 1}"></label>
-    <label>${L('Emoji', 'Emoji')}</label>
-    <div class="chips shop-emojis shop-emopick"><button type="button" class="chip shop-emoauto${own ? '' : ' on'}" data-emo="">${L('Auto', 'Auto')} <span data-auto>${auto}</span></button>${pickEmojis().map((e) => `<button type="button" class="chip${e === own ? ' on' : ''}" data-emo="${e}">${e}</button>`).join('')}</div>
+    <div class="shop-namerow"><button type="button" class="shop-emobtn" data-emotoggle aria-expanded="false" aria-label="${L('Zmień emoji', 'Change emoji')}" title="${L('Zmień emoji', 'Change emoji')}">${own || auto}</button>
+      <label>${L('Nazwa', 'Name')}<input name="name" value="${esc(r.data.name)}" placeholder="${L('np. mleko', 'e.g. milk')}" required></label></div>
+    <div class="chips shop-emojis shop-emopick" hidden><button type="button" class="chip shop-emoauto${own ? '' : ' on'}" data-emo="">${L('Auto', 'Auto')} <span data-auto>${auto}</span></button>${pickEmojis().map((e) => `<button type="button" class="chip${e === own ? ' on' : ''}" data-emo="${e}">${e}</button>`).join('')}</div>
     <input type="hidden" name="emoji" value="${esc(own)}">
+    <label>${L('Notatka', 'Note')}<input name="note" value="${esc(r.data.note || '')}" placeholder="${L('np. link do sklepu, rozmiar, kolor', 'e.g. shop link, size, colour')}" autocomplete="off"></label>
+    <label>${L('Ilość', 'Quantity')}<input name="qty" type="number" min="1" max="99" inputmode="numeric" value="${r.data.qty || 1}"></label>
     ${lists.length > 1 ? `<label>${L('Lista', 'List')}<select name="list">${lists.map((x) => `<option value="${esc(x.id)}"${x.id === cur ? ' selected' : ''}>${x.emoji} ${esc(x.name)}</option>`).join('')}</select></label>` : ''}
     ${r.data.from ? `<p class="muted small">${L('Z przepisu', 'From recipe')}: ${esc(r.data.from)}</p>` : ''}
     <p class="muted small">${L('Dodane', 'Added')} ${fmtDate(r.data.added || today())}</p>
     <div class="form-actions"><button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button><button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {
     onMount(m) {
       const f = m.querySelector('form');
-      m.querySelectorAll('[data-emo]').forEach((b) => b.addEventListener('click', () => { f.elements.namedItem('emoji').value = b.dataset.emo; m.querySelectorAll('[data-emo]').forEach((x) => x.classList.toggle('on', x === b)); }));
+      // emoji: przycisk obok nazwy rozwija siatkę; wybór zamyka ją i podmienia ikonkę
+      const btn = m.querySelector('[data-emotoggle]'), pick = m.querySelector('.shop-emopick');
+      btn.onclick = () => { pick.hidden = !pick.hidden; btn.setAttribute('aria-expanded', String(!pick.hidden)); };
+      m.querySelectorAll('[data-emo]').forEach((b) => b.addEventListener('click', () => {
+        f.elements.namedItem('emoji').value = b.dataset.emo;
+        m.querySelectorAll('[data-emo]').forEach((x) => x.classList.toggle('on', x === b));
+        btn.textContent = b.dataset.emo || autoEmoji(f.elements.namedItem('name').value, curL);
+        pick.hidden = true; btn.setAttribute('aria-expanded', 'false');
+      }));
       // podgląd automatu nadąża za zmianą nazwy
-      f.elements.namedItem('name').addEventListener('input', (e) => { m.querySelector('[data-auto]').textContent = autoEmoji(e.target.value, curL); });
+      f.elements.namedItem('name').addEventListener('input', (e) => {
+        const a = autoEmoji(e.target.value, curL);
+        m.querySelector('[data-auto]').textContent = a;
+        if (!f.elements.namedItem('emoji').value) btn.textContent = a;
+      });
       f.onsubmit = async (e) => {
         e.preventDefault();
         const el = e.target.elements;
@@ -360,7 +382,8 @@ function editModal(r, ctx) {
         const list = el.namedItem('list')?.value || cur;
         // przeniesiona na inną listę – ląduje na jej końcu
         const order = list === cur ? r.data.order : Math.max(0, ...db.list('shop').filter((x) => listOf(x) === list).map((x) => x.data.order || 0)) + 1;
-        await db.save('shop', { ...r.data, name, qty, list, order }, r.id); closeModal(); ctx.rerender();
+        const note = el.namedItem('note').value.trim();
+        await db.save('shop', { ...r.data, name, qty, list, order, note }, r.id); closeModal(); ctx.rerender();
         const to = lists.find((x) => x.id === list)?.name || '';
         savedToast(list === cur ? '' : L(`Przeniesiono na listę „${to}”`, `Moved to “${to}”`));
       };
