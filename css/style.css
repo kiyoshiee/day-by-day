@@ -805,7 +805,7 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 .otd-notes b { font: 800 13px var(--display); color: var(--accent); flex: none; }
 .otd-notes span { display: flex; flex-direction: column; min-width: 0; }
 .otd-notes small { color: var(--muted); }
-.grat-line { margin: 8px 0 6px; padding: 6px 10px; border-radius: 10px; background: color-mix(in srgb, #f472b6 12%, transparent); border-left: 3px solid color-mix(in srgb, #f472b6 60%, transparent); line-height: 1.45; }
+.grat-line { margin: 14px 0 12px; padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, #f472b6 12%, transparent); border-left: 3px solid color-mix(in srgb, #f472b6 60%, transparent); line-height: 1.45; }
 @media (max-width: 820px) { .cal-cell { min-height: 54px; padding: 3px; } .cal-ev { font-size: 0; height: 6px; padding: 0; } .cal-ev.g { background: #4285f4; } .cal-more { display: none; } }
 /* Ustawienia: opisane przełączniki (motyw, język, menu) */
 .opt-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
