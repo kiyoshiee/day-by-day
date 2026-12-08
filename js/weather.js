@@ -56,8 +56,13 @@ let busy = null, failedAt = 0; // po błędzie (offline, limit) odczekujemy 20 m
 // Ostatnie ~3 miesiące (co najwyżej raz na 3 h) + jednorazowo cała historia od pierwszego wpisu w aplikacji
 export function syncWeather({ history = false } = {}) {
   const l = loc(); if (!l || Date.now() - failedAt < 20 * 60e3) return Promise.resolve(false);
-  if (busy) return history ? busy.then(() => syncWeather({ history })) : busy; // historia nie może przepaść przez trwające pobieranie
-  busy = (async () => {
+  if (busy) { // historia nie może przepaść przez trwające pobieranie
+    const cur = busy;
+    return history ? cur.then(() => { if (busy === cur) busy = null; return syncWeather({ history }); }) : cur;
+  }
+  // Uwaga: gdy nic nie trzeba pobierać, funkcja async kończy się od razu (przed przypisaniem busy),
+  // więc zerujemy busy dopiero po przypisaniu – inaczej zostawał „wiszący” i wnioski kręciły się w kółko (zawieszenie).
+  const p = (async () => {
     const s = store(); let changed = false;
     try {
       if (Date.now() - s.recentAt > 3 * 3600e3) {
@@ -75,10 +80,11 @@ export function syncWeather({ history = false } = {}) {
       }
     } catch { failedAt = Date.now(); /* offline albo serwis niedostępny – spróbujemy później */ }
     if (changed) persist(s);
-    busy = null;
     return changed;
   })();
-  return busy;
+  busy = p;
+  p.then(() => { if (busy === p) busy = null; });
+  return p;
 }
 
 // Wyszukanie miasta (Open-Meteo geocoding)

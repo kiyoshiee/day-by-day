@@ -5,7 +5,8 @@ import * as db from '../db.js';
 import * as M from '../model.js';
 import { toast } from '../ui.js';
 import { outsBetween, money } from '../stats.js';
-import { today, addDays, parseISO, dowMon, DOW_FULL, MONTHS, cap, esc, fmtNum, sum } from '../util.js';
+import { today, addDays, parseISO, dowMon, DOW_FULL, DOW_SHORT, MONTHS, MONTHS_SHORT, cap, esc, fmtNum, sum } from '../util.js';
+import { barChart } from '../charts.js';
 import { L, plural } from '../i18n.js';
 import { weatherOn, weatherDays, wInfo, syncWeather, findPlace, setPlace, placeName } from '../weather.js';
 
@@ -47,55 +48,47 @@ const bar = (v, best) => `<span class="in-bar${best ? ' best' : ''}"><i style="w
 const curY = () => today().slice(0, 4);
 const mName = (k, up = true) => { const n = MONTHS[Number(k.slice(5)) - 1]; return (up ? cap(n) : n) + (k.slice(0, 4) !== curY() ? ` ${k.slice(0, 4)}` : ''); };
 
-// ——— Ocena miesięcy ———
+// ——— Ocena miesięcy (mini wykres) ———
 function monthsCard({ days, moveOn, finOn }) {
   const by = {};
   for (const x of days) (by[x.d.slice(0, 7)] ||= []).push(x);
-  const ms = Object.entries(by).map(([k, xs]) => ({ k, ...stat(xs), tot: finOn ? sum(xs.map((x) => x.sp)) : null })).filter((m) => m.n >= 7 && m.h !== null);
-  if (ms.length < 2) return `<section class="card in-card"><h3>📅 ${L('Ocena miesięcy', 'Months compared')}</h3><p class="muted">${L('Za mało danych – potrzeba co najmniej dwóch miesięcy.', 'Not enough data yet – at least two months are needed.')}</p></section>`;
+  const ms = Object.entries(by).map(([k, xs]) => ({ k, ...stat(xs), act: xs.filter((x) => x.mv).length, tot: finOn ? sum(xs.map((x) => x.sp)) : null })).filter((m) => m.n >= 7 && m.h !== null);
+  const head = `<h3>📅 ${L('Miesiące', 'Months')}</h3>`;
+  if (ms.length < 2) return `<section class="card in-card">${head}<p class="muted small">${L('Za mało danych – potrzeba co najmniej dwóch miesięcy.', 'Not enough data yet – at least two months are needed.')}</p></section>`;
   const best = ms.reduce((a, b) => (b.h > a.h ? b : a)), worst = ms.reduce((a, b) => (b.h < a.h ? b : a));
   const last3 = ms.slice(-3), prev3 = ms.slice(-6, -3);
   const a3 = avg(last3.map((m) => m.h)), p3 = prev3.length ? avg(prev3.map((m) => m.h)) : null;
-  const trend = p3 === null ? '' : Math.abs(a3 - p3) < 0.03
-    ? L(` Ostatnie 3 miesiące trzymasz poziom (${P(a3)}).`, ` The last 3 months are steady (${P(a3)}).`)
-    : a3 > p3 ? L(` Ostatnie 3 miesiące: <b class="up">${P(a3)}</b> – lepiej niż 3 wcześniejsze (${P(p3)}).`, ` Last 3 months: <b class="up">${P(a3)}</b> – better than the 3 before (${P(p3)}).`)
-      : L(` Ostatnie 3 miesiące: <b class="down">${P(a3)}</b> – słabiej niż 3 wcześniejsze (${P(p3)}).`, ` Last 3 months: <b class="down">${P(a3)}</b> – lower than the 3 before (${P(p3)}).`);
-  const hasMood = ms.some((m) => m.m !== null);
-  const ncol = 1 + (moveOn ? 1 : 0) + (hasMood ? 1 : 0) + (finOn ? 1 : 0);
-  return `<section class="card in-card"><h3>📅 ${L('Ocena miesięcy', 'Months compared')}</h3>
-    <p class="in-lead">${L(`Najlepszy był <b>${mName(best.k, false)}</b> (${P(best.h)} nawyków), najsłabszy <b>${mName(worst.k, false)}</b> (${P(worst.h)}).`, `Your best month was <b>${mName(best.k)}</b> (${P(best.h)} of habits), the weakest <b>${mName(worst.k)}</b> (${P(worst.h)}).`)}${trend}</p>
-    <div class="in-table c${ncol - 1}"><div class="in-tr hd"><span></span><small>${L('nawyki', 'habits')}</small>${moveOn ? `<small>${L('dni z ruchem', 'active days')}</small>` : ''}${hasMood ? `<small>${L('nastrój', 'mood')}</small>` : ''}${finOn ? `<small>${L('wydatki', 'spending')}</small>` : ''}</div>
-    ${ms.slice().reverse().map((m) => `<div class="in-tr${m === best ? ' top' : ''}"><span class="in-name">${mName(m.k)}${m === best ? ' 🏆' : ''}</span><span class="in-h">${bar(m.h, m === best)}<b>${P(m.h)}</b></span>${moveOn ? `<span>${Math.round(m.mv * m.n)}<small class="muted"> / ${m.n}</small></span>` : ''}${hasMood ? `<span>${m.m === null ? '–' : fmtNum(m.m, 1)}</span>` : ''}${finOn ? `<span>${money(m.tot)}</span>` : ''}</div>`).join('')}
-    </div>
-    <p class="muted small in-foot">${L('Nawyki: % odhaczonych nawyków codziennych. Dni urlopu nie są liczone.', 'Habits: % of daily habits ticked. Break days are not counted.')}</p>
+  const trend = p3 === null ? '' : Math.abs(a3 - p3) < 0.03 ? L(`Ostatnie 3 miesiące – równy poziom (${P(a3)}).`, `Last 3 months – steady (${P(a3)}).`)
+    : a3 > p3 ? L(`Ostatnie 3 miesiące: <b class="up">${P(a3)}</b>, wcześniej ${P(p3)}.`, `Last 3 months: <b class="up">${P(a3)}</b>, before ${P(p3)}.`)
+      : L(`Ostatnie 3 miesiące: <b class="down">${P(a3)}</b>, wcześniej ${P(p3)}.`, `Last 3 months: <b class="down">${P(a3)}</b>, before ${P(p3)}.`);
+  const tips = ms.map((m) => [`${mName(m.k)}: ${P(m.h)} ${L('nawyków', 'of habits')}`, m.m !== null ? `${L('nastrój', 'mood')} ${fmtNum(m.m, 1)}` : '', moveOn ? `${m.act} ${L('dni z ruchem', 'active days')}` : '', finOn ? money(m.tot) : ''].filter(Boolean).join(' · '));
+  return `<section class="card in-card">${head}
+    <p class="in-lead">${L(`Najlepszy: <b>${mName(best.k, false)}</b> (${P(best.h)}), najsłabszy: <b>${mName(worst.k, false)}</b> (${P(worst.h)}).`, `Best: <b>${mName(best.k)}</b> (${P(best.h)}), weakest: <b>${mName(worst.k)}</b> (${P(worst.h)}).`)} ${trend}</p>
+    ${barChart({ values: ms.map((m) => Math.round(m.h * 100)), labels: ms.map((m) => MONTHS_SHORT[Number(m.k.slice(5)) - 1]), color: '#7c6cf2', fmt: (v) => `${v}`, height: 140, tips })}
+    <p class="muted small in-foot">${L('% odhaczonych nawyków w miesiącu. Najedź na słupek po szczegóły.', '% of habits ticked per month. Hover a bar for details.')}</p>
   </section>`;
 }
 
-// ——— Dni tygodnia ———
+// ——— Dni tygodnia (mini wykres) ———
 const plDow = ['w poniedziałki', 'we wtorki', 'w środy', 'w czwartki', 'w piątki', 'w soboty', 'w niedziele'];
 const enDow = ['on Mondays', 'on Tuesdays', 'on Wednesdays', 'on Thursdays', 'on Fridays', 'on Saturdays', 'on Sundays'];
 function weekdayCard({ days, habits, moveOn, finOn }) {
   const per = [...Array(7)].map((_, i) => stat(days.filter((x) => x.dow === i)));
-  if (per.some((p) => p.n < 3 || p.h === null)) return `<section class="card in-card"><h3>🗓️ ${L('Dni tygodnia', 'Days of the week')}</h3><p class="muted">${L('Za mało danych – wróć za kilka tygodni.', 'Not enough data yet – check back in a few weeks.')}</p></section>`;
+  const head = `<h3>🗓️ ${L('Dni tygodnia', 'Days of the week')}</h3>`;
+  if (per.some((p) => p.n < 3 || p.h === null)) return `<section class="card in-card">${head}<p class="muted small">${L('Za mało danych – wróć za kilka tygodni.', 'Not enough data yet – check back in a few weeks.')}</p></section>`;
   const hv = per.map((p) => p.h), bi = hv.indexOf(Math.max(...hv)), wi = hv.indexOf(Math.min(...hv));
-  const lines = [L(`Najlepiej idzie Ci <b>${plDow[bi]}</b> (${P(hv[bi])}), najtrudniej <b>${plDow[wi]}</b> (${P(hv[wi])}).`, `You do best <b>${enDow[bi]}</b> (${P(hv[bi])}) and find it hardest <b>${enDow[wi]}</b> (${P(hv[wi])}).`)];
-  // który nawyk najbardziej „siada” w najsłabszy dzień (w porównaniu z resztą tygodnia)
+  const lines = [L(`Najlepiej <b>${plDow[bi]}</b> (${P(hv[bi])}), najtrudniej <b>${plDow[wi]}</b> (${P(hv[wi])}).`, `Best <b>${enDow[bi]}</b> (${P(hv[bi])}), hardest <b>${enDow[wi]}</b> (${P(hv[wi])}).`)];
   const rateOf = (h, xs) => { const v = xs.map((x) => x.hs.find(([y]) => y.id === h.id)).filter(Boolean); return v.length >= 3 ? v.filter(([, ok]) => ok).length / v.length : null; };
   const onW = days.filter((x) => x.dow === wi), offW = days.filter((x) => x.dow !== wi);
   const drop = habits.map((h) => { const a = rateOf(h, onW), b = rateOf(h, offW); return a === null || b === null ? null : { h, a, b, d: b - a }; })
     .filter((x) => x && x.d >= 0.15).sort((p, q) => q.d - p.d)[0];
-  if (drop) lines.push(L(`${cap(plDow[wi])} najbardziej odpada nawyk <b>${esc(drop.h.name)}</b>: ${P(drop.a)} zamiast zwykłych ${P(drop.b)}.`, `${cap(enDow[wi])} you most often skip <b>${esc(drop.h.name)}</b>: ${P(drop.a)} instead of the usual ${P(drop.b)}.`));
-  const we = stat(days.filter((x) => x.dow >= 5)), wd = stat(days.filter((x) => x.dow < 5));
-  if (we.h !== null && wd.h !== null && Math.abs(we.h - wd.h) >= 0.05) lines.push(we.h > wd.h ? L(`Weekendy idą Ci lepiej niż dni robocze: ${P(we.h)} wobec ${P(wd.h)}.`, `Weekends go better than weekdays: ${P(we.h)} vs ${P(wd.h)}.`) : L(`Weekendy są trudniejsze niż dni robocze: ${P(we.h)} wobec ${P(wd.h)}.`, `Weekends are harder than weekdays: ${P(we.h)} vs ${P(wd.h)}.`));
-  if (finOn) { const sps = per.map((p) => p.sp), si = sps.indexOf(Math.max(...sps)); if (sps[si] > 0) lines.push(L(`Najwięcej wydajesz <b>${plDow[si]}</b> – średnio ${money(sps[si])}.`, `You spend the most <b>${enDow[si]}</b> – ${money(sps[si])} on average.`)); }
-  const hasMood = per.filter((p) => p.m !== null).length >= 5;
-  const ncol = 1 + (moveOn ? 1 : 0) + (hasMood ? 1 : 0) + (finOn ? 1 : 0);
-  return `<section class="card in-card"><h3>🗓️ ${L('Dni tygodnia', 'Days of the week')}</h3>
+  if (drop) lines.push(L(`Wtedy najbardziej odpada <b>${esc(drop.h.name)}</b> (${P(drop.a)} zamiast ${P(drop.b)}).`, `That's when <b>${esc(drop.h.name)}</b> slips most (${P(drop.a)} instead of ${P(drop.b)}).`));
+  if (finOn) { const sps = per.map((p) => p.sp), si = sps.indexOf(Math.max(...sps)); if (sps[si] > 0) lines.push(L(`Najwięcej wydajesz ${plDow[si]} – średnio ${money(sps[si])}.`, `You spend the most ${enDow[si]} – ${money(sps[si])} on average.`)); }
+  const tips = per.map((p, i) => [`${cap(DOW_FULL[i])}: ${P(p.h)} ${L('nawyków', 'of habits')}`, p.m !== null ? `${L('nastrój', 'mood')} ${fmtNum(p.m, 1)}` : '', moveOn ? `${L('ruch', 'active')} ${P(p.mv)} ${L('dni', 'of days')}` : '', finOn ? `${money(p.sp)} / ${L('dzień', 'day')}` : ''].filter(Boolean).join(' · '));
+  return `<section class="card in-card">${head}
     <div class="in-lead">${lines.map((l) => `<p>${l}</p>`).join('')}</div>
-    <div class="in-table c${ncol - 1}"><div class="in-tr hd"><span></span><small>${L('nawyki', 'habits')}</small>${moveOn ? `<small>${L('z ruchem', 'active')}</small>` : ''}${hasMood ? `<small>${L('nastrój', 'mood')}</small>` : ''}${finOn ? `<small>${L('wydatki / dzień', 'spent / day')}</small>` : ''}</div>
-    ${per.map((p, i) => `<div class="in-tr${i === bi ? ' top' : ''}"><span class="in-name">${cap(DOW_FULL[i])}</span><span class="in-h">${bar(p.h, i === bi)}<b>${P(p.h)}</b></span>${moveOn ? `<span>${P(p.mv)}</span>` : ''}${hasMood ? `<span>${p.m === null ? '–' : fmtNum(p.m, 1)}</span>` : ''}${finOn ? `<span>${money(p.sp)}</span>` : ''}</div>`).join('')}
-    </div>
-    ${moveOn ? `<p class="muted small in-foot">${L('„Z ruchem” – odsetek dni z treningiem (bieganie, rower, aktywności).', '“Active” – share of days with a workout (running, cycling, activities).')}</p>` : ''}
+    ${barChart({ values: hv.map((v) => Math.round(v * 100)), labels: DOW_SHORT, color: '#7c6cf2', fmt: (v) => `${v}`, height: 140, tips })}
+    <p class="muted small in-foot">${L('% odhaczonych nawyków w danym dniu tygodnia.', '% of habits ticked per weekday.')}</p>
   </section>`;
 }
 
@@ -149,7 +142,7 @@ function fill(box, ctx) {
   const c = collect();
   const vac = M.vacations().length;
   box.innerHTML = `<p class="muted small in-intro">${L(`Na podstawie ${c.days.length} ${plural(c.days.length, 'dnia', 'dni', 'dni')} z ostatnich 12 miesięcy${vac ? ' (bez dni urlopu)' : ''}.`, `Based on ${c.days.length} days from the last 12 months${vac ? ' (excluding breaks)' : ''}.`)}</p>
-    ${monthsCard(c)}${weekdayCard(c)}<div class="grid-2 in-grid">${trendsCard(c)}${weatherCard(c)}</div>`;
+    <div class="grid-2 in-grid">${monthsCard(c)}${weekdayCard(c)}${trendsCard(c)}${weatherCard(c)}</div>`;
   bindWeather(box, ctx);
 }
 
