@@ -1,26 +1,29 @@
-// Nawyki → Wnioski: co sprzyja dobrym dniom, profil dni tygodnia i pogoda.
-// Wszystko liczone lokalnie z ostatniego roku (bez dni urlopu i bez dzisiejszego, który jeszcze trwa).
-// Uczciwość porównań: przy czynniku „trening” nie liczymy nawyków, które same są treningiem (itd.).
+// Nawyki → Wnioski: ocena miesięcy, profil dni tygodnia, co rośnie / co spada i pogoda.
+// Wszystko liczone lokalnie z ostatnich 12 miesięcy (bez dni urlopu i bez dzisiejszego, który jeszcze trwa).
+// Liczymy dopiero po pokazaniu zakładki (bindInsights), żeby przełączanie było natychmiastowe.
 import * as db from '../db.js';
 import * as M from '../model.js';
-import { barChart } from '../charts.js';
 import { toast } from '../ui.js';
-import { today, addDays, parseISO, dowMon, DOW_SHORT, esc, fmtNum, sum } from '../util.js';
+import { outsBetween, money } from '../stats.js';
+import { today, addDays, parseISO, dowMon, DOW_FULL, MONTHS, cap, esc, fmtNum, sum } from '../util.js';
 import { L, plural } from '../i18n.js';
 import { weatherOn, weatherDays, wInfo, syncWeather, findPlace, setPlace, placeName } from '../weather.js';
 
-const MIN_N = 5; // tyle dni w każdej grupie, żeby porównanie miało sens
+const MIN_N = 5; // tyle dni w grupie, żeby porównanie miało sens
 const avg = (xs) => (xs.length ? sum(xs) / xs.length : null);
-const studied = (x) => !!(x && (x.anki || Number(x.minutes) > 0 || x.acts?.length));
+const pctOf = (x) => (x.hs.length ? x.hs.filter(([, ok]) => ok).length / x.hs.length : null);
+const P = (v) => (v === null || v === undefined ? '–' : `${Math.round(v * 100)}%`);
+const nDays = (n) => `${n} ${plural(n, 'dzień', 'dni', 'dni', ['day', 'days'])}`;
 
 function collect() {
   const idx = M.buildIndex(), habits = M.activeHabits().filter((h) => !h.perWeek), t = today();
-  const from = addDays(t, -365);
-  const dates = (kind, ok = () => true) => new Set(db.list(kind).filter((r) => r.data.date && r.data.date >= from && ok(r.data)).map((r) => r.data.date));
-  const move = new Set([...dates('run'), ...dates('ride'), ...dates('act')]);
-  const meal = dates('meal'), lang = dates('lang', studied), magic = dates('magic', (d) => Number(d.minutes) > 0), frame = dates('frame');
-  const geo = new Set(Object.keys(M.geoByDate()).filter((d) => d >= from));
-  const tasks = new Set(db.list('task').filter((r) => r.data.done && r.data.doneAt >= from).map((r) => r.data.doneAt));
+  const d0 = parseISO(t); d0.setDate(1); d0.setMonth(d0.getMonth() - 11);
+  const from = `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, '0')}-01`;
+  const move = new Set(['run', 'ride', 'act'].flatMap((k) => Object.keys(idx[k] || {})));
+  const moveOn = (M.moduleOn('bieganie') || M.moduleOn('aktywnosci') || M.moduleOn('rower')) && [...move].some((d) => d >= from);
+  const spend = {};
+  const finOn = M.moduleOn('finanse') && db.list('tx').length > 0;
+  if (finOn) for (const x of outsBetween(from, addDays(t, -1))) spend[x.date] = (spend[x.date] || 0) + x.amount;
   const wx = weatherDays();
   const days = [];
   for (let d = from; d < t; d = addDays(d, 1)) {
@@ -28,109 +31,136 @@ function collect() {
     const hs = habits.filter((h) => M.counts(h, d, idx));
     const mood = Number(db.getDay(d).mood) || null;
     if (!hs.length && !mood) continue;
-    days.push({ d, hs: hs.map((h) => [h, M.isDone(h, M.habitValue(h, d, idx))]), mood, dow: dowMon(parseISO(d)),
-      f: { move: move.has(d), meal: meal.has(d), lang: lang.has(d), magic: magic.has(d), frame: frame.has(d), geo: geo.has(d), tasks: tasks.has(d), weekend: dowMon(parseISO(d)) >= 5 },
-      w: wx[d] || null });
+    const x = { d, hs: hs.map((h) => [h, M.isDone(h, M.habitValue(h, d, idx))]), mood, dow: dowMon(parseISO(d)), mv: move.has(d), sp: spend[d] || 0, w: wx[d] || null };
+    x.p = pctOf(x);
+    days.push(x);
   }
-  return days;
-}
-// % odhaczonych nawyków dnia z pominięciem tych, które „są” danym czynnikiem
-const pct = (x, skip) => { const hs = skip ? x.hs.filter(([h]) => !skip(h)) : x.hs; return hs.length ? hs.filter(([, ok]) => ok).length / hs.length : null; };
-
-const FACTORS = () => [
-  ['move', '🏃', M.moduleOn('bieganie') || M.moduleOn('aktywnosci') || M.moduleOn('rower'), L('z treningiem', 'with exercise'), L('bez treningu', 'without'), (h) => h.type === 'auto' && ['run', 'ride', 'act'].includes(h.source)],
-  ['meal', '🍳', M.moduleOn('kuchnia'), L('z gotowaniem', 'with cooking'), L('bez gotowania', 'without'), (h) => h.source === 'meal'],
-  ['lang', '🗣️', M.moduleOn('jezyk'), L('z nauką języka', 'with language study'), L('bez nauki', 'without'), (h) => h.source === 'lang'],
-  ['magic', '🃏', M.moduleOn('magia'), L('z ćwiczeniem magii', 'with magic practice'), L('bez magii', 'without'), (h) => h.source === 'magic'],
-  ['frame', '📸', M.moduleOn('sekunda'), L('z migawką', 'with a snippet'), L('bez migawki', 'without'), (h) => h.module === 'sekunda' || h.id === 'sekunda'],
-  ['geo', '📦', M.moduleOn('geo'), L('z geocachingiem', 'with geocaching'), L('bez geocachingu', 'without'), (h) => h.source === 'geo'],
-  ['tasks', '✅', M.moduleOn('zadania'), L('z zamkniętym zadaniem', 'with a task done'), L('bez zamkniętych zadań', 'without'), null],
-  ['weekend', '🛋️', true, L('weekendowe', 'at the weekend'), L('roboczymi', 'on weekdays'), null],
-];
-
-function factorRows(days) {
-  const out = [];
-  for (const [k, e, on, yes, no, skip] of FACTORS()) {
-    if (!on) continue;
-    const a = days.filter((x) => x.f[k]), b = days.filter((x) => !x.f[k]);
-    const pa = avg(a.map((x) => pct(x, skip)).filter((v) => v !== null)), pb = avg(b.map((x) => pct(x, skip)).filter((v) => v !== null));
-    const ma = a.filter((x) => x.mood), mb = b.filter((x) => x.mood);
-    const row = { k, e, yes, no, na: a.length, nb: b.length };
-    if (a.length >= MIN_N && b.length >= MIN_N && pa !== null && pb !== null) { row.ha = pa; row.hb = pb; row.hd = pa - pb; }
-    if (ma.length >= MIN_N && mb.length >= MIN_N) { row.ma = avg(ma.map((x) => x.mood)); row.mb = avg(mb.map((x) => x.mood)); row.md = row.ma - row.mb; }
-    if (row.hd !== undefined || row.md !== undefined) out.push(row);
-  }
-  // najpierw to, co różni się najbardziej (nawyki w p.p., nastrój przeliczony na skalę 0–100)
-  const score = (r) => Math.max(Math.abs(r.hd || 0) * 100, Math.abs(r.md || 0) * 25);
-  return out.sort((p, q) => score(q) - score(p));
+  return { days, habits, moveOn, finOn };
 }
 
-const pp = (v) => `${v > 0 ? '+' : '−'}${fmtNum(Math.abs(v * 100), 0)} ${L('p.p.', 'pts')}`;
-const moodTxt = (v) => fmtNum(v, 1);
-function rowHtml(r) {
-  const big = Math.abs(r.hd || 0) >= 0.05 || Math.abs(r.md || 0) >= 0.3;
-  const parts = [];
-  if (r.hd !== undefined) parts.push(`<span class="in-m"><small>${L('nawyki', 'habits')}</small><b>${Math.round(r.ha * 100)}%</b><span class="muted">${L('vs', 'vs')} ${Math.round(r.hb * 100)}%</span><em class="${Math.abs(r.hd) < 0.05 ? 'flat' : r.hd > 0 ? 'up' : 'down'}">${pp(r.hd)}</em></span>`);
-  if (r.md !== undefined) parts.push(`<span class="in-m"><small>${L('nastrój', 'mood')}</small><b>${moodTxt(r.ma)}</b><span class="muted">${L('vs', 'vs')} ${moodTxt(r.mb)}</span><em class="${Math.abs(r.md) < 0.3 ? 'flat' : r.md > 0 ? 'up' : 'down'}">${r.md > 0 ? '+' : '−'}${fmtNum(Math.abs(r.md), 1)}</em></span>`);
-  return `<li class="${big ? '' : 'weak'}"><span class="in-e">${r.e}</span><span class="in-t"><b>${L('Dni', 'Days')} ${r.yes}</b><small class="muted">${r.na} ${plural(r.na, 'dzień', 'dni', 'dni', ['day', 'days'])} · ${L('porównanie z dniami', 'compared with days')} ${r.no} (${r.nb})</small></span>${parts.join('')}</li>`;
+// Podsumowanie grupy dni: % nawyków, nastrój, odsetek dni z ruchem, średnie wydatki dziennie
+function stat(xs) {
+  const ps = xs.map((x) => x.p).filter((v) => v !== null), ms = xs.filter((x) => x.mood).map((x) => x.mood);
+  return { n: xs.length, h: avg(ps), m: ms.length >= 3 ? avg(ms) : null, mv: xs.length ? xs.filter((x) => x.mv).length / xs.length : null, sp: xs.length ? sum(xs.map((x) => x.sp)) / xs.length : null };
 }
+const bar = (v, best) => `<span class="in-bar${best ? ' best' : ''}"><i style="width:${Math.round((v || 0) * 100)}%"></i></span>`;
+const curY = () => today().slice(0, 4);
+const mName = (k, up = true) => { const n = MONTHS[Number(k.slice(5)) - 1]; return (up ? cap(n) : n) + (k.slice(0, 4) !== curY() ? ` ${k.slice(0, 4)}` : ''); };
 
-function headline(rows) {
-  const best = rows.find((r) => (r.hd || 0) >= 0.05 || (r.md || 0) >= 0.3);
-  if (!best) return '';
-  const h = best.hd !== undefined && best.hd >= 0.05 ? L(`odhaczasz średnio <b>${Math.round(best.ha * 100)}%</b> nawyków, a w pozostałe ${Math.round(best.hb * 100)}%`, `you tick <b>${Math.round(best.ha * 100)}%</b> of habits on average, otherwise ${Math.round(best.hb * 100)}%`)
-    : L(`nastrój jest średnio <b>${moodTxt(best.ma)}</b> zamiast ${moodTxt(best.mb)}`, `your mood averages <b>${moodTxt(best.ma)}</b> instead of ${moodTxt(best.mb)}`);
-  return `<p class="in-head">${best.e} ${L(`W dni ${best.yes} ${h}.`, `On days ${best.yes} ${h}.`)}</p>`;
-}
-
-function weekdayCard(days) {
-  const per = [...Array(7)].map((_, i) => { const xs = days.filter((x) => x.dow === i); return { h: avg(xs.map((x) => pct(x)).filter((v) => v !== null)), m: avg(xs.filter((x) => x.mood).map((x) => x.mood)), n: xs.length }; });
-  if (per.filter((p) => p.h !== null).length < 7 || Math.min(...per.map((p) => p.n)) < 3) return `<section class="card"><h3>${L('Profil dni tygodnia', 'Weekday profile')}</h3><p class="muted small">${L('Za mało danych – wróć za kilka tygodni.', 'Not enough data yet – check back in a few weeks.')}</p></section>`;
-  const hv = per.map((p) => Math.round((p.h || 0) * 100));
-  const bi = hv.indexOf(Math.max(...hv)), wi = hv.indexOf(Math.min(...hv));
-  const moods = per.map((p) => p.m);
-  const hasMood = moods.filter(Boolean).length >= 5;
-  const plDow = ['w poniedziałek', 'we wtorek', 'w środę', 'w czwartek', 'w piątek', 'w sobotę', 'w niedzielę']; // „w …” – biernik
-  const enDow = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-  return `<section class="card"><h3>${L('Profil dni tygodnia', 'Weekday profile')}</h3>
-    ${barChart({ values: hv, labels: DOW_SHORT, color: '#7c6cf2', fmt: (v) => `${v}%`, height: 150 })}
-    <p class="small">${L(`Najlepiej idzie Ci <b>${plDow[bi]}</b> (${hv[bi]}%), najtrudniej <b>${plDow[wi]}</b> (${hv[wi]}%).`, `Your best day is <b>${enDow[bi]}</b> (${hv[bi]}%), the hardest is <b>${enDow[wi]}</b> (${hv[wi]}%).`)}</p>
-    ${hasMood ? `<div class="in-moods">${moods.map((m, i) => `<span><small>${DOW_SHORT[i]}</small><b>${m ? fmtNum(m, 1) : '–'}</b></span>`).join('')}</div><p class="muted small">${L('Średni nastrój (1–5) w danym dniu tygodnia.', 'Average mood (1–5) per weekday.')}</p>` : ''}
+// ——— Ocena miesięcy ———
+function monthsCard({ days, moveOn, finOn }) {
+  const by = {};
+  for (const x of days) (by[x.d.slice(0, 7)] ||= []).push(x);
+  const ms = Object.entries(by).map(([k, xs]) => ({ k, ...stat(xs), tot: finOn ? sum(xs.map((x) => x.sp)) : null })).filter((m) => m.n >= 7 && m.h !== null);
+  if (ms.length < 2) return `<section class="card in-card"><h3>📅 ${L('Ocena miesięcy', 'Months compared')}</h3><p class="muted">${L('Za mało danych – potrzeba co najmniej dwóch miesięcy.', 'Not enough data yet – at least two months are needed.')}</p></section>`;
+  const best = ms.reduce((a, b) => (b.h > a.h ? b : a)), worst = ms.reduce((a, b) => (b.h < a.h ? b : a));
+  const last3 = ms.slice(-3), prev3 = ms.slice(-6, -3);
+  const a3 = avg(last3.map((m) => m.h)), p3 = prev3.length ? avg(prev3.map((m) => m.h)) : null;
+  const trend = p3 === null ? '' : Math.abs(a3 - p3) < 0.03
+    ? L(` Ostatnie 3 miesiące trzymasz poziom (${P(a3)}).`, ` The last 3 months are steady (${P(a3)}).`)
+    : a3 > p3 ? L(` Ostatnie 3 miesiące: <b class="up">${P(a3)}</b> – lepiej niż 3 wcześniejsze (${P(p3)}).`, ` Last 3 months: <b class="up">${P(a3)}</b> – better than the 3 before (${P(p3)}).`)
+      : L(` Ostatnie 3 miesiące: <b class="down">${P(a3)}</b> – słabiej niż 3 wcześniejsze (${P(p3)}).`, ` Last 3 months: <b class="down">${P(a3)}</b> – lower than the 3 before (${P(p3)}).`);
+  const hasMood = ms.some((m) => m.m !== null);
+  const ncol = 1 + (moveOn ? 1 : 0) + (hasMood ? 1 : 0) + (finOn ? 1 : 0);
+  return `<section class="card in-card"><h3>📅 ${L('Ocena miesięcy', 'Months compared')}</h3>
+    <p class="in-lead">${L(`Najlepszy był <b>${mName(best.k, false)}</b> (${P(best.h)} nawyków), najsłabszy <b>${mName(worst.k, false)}</b> (${P(worst.h)}).`, `Your best month was <b>${mName(best.k)}</b> (${P(best.h)} of habits), the weakest <b>${mName(worst.k)}</b> (${P(worst.h)}).`)}${trend}</p>
+    <div class="in-table c${ncol - 1}"><div class="in-tr hd"><span></span><small>${L('nawyki', 'habits')}</small>${moveOn ? `<small>${L('dni z ruchem', 'active days')}</small>` : ''}${hasMood ? `<small>${L('nastrój', 'mood')}</small>` : ''}${finOn ? `<small>${L('wydatki', 'spending')}</small>` : ''}</div>
+    ${ms.slice().reverse().map((m) => `<div class="in-tr${m === best ? ' top' : ''}"><span class="in-name">${mName(m.k)}${m === best ? ' 🏆' : ''}</span><span class="in-h">${bar(m.h, m === best)}<b>${P(m.h)}</b></span>${moveOn ? `<span>${Math.round(m.mv * m.n)}<small class="muted"> / ${m.n}</small></span>` : ''}${hasMood ? `<span>${m.m === null ? '–' : fmtNum(m.m, 1)}</span>` : ''}${finOn ? `<span>${money(m.tot)}</span>` : ''}</div>`).join('')}
+    </div>
+    <p class="muted small in-foot">${L('Nawyki: % odhaczonych nawyków codziennych. Dni urlopu nie są liczone.', 'Habits: % of daily habits ticked. Break days are not counted.')}</p>
   </section>`;
 }
 
-function weatherCard(days) {
+// ——— Dni tygodnia ———
+const plDow = ['w poniedziałki', 'we wtorki', 'w środy', 'w czwartki', 'w piątki', 'w soboty', 'w niedziele'];
+const enDow = ['on Mondays', 'on Tuesdays', 'on Wednesdays', 'on Thursdays', 'on Fridays', 'on Saturdays', 'on Sundays'];
+function weekdayCard({ days, habits, moveOn, finOn }) {
+  const per = [...Array(7)].map((_, i) => stat(days.filter((x) => x.dow === i)));
+  if (per.some((p) => p.n < 3 || p.h === null)) return `<section class="card in-card"><h3>🗓️ ${L('Dni tygodnia', 'Days of the week')}</h3><p class="muted">${L('Za mało danych – wróć za kilka tygodni.', 'Not enough data yet – check back in a few weeks.')}</p></section>`;
+  const hv = per.map((p) => p.h), bi = hv.indexOf(Math.max(...hv)), wi = hv.indexOf(Math.min(...hv));
+  const lines = [L(`Najlepiej idzie Ci <b>${plDow[bi]}</b> (${P(hv[bi])}), najtrudniej <b>${plDow[wi]}</b> (${P(hv[wi])}).`, `You do best <b>${enDow[bi]}</b> (${P(hv[bi])}) and find it hardest <b>${enDow[wi]}</b> (${P(hv[wi])}).`)];
+  // który nawyk najbardziej „siada” w najsłabszy dzień (w porównaniu z resztą tygodnia)
+  const rateOf = (h, xs) => { const v = xs.map((x) => x.hs.find(([y]) => y.id === h.id)).filter(Boolean); return v.length >= 3 ? v.filter(([, ok]) => ok).length / v.length : null; };
+  const onW = days.filter((x) => x.dow === wi), offW = days.filter((x) => x.dow !== wi);
+  const drop = habits.map((h) => { const a = rateOf(h, onW), b = rateOf(h, offW); return a === null || b === null ? null : { h, a, b, d: b - a }; })
+    .filter((x) => x && x.d >= 0.15).sort((p, q) => q.d - p.d)[0];
+  if (drop) lines.push(L(`${cap(plDow[wi])} najbardziej odpada nawyk <b>${esc(drop.h.name)}</b>: ${P(drop.a)} zamiast zwykłych ${P(drop.b)}.`, `${cap(enDow[wi])} you most often skip <b>${esc(drop.h.name)}</b>: ${P(drop.a)} instead of the usual ${P(drop.b)}.`));
+  const we = stat(days.filter((x) => x.dow >= 5)), wd = stat(days.filter((x) => x.dow < 5));
+  if (we.h !== null && wd.h !== null && Math.abs(we.h - wd.h) >= 0.05) lines.push(we.h > wd.h ? L(`Weekendy idą Ci lepiej niż dni robocze: ${P(we.h)} wobec ${P(wd.h)}.`, `Weekends go better than weekdays: ${P(we.h)} vs ${P(wd.h)}.`) : L(`Weekendy są trudniejsze niż dni robocze: ${P(we.h)} wobec ${P(wd.h)}.`, `Weekends are harder than weekdays: ${P(we.h)} vs ${P(wd.h)}.`));
+  if (finOn) { const sps = per.map((p) => p.sp), si = sps.indexOf(Math.max(...sps)); if (sps[si] > 0) lines.push(L(`Najwięcej wydajesz <b>${plDow[si]}</b> – średnio ${money(sps[si])}.`, `You spend the most <b>${enDow[si]}</b> – ${money(sps[si])} on average.`)); }
+  const hasMood = per.filter((p) => p.m !== null).length >= 5;
+  const ncol = 1 + (moveOn ? 1 : 0) + (hasMood ? 1 : 0) + (finOn ? 1 : 0);
+  return `<section class="card in-card"><h3>🗓️ ${L('Dni tygodnia', 'Days of the week')}</h3>
+    <div class="in-lead">${lines.map((l) => `<p>${l}</p>`).join('')}</div>
+    <div class="in-table c${ncol - 1}"><div class="in-tr hd"><span></span><small>${L('nawyki', 'habits')}</small>${moveOn ? `<small>${L('z ruchem', 'active')}</small>` : ''}${hasMood ? `<small>${L('nastrój', 'mood')}</small>` : ''}${finOn ? `<small>${L('wydatki / dzień', 'spent / day')}</small>` : ''}</div>
+    ${per.map((p, i) => `<div class="in-tr${i === bi ? ' top' : ''}"><span class="in-name">${cap(DOW_FULL[i])}</span><span class="in-h">${bar(p.h, i === bi)}<b>${P(p.h)}</b></span>${moveOn ? `<span>${P(p.mv)}</span>` : ''}${hasMood ? `<span>${p.m === null ? '–' : fmtNum(p.m, 1)}</span>` : ''}${finOn ? `<span>${money(p.sp)}</span>` : ''}</div>`).join('')}
+    </div>
+    ${moveOn ? `<p class="muted small in-foot">${L('„Z ruchem” – odsetek dni z treningiem (bieganie, rower, aktywności).', '“Active” – share of days with a workout (running, cycling, activities).')}</p>` : ''}
+  </section>`;
+}
+
+// ——— Co rośnie, co spada (ostatnie 90 dni wobec 90 wcześniejszych) ———
+function trendsCard({ days, habits }) {
+  const t = today(), a = addDays(t, -90), b = addDays(t, -180);
+  const now = days.filter((x) => x.d >= a), was = days.filter((x) => x.d >= b && x.d < a);
+  const rate = (h, xs) => { const v = xs.map((x) => x.hs.find(([y]) => y.id === h.id)).filter(Boolean); return v.length >= 20 ? v.filter(([, ok]) => ok).length / v.length : null; };
+  const rows = habits.map((h) => ({ h, now: rate(h, now), was: rate(h, was) })).filter((r) => r.now !== null && r.was !== null).map((r) => ({ ...r, d: r.now - r.was }));
+  const up = rows.filter((r) => r.d >= 0.05).sort((p, q) => q.d - p.d).slice(0, 4), down = rows.filter((r) => r.d <= -0.05).sort((p, q) => p.d - q.d).slice(0, 4);
+  const li = (r) => `<li><span class="in-name">${esc(r.h.name)}</span><span class="muted">${P(r.was)} →</span><b>${P(r.now)}</b><em class="${r.d > 0 ? 'up' : 'down'}">${r.d > 0 ? '▲' : '▼'} ${Math.round(Math.abs(r.d) * 100)} ${L('p.p.', 'pts')}</em></li>`;
+  return `<section class="card in-card"><h3>📈 ${L('Co rośnie, co spada', 'Rising and falling')}</h3>
+    <p class="muted small">${L('Ostatnie 3 miesiące w porównaniu z 3 wcześniejszymi.', 'The last 3 months compared with the 3 before.')}</p>
+    ${!rows.length ? `<p class="muted">${L('Za mało danych – potrzeba pół roku wpisów.', 'Not enough data yet – half a year of entries is needed.')}</p>`
+      : !up.length && !down.length ? `<p>${L('Wszystkie nawyki trzymają poziom – bez zmian większych niż 5 p.p.', 'All habits are steady – no change bigger than 5 pts.')}</p>`
+      : `${up.length ? `<h4 class="in-sub up">▲ ${L('W górę', 'Up')}</h4><ul class="in-trend">${up.map(li).join('')}</ul>` : ''}${down.length ? `<h4 class="in-sub down">▼ ${L('W dół', 'Down')}</h4><ul class="in-trend">${down.map(li).join('')}</ul>` : ''}`}
+  </section>`;
+}
+
+// ——— Pogoda ———
+function weatherCard({ days }) {
   if (!weatherOn()) {
-    return `<section class="card wx-card"><h3>🌤️ ${L('Pogoda', 'Weather')}</h3>
-      <p class="muted small">${L('Podaj miasto, a przy każdym dniu pokaże się pogoda (także wstecz), a tutaj – czy wpływa na Twoje dni. Dane z darmowego serwisu Open-Meteo; wysyłane są tylko współrzędne miasta.', 'Pick a city to see the weather on every day (also in the past) and here – whether it affects your days. Data from the free Open-Meteo service; only the city’s coordinates are sent.')}</p>
+    return `<section class="card in-card wx-card"><h3>🌤️ ${L('Pogoda', 'Weather')}</h3>
+      <p class="muted">${L('Podaj miasto, a przy każdym dniu pokaże się pogoda (także wstecz), a tutaj – czy wpływa na Twoje dni. Dane z darmowego serwisu Open-Meteo; wysyłane są tylko współrzędne miasta.', 'Pick a city to see the weather on every day (also in the past) and here – whether it affects your days. Data from the free Open-Meteo service; only the city’s coordinates are sent.')}</p>
       <form class="wx-find" data-wxfind><input name="q" placeholder="${L('np. Kraków', 'e.g. London')}" required><button class="btn sm">${L('Szukaj', 'Search')}</button></form><div class="chips wx-res"></div></section>`;
   }
-  const G = { sun: ['☀️', L('słonecznie', 'sunny')], cloud: ['☁️', L('pochmurno', 'cloudy')], rain: ['🌧️', L('deszcz', 'rain')], snow: ['❄️', L('śnieg', 'snow')] };
+  const G = { sun: ['☀️', L('słonecznie', 'sunny'), L('słonecznie', 'sunny')], cloud: ['☁️', L('pochmurno', 'cloudy'), L('pochmurno', 'cloudy')], rain: ['🌧️', L('deszcz', 'rain'), L('pada', 'raining')], snow: ['❄️', L('śnieg', 'snow'), L('pada śnieg', 'snowing')] };
   const withW = days.filter((x) => x.w);
-  const groups = Object.entries(G).map(([g, [e, l]]) => { const xs = withW.filter((x) => wInfo(x.w[0])[3] === g); return { e, l, n: xs.length, h: avg(xs.map((x) => pct(x)).filter((v) => v !== null)), m: avg(xs.filter((x) => x.mood).map((x) => x.mood)) }; }).filter((g) => g.n >= MIN_N);
+  const groups = Object.entries(G).map(([g, [e, l, s]]) => ({ l: `${e} ${l}`, s, ...stat(withW.filter((x) => wInfo(x.w[0])[3] === g)) })).filter((g) => g.n >= MIN_N && g.h !== null);
   const T = [[-99, 5, L('zimno (< 5°)', 'cold (< 5°)')], [5, 15, '5–15°'], [15, 25, '15–25°'], [25, 99, L('upał (> 25°)', 'hot (> 25°)')]];
-  const temps = T.map(([a, b, l]) => { const xs = withW.filter((x) => x.w[1] >= a && x.w[1] < b); return { l, n: xs.length, h: avg(xs.map((x) => pct(x)).filter((v) => v !== null)), m: avg(xs.filter((x) => x.mood).map((x) => x.mood)) }; }).filter((g) => g.n >= MIN_N);
-  const row = (g, lbl) => `<li><span>${lbl}</span><small class="muted">${g.n} ${plural(g.n, 'dzień', 'dni', 'dni', ['day', 'days'])}</small><b>${g.h === null ? '–' : `${Math.round(g.h * 100)}%`}</b><b class="muted">${g.m ? fmtNum(g.m, 1) : '–'}</b></li>`;
-  return `<section class="card wx-card"><div class="row-between"><h3>🌤️ ${L('Pogoda a Twoje dni', 'Weather and your days')}</h3><span class="small muted">${esc(placeName())} · <button class="link-btn small" data-wxchange>${L('zmień', 'change')}</button></span></div>
-    ${groups.length || temps.length ? `<ul class="wx-tab"><li class="hd"><span></span><small></small><small>${L('nawyki', 'habits')}</small><small>${L('nastrój', 'mood')}</small></li>${groups.map((g) => row(g, `${g.e} ${g.l}`)).join('')}${temps.length ? `<li class="sep"></li>${temps.map((g) => row(g, `🌡️ ${g.l}`)).join('')}` : ''}</ul>`
-      : `<p class="muted small">${L('Pobieram pogodę… Porównanie pojawi się, gdy będzie po kilka dni każdego rodzaju.', 'Fetching weather… The comparison appears once there are a few days of each kind.')}</p>`}
+  const temps = T.map(([a, b, l]) => ({ l: `🌡️ ${l}`, ...stat(withW.filter((x) => x.w[1] >= a && x.w[1] < b)) })).filter((g) => g.n >= MIN_N && g.h !== null);
+  const all = [...groups, ...temps], hasMood = all.some((g) => g.m !== null);
+  let lead = '';
+  if (groups.length > 1) {
+    const bg = groups.reduce((a, b) => (b.h > a.h ? b : a)), wg = groups.reduce((a, b) => (b.h < a.h ? b : a));
+    lead = bg.h - wg.h >= 0.05 ? L(`Najlepiej Ci idzie, gdy jest <b>${bg.s}</b> (${P(bg.h)}), najsłabiej, gdy <b>${wg.s}</b> (${P(wg.h)}).`, `You do best when it's <b>${bg.s}</b> (${P(bg.h)}), worst when it's <b>${wg.s}</b> (${P(wg.h)}).`)
+      : L('Pogoda nie robi dużej różnicy – nawyki idą Ci podobnie przy każdej.', 'The weather makes little difference – your habits go about the same in any.');
+  }
+  const row = (g) => `<div class="in-tr"><span class="in-name">${g.l} <small class="muted">${nDays(g.n)}</small></span><span class="in-h">${bar(g.h)}<b>${P(g.h)}</b></span>${hasMood ? `<span>${g.m === null ? '–' : fmtNum(g.m, 1)}</span>` : ''}</div>`;
+  return `<section class="card in-card wx-card"><div class="row-between"><h3>🌤️ ${L('Pogoda a Twoje dni', 'Weather and your days')}</h3><span class="small muted">${esc(placeName())} · <button class="link-btn small" data-wxchange>${L('zmień', 'change')}</button></span></div>
+    ${all.length ? `${lead ? `<p class="in-lead">${lead}</p>` : ''}<div class="in-table c${hasMood ? 1 : 0}"><div class="in-tr hd"><span></span><small>${L('nawyki', 'habits')}</small>${hasMood ? `<small>${L('nastrój', 'mood')}</small>` : ''}</div>${groups.map(row).join('')}${temps.length ? `<div class="in-sep"></div>${temps.map(row).join('')}` : ''}</div>`
+      : `<p class="muted">${L('Pobieram pogodę… Porównanie pojawi się, gdy będzie po kilka dni każdego rodzaju.', 'Fetching weather… The comparison appears once there are a few days of each kind.')}</p>`}
   </section>`;
 }
 
 export function insightsView() {
-  const days = collect();
-  const rows = factorRows(days);
+  return `<div data-insights><p class="muted in-wait">${L('Liczę wnioski…', 'Crunching the numbers…')}</p></div>`;
+}
+
+function fill(box, ctx) {
+  const c = collect();
   const vac = M.vacations().length;
-  return `<p class="muted small in-intro">${L(`Na podstawie ${days.length} ${plural(days.length, 'dnia', 'dni', 'dni')} z ostatniego roku${vac ? ' (bez dni urlopu)' : ''}. To zależności, nie dowód przyczyny – ale dobrze pokazują, co idzie w parze z udanym dniem.`, `Based on ${days.length} days from the last year${vac ? ' (excluding breaks)' : ''}. These are correlations, not proof of cause – but they show what tends to come with a good day.`)}</p>
-    <section class="card"><h3>${L('Co sprzyja dobrym dniom', 'What goes with good days')}</h3>
-      ${rows.length ? `${headline(rows)}<ul class="in-list">${rows.map(rowHtml).join('')}</ul><p class="muted small">${L('Nawyki: % odhaczonych nawyków codziennych (bez tych, które same są danym czynnikiem, np. biegania przy treningu). Nastrój: średnia 1–5 z ekranu Dziś.', 'Habits: % of daily habits ticked (excluding ones that are the factor itself, e.g. running for exercise). Mood: 1–5 average from Today.')}</p>`
-        : `<p class="muted small">${L('Za mało danych do porównań – potrzeba po kilka dni z i bez danej rzeczy.', 'Not enough data to compare yet – a few days with and without each thing are needed.')}</p>`}
-    </section>
-    <div class="grid-2">${weekdayCard(days)}${weatherCard(days)}</div>`;
+  box.innerHTML = `<p class="muted small in-intro">${L(`Na podstawie ${c.days.length} ${plural(c.days.length, 'dnia', 'dni', 'dni')} z ostatnich 12 miesięcy${vac ? ' (bez dni urlopu)' : ''}.`, `Based on ${c.days.length} days from the last 12 months${vac ? ' (excluding breaks)' : ''}.`)}</p>
+    ${monthsCard(c)}${weekdayCard(c)}<div class="grid-2 in-grid">${trendsCard(c)}${weatherCard(c)}</div>`;
+  bindWeather(box, ctx);
 }
 
 export function bindInsights(el, ctx) {
-  if (weatherOn()) syncWeather({ history: true }).then((ch) => { if (ch && location.hash.includes('v=wnioski')) ctx.rerender(); });
+  const box = el.querySelector('[data-insights]'); if (!box) return;
+  // najpierw pokazujemy zakładkę, liczymy chwilę później
+  setTimeout(() => { if (box.isConnected) fill(box, ctx); }, 30);
+  if (weatherOn()) syncWeather({ history: true }).then((ch) => { if (ch && box.isConnected) fill(box, ctx); });
+}
+
+function bindWeather(el, ctx) {
   const f = el.querySelector('[data-wxfind]');
   if (f) f.onsubmit = async (e) => {
     e.preventDefault();
