@@ -6,7 +6,7 @@ import * as M from '../model.js';
 import { pageTitle } from '../model.js';
 import { addItems } from './shopping.js';
 import { stars } from '../charts.js';
-import { icon, openModal, closeModal, formData, toast, deletedToast, pills, bindPills, bindStars, compressImage, hydrateImages, emptyState, downloadText } from '../ui.js';
+import { icon, openModal, closeModal, formData, toast, savedToast, deletedToast, pills, bindPills, bindStars, compressImage, hydrateImages, emptyState, downloadText } from '../ui.js';
 import { today, fmtDate, esc, itemTitle, num, uid, sum, groupBy, addDays, cap, MONTHS } from '../util.js';
 import { parseRecipes, toMarkdown, allToMarkdown, linesToList, listToLines, chatPrompt, RECIPE_CATS } from '../recipes.js';
 import { L, isPL, plural, locale } from '../i18n.js';
@@ -58,18 +58,19 @@ export function render(p) {
     .sort((a, b) => b.n - a.n);
   const monthN = meals.filter((m) => m.data.date.startsWith(t.slice(0, 7))).length;
   const planned = recipes.filter(planOf);
+  const seg = `<div class="seg block"><a href="#/kuchnia?tab=dziennik" class="${tab === 'dziennik' ? 'on' : ''}">${L('Dziennik', 'Journal')}</a><a href="#/kuchnia?tab=przepisy" class="${tab === 'przepisy' ? 'on' : ''}">${L('Przepisy', 'Recipes')}</a><a href="#/kuchnia?tab=plan" class="${tab === 'plan' ? 'on' : ''}">${L('Zaplanowane', 'Planned')}${planned.length ? ` <span class="seg-n">${planned.length}</span>` : ''}</a></div>`;
   const head = `<header class="page-head"><div><p class="eyebrow">${L('Gotowanie', 'Cooking')}</p><h1>${esc(pageTitle('kuchnia', L('Kuchnia', 'Kitchen')))}</h1></div>
     <div class="head-actions">${tab === 'przepisy'
       ? `<button class="btn ghost" data-action="import">${icon('upload', 18)} ${L('Import', 'Import')}</button><button class="btn ghost" data-action="export-all" ${recipes.length ? '' : 'disabled'}>${icon('download', 18)} ${L('Eksport', 'Export')}</button><button class="btn" data-action="new-recipe">${icon('plus', 18)} ${L('Dodaj przepis', 'Add recipe')}</button>`
       : `<button class="btn" data-action="add">${icon('camera', 18)} ${L('Dodaj danie', 'Add dish')}</button>`}</div></header>
+  ${seg}
   <div class="grid-4 kpis">
     <div class="card kpi"><small>${L('W tym miesiącu', 'This month')}</small><strong>${monthN}</strong><span class="muted small">${plural(monthN, 'danie', 'dania', 'dań', ['dish', 'dishes'])}</span></div>
     <div class="card kpi"><small>${L('Wszystkich dań', 'All dishes')}</small><strong>${meals.length}</strong><span class="muted small">${L(`${byName.length} różnych`, `${byName.length} different`)}</span></div>
     <div class="card kpi"><small>${L('Średnia ocena', 'Average rating')}</small><strong>${avg ? fmtR(avg) : '–'}</strong>${avg ? stars(avg) : ''}</div>
     <div class="card kpi"><small>${L('Przepisy', 'Recipes')}</small><strong>${recipes.length}</strong><span class="muted small">${recipes.filter((r) => !mealsOf(r, meals).length).length} ${L('jeszcze niegotowanych', 'not cooked yet')}</span></div>
   </div>
-  ${cookBanner()}
-  <div class="seg block"><a href="#/kuchnia?tab=dziennik" class="${tab === 'dziennik' ? 'on' : ''}">${L('Dziennik', 'Journal')}</a><a href="#/kuchnia?tab=przepisy" class="${tab === 'przepisy' ? 'on' : ''}">${L('Przepisy', 'Recipes')}</a><a href="#/kuchnia?tab=plan" class="${tab === 'plan' ? 'on' : ''}">${L('Zaplanowane', 'Planned')}${planned.length ? ` <span class="seg-n">${planned.length}</span>` : ''}</a></div>`;
+  ${cookBanner()}`;
   const fab = tab !== 'przepisy' ? `<button class="fab" data-action="add" aria-label="${L('Dodaj danie', 'Add dish')}">${icon('camera', 22)}<span>${L('Dodaj danie', 'Add dish')}</span></button>` : `<button class="fab" data-action="new-recipe" aria-label="${L('Dodaj przepis', 'Add recipe')}">${icon('plus', 22)}<span>${L('Przepis', 'Recipe')}</span></button>`;
   return head + (tab === 'przepisy' ? recipesTab(p, recipes, meals) : tab === 'plan' ? planTab(planned, meals) : journalTab(p, meals, byName)) + fab;
 }
@@ -107,7 +108,7 @@ function journalTab(p, meals, byName) {
   <div class="chips cat-chips">${TIMES().map(tchip).join('')}</div>
   ${groups.length ? groups.map((g, i) => `<details class="month-group"${i === 0 || searching ? ' open' : ''}><summary><b>${cap(MONTHS[Number(g.k.slice(5)) - 1])} ${g.k.slice(0, 4)}</b><span class="muted small">${g.list.length} ${plural(g.list.length, 'danie', 'dania', 'dań', ['dish', 'dishes'])}</span></summary>
       <div class="meal-grid">${g.list.map(card).join('')}</div></details>`).join('')
-    : `<div class="card">${emptyState(meals.length ? L('Nic nie pasuje do filtra.', 'Nothing matches this filter.') : L('Ugotuj coś, zrób zdjęcie i oceń. Za pół roku będzie wiadomo, do czego wracać.', 'Cook something, snap a photo and rate it. In six months you’ll know what’s worth making again.'))}</div>`}`;
+    : `<div class="card">${emptyState(meals.length ? L('Nic nie pasuje do filtra.', 'Nothing matches this filter.') : L('Ugotuj coś, zrób zdjęcie i oceń.', 'Cook something, snap a photo and rate it.'))}</div>`}`;
 }
 
 function recipesTab(p, recipes, meals) {
@@ -198,7 +199,7 @@ export function mealForm(m = {}, ctx) {
     <label>${L('Danie', 'Dish')}<input name="name" value="${esc(m.name || '')}" required list="meal-names" placeholder="${L('np. Ramen z boczkiem', 'e.g. Pork belly ramen')}"><datalist id="meal-names">${[...new Set([...names, ...recipes.map((r) => r.data.title)])].map((n) => `<option value="${esc(n)}">`).join('')}</datalist></label>
     <div class="row2"><label>${L('Data', 'Date')}<input type="date" name="date" value="${m.date || today()}" required></label>
     <label>${L('Czas gotowania (min)', 'Cooking time (min)')}<input name="minutes" inputmode="numeric" value="${m.minutes || ''}" placeholder="${L('np. 40', 'e.g. 40')}"></label></div>
-    <label>${L('Ocena', 'Rating')} <small class="muted">${L('(kliknij lewą połowę gwiazdki, żeby dać pół)', '(click the left half of a star for a half)')}</small></label><input type="hidden" name="rating" value="${m.rating || 0}">${stars(m.rating || 0, { interactive: true })}
+    <label>${L('Ocena', 'Rating')}</label><input type="hidden" name="rating" value="${m.rating || 0}">${stars(m.rating || 0, { interactive: true })}
     <label>${L('Werdykt', 'Verdict')}</label>${pills('verdict', VERDICT, m.verdict)}
     <label>${L('Rodzaj', 'Type')}</label>${pills('cat', CATS, m.cat)}
     ${recipes.length ? `<label>${L('Przepis z książki', 'Recipe from your book')}<select name="recipeId"><option value="">${L('— bez przepisu —', '— no recipe —')}</option>${recipes.map((r) => `<option value="${r.id}"${r.id === recipeId ? ' selected' : ''}>${esc(r.data.title)}</option>`).join('')}</select></label>` : ''}
@@ -245,7 +246,7 @@ export function mealForm(m = {}, ctx) {
         await db.save('meal', { date: d.date, name: d.name.trim(), minutes: num(d.minutes), rating: Number(d.rating) || 0, verdict: d.verdict || null, cat: d.cat || null, recipeId: d.recipeId || null, link: d.link.trim(), notes: d.notes.trim(), tags: d.tags.trim(), photos }, m.id || null);
         if (m.stopTimer) cookSet(null); // minutnik kasujemy dopiero po zapisaniu dania
         if (m.unplan) { const rr = db.get(m.unplan); if (rr?.data.plan) { const { plan, ...rest } = rr.data; await db.save('recipe', rest, rr.id); } }
-        closeModal(); ctx.rerender(); toast(L('Zapisano', 'Saved'));
+        closeModal(); ctx.rerender(); savedToast();
       };
       mod.querySelector('[data-del]')?.addEventListener('click', async () => {
         if (!confirm(L('Usunąć to danie razem ze zdjęciami?', 'Delete this dish along with its photos?'))) return;
@@ -341,7 +342,7 @@ function recipeView(rec, ctx) {
     <details class="rv-sec" open><summary><h3>${L('Składniki', 'Ingredients')}</h3>${r.ingredients?.length ? `<span class="rv-count">${r.ingredients.filter((x) => !x.startsWith('# ')).length}</span>` : ''}</summary>
       <div class="rv-body rv-ingr">${r.ingredients?.length ? group(r.ingredients, false) : `<p class="muted">${L('brak', 'none')}</p>`}
         ${M.moduleOn('zakupy') && r.ingredients?.length ? `<div class="ingr-actions"><button type="button" class="btn ghost sm" data-shop>${icon('cart', 16)} ${L('Dodaj do listy zakupów', 'Add to shopping list')}</button></div>` : ''}</div></details>
-    <details class="rv-sec" open><summary><h3>${L('Przygotowanie', 'Method')}</h3><span class="rv-hint">${L('kliknij krok, żeby go odhaczyć', 'click a step to tick it off')}</span></summary>
+    <details class="rv-sec" open><summary><h3>${L('Przygotowanie', 'Method')}</h3></summary>
       <div class="rv-body">${r.steps?.length ? stepsHtml(r.steps) : `<p class="muted">${L('brak', 'none')}</p>`}</div></details>
     ${r.notes ? `<details class="rv-sec" open><summary><h3>${L('Notatki', 'Notes')}</h3></summary><div class="rv-body recipe-notes">${notesHtml(r.notes)}</div></details>` : ''}
     ${ms.length ? `<div class="history"><h4>${L('Gotowane', 'Cooked')} (${ms.length})</h4>${ms.slice(0, 8).map((h) => `<div class="hist-row"><span>${fmtDate(h.data.date)}</span>${stars(h.data.rating || 0)}<small class="muted">${esc((h.data.notes || '').slice(0, 80))}</small></div>`).join('')}</div>` : ''}
@@ -369,7 +370,7 @@ function recipeView(rec, ctx) {
       m.querySelector('[data-copy]').onclick = async () => { try { await navigator.clipboard.writeText(toMarkdown(r)); toast(L('Skopiowano przepis', 'Recipe copied')); } catch { toast(L('Nie udało się skopiować', 'Couldn’t copy')); } };
       m.querySelector('[data-del]').onclick = async () => {
         if (!confirm(L(`Usunąć przepis „${r.title}”? Ugotowane dania w dzienniku zostaną.`, `Delete the recipe “${r.title}”? Dishes in your journal will stay.`))) return;
-        if (cookGet()?.id === rec.id) cookSet(null); await db.remove(rec.id); closeModal(); ctx.rerender(); toast(L('Usunięto przepis', 'Recipe deleted'));
+        if (cookGet()?.id === rec.id) cookSet(null); await db.remove(rec.id); closeModal(); ctx.rerender(); deletedToast(L('Usunięto przepis', 'Recipe deleted'));
       };
     },
   });
@@ -520,7 +521,7 @@ function shopModal(r, rec, ctx) {
   const isPantry = (x) => { const words = pnorm(x).split(/[^a-z0-9]+/); return pantry.some((p) => p && (p.includes(' ') ? pnorm(x).includes(p) : words.includes(p))); };
   const back = () => { const fresh = rec && db.get(rec.id); if (fresh && ctx) recipeView(fresh, ctx); else closeModal(); };
   openModal(`<h2>🛒 ${esc(r.title)}</h2>
-    <p class="muted small">${L('Odznacz to, co masz w domu. Zapamiętam, że np. sól zwykle masz.', 'Untick what you already have at home. I’ll remember that you usually have e.g. salt.')}${fromShop ? ` ${L('Szarym drukiem – ile jest w przepisie.', 'In grey – how much the recipe uses.')}` : ''}</p>
+    <p class="muted small">${L('Odznacz to, co masz w domu.', 'Untick what you already have.')}${fromShop ? ` ${L('Szarym drukiem – ile jest w przepisie.', 'In grey – how much the recipe uses.')}` : ''}</p>
     <ul class="shop-pick">${items.map((x, i) => { const hint = fromShop ? recipeLines(x, ingr) : []; return `<li><label><input type="checkbox" data-i="${i}" ${isPantry(x) ? '' : 'checked'}><span>${esc(x)}${hint.length ? `<small class="sp-recipe">${L('w przepisie', 'in recipe')}: ${hint.map(esc).join(' · ')}</small>` : ''}</span></label></li>`; }).join('')}</ul>
     <div class="form-actions">${rec && ctx ? `<button type="button" class="btn ghost" data-back>${icon('left', 16)} ${L('Wróć do przepisu', 'Back to recipe')}</button>` : ''}<button class="btn" data-go>${L('Dodaj zaznaczone', 'Add selected')}</button></div>`, {
     onMount(m) {

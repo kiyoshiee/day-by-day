@@ -7,7 +7,7 @@
 
 import * as db from './db.js';
 import * as M from './model.js';
-import { openModal, closeModal, toast, icon } from './ui.js';
+import { openModal, closeModal, toast, icon, sortTh, sortableTable } from './ui.js';
 import { parseCSV, esc, num } from './util.js';
 import { L, plural } from './i18n.js';
 
@@ -111,15 +111,16 @@ export function habitImportModal(ctx) {
           } else text = await file.text();
           parsed = analyse(text);
         } catch { box.innerHTML = `<p class="late small">${L('Nie udało się odczytać pliku.', 'Could not read the file.')}</p>`; return; }
-        if (!parsed.habits.length) { box.innerHTML = `<p class="late small">${L('Nie znalazłem w pliku dat z zaznaczonymi nawykami.', 'No dates with ticked habits found in the file.')}</p>`; return; }
+        if (!parsed.habits.length) { box.innerHTML = `<p class="late small">${L('W pliku nie ma dat z zaznaczonymi nawykami.', 'No dates with ticked habits found in the file.')}</p>`; return; }
         const mine = M.settings().habits.filter((h) => h.type !== 'auto');
         const first = parsed.habits.reduce((a, h) => (h.first < a ? h.first : a), '9999');
-        box.innerHTML = `<table class="map-table"><thead><tr><th>${L('W pliku', 'In the file')}</th><th>${L('Dni', 'Days')}</th><th>${L('Do nawyku', 'Into habit')}</th></tr></thead><tbody>
-          ${parsed.habits.map((h, i) => `<tr><td><b>${esc(h.name)}</b><small class="muted">${h.first} → ${h.last}</small></td><td>${h.n}</td>
-            <td><select data-i="${i}">${(() => { const sp = SPECIAL().find(([, , re]) => re.test(norm(h.name))); const g = sp ? sp[0] : guess(h.name, mine); return `<option value="">${L('— pomiń —', '— skip —')}</option><option value="__new">${L('+ nowy nawyk', '+ new habit')}</option>${SPECIAL().map(([v, l]) => `<option value="${v}"${g === v ? ' selected' : ''}>${l}</option>`).join('')}${mine.map((x) => `<option value="${x.id}"${g === x.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}`; })()}</select></td></tr>`).join('')}</tbody></table>
+        box.innerHTML = `<div class="adm-table-wrap"><table class="map-table"><thead><tr>${sortTh('name', L('W pliku', 'In the file'))}${sortTh('days', L('Dni', 'Days'), 'num')}<th>${L('Do nawyku', 'Into habit')}</th></tr></thead><tbody>
+          ${parsed.habits.map((h, i) => `<tr data-s-name="${esc(h.name)}" data-s-days="${h.n}"><td><b>${esc(h.name)}</b><small class="muted">${h.first} → ${h.last}</small></td><td>${h.n}</td>
+            <td><select data-i="${i}">${(() => { const sp = SPECIAL().find(([, , re]) => re.test(norm(h.name))); const g = sp ? sp[0] : guess(h.name, mine); return `<option value="">${L('— pomiń —', '— skip —')}</option><option value="__new">${L('+ nowy nawyk', '+ new habit')}</option>${SPECIAL().map(([v, l]) => `<option value="${v}"${g === v ? ' selected' : ''}>${l}</option>`).join('')}${mine.map((x) => `<option value="${x.id}"${g === x.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}`; })()}</select></td></tr>`).join('')}</tbody></table></div>
           <label class="inline small">${L('Importuj od dnia', 'Import from')} <input type="date" data-from value="${first}" class="date-sm"></label>
-          <p class="muted small">${L('Długa historia z importu liczy się w statystykach jak każda inna. Jeśli wolisz zacząć „na świeżo”, ustaw późniejszą datę.', 'Long imported history counts in stats like any other. Prefer a fresh start? Pick a later date.')}</p>
+          <p class="muted small">${L('Dni przed tą datą zostaną pominięte.', 'Days before this date are skipped.')}</p>
           <div class="form-actions"><button class="btn" data-go>${L('Importuj', 'Import')}</button></div>`;
+        sortableTable(box.querySelector('.map-table'), { store: 'dpd.sort.habitImport', key: 'days', dir: 'desc' });
         box.querySelector('[data-go]').onclick = async () => {
           const from = box.querySelector('[data-from]').value || '0000';
           const s = M.settings();

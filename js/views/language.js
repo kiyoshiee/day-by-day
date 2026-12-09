@@ -147,7 +147,7 @@ export function render(p) {
   const acts = ACTS();
   const year = Number(t.slice(0, 4));
 
-  return `<header class="page-head"><div><p class="eyebrow">${LANGS[c.code]?.[2] || '🌍'} ${L('Nauka języka', 'Language learning')}</p><h1>${esc(M.pageTitle('jezyk', langName(c)))}</h1></div>
+  return `<header class="page-head"><div><p class="eyebrow">${LANGS[c.code]?.[2] || '🌍'} ${L('Nauka języka', 'Language study')}</p><h1>${esc(M.pageTitle('jezyk', langName(c)))}</h1></div>
     <div class="head-actions"><button class="btn ghost" data-action="cfg">${icon('settings', 18)} ${L('Język i cel', 'Language and goal')}</button><button class="btn" data-action="new-word">${icon('plus', 18)} ${L('Dodaj słówko', 'Add word')}</button></div></header>
   <div class="grid-4 kpis">
     <div class="card kpi"><small>${L('Seria', 'Streak')}</small><strong>${s}</strong><span class="muted small">${plural(s, 'dzień z rzędu', 'dni z rzędu', 'dni z rzędu', ['day in a row', 'days in a row'])}</span></div>
@@ -172,7 +172,7 @@ export function render(p) {
     </form>
       <section class="card review-card">
         <div class="card-head"><h3>${L('Powtórka', 'Review')}</h3><button class="btn sm" data-action="review" ${due.length ? '' : 'disabled'}>${L('Zacznij', 'Start')} (${due.length})</button></div>
-        <p class="muted small">${due.length ? L(`${due.length} ${plural(due.length, 'słówko czeka', 'słówka czekają', 'słówek czeka')} na powtórkę. Znane wracają coraz rzadziej (1, 2, 4, 8, 16 dni).`, `${due.length} ${due.length === 1 ? 'word is' : 'words are'} due. Known words come back less and less often (1, 2, 4, 8, 16 days).`) : L('Nic na dziś. Dodawaj trudniejsze słówka, na które trafisz; Anki zostaje do reszty.', 'Nothing due today. Add the tricky words you come across; Anki handles the rest.')}</p>
+        <p class="muted small">${due.length ? L(`${due.length} ${plural(due.length, 'słówko czeka', 'słówka czekają', 'słówek czeka')} na powtórkę. Znane wracają coraz rzadziej (1, 2, 4, 8, 16 dni).`, `${due.length} ${due.length === 1 ? 'word is' : 'words are'} due. Known words come back less and less often (1, 2, 4, 8, 16 days).`) : L('Nic na dziś.', 'Nothing due today.')}</p>
       </section>
     <div class="card"><h3>${L('Minuty tygodniowo', 'Minutes per week')}</h3>${barChart({ values: weekMin, labels: weeks.map((w) => dm(w)), color: '#e879f9', height: 150, highlightLast: true, labelEvery: 2 })}</div>
     </div>
@@ -182,15 +182,16 @@ export function render(p) {
         ${wod ? `<p class="wod-word">${esc(wod.word)}</p><p class="wod-tr">${esc(wod.tr)}</p>${wod.ex ? `<p class="wod-ex">${L('„', '“')}${esc(wod.ex)}”</p>` : ''}
           <div class="form-actions left">${inBank ? `<span class="muted small">✓ ${L('jest w Twoich słówkach', 'in your words')}</span>` : `<button class="btn sm" data-action="wod-add" data-w="${esc(wod.word)}" data-tr="${esc(wod.tr)}" data-ex="${esc(wod.ex || '')}">${icon('plus', 14)} ${L('Do moich słówek', 'Add to my words')}</button>`}
           <a class="btn ghost sm" href="#/jezyk?w=${(Number(p.w) || 0) + 1}">${L('Następne', 'Next')}</a></div>`
-        : `<p class="wod-tr">${L('Dodaj kilka słówek do bazy, a tu codziennie pokażę jedno z nich do przypomnienia.', 'Add a few words to your bank and one will show up here every day as a reminder.')}</p>`}
+        : `<p class="wod-tr">${L('Słówko dnia pojawi się po dodaniu słówek.', 'The word of the day appears once you add words.')}</p>`}
       </section>
       ${memeSubs(c).length ? `<section class="card meme" data-meme><div class="card-head"><h3>${L('Losowy mem', 'Random meme')}</h3><button class="btn ghost sm" data-action="meme-next">${L('Losuj', 'Shuffle')}</button></div><div class="meme-body"><p class="muted small">${L('Ładuję…', 'Loading…')}</p></div></section>` : ''}
     </div>
   </div>
-  <div class="panel-dark"><h3>${L('Dni nauki', 'Study days')} ${year}</h3><div class="heat-wrap">${yearHeatmap(year, (x) => { const r = dayRec(x); return studied(r) ? (r.anki && Number(r.minutes) >= (c.goal || 1) ? 1 : 0.55) : null; }, { color: '#e879f9', onClickAttr: 'day' })}</div></div>
+  <div class="panel-dark"><div class="heat-head"><h3>${L('Dni nauki', 'Study days')} ${year}</h3></div><div class="heat-wrap">${yearHeatmap(year, (x) => { const r = dayRec(x); return studied(r) ? (r.anki && Number(r.minutes) >= (c.goal || 1) ? 1 : 0.55) : null; }, { color: '#e879f9', onClickAttr: 'day' })}</div>
+    <p class="heat-legend" style="--hc:#e879f9"><i style="opacity:.6"></i> ${L('nauka', 'studied')} <i></i> ${L('Anki + cel minut', 'Anki + minute goal')}</p></div>
     <section class="card"><div class="card-head"><h3>${L('Moje słówka', 'My words')} <span class="muted">${words.length}</span></h3><input class="search sm" type="search" placeholder="${L('Szukaj…', 'Search…')}" value="${esc(p.q || '')}" data-action="search"></div>
       ${list.length ? `<ul class="word-list">${list.slice(0, 60).map((w) => `<li><button data-action="word" data-id="${w.id}"><b>${esc(w.data.word)}</b><span class="muted">${esc(w.data.tr || '')}</span><span class="box b${w.data.box || 0}">${BOX_LABEL()[w.data.box || 0]}</span></button></li>`).join('')}</ul>${list.length > 60 ? `<p class="muted small">+${list.length - 60}</p>` : ''}`
-        : emptyState(words.length ? L('Nic nie pasuje do filtra.', 'Nothing matches this filter.') : L('Zapisuj tu tylko trudniejsze słowa i zwroty, na które trafisz. Nie wszystko, od tego jest Anki.', 'Only save the tricky words and phrases you run into. Not everything, that’s what Anki is for.'))}
+        : emptyState(words.length ? L('Nic nie pasuje do filtra.', 'Nothing matches this filter.') : L('Jeszcze nie ma słówek.', 'No words yet.'))}
     </section>
   <button class="fab" data-action="new-word" aria-label="${L('Dodaj słówko', 'Add word')}">${icon('plus', 22)}<span>${L('Słówko', 'Word')}</span></button>`;
 }
@@ -260,7 +261,7 @@ function cfgModal(ctx) {
     <label>${L('Nazwa (dla „Inny”)', 'Name (for “Other”)')}<input name="name" value="${esc(c.name || '')}" placeholder="${L('np. szwedzki', 'e.g. Swedish')}"></label>
     <label>${L('Dzienny cel w minutach', 'Daily goal in minutes')}<input name="goal" inputmode="numeric" value="${c.goal || ''}" placeholder="${L('np. 15', 'e.g. 15')}"></label>
     <label>${L('Losowy mem: subreddity (po przecinku, puste = wyłączone)', 'Random meme: subreddits (comma-separated, empty = off)')}<input name="memeSubs" value="${esc(c.memeSubs ?? MEME_SUBS[c.code] ?? '')}" placeholder="yo_elvr, SpanishMeme"></label>
-    <p class="muted small">${L('Słówko dnia z wbudowanej listy jest na razie dla hiszpańskiego; dla innych języków losuję z Twoich słówek. Nazwę zakładki zmienisz w Ustawieniach.', 'The built-in word of the day is Spanish for now; for other languages it comes from your own words. Rename the tab in Settings.')}</p>
+    <p class="muted small">${L('Wbudowana lista słówek dnia jest tylko dla hiszpańskiego; inne języki korzystają z Twoich słówek.', 'The built-in word-of-the-day list is Spanish only; other languages use your own words.')}</p>
     <div class="form-actions"><button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {
     onMount(m) {
       bindPills(m);
@@ -301,7 +302,7 @@ export function mount(el, p, ctx) {
     if (e.target.name === 'anki') { f.querySelector('.anki-toggle').classList.toggle('on', e.target.checked); f.querySelector('.anki-toggle .tick').classList.toggle('on', e.target.checked); }
     if (e.target.name === 'acts') e.target.parentElement.classList.toggle('on', e.target.checked);
     await save();
-    if (e.target.name === 'anki' || e.target.name === 'minutes') { ctx.rerender(); toast(L('Zapisano', 'Saved')); }
+    if (e.target.name === 'anki' || e.target.name === 'minutes') { ctx.rerender(); savedToast(); }
   });
   f.addEventListener('submit', (e) => e.preventDefault());
   el.addEventListener('click', async (e) => {

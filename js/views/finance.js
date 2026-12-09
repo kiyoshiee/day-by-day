@@ -115,7 +115,7 @@ function yearTab(p) {
       <ul class="fc-sub yr-cats">${cats.map(({ c, g, v }) => `<li><span>${c[2]} ${esc(L(c[3], c[4]))}</span><span class="fc-subbar"><span style="width:${Math.round((v / maxC) * 100)}%;background:${g[4]}"></span></span><b>${money(v)}</b></li>`).join('')}</ul></section>
   </div>
   <div class="grid-2 fin-grid">
-    <section class="card"><h3>${L('Gdzie poszło najwięcej pieniędzy', 'Where you paid the most')}</h3><ul class="fin-rank">${payees.map((e) => `<li><span class="fr-ic">${e.emoji}</span><span class="fr-n">${esc(e.name)}<small class="muted">${e.n}× ${L('w roku', 'this year')}</small></span><b>${money(e.v)}</b></li>`).join('')}</ul></section>
+    <section class="card"><h3>${L('Gdzie płacisz najwięcej', 'Where you pay the most')}</h3><ul class="fin-rank">${payees.map((e) => `<li><span class="fr-ic">${e.emoji}</span><span class="fr-n">${esc(e.name)}<small class="muted">${e.n}× ${L('w roku', 'this year')}</small></span><b>${money(e.v)}</b></li>`).join('')}</ul></section>
     <section class="card"><h3>${L('Największe pojedyncze wydatki', 'Biggest single expenses')}</h3><ul class="fin-list">${big.map((x) => txRow(x, true)).join('')}</ul></section>
   </div>`;
 }
@@ -189,8 +189,7 @@ function overviewTab(p) {
     })() : ''}
       ${groups.length ? `<ul class="fin-cats">${groups.map(({ g, v, b, cats }) => `<li style="--c:${g[4]}"><details><summary><span class="fc-ic">${g[1]}</span><span class="fc-main"><span class="row-between"><b>${esc(L(g[2], g[3]))}</b><span class="fc-v">${money(v)}${b ? ` <small class="muted">/ ${money(b)}</small>` : ''}</span></span>
         <span class="fc-bar"><span style="width:${Math.round((v / maxG) * 100)}%"></span>${b ? `<i style="left:${Math.min(100, Math.round((b / maxG) * 100))}%"></i>` : ''}</span>${b && v > b ? `<small class="late">${L(`ponad budżet o ${money(v - b)}`, `${money(v - b)} over budget`)}</small>` : ''}</span></summary>
-        ${cats.length ? `<ul class="fc-sub">${cats.map(({ c, v: cv }) => `<li><span>${c[2]} ${esc(L(c[3], c[4]))}</span><span class="fc-subbar"><span style="width:${Math.round((cv / Math.max(1, v)) * 100)}%"></span></span><b>${money(cv)}</b></li>`).join('')}</ul>` : ''}</details></li>`).join('')}</ul>
-        <p class="muted small">${L('Kliknij grupę, żeby zobaczyć kategorie.', 'Click a group to see its categories.')}</p>` : `<p class="muted small">${L('Brak wydatków w tym miesiącu.', 'No expenses this month.')}</p>`}
+        ${cats.length ? `<ul class="fc-sub">${cats.map(({ c, v: cv }) => `<li><span>${c[2]} ${esc(L(c[3], c[4]))}</span><span class="fc-subbar"><span style="width:${Math.round((cv / Math.max(1, v)) * 100)}%"></span></span><b>${money(cv)}</b></li>`).join('')}</ul>` : ''}</details></li>`).join('')}</ul>` : `<p class="muted small">${L('Brak wydatków w tym miesiącu.', 'No expenses this month.')}</p>`}
     </section>
     <div class="stack">
       <section class="card"><h3>${L('Wydatki dzień po dniu', 'Spending day by day')}</h3>${barChart({ values: daily, labels: days.map((d) => String(Number(d.slice(8)))), color: '#ef4444', fmt: (v) => (v ? Math.round(v) : ''), height: 150, labelEvery: 5, tips: daily.map((v, i) => `${dm(days[i])}: ${money(v)}`) })}</section>
@@ -245,7 +244,7 @@ function listTab(p) {
   const catN = {}; for (const x of all) catN[x.cat] = (catN[x.cat] || 0) + 1;
   const usedCats = [...new Map(all.filter((x) => !ty || x.type === ty).map((x) => [x.cat, `${isPayback(x) ? 'out' : x.type}:${x.cat}`])).values()].sort((a, b) => catN[b.split(':')[1]] - catN[a.split(':')[1]]); // najczęstsze najpierw; jedna kategoria = jeden chip (zwrot od znajomego nie dubluje „Restauracji”)
   return `<div class="filter-bar"><div class="chips"><a class="chip${!ty ? ' on' : ''}" href="${href({ ty: '', c: '' })}">${L('Wszystko', 'All')}</a><a class="chip${ty === 'out' ? ' on' : ''}" href="${href({ ty: 'out', c: '' })}">${L('Wydatki', 'Expenses')}</a><a class="chip${ty === 'in' ? ' on' : ''}" href="${href({ ty: 'in', c: '' })}">${L('Przychody', 'Income')}</a></div>
-    <input class="search" type="search" placeholder="${L('Szukaj w opisach…', 'Search notes…')}" value="${esc(p.q || '')}" data-action="search"></div>
+    <input class="search" type="search" placeholder="${L('Szukaj w opisach…', 'Search descriptions…')}" value="${esc(p.q || '')}" data-action="search"></div>
   ${usedCats.length > 1 ? `<div class="cat-panel"><span class="cat-lbl">${L('Kategorie', 'Categories')}</span><div class="chips cat-chips">${usedCats.map((k) => { const [t, cc] = k.split(':'); const ci = catInfo(t, cc); const on = cs.includes(cc), nx = on ? cs.filter((y) => y !== cc) : [...cs, cc]; return `<a class="chip sm${on ? ' on' : ''}" href="${href({ c: nx.join(',') })}">${ci.emoji} ${esc(ci.name)}</a>`; }).join('')}${cs.length ? `<a class="cat-clear" href="${href({ c: '' })}">✕ ${L('Wyczyść', 'Clear')}${cs.length > 1 ? ` (${cs.length})` : ''}</a>` : ''}</div></div>` : ''}
   ${groups.length ? groups.map((g, i) => { const r = g.list.filter(real).map(net), o = sum(r.filter((x) => x.type === 'out').map((x) => x.amount)), n = sum(r.filter((x) => x.type === 'in').map((x) => x.amount)); return `<details class="month-group"${i === 0 || q || c ? ' open' : ''}><summary><b>${monthLabel(g.k)}</b><small class="muted fl-n">${g.list.length}</small><span class="muted small">${n ? `<span class="ok-txt">+${money(n)}</span>` : ""}${n && o > 0 ? " · " : ""}${o > 0 ? `<span class="late">−${money(o)}</span>` : ""}</span></summary>${monthBody(g)}</details>`; }).join('')
     : `<div class="card">${emptyState(all.length ? L('Nic nie pasuje do filtra.', 'Nothing matches this filter.') : L('Jeszcze nic tu nie ma – dodaj pierwszy wydatek albo zaimportuj historię z banku.', 'Nothing here yet – add your first expense or import your bank history.'))}</div>`}`;
@@ -260,7 +259,7 @@ function pendingTab(p) {
   const n = { none: all.filter((x) => !x.cat).length, sug: all.filter((x) => x.cat).length, cov: all.filter((x) => x.covered).length };
   const chip = (k, l, c) => `<a class="chip sm${f === k ? ' on' : ''}" href="#/finanse?tab=oczekujace${k ? `&f=${k}` : ''}">${l} <b>${c}</b></a>`;
   return `<div class="pend-head card">
-      <p class="muted small">${L('Sprawdź propozycje: zmień kategorię, gdzie trzeba, zaznacz pozycje i zatwierdź. Bez kategorii nie da się zatwierdzić. Zapamiętuję Twoje wybory, więc kolejne importy rozpoznają więcej.', 'Check the suggestions: change categories where needed, select items and approve. Items without a category can’t be approved. I remember your choices, so later imports recognise more.')}</p>
+      <p class="muted small">${L('Sprawdź propozycje: zmień kategorię, gdzie trzeba, zaznacz pozycje i zatwierdź. Bez kategorii nie da się zatwierdzić.', 'Check the suggestions: change categories where needed, select items and approve. Items without a category can’t be approved.')}</p>
       <div class="chips">${chip('', L('Wszystkie', 'All'), all.length)}${chip('sug', L('Z propozycją', 'Suggested'), n.sug)}${chip('none', L('Bez kategorii', 'No category'), n.none)}${n.cov ? chip('cov', L('Już z paragonu', 'Covered by a receipt'), n.cov) : ''}</div>
       <div class="pend-bulk"><label class="inline"><input type="checkbox" data-pall> ${L('Zaznacz wszystkie', 'Select all')}</label><span class="muted small" data-pcount>0</span>
         ${catSelect('out', '', 'data-pbulkcat class="pend-sel"')}<button class="btn ghost sm" data-paction="setcat">${L('Ustaw kategorię', 'Set category')}</button>
@@ -314,7 +313,7 @@ function bindPending(el, ctx) {
       const n = await FI.approve(ids), miss = ids.length - n;
       ctx.rerender(); toast(L(`Zatwierdzono: ${n}${miss ? ` (bez kategorii pominięto: ${miss})` : ''}`, `Approved: ${n}${miss ? ` (skipped without a category: ${miss})` : ''}`), 3500);
     } else if (b.dataset.paction === 'reject') {
-      if (!confirm(L(`Odrzucić ${ids.length} poz.? Nie wrócą przy kolejnym imporcie.`, `Reject ${ids.length} items? They won’t come back on the next import.`))) return;
+      if (!confirm(L(`Odrzucić ${ids.length} ${plural(ids.length, 'pozycję', 'pozycje', 'pozycji')}? Nie wrócą przy kolejnym imporcie.`, `Reject ${ids.length} ${ids.length === 1 ? 'item' : 'items'}? They won’t come back on the next import.`))) return;
       await FI.reject(ids); ctx.rerender();
     }
   });
@@ -366,7 +365,7 @@ function bankModal(ctx) {
   openModal(`<h2>${L('Import z banku', 'Bank import')}</h2>
   <ol class="steps">
     <li>${L('W serwisie banku (PKO: iPKO → <b>Historia</b>) wybierz okres i pobierz historię jako <b>CSV</b>.', 'In your bank (PKO: iPKO → <b>History</b>) pick the period and download it as <b>CSV</b>.')}</li>
-    <li>${L('Wybierz tu ten plik. Rozpoznaję PKO BP, mBank, ING i Revolut; przy innym banku zwykle też sam znajdę kolumny, a w razie czego je wskażesz.', 'Pick that file here. PKO BP, mBank, ING and Revolut are recognised; for other banks the columns are usually found too, or you point them out.')}</li>
+    <li>${L('Wybierz tu ten plik. Rozpoznawane: PKO BP, mBank, ING, Revolut; w innych bankach kolumny zwykle wykrywają się same.', 'Pick that file here. Recognised: PKO BP, mBank, ING, Revolut; other banks’ columns are usually detected too.')}</li>
   </ol>
   <p class="muted small">🔒 ${L('Plik jest czytany tylko w Twojej przeglądarce i nigdzie nie jest wysyłany. Zapisuję tylko datę, kwotę i opis każdej operacji – bez numerów kont i kart.', 'The file is read only in your browser and is never uploaded. Only the date, amount and description of each transaction are saved – no account or card numbers.')}</p>
   <label class="btn file-btn">${icon('upload', 18)} ${L('Wybierz plik CSV', 'Choose CSV file')}<input type="file" accept=".csv,text/csv,.txt" hidden></label>
@@ -402,7 +401,7 @@ function bankModal(ctx) {
 }
 function receiptModal(ctx) {
   openModal(`<h2>${L('Paragon ze zdjęcia', 'Receipt from a photo')}</h2>
-  <p class="muted small">${L('Zrób zdjęcie płasko leżącego paragonu, z bliska i przy dobrym świetle. Tekst odczytuję w przeglądarce (bez wysyłania zdjęcia) i rozpisuję pozycje z propozycją kategorii. Odczyt nie zawsze jest idealny – wszystko sprawdzisz w „Oczekujących”.', 'Take a close, well-lit photo of the receipt lying flat. I read the text in your browser (the photo isn’t uploaded) and split it into items with suggested categories. Reading isn’t always perfect – you check everything in “Pending”.')}</p>
+  <p class="muted small">${L('Zdjęcie płasko leżącego paragonu, z bliska, w dobrym świetle. Tekst jest odczytywany w przeglądarce; wynik trafia do „Oczekujących”.', 'A close, well-lit photo of the receipt lying flat. Text is read in your browser; results go to “Pending”.')}</p>
   <label class="btn file-btn">${icon('camera', 18)} ${L('Zrób zdjęcie / wybierz', 'Take / choose a photo')}<input type="file" accept="image/*" capture="environment" hidden></label>
   <div data-rprev></div>`, {
     wide: true,
@@ -418,7 +417,7 @@ function receiptModal(ctx) {
           box.innerHTML = `<div class="row3"><label>${L('Sklep', 'Shop')}<input data-rshop value="${esc(rc.shop)}"></label><label>${L('Data', 'Date')}<input type="date" data-rdate value="${rc.date || today()}"></label><label>${L('Suma', 'Total')}<input data-rtotal inputmode="decimal" value="${rc.total ?? sumItems}"></label></div>
             ${rc.items.length ? `<p class="small">${L(`Rozpoznane pozycje: ${rc.items.length}`, `Items found: ${rc.items.length}`)} · ${L('suma pozycji', 'items total')} ${money(sumItems, 2)}${rc.total && Math.abs(rc.total - sumItems) > 0.05 ? ` <span class="late">(${L('różni się od sumy paragonu – sprawdź w Oczekujących', 'differs from the receipt total – check in Pending')})</span>` : ''}</p>
               <ul class="small bank-sample">${rc.items.map((x) => `<li>${esc(x.name)} – ${money(x.amount, 2)}</li>`).join('')}</ul>`
-              : `<p class="small late">${L('Nie udało się rozpoznać pozycji – dodam jedną pozycję z sumą paragonu.', 'Couldn’t recognise the items – I’ll add one item with the receipt total.')}</p>`}
+              : `<p class="small late">${L('Nie udało się rozpoznać pozycji – zostanie dodana jedna pozycja z sumą paragonu.', 'Couldn’t recognise the items – one item with the receipt total will be added.')}</p>`}
             <details class="small"><summary class="muted">${L('Odczytany tekst', 'Recognised text')}</summary><pre class="ocr-text">${esc(text)}</pre></details>
             <div class="form-actions"><button class="btn" data-rgo>${L('Dodaj do oczekujących', 'Add to pending')}</button></div>`;
           box.querySelector('[data-rgo]').onclick = async () => {
@@ -454,8 +453,7 @@ function investTab() {
     <section class="card"><div class="row-between"><h3>${L('Podział portfela', 'Allocation')}</h3>${goal ? `<button class="link-btn small" data-action="invest-goal">${L('Plan', 'Plan')}</button>` : ''}</div>
       <div class="alloc-bar">${rows.map((a, i) => `<span style="width:${totV ? (a.value / totV) * 100 : 0}%;background:${COLORS[i % COLORS.length]}" title="${esc(a.name)}"></span>`).join('')}</div>
       <ul class="fin-assets">${rows.map((a, i) => `<li><button data-action="edit-asset" data-id="${a.id}"><i style="background:${COLORS[i % COLORS.length]}"></i><span class="fl-main"><b>${esc(a.name)}</b><small class="muted">${esc(KINDS()[a.kind] || '')}${a.valueDate ? ` · ${L('wycena', 'valued')} ${fmtDate(a.valueDate, false)}` : ''}</small></span>
-        <span class="fa-num"><b>${money(a.value)}</b><small class="${a.gain < 0 ? 'neg' : 'pos'}">${a.gain < 0 ? '−' : '+'}${money(Math.abs(a.gain))}${a.inv ? ` (${(Math.round((a.gain / a.inv) * 1000) / 10).toLocaleString()}%)` : ''}</small></span><span class="fa-pct">${totV ? Math.round((a.value / totV) * 100) : 0}%</span></button></li>`).join('')}</ul>
-      <p class="muted small">${L('Kliknij pozycję, żeby zaktualizować jej wartość.', 'Click a holding to update its value.')}</p></section>
+        <span class="fa-num"><b>${money(a.value)}</b><small class="${a.gain < 0 ? 'neg' : 'pos'}">${a.gain < 0 ? '−' : '+'}${money(Math.abs(a.gain))}${a.inv ? ` (${(Math.round((a.gain / a.inv) * 1000) / 10).toLocaleString()}%)` : ''}</small></span><span class="fa-pct">${totV ? Math.round((a.value / totV) * 100) : 0}%</span></button></li>`).join('')}</ul></section>
     <div class="stack">
       <section class="card"><h3>${L('Wpłaty miesięcznie', 'Monthly contributions')}</h3>${barChart({ values: mC, labels: ms.map((k) => MONTHS_SHORT[Number(k.slice(5)) - 1]), color: '#6366f1', fmt: (v) => (v ? (v >= 1000 ? `${Math.round(v / 100) / 10}k` : v) : ''), height: 150, highlightLast: true, tips: ms.map((k, i) => `${monthLabel(k)}: ${money(mC[i])}`) })}</section>
       <section class="card"><h3>${L('Ostatnie operacje', 'Recent operations')}</h3>${ops.length ? `<ul class="fin-list">${ops.slice(0, 8).map((o) => `<li><button data-action="edit-invop" data-id="${o.id}"><span class="fl-ic" style="--c:#6366f1">${o.amount >= 0 ? '⬆' : '⬇'}</span><span class="fl-main"><b>${esc(assets.find((a) => a.id === o.asset)?.name || '–')}</b><small class="muted">${fmtDate(o.date, false)}${o.note ? ` · ${esc(o.note)}` : ''}</small></span><b class="fl-amt ${o.amount >= 0 ? 'in' : 'out'}">${o.amount >= 0 ? '+' : '−'}${money(Math.abs(o.amount), 2)}</b></button></li>`).join('')}</ul>` : `<p class="muted small">${L('Brak wpłat.', 'No contributions yet.')}</p>`}</section>
@@ -472,7 +470,7 @@ export function txForm(x = {}, ctx) {
     <div class="row2"><label>${L('Kwota (zł)', 'Amount (zł)')}<input name="amount" inputmode="decimal" value="${x.amount ? String(x.amount).replace('.', isPL() ? ',' : '.') : ''}" placeholder="${L('np. 42,50', 'e.g. 42.50')}" required autofocus></label>
     <label>${L('Data', 'Date')}<input type="date" name="date" value="${x.date || today()}" required></label></div>
     <label>${L('Kategoria', 'Category')}<span data-cats>${catSelect(type, x.cat || (type === 'in' ? 'salary' : ''), 'name="cat" required')}</span></label>
-    <label>${L('Opis', 'Note')}<input name="note" value="${esc(x.note || '')}" placeholder="${L('np. Biedronka, czynsz, kino', 'e.g. supermarket, rent, cinema')}"></label>
+    <label>${L('Opis', 'Description')}<input name="note" value="${esc(x.note || '')}" placeholder="${L('np. Biedronka, czynsz, kino', 'e.g. supermarket, rent, cinema')}"></label>
     <div class="form-actions">${x.id ? `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button><button type="button" class="btn ghost" data-split>${icon('split', 16)} ${L('Podziel', 'Split')}</button>` : ''}<button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {
     onMount(m) {
       bindPills(m);
@@ -483,10 +481,10 @@ export function txForm(x = {}, ctx) {
         if (!(amount > 0)) { toast(L('Podaj kwotę większą od zera', 'Enter an amount above zero')); return; }
         const { id, ...rest } = x;
         await db.save('tx', { ...rest, type, amount, date: f.date.value, cat: f.cat.value, note: f.note.value.trim(), created: x.created || Date.now() }, id || null);
-        closeModal(); ctx.rerender(); toast(L('Zapisano', 'Saved'));
+        closeModal(); ctx.rerender(); savedToast();
       };
       m.querySelector('[data-split]')?.addEventListener('click', () => { closeModal(); splitModal(x.id, ctx); });
-      m.querySelector('[data-del]')?.addEventListener('click', async () => { if (!confirm(L('Usunąć tę transakcję?', 'Delete this transaction?'))) return; await db.remove(x.id); closeModal(); ctx.rerender(); toast(L('Usunięto', 'Deleted')); });
+      m.querySelector('[data-del]')?.addEventListener('click', async () => { if (!confirm(L('Usunąć tę transakcję?', 'Delete this transaction?'))) return; await db.remove(x.id); closeModal(); ctx.rerender(); deletedToast(); });
     },
   });
 }
@@ -546,7 +544,7 @@ function invopForm(o = {}, ctx) {
         e.preventDefault(); const f = e.target.elements, v = num(f.amount.value);
         if (!(v > 0)) { toast(L('Podaj kwotę', 'Enter an amount')); return; }
         await db.save('invop', { date: f.date.value, asset: f.asset.value, amount: f.dir.value === 'out' ? -v : v, note: f.note.value.trim() }, o.id || null);
-        closeModal(); ctx.rerender(); toast(L('Zapisano', 'Saved'));
+        closeModal(); ctx.rerender(); savedToast();
       };
       m.querySelector('[data-del]')?.addEventListener('click', async () => { if (!confirm(L('Usunąć tę operację?', 'Delete this operation?'))) return; await db.remove(o.id); closeModal(); ctx.rerender(); deletedToast(); });
     },

@@ -3,7 +3,7 @@
 // Data „next” sama przesuwa się o okres, gdy minie – nie trzeba nic klikać po każdej płatności.
 import * as db from './db.js';
 import * as M from './model.js';
-import { icon, openModal, closeModal, formData, toast, deletedToast, pills, bindPills } from './ui.js';
+import { icon, openModal, closeModal, formData, toast, savedToast, deletedToast, pills, bindPills } from './ui.js';
 import { today, addDays, esc, num, sum, fmtDate, parseISO } from './util.js';
 import { L, plural, isPL } from './i18n.js';
 import { money, shortName } from './stats.js';
@@ -94,7 +94,7 @@ export function subsCard() {
     <ul class="subs-list">${list.map((s) => { const n = s.due ? daysTo(s.due) : null; return `<li class="${s.paused ? 'paused' : ''}"><button data-action="sub-edit" data-id="${s.id}">
       <span class="sl-main"><b>${esc(s.name)}</b><small class="muted">${esc(CYCLES()[s.cycle] || '')}${s.paused ? ` · ${L('wstrzymana', 'paused')}` : s.due ? ` · ${L('następna', 'next')} ${fmtDate(s.due, false)}` : ''}</small></span>
       ${(() => { const lc = !s.paused && lastCharge(s); return lc ? `<span class="sl-chg" title="${L(`Ostatnie obciążenie ${fmtDate(lc.date, false)}`, `Last charge ${fmtDate(lc.date, false)}`)}">${L("ostatnio", "last")} ${money(lc.amount, lc.amount % 1 ? 2 : 0)}</span>` : ""; })()}${!s.paused && n !== null && n <= 7 ? `<span class="sl-soon">${whenLabel(n)}</span>` : ''}<b class="sl-amt">${money(s.amount, s.amount % 1 ? 2 : 0)}</b></button></li>`; }).join('')}</ul>`
-    : `<p class="muted small">${L('Netflix, Spotify, siłownia, telefon, ubezpieczenie… Wpisz je raz – zobaczysz, ile kosztują miesięcznie i rocznie, i co odnowi się w najbliższych dniach (przypomnę też na ekranie Dziś).', 'Netflix, Spotify, gym, phone, insurance… Add them once – you’ll see what they cost per month and per year, and what renews in the coming days (with a reminder on Today).')}</p>`}
+    : `<p class="muted small">${L('Netflix, Spotify, siłownia, telefon, ubezpieczenie… Wpisz je raz – zobaczysz, ile kosztują miesięcznie i rocznie, i co odnowi się w najbliższych dniach.', 'Netflix, Spotify, gym, phone, insurance… Add them once – you’ll see what they cost per month and per year, and what renews in the coming days.')}</p>`}
     ${sug.length ? `<p class="small subs-sug-lbl">${sug.some((x) => x.auto) ? L('Wyglądają na stałe płatności (z Twoich transakcji) – dodać?', 'These look like recurring payments (from your transactions) – add them?') : L('Z Twoich transakcji w kategorii Subskrypcje:', 'From your transactions in Subscriptions:')}</p><div class="chips subs-sug">${sug.map((x) => `<span class="sub-sug"><button class="chip sm" data-action="sub-new" data-name="${esc(x.name)}" data-amount="${x.amount}" data-date="${x.date}" title="${x.auto ? L(`${x.n}× co miesiąc, ostatnio ${fmtDate(x.date, false)}`, `${x.n}× monthly, last ${fmtDate(x.date, false)}`) : ''}">+ ${esc(x.name)} <b>${money(x.amount, x.amount % 1 ? 2 : 0)}</b>${x.changed !== null && x.changed !== undefined ? ` <small class="sub-chg">${L('było', 'was')} ${money(x.changed, x.changed % 1 ? 2 : 0)}</small>` : ''}</button>${x.auto ? `<button class="sub-x" data-action="sub-ignore" data-key="${esc(x.key)}" title="${L('To nie jest stała płatność', 'Not a recurring payment')}" aria-label="${L('Ukryj', 'Hide')}">×</button>` : ''}</span>`).join('')}</div>` : ''}
   </section>`;
 }
@@ -121,7 +121,7 @@ export function subForm(s = {}, ctx) {
         const next = keep ? s.next : d.next, day = keep ? (s.day || Number(s.next.slice(8))) : Number(d.next.slice(8));
         if (!a || a <= 0) { toast(L('Podaj kwotę', 'Enter the amount')); return; }
         await db.save('sub', { ...(s.id ? db.get(s.id)?.data : {}), name: d.name.trim(), amount: Math.round(a * 100) / 100, cycle: d.cycle || "m", next, day, note: d.note.trim(), paused: !!d.paused }, s.id || null);
-        closeModal(); ctx.rerender(); toast(L('Zapisano', 'Saved'));
+        closeModal(); ctx.rerender(); savedToast();
       };
       m.querySelector('[data-del]')?.addEventListener('click', async () => { if (confirm(L('Usunąć tę subskrypcję?', 'Delete this subscription?'))) { await db.remove(s.id); closeModal(); ctx.rerender(); deletedToast(); } });
     },

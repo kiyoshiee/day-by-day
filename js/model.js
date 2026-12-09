@@ -26,7 +26,7 @@ export const MODULES = {
   podroze: mod('Podróże', 'Travel', 'miasta i kraje na mapie świata, statystyki, ciekawostki', 'cities and countries on a world map, stats, fun facts'),
   finanse: mod('Finanse', 'Finances', 'wydatki i przychody, kategorie, budżety, inwestycje', 'expenses and income, categories, budgets, investments'),
   muzyka: mod('Muzyka', 'Music', 'ze Spotify przez ListenBrainz: piosenka dnia z oceną, mapa słuchania, statystyki', 'from Spotify via ListenBrainz: song of the day with ratings, listening map, stats'),
-  sekunda: mod('Migawki', 'Daily snippets', 'zdjęcie z każdego dnia, „ten dzień w historii”, import z filmu', 'a photo for every day, “this day in history”, import from a video'),
+  sekunda: mod('Migawki', 'Snapshots', 'zdjęcie z każdego dnia, „ten dzień w historii”, import z filmu', 'a photo for every day, “this day in history”, import from a video'),
 };
 const SOURCE_MODULE = { run: 'bieganie', ride: 'rower', act: 'aktywnosci', magic: 'magia', meal: 'kuchnia', lang: 'jezyk', geo: 'geo' };
 export const habitModule = (h) => h.module || (h.type === 'auto' ? SOURCE_MODULE[h.source] : null);
@@ -35,10 +35,13 @@ export const habitModule = (h) => h.module || (h.type === 'auto' ? SOURCE_MODULE
 const HABIT_NAMES = {
   medytacja: ['Medytacja', 'Meditation'], czytanie: ['Czytanie', 'Reading'], witaminy: ['Witaminy', 'Vitamins'],
   telefon: ['Czas ekranowy', 'Screen time'], 'bez-telefonu-w-lozku': ['Bez telefonu w łóżku', 'No phone in bed'], sen: ['Sen', 'Sleep'],
-  rozciaganie: ['Rozciąganie', 'Stretching'], sekunda: ['Migawka dnia', 'Daily snippet', 'Sekunda dnia nagrana', 'Second of the day recorded'], bieganie: ['Bieganie', 'Running'],
+  rozciaganie: ['Rozciąganie', 'Stretching'], sekunda: ['Migawka dnia', 'Daily snapshot', 'Sekunda dnia nagrana', 'Second of the day recorded', 'Daily snippet'], bieganie: ['Bieganie', 'Running'],
   rower: ['Rower', 'Cycling'], magia: ['Magia karciana', 'Card magic'], gotowanie: ['Gotowanie', 'Cooking'], woda: ['Woda', 'Water'],
   jezyk: ['Nauka języka', 'Language study'], geo: ['Geocaching', 'Geocaching'],
 };
+// Zmiana/reset nazwy zakładki: nawyk modułu, który nosił starą nazwę zakładki, wraca do nazwy domyślnej
+// (a settings() i tak pokaże nową nazwę zakładki, jeśli jest) – inaczej zostałby z zapisaną starą nazwą.
+export const retitleModuleHabits = (s, k, oldName) => (s.habits || []).map((h) => (habitModule(h) === k && oldName && h.name === oldName && HABIT_NAMES[h.id] ? { ...h, name: L(HABIT_NAMES[h.id][0], HABIT_NAMES[h.id][1]) } : h));
 const HABIT_UNITS = { 'str.': 'pages' };
 
 export const DEFAULT_SETTINGS = {

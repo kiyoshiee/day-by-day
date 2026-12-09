@@ -2,7 +2,7 @@
 // Zapis w ustawieniach: settings.vacations = [{ from, to }]. Logika liczenia jest w model.js (isOff / counts).
 import * as db from './db.js';
 import * as M from './model.js';
-import { icon, openModal, toast } from './ui.js';
+import { icon, openModal, toast, deletedToast } from './ui.js';
 import { today, addDays, fmtDate } from './util.js';
 import { L, plural } from './i18n.js';
 
@@ -28,9 +28,10 @@ export function vacationModal(ctx) {
         toast(L('Dodano urlop', 'Break added')); ctx.rerender(); vacationModal(ctx);
       };
       m.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
+        if (!confirm(L('Usunąć ten urlop?', 'Delete this break?'))) return;
         const [from, to] = b.dataset.del.split('|');
         await db.saveSettings({ ...M.settings(), vacations: M.vacations().filter((v) => !(v.from === from && v.to === to)) });
-        ctx.rerender(); vacationModal(ctx);
+        ctx.rerender(); vacationModal(ctx); deletedToast();
       }));
     },
   });

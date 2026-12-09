@@ -3,7 +3,7 @@
 // Nie ma jej w menu: wchodzi się z karty na „Dziś” (15 grudnia – 15 stycznia), z Nawyki → Rok i z Finanse → Rok.
 import * as M from '../model.js';
 import { yearHeatmap, barChart } from '../charts.js';
-import { icon, toast } from '../ui.js';
+import { icon, toast, emptyState } from '../ui.js';
 import { today, esc, fmtNum, fmtMinutes, fmtDate, MONTHS, MONTHS_SHORT, DOW_FULL, cap } from '../util.js';
 import { L, plural, isPL } from '../i18n.js';
 import { money } from '../stats.js';
@@ -30,7 +30,7 @@ function slides(S) {
   const add = (c, e, h, big, sub) => out.push({ c, e, h, big, sub });
   const en = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   add('#7c6cf2', '✨', L(`Twój ${S.y}`, `Your ${S.y}`), `${S.activeDays}`, L(`${plural(S.activeDays, 'aktywny dzień', 'aktywne dni', 'aktywnych dni')} – z odhaczonym nawykiem albo wpisem`, `${S.activeDays === 1 ? 'active day' : 'active days'} – with a ticked habit or an entry`));
-  if (S.perfect) add('#22c55e', '💯', L('Dni na 100%', 'Perfect days'), `${S.perfect}`, L('wszystkie nawyki dnia odhaczone', 'every daily habit ticked'));
+  if (S.perfect) add('#22c55e', '💯', L('Pełne dni', 'Full days'), `${S.perfect}`, L('wszystkie nawyki dnia odhaczone', 'every daily habit ticked'));
   if (S.streak?.best >= 3) add(S.streak.h.color || '#f5a524', '🔥', L('Najdłuższa seria', 'Longest streak'), `${S.streak.best} ${L(plural(S.streak.best, 'dzień', 'dni', 'dni'), S.streak.best === 1 ? 'day' : 'days')}`, esc(S.streak.h.name));
   if (S.bestHabit) add(S.bestHabit.h.color || '#7c6cf2', '🏅', L('Najwierniejszy nawyk', 'Most consistent habit'), esc(S.bestHabit.h.name), L(`${Math.round(S.bestHabit.rate * 100)}% dni`, `${Math.round(S.bestHabit.rate * 100)}% of days`));
   if (on('bieganie') && S.runKm) add('#22c55e', '🏃', L('Przebiegnięte', 'Ran'), km(S.runKm), L(`${S.runs} ${plural(S.runs, 'bieg', 'biegi', 'biegów')}, najdłuższy ${km(S.longestRun)}`, `${en(S.runs, 'run', 'runs')}, longest ${km(S.longestRun)}`));
@@ -42,7 +42,7 @@ function slides(S) {
   if (on('magia') && S.magicMin) add('#f5a524', '🃏', L('Magia', 'Magic'), hours(S.magicMin), L('ćwiczeń z kartami', 'of card practice'));
   if (on('geo') && S.finds) add('#84cc16', '📦', 'Geocaching', `${S.finds}`, L(plural(S.finds, 'znaleziona skrytka', 'znalezione skrytki', 'znalezionych skrytek'), 'caches found'));
   if (on('podroze') && (S.cities || S.newCountries.length)) add('#06b6d4', '✈️', L('Podróże', 'Travel'), `${S.cities} ${L(plural(S.cities, 'miasto', 'miasta', 'miast'), S.cities === 1 ? 'city' : 'cities')}`, S.newCountries.length ? L(`nowe kraje: ${S.newCountries.length}`, `new countries: ${S.newCountries.length}`) : '');
-  if (on('muzyka') && S.plays) add('#e11d48', '🎧', L('Muzyka', 'Music'), `${fmtNum(S.plays, 0)}`, `${L(plural(S.plays, 'odsłuchanie', 'odsłuchania', 'odsłuchań'), S.plays === 1 ? 'play' : 'plays')}${S.topArtist ? ` · ${L('najwięcej', 'most')}: ${esc(S.topArtist.name)}` : ''}`);
+  if (on('muzyka') && S.plays) add('#e11d48', '🎧', L('Muzyka', 'Music'), `${fmtNum(S.plays, 0)}`, `${L(plural(S.plays, 'odsłuch', 'odsłuchy', 'odsłuchań'), S.plays === 1 ? 'play' : 'plays')}${S.topArtist ? ` · ${L('najwięcej', 'most')}: ${esc(S.topArtist.name)}` : ''}`);
   if (on('finanse') && S.spend) add('#10b981', '💸', L('Wydatki', 'Spending'), money(S.spend), [S.topGroup ? L(`najwięcej: ${S.topGroup.emoji || ''} ${esc(S.topGroup.name)}`, `most: ${S.topGroup.emoji || ''} ${esc(S.topGroup.name)}`) : '', S.topPayee ? L(`najczęstsze miejsce: ${esc(S.topPayee.name)} (${S.topPayee.n}×)`, `most visited: ${esc(S.topPayee.name)} (${S.topPayee.n}×)`) : ''].filter(Boolean).join('<br>'));
   if (on('sekunda') && S.frames) add('#ec4899', '📸', L('Migawki', 'Snapshots'), `${S.frames}`, L(plural(S.frames, 'dzień uwieczniony', 'dni uwiecznione', 'dni uwiecznionych'), S.frames === 1 ? 'day captured' : 'days captured'));
   if (on('zadania') && S.tasks) add('#6366f1', '✅', L('Zadania', 'Tasks'), `${S.tasks}`, L(plural(S.tasks, 'zrobione', 'zrobione', 'zrobionych'), 'done'));
@@ -72,13 +72,13 @@ export function render(p) {
   return `<header class="page-head"><div><p class="eyebrow">${L('Podsumowanie', 'Summary')}</p><h1>${L(`Twój ${y}`, `Your ${y}`)}</h1></div>
     <div class="head-actions"><button class="btn" data-action="story">${icon('film', 18)} ${L('Opowieść', 'Story')}</button></div></header>
   <div class="toolbar"><a class="icon-btn${i > 0 ? '' : ' disabled'}" href="#/rok?y=${years[i - 1] || y}">${icon('left')}</a><h2 class="month-title">${y}</h2><a class="icon-btn${i < years.length - 1 ? '' : ' disabled'}" href="#/rok?y=${years[i + 1] || y}">${icon('right')}</a></div>
-  <section class="panel-dark heat-wrap yr-heat"><h3>${L('Każdy dzień roku', 'Every day of the year')}</h3>
-    ${yearHeatmap(y, (d) => { const x = S.days[d]; return x && x.score > 0 ? Math.max(0.08, x.score) : 0; }, { color: '#7c6cf2', onClickAttr: 'goto-day', titleFn: (d) => tip(S.days[d]) || fmtDate(d) })}
-    <p class="heat-legend" style="--hc:#7c6cf2">${L('mniej', 'less')} <i style="opacity:.3"></i><i style="opacity:.55"></i><i style="opacity:.8"></i><i></i> ${L('więcej', 'more')} · ${L('aktywne dni', 'active days')}: <b>${S.activeDays}</b>${S.perfect ? ` · ${L('na 100%', 'perfect')}: <b>${S.perfect}</b>` : ''}</p>
-    <p class="muted small">${L('Im ciemniej, tym pełniejszy dzień: odhaczone nawyki plus trening, ugotowane danie, nauka, migawka, geocaching. Kliknij dzień, żeby go otworzyć.', 'The darker, the fuller the day: ticked habits plus exercise, a cooked dish, study, a snippet, geocaching. Click a day to open it.')}</p></section>
+  <section class="panel-dark yr-heat"><div class="heat-head"><h3>${L('Każdy dzień roku', 'Every day of the year')}</h3></div>
+    <div class="heat-wrap">${yearHeatmap(y, (d) => { const x = S.days[d]; return x && x.score > 0 ? Math.max(0.08, x.score) : 0; }, { color: '#7c6cf2', onClickAttr: 'goto-day', titleFn: (d) => tip(S.days[d]) || fmtDate(d) })}</div>
+    <p class="heat-legend" style="--hc:#7c6cf2">${L('mniej', 'less')} <i style="opacity:.3"></i><i style="opacity:.55"></i><i style="opacity:.8"></i><i></i> ${L('więcej', 'more')} · ${L('aktywne dni', 'active days')}: <b>${S.activeDays}</b>${S.perfect ? ` · ${L('pełne', 'full')}: <b>${S.perfect}</b>` : ''}</p>
+    <p class="muted small">${L('Im ciemniej, tym pełniejszy dzień: odhaczone nawyki plus trening, ugotowane danie, nauka, migawka, geocaching.', 'The darker, the fuller the day: ticked habits plus exercise, a cooked dish, study, a snapshot, geocaching.')}</p></section>
   <div class="grid-2">
     <section class="card"><h3>${L('Miesiąc po miesiącu', 'Month by month')}</h3>${barChart({ values: S.monthAvg.map((v) => (v === null ? 0 : Math.round(v * 100))), labels: MONTHS_SHORT, color: '#7c6cf2', fmt: (v) => `${v}%`, height: 160 })}<p class="muted small">${L('średnia „pełność” dnia', 'average day fullness')}</p></section>
-    <section class="card yr-tiles-card"><h3>${L('W liczbach', 'In numbers')}</h3><div class="yr-tiles">${tiles.map((s) => `<div class="yr-tile" style="--c:${s.c}"><span class="yt-e">${s.e}</span><small>${s.h}</small><b>${s.big}</b>${s.sub ? `<span class="muted small">${s.sub}</span>` : ''}</div>`).join('') || `<p class="muted small">${L('Za mało danych z tego roku.', 'Not enough data for this year.')}</p>`}</div></section>
+    <section class="card yr-tiles-card"><h3>${L('W liczbach', 'In numbers')}</h3><div class="yr-tiles">${tiles.map((s) => `<div class="yr-tile" style="--c:${s.c}"><span class="yt-e">${s.e}</span><small>${s.h}</small><b>${s.big}</b>${s.sub ? `<span class="muted small">${s.sub}</span>` : ''}</div>`).join('') || emptyState(L('Za mało danych z tego roku.', 'Not enough data for this year.'))}</div></section>
   </div>`;
 }
 
@@ -143,7 +143,7 @@ async function shareImage(S, sl) {
     g.fillStyle = 'rgba(255,255,255,.65)'; g.font = font(600, 30); g.fillText(plain(r.h), 180, y - 10); const lw = 180 + g.measureText(plain(r.h)).width;
     g.fillStyle = '#fff'; g.font = font(900, 44); let t = plain(r.big); while (t.length > 3 && W - 100 - g.measureText(t).width < lw + 30) t = `${t.slice(0, -2).trimEnd()}…`; g.fillText(t, W - 100 - g.measureText(t).width, y - 4);
   });
-  g.fillStyle = 'rgba(255,255,255,.5)'; g.font = font(600, 28); g.fillText(L(`${S.activeDays} aktywnych dni`, `${S.activeDays} active days`), 80, H - 70);
+  g.fillStyle = 'rgba(255,255,255,.5)'; g.font = font(600, 28); g.fillText(L(`${S.activeDays} ${plural(S.activeDays, 'aktywny dzień', 'aktywne dni', 'aktywnych dni')}`, `${S.activeDays} ${S.activeDays === 1 ? 'active day' : 'active days'}`), 80, H - 70);
   const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
   const file = new File([blob], `moj-${S.y}.png`, { type: 'image/png' });
   try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: L(`Mój ${S.y}`, `My ${S.y}`) }); return; } } catch (e) { if (e?.name === "AbortError") return; }

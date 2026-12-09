@@ -59,7 +59,7 @@ function topCards(d) {
   return `
     <div class="card stat-card">
       ${sc.off && !sc.total ? donut(0, { size: 112, label: "🏖", sub: L("urlop", "break") }) : donut(sc.pct, { size: 112, label: `${Math.round(sc.pct * 100)}%`, sub: L(`${sc.done} z ${sc.total}`, `${sc.done} of ${sc.total}`) })}
-      <div><h3>${L('Ten dzień', 'This day')}</h3><p class="muted">${sc.done === sc.total && sc.total ? L('Wszystko odhaczone. Pięknie.', 'All done. Lovely.') : sc.done ? L(`Dobrze idzie – jeszcze ${sc.total - sc.done} do pełnego dnia.`, `Going well – ${sc.total - sc.done} more for a full day.`) : L('Każdy ptaszek się liczy.', 'Every tick counts.')}</p></div>
+      <div><h3>${L('Ten dzień', 'This day')}</h3>${sc.done ? `<p class="muted">${sc.done === sc.total ? L('Wszystko odhaczone.', 'All done.') : L(`Jeszcze ${sc.total - sc.done} do pełnego dnia.`, `${sc.total - sc.done} more for a full day.`)}</p>` : ''}</div>
     </div>
     <div class="card">
       <div class="row-between"><h3>${L('Tydzień', 'Week')}</h3><strong class="big-num">${Math.round(wk.pct * 100)}%</strong></div>
@@ -138,7 +138,7 @@ function dayOf(params) {
   }
   try {
     const s = JSON.parse(sessionStorage.getItem(LASTD) || 'null');
-    if (s && ok(s.d) && s.d <= today() && Date.now() - s.at < 6 * 3600e3) { sessionStorage.setItem(LASTD, JSON.stringify({ d: s.d, at: Date.now() })); return s.d; }
+    if (s && ok(s.d) && s.d <= today() && Date.now() - s.at < 6 * 3600e3) return s.d; // 6 h od ostatniego wybrania dnia (nie przedłużamy przy powrotach)
   } catch { /* brak */ }
   return today();
 }
@@ -158,9 +158,9 @@ export function render(params) {
     <div class="date-nav">
       ${quickAddButton()}
       <a class="icon-btn" href="#/dzis?d=${addDays(d, -1)}" aria-label="${L('Poprzedni dzień', 'Previous day')}">${icon('left')}</a>
-      ${isToday ? '' : `${todayBtn(`#/dzis?d=${today()}`)}`}
       <label class="icon-btn date-pick" aria-label="${L('Wybierz datę', 'Pick a date')}">${icon('grid', 18)}<input type="date" value="${d}" data-action="pick-date"></label>
       <a class="icon-btn${d >= today() ? ' disabled' : ''}" href="#/dzis?d=${addDays(d, 1)}" aria-label="${L('Następny dzień', 'Next day')}">${icon('right')}</a>
+      ${isToday ? '' : `${todayBtn(`#/dzis?d=${today()}`)}`}
     </div>
   </header>
   ${reminderBanner(d)}${subsDueHtml(d)}${vacationBanner(d)}
@@ -180,7 +180,7 @@ export function render(params) {
       <section class="card">
         <h3>${icon('edit', 18)} ${L('Dzień w skrócie', 'Day in brief')}</h3>
         <textarea class="note" data-action="note" rows="2" placeholder="${L('Jak minął dzień?', 'How was the day?')}">${esc(day.note || '')}</textarea>
-        <div class="grat-block"><div class="wb-head"><span>${icon('heart', 15)} ${L('Wdzięczność', 'Grateful for')}</span></div><input class="grat-input" data-action="gratitude" value="${esc(day.gratitude || '')}" placeholder="${L('Jedna dobra rzecz z dzisiaj', 'One good thing from today')}" aria-label="${L('Wdzięczność', 'Grateful for')}"></div>
+        <div class="grat-block"><div class="wb-head"><span>${icon('heart', 15)} ${L('Wdzięczność', 'Grateful for')}</span></div><input class="grat-input" data-action="gratitude" value="${esc(day.gratitude || '')}" placeholder="${L('Jedna dobra rzecz z tego dnia', 'One good thing from the day')}" aria-label="${L('Wdzięczność', 'Grateful for')}"></div>
       </section>
       ${M.moduleOn('zadania') ? `<section class="card">
         <div class="row-between"><h3>${icon('tasks', 18)} ${L('Zadania', 'Tasks')}</h3><a href="#/zadania" class="muted small">${L('wszystkie', 'all')}</a></div>
@@ -253,7 +253,7 @@ export function mount(el, params, ctx) {
     if (t.dataset.habit) {
       const h = hab(t.dataset.habit);
       let v = h.unit === 'min' && h.type === 'limit' ? parseMinutes(t.value) : num(t.value);
-      if (t.value.trim() && v === null) { toast(L('Nie rozumiem tej wartości', "Can't read that value")); return; }
+      if (t.value.trim() && v === null) { toast(L('Nieprawidłowa wartość', 'Invalid value')); return; }
       await db.updateDay(d, { h: { [h.id]: v } });
       t.value = inputValue(h, v);
       refreshRow(h.id); refreshTop();

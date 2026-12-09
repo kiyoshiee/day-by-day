@@ -30,9 +30,10 @@ export const quickAddButton = () => `<button class="btn quick-add-btn" data-acti
 
 export function quickAddModal(ctx) {
   const items = QUICK().filter(([mod]) => M.moduleOn(mod));
-  openModal(`<h2>${L('Szybkie dodawanie', 'Quick add')}</h2>
-    <form class="quick-task" data-qt ${M.moduleOn('zadania') ? '' : 'hidden'}><input name="t" placeholder="${L('Zadanie, np. zadzwonić do mamy jutro !', 'Task, e.g. call mum tomorrow !')}" autocomplete="off"><button class="btn sm">${icon('plus', 16)}</button></form>
-    <div class="quick-grid">${items.filter(([, , , href]) => href !== 'task').map(([, ic, label, href]) => `<a class="quick-item" href="${href}" data-close>${icon(ic, 24)}<span>${esc(label)}</span></a>`).join('')}</div>`, {
+  openModal(`<div class="qa-modal"><h2>${L('Szybkie dodawanie', 'Quick add')}</h2>
+    <form class="quick-task" data-qt ${M.moduleOn('zadania') ? '' : 'hidden'}><p class="qa-lbl">${L('Zadanie', 'Task')}</p><div class="quick-task-row"><input name="t" placeholder="${L('np. zadzwonić do mamy jutro !', 'e.g. call mum tomorrow !')}" autocomplete="off"><button class="btn" aria-label="${L('Dodaj zadanie', 'Add task')}">${icon('plus', 18)}</button></div></form>
+    <p class="qa-lbl">${L('Nowy wpis', 'New entry')}</p>
+    <div class="quick-grid">${items.filter(([, , , href]) => href !== 'task').map(([, ic, label, href]) => `<a class="quick-item" href="${href}" data-close><span class="qi-ic">${icon(ic, 20)}</span><span>${esc(label)}</span></a>`).join('')}</div></div>`, {
     onMount(m) {
       const f = m.querySelector('[data-qt]');
       f.onsubmit = async (e) => {
@@ -104,7 +105,7 @@ export function weekSummaryHtml(d, force = false) {
   }
   // pasek zwinięty: 3 najważniejsze liczby
   const teaser = rows.slice(0, 3).map(([l, v]) => `<span><small>${esc(l)}</small> ${v}</span>`).join('');
-  return `<details class="card week-sum"><summary><span class="wsum-t">${icon('calendar', 16)} <b>${L('Tydzień w skrócie', 'Week in review')}</b><small class="muted">${fmtDate(ws, false)} – ${fmtDate(we, false)}</small></span><span class="wsum-teaser">${teaser}</span><span class="wsum-chev">${icon('right', 16)}</span></summary>
+  return `<details class="card week-sum"><summary><span class="wsum-t">${icon('calendar', 16)} <b>${L('Tydzień w skrócie', 'Week in brief')}</b><small class="muted">${fmtDate(ws, false)} – ${fmtDate(we, false)}</small></span><span class="wsum-teaser">${teaser}</span><span class="wsum-chev">${icon('right', 16)}</span></summary>
     <ul class="ws-list">${rows.map(([l, v, dl, c, ic]) => `<li style="--c:${c}"><span class="ws-ic">${icon(ic, 14)}</span><span class="ws-l">${esc(l)}</span><b>${v}</b>${stale && ['run', 'bike', 'act'].includes(ic) ? `<small class="ws-until" title="${L('Dane ze Stravy są tylko do', 'Strava data only goes up to')} ${shortDay(until)}">⚠ ${L('do', 'until')} ${shortDay(until)}</small>` : dl}</li>`).join('')}</ul>
     ${notes.length ? `<div class="ws-notes">${notes.map((n) => `<p>${n}</p>`).join('')}</div>` : ''}
     ${stale && rows.some((r) => ['run', 'bike', 'act'].includes(r[4])) ? `<p class="ws-stale">⏳ ${L(`Dane ze Stravy są tylko do ${shortDay(until)} – resztę uzupełni następny <a href="#/aktywnosci">import</a>.`, `Strava data only goes up to ${shortDay(until)} – the next <a href="#/aktywnosci">import</a> fills in the rest.`)}</p>` : ''}
@@ -137,7 +138,7 @@ export function goalsHtml() {
       <small class="${diff >= 0 ? 'up' : 'muted'}">${v >= target ? L('cel osiągnięty 🎉', 'goal reached 🎉') : diff >= 0 ? L(`${fmtNum(diff, 0)} przed planem`, `${fmtNum(diff, 0)} ahead of plan`) : L(`${fmtNum(-diff, 0)} za planem`, `${fmtNum(-diff, 0)} behind plan`)}</small></li>`;
   });
   if (!rows.length) return '';
-  return `<section class="card goals-card"><div class="card-head"><h2>${L(`Cele na ${y}`, `Goals for ${y}`)}</h2><a class="link-btn small" href="#/ustawienia">${L('zmień', 'edit')}</a></div><ul class="goals">${rows.join('')}</ul></section>`;
+  return `<section class="card goals-card"><div class="card-head"><h3>${icon('flag', 18)} ${L(`Cele na ${y}`, `Goals for ${y}`)}</h3><a class="link-btn small" href="#/ustawienia">${L('zmień', 'edit')}</a></div><ul class="goals">${rows.join('')}</ul></section>`;
 }
 
 // ---------- Przypomnienie o nawykach ----------

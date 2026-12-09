@@ -56,7 +56,7 @@ const P = {
 };
 export const icon = (name, size = 20) => `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || ''}</svg>`;
 // Wyróżniony przycisk „Dziś” – skok do bieżącego dnia (Dziś, Muzyka, Migawki, Kalendarz)
-export const todayBtn = (href, label) => `<a class="btn sm today-jump" href="${href}" title="${L('Przejdź do dzisiaj', 'Go to today')}">${icon('today', 15)}<span>${label || L('Dziś', 'Today')}</span></a>`;
+export const todayBtn = (href, label) => `<a class="btn sm today-jump" href="${href}" title="${L('Przejdź do dzisiaj', 'Go to today')}"><span>${label || L('Dziś', 'Today')}</span><span class="tj-arrow" aria-hidden="true">⇥</span></a>`;
 
 // ---------- Komunikaty ----------
 export function toast(msg, ms = 2200) {
@@ -213,3 +213,36 @@ export const yearChips = (route, years, sel, extra = {}) => {
 };
 
 export const emptyState = (text, action = '') => `<div class="empty"><p>${text}</p>${action}</div>`;
+
+// ---------- Sortowanie tabel po kliknięciu w nagłówek ----------
+// Nagłówek: <th data-sort="klucz" data-type="num|text">, wiersz: data-s-klucz="wartość".
+// Klik w tę samą kolumnę odwraca kierunek; wybór zapamiętujemy (localStorage). Przy stronicowaniu
+// (wiersze z atrybutem hidden) liczba widocznych wierszy zostaje ta sama.
+export const sortTh = (key, label, type = 'text', cls = '') => `<th data-sort="${key}" data-type="${type}"${cls ? ` class="${cls}"` : ''} tabindex="0" aria-sort="none"><span class="th-sort">${label}<i aria-hidden="true"></i></span></th>`;
+export function sortableTable(table, { store, key = null, dir = 'desc' } = {}) {
+  if (!table) return;
+  let st = { key, dir };
+  try { st = { ...st, ...JSON.parse(localStorage.getItem(store) || '{}') }; } catch { /* brak */ }
+  const ths = [...table.querySelectorAll('th[data-sort]')];
+  if (!ths.some((th) => th.dataset.sort === st.key)) st.key = key;
+  const apply = () => {
+    const th = ths.find((x) => x.dataset.sort === st.key); if (!th) return;
+    const tb = table.tBodies[0], rows = [...tb.rows], shown = rows.filter((r) => !r.hidden).length;
+    const num = th.dataset.type === 'num', k = `s${st.key[0].toUpperCase()}${st.key.slice(1)}`;
+    const val = (r) => (num ? Number(r.dataset[k]) || 0 : String(r.dataset[k] || ''));
+    rows.sort((a, b) => { const x = val(a), y = val(b); const c = num ? x - y : x.localeCompare(y, undefined, { sensitivity: 'base' }); return st.dir === 'asc' ? c : -c; });
+    rows.forEach((r, i) => { tb.appendChild(r); if (shown < rows.length) r.hidden = i >= shown; });
+    ths.forEach((x) => { const on = x === th; x.classList.toggle('sorted', on); x.setAttribute('aria-sort', on ? (st.dir === 'asc' ? 'ascending' : 'descending') : 'none'); x.querySelector('i').textContent = on ? (st.dir === 'asc' ? '↑' : '↓') : ''; });
+  };
+  const click = (th) => {
+    if (st.key === th.dataset.sort) st.dir = st.dir === 'asc' ? 'desc' : 'asc';
+    else { st.key = th.dataset.sort; st.dir = th.dataset.type === 'text' ? 'asc' : 'desc'; }
+    try { localStorage.setItem(store, JSON.stringify(st)); } catch { /* brak */ }
+    apply();
+  };
+  ths.forEach((th) => {
+    th.addEventListener('click', () => click(th));
+    th.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); click(th); } });
+  });
+  apply();
+}

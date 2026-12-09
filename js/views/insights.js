@@ -67,7 +67,7 @@ function monthsCard({ days, moveOn, finOn }) {
   return `<section class="card in-card">${head}
     <p class="in-lead">${L(`Najlepszy: <b>${mName(best.k, false)}</b> (${P(best.h)}), najsłabszy: <b>${mName(worst.k, false)}</b> (${P(worst.h)}).`, `Best: <b>${mName(best.k)}</b> (${P(best.h)}), weakest: <b>${mName(worst.k)}</b> (${P(worst.h)}).`)} ${trend}</p>
     ${barChart({ values: ms.map((m) => Math.round(m.h * 100)), labels: ms.map((m) => MONTHS_SHORT[Number(m.k.slice(5)) - 1]), color: heat(ms.map((m) => Math.round(m.h * 100))), fmt: (v) => `${v}`, height: 140, tips })}
-    <p class="muted small in-foot">${L('% odhaczonych nawyków. Zielony – lepsze miesiące, czerwony – słabsze. Najedź na słupek po szczegóły.', '% of habits ticked. Green – better months, red – weaker. Hover a bar for details.')}</p>
+    <p class="muted small in-foot">${L('% odhaczonych nawyków. Zielony – lepsze miesiące, czerwony – słabsze.', '% of habits ticked. Green – better months, red – weaker.')}</p>
   </section>`;
 }
 

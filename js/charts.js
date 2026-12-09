@@ -83,7 +83,7 @@ export function barChart({ values, labels = [], height = 150, color = 'var(--acc
 export function yearHeatmap(year, valueFn, { color = 'var(--accent)', onClickAttr = null, titleFn = null } = {}) {
   const first = iso(new Date(year, 0, 1));
   const start = addDays(first, -dowMon(parseISO(first)));
-  const cell = 12, gap = 3, step = cell + gap, top = 16, left = 22;
+  const cell = 12, gap = 3, step = cell + gap, top = 22, left = 22;
   const weeks = 54;
   const t = iso(new Date());
   let out = `<svg class="heat" viewBox="0 0 ${left + weeks * step} ${top + 7 * step}" role="img" aria-label="${year}">`;
@@ -95,7 +95,7 @@ export function yearHeatmap(year, valueFn, { color = 'var(--accent)', onClickAtt
       const dt = parseISO(date);
       if (dt.getFullYear() !== year) continue;
       if (dt.getMonth() !== lastMonth && d === 0 || (dt.getDate() === 1 && dt.getMonth() !== lastMonth)) {
-        if (dt.getMonth() !== lastMonth) { out += `<text x="${left + w * step}" y="10" class="axis">${MONTHS_SHORT[dt.getMonth()]}</text>`; lastMonth = dt.getMonth(); }
+        if (dt.getMonth() !== lastMonth) { out += `<text x="${left + w * step}" y="13" class="axis">${MONTHS_SHORT[dt.getMonth()]}</text>`; lastMonth = dt.getMonth(); }
       }
       const v = date > t ? null : valueFn(date);
       const fill = v === null || v === undefined || v === 0 ? '' : `style="fill:${color};fill-opacity:${(0.3 + 0.7 * v).toFixed(2)}"`;

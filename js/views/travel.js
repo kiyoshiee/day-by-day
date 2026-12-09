@@ -370,6 +370,7 @@ export function render(p) {
   const tab = ['miasta', 'kraje'].includes(p.tab) ? p.tab : 'staty';
   const q = (o) => `#/podroze?${new URLSearchParams({ ...(p.tab ? { tab: p.tab } : {}), ...(p.z ? { z: p.z } : {}), ...o })}`;
   return `${head}
+  <div class="seg block tv-tabs"><a href="#/podroze?tab=staty${p.z ? `&z=${p.z}` : ''}" class="${tab === 'staty' ? 'on' : ''}">${L('Statystyki', 'Stats')}</a><a href="${q({ tab: 'kraje' })}" class="${tab === 'kraje' ? 'on' : ''}">${L('Kraje', 'Countries')} <small>${ccs.length}</small></a><a href="${q({ tab: 'miasta' })}" class="${tab === 'miasta' ? 'on' : ''}">${L('Miasta', 'Cities')} <small>${pl.length}</small></a></div>
   <div class="grid-4 kpis tv-kpis">
     <div class="card kpi"><small>${L('Kraje', 'Countries')}</small><strong>${ccs.length}</strong><span class="muted small">${L(`${fmtNum((unVisited / unCount) * 100, 1)}% z ${unCount} państw ONZ`, `${fmtNum((unVisited / unCount) * 100, 1)}% of ${unCount} UN members`)}</span>${progressBar(unVisited / unCount)}</div>
     <div class="card kpi"><small>${L('Miasta', 'Cities')}</small><strong>${pl.length}</strong><span class="muted small">${((n) => `${n} ${plural(n, 'pobyt', 'pobyty', 'pobytów', ['stay', 'stays'])}`)(pl.reduce((s, x) => s + (x.visits.length || 1), 0))}</span></div>
@@ -383,12 +384,11 @@ export function render(p) {
   </section>
   ${realFinds().length && (!pl.some((x) => x.src === 'geo') || oldGeoImport()) ? (oldGeoImport()
     ? `<div class="card tv-cta"><div><b>${L('Popraw miasta ze skrytek', 'Improve cities from your caches')}</b>
-      <p class="muted small">${L('Nowa wersja importu: miejscowości zamiast gmin, nazwy po polsku lub angielsku zamiast arabskich i greckich, dokładniejsze kratki (więcej miast) i ponawianie przy błędach. Zajmie kilkanaście minut.', 'New import version: towns instead of municipalities, Polish/English names instead of Arabic or Greek, finer grid (more cities) and retries on errors. Takes 10–20 minutes.')}</p></div>
+      <p class="muted small">${L('Dokładniejsze miejscowości i nazwy. Trwa kilkanaście minut.', 'More accurate towns and names. Takes 10–20 minutes.')}</p></div>
       <button class="btn" data-action="geo-cities">${icon('geo', 16)} ${L('Popraw miasta', 'Improve cities')}</button></div>`
     : `<div class="card tv-cta"><div><b>${L('Dodaj miasta ze swoich skrytek', 'Add cities from your caches')}</b>
-      <p class="muted small">${L(`Masz ${realFinds().length} ${plural(realFinds().length, 'znalezioną skrytkę', 'znalezione skrytki', 'znalezionych skrytek')} – sprawdzę, w jakich miejscowościach leżą, i dodam je z datami. To trwa kilka minut.`, `You have ${realFinds().length} ${realFinds().length === 1 ? 'find' : 'finds'} – I’ll look up which towns they are in and add them with dates. Takes a few minutes.`)}</p></div>
+      <p class="muted small">${L(`Masz ${realFinds().length} ${plural(realFinds().length, 'znalezioną skrytkę', 'znalezione skrytki', 'znalezionych skrytek')} – zostaną dodane miejscowości, w których leżą, z datami. Trwa kilka minut.`, `You have ${realFinds().length} ${realFinds().length === 1 ? 'find' : 'finds'} – the towns they are in will be added with dates. Takes a few minutes.`)}</p></div>
       <button class="btn" data-action="geo-cities">${icon('geo', 16)} ${L('Dodaj miasta', 'Add cities')}</button></div>`) : ''}
-  <div class="seg tv-tabs"><a href="#/podroze?tab=staty${p.z ? `&z=${p.z}` : ''}" class="${tab === 'staty' ? 'on' : ''}">${L('Statystyki', 'Stats')}</a><a href="${q({ tab: 'kraje' })}" class="${tab === 'kraje' ? 'on' : ''}">${L('Kraje', 'Countries')} <small>${ccs.length}</small></a><a href="${q({ tab: 'miasta' })}" class="${tab === 'miasta' ? 'on' : ''}">${L('Miasta', 'Cities')} <small>${pl.length}</small></a></div>
   ${tab === 'miasta' ? citiesHtml(pl) : tab === 'kraje' ? countriesHtml(vis) : statsHtml(vis, pl)}
   <p class="muted small tv-note">${cfg().useGeo === false ? L('Kraje z geocachingu są wyłączone.', 'Countries from geocaching are off.') : L('Kraje uzupełniają się też ze znalezionych skrytek geocachingowych.', 'Countries also fill in from your geocaching finds.')} <button class="link-btn" data-action="settings">${L('ustawienia', 'settings')}</button>${db.list('find').length ? ` · <button class="link-btn" data-action="geo-cities">${L('dodaj miasta ze skrytek', 'add cities from caches')}</button>` : ''}</p>
   <button class="fab" data-action="add" aria-label="${L('Dodaj miasto', 'Add city')}">${icon('plus', 22)}<span>${L('Miasto', 'City')}</span></button>`;
@@ -490,10 +490,10 @@ function placeModal(id, ctx) {
   m.querySelector('[data-alldays]')?.addEventListener('click', (e) => { m.querySelector('[data-days]').innerHTML = dayTimeline(visits, caches, Infinity); e.target.remove(); hydrateImages(m); });
   const save = async (patch) => { await db.save('place', { ...p, visits, ...patch }, id); };
   m.querySelector('[data-add]').onclick = async () => { const v = m.querySelector('[name=date]').value; if (!v) return; await save({ visits: [...new Set([...visits, v])].sort() }); placeModal(id, ctx); ctx.rerender(); };
-  m.querySelectorAll('[data-rm]').forEach((b) => { b.onclick = async () => { await save({ visits: visits.filter((_, i) => i !== Number(b.dataset.rm)) }); placeModal(id, ctx); ctx.rerender(); }; });
+  m.querySelectorAll('[data-rm]').forEach((b) => { b.onclick = async () => { if (!confirm(L('Usunąć ten pobyt?', 'Delete this stay?'))) return; await save({ visits: visits.filter((_, i) => i !== Number(b.dataset.rm)) }); placeModal(id, ctx); ctx.rerender(); }; });
   m.querySelector('[data-del]').onclick = async () => { if (!confirm(L(`Usunąć „${p.name}”?`, `Delete “${p.name}”?`))) return; await db.remove(id); closeModal(); ctx.rerender(); deletedToast(); };
   m.querySelector('[data-home]').onclick = async () => { await db.saveSettings({ ...M.settings(), travel: { ...cfg(), home: { name: p.name, lat: p.lat, lon: p.lon, cc: p.cc } } }); toast(L(`Dom: ${p.name}`, `Home: ${p.name}`)); closeModal(); ctx.rerender(); };
-  m.querySelector('form').onsubmit = async (e) => { e.preventDefault(); await save({ note: e.target.note.value.trim() }); closeModal(); ctx.rerender(); toast(L('Zapisano', 'Saved')); };
+  m.querySelector('form').onsubmit = async (e) => { e.preventDefault(); await save({ note: e.target.note.value.trim() }); closeModal(); ctx.rerender(); savedToast(); };
 }
 
 function countryModal(cc, ctx) {
@@ -603,7 +603,7 @@ function settingsModal(ctx) {
     <div class="form-actions">${pl.some((p) => p.src === 'geo') ? `<button type="button" class="btn ghost danger" data-rm-geo>${L(`Usuń miasta ze skrytek (${pl.filter((p) => p.src === 'geo').length})`, `Remove cities from caches (${pl.filter((p) => p.src === 'geo').length})`)}</button>` : ''}<button class="btn">${L('Zapisz', 'Save')}</button></div></form>`);
   m.querySelector('[data-rm-geo]')?.addEventListener('click', async () => {
     const list = pl.filter((p) => p.src === 'geo');
-    if (!confirm(L(`Usunąć ${list.length} ${plural(list.length, 'miasto dodane', 'miasta dodane', 'miast dodanych')} ze skrytek? Miasta dodane ręcznie zostają.`, `Remove ${list.length} cities added from caches? Cities you added yourself stay.`))) return;
+    if (!confirm(L(`Usunąć ${list.length} ${plural(list.length, 'miasto dodane', 'miasta dodane', 'miast dodanych')} ze skrytek? Miasta dodane ręcznie zostają.`, `Remove ${list.length} ${list.length === 1 ? 'city' : 'cities'} added from caches? Cities you added yourself stay.`))) return;
     for (const p of list) await db.remove(p.id);
     closeModal(); ctx.rerender(); deletedToast();
   });
@@ -733,8 +733,8 @@ function geoCitiesModal(ctx) {
   const uncovered = () => { const list = rgList().filter((x) => !x.none || x.z === 3); return pts.filter((f) => !areaFor(list, f.lat, f.lon)); };
   const left0 = uncovered().length;
   const m = openModal(`<h2>${L('Miasta ze skrytek', 'Cities from caches')}</h2>
-    <p class="muted small">${L(`Dla każdej z <b>${pts.length}</b> skrytek (bez locationless) ustalę, w jakiej miejscowości leży, i dodam miejscowości z datami znalezień. Pytam OpenStreetMap tylko o skrytki spoza już znanych miejscowości.`, `For each of your <b>${pts.length}</b> caches (without locationless) I’ll find the town it lies in and add the towns with your find dates. I only ask OpenStreetMap about caches outside already known towns.`)}
-      ${left0 ? L(` Do sprawdzenia: najwyżej <b>${left0}</b> skrytek – zwykle wychodzi dużo mniej zapytań, bo jedna odpowiedź obejmuje całą miejscowość. Usługa pozwala na 1 zapytanie na sekundę; nie zamykaj okna. Jeśli przerwiesz, następnym razem zacznę od miejsca przerwania.`, ` To check: at most <b>${left0}</b> caches – usually far fewer requests, since one answer covers a whole town. The service allows 1 request per second; keep this window open. If you stop, it resumes next time.`) : L(' Wszystko już sprawdzone – zapis zajmie chwilę.', ' Everything is looked up already – saving takes a moment.')}</p>
+    <p class="muted small">${L(`Dla <b>${pts.length}</b> skrytek (bez locationless) zostaną ustalone miejscowości i dodane z datami znalezień (OpenStreetMap, 1 zapytanie/s).`, `For <b>${pts.length}</b> caches (without locationless) the towns are looked up and added with your find dates (OpenStreetMap, 1 request/s).`)}
+      ${left0 ? L(` Nie zamykaj okna; przerwany import wznowi się.`, ` Keep this window open; a stopped import resumes next time.`) : L(' Wszystko już sprawdzone – zapis zajmie chwilę.', ' Everything is looked up already – saving takes a moment.')}</p>
     <div class="tv-progress" hidden>${progressBar(0)}<span class="muted small" data-st></span></div>
     <p class="muted small">${L('Do OpenStreetMap trafiają tylko współrzędne skrytek. Miasta dodane wcześniej ze skrytek zostaną zastąpione nowymi; dodane ręcznie zostają.', 'Only cache coordinates are sent to OpenStreetMap. Cities added from caches before are replaced; ones you added yourself stay.')}</p>
     <div class="form-actions"><button class="btn" data-go>${L('Zacznij', 'Start')}</button></div>`);
