@@ -100,15 +100,15 @@ export function render(p) {
     <div class="stack">
       <form class="card quick-add big" data-form="add">
         <div class="qa-row">
-          <textarea name="title" rows="1" class="grow" placeholder="${L('Nowe zadanie…', 'New task…')}" autocomplete="off" enterkeyhint="done" required></textarea>
+          <textarea name="title" rows="1" class="grow" placeholder="${L('Nowe zadanie…', 'New task…')}" aria-label="${L('Nowe zadanie', 'New task')}" autocomplete="off" enterkeyhint="done" required></textarea>
           <input name="due" type="date" value="" aria-label="${L('Termin', 'Due date')}">
           <button class="btn">${icon('plus', 18)} ${L('Dodaj', 'Add')}</button>
         </div>
-        <small class="qa-hint muted" data-hint>${L('Podpowiedź: <b>dziś</b>, <b>jutro</b>, <b>pt</b> ustawiają termin, <b>#lista</b> przypisuje listę, <b>!</b> oznacza ważne.', 'Tip: <b>today</b>, <b>tomorrow</b>, <b>fri</b> set a due date, <b>#list</b> assigns a list, <b>!</b> marks it important.')}</small>
+        <small class="qa-hint muted" data-hint>${L('<b>dziś</b>, <b>jutro</b>, <b>pt</b> – termin · <b>#lista</b> – lista · <b>!</b> – ważne', '<b>today</b>, <b>tomorrow</b>, <b>fri</b> – due date · <b>#list</b> – list · <b>!</b> – important')}</small>
       </form>
       ${listChips}
       ${groups.filter(([, , l]) => l.length).map(([k, name, l]) => `<section class="card task-group g-${k}"><h3>${name} <span class="count">${l.length}</span></h3><ul class="task-list">${l.sort(sortFn).map((t) => item(t, d)).join('')}</ul></section>`).join('')
-        || `<div class="card">${emptyState(all.length ? L('Wszystko zrobione.', 'All done.') : L('Pusto. Dodaj pierwsze zadanie powyżej.', 'Nothing here yet. Add your first task above.'))}</div>`}
+        || `<div class="card">${emptyState(all.length ? L('Wszystko zrobione.', 'All done.') : L('Brak zadań.', 'No tasks yet.'))}</div>`}
       ${done.length ? `<details class="card task-group g-done"><summary><h3>${L('Zrobione', 'Done')} <span class="count">${doneAll.length}</span></h3></summary><ul class="task-list">${done.map((t) => item(t, d)).join('')}</ul></details>` : ''}
     </div>
     <aside class="stack">
@@ -142,6 +142,7 @@ function editModal(t, ctx) {
       m.querySelector('form').onsubmit = async (e) => {
         e.preventDefault();
         const f = formData(e.target);
+        if (!f.title.trim()) { toast(L('Wpisz treść zadania', 'Enter the task')); return; }
         await db.save('task', { ...x, title: f.title.trim(), due: f.due || null, prio: Number(f.prio), list: f.list.trim().replace(/^#/, '').toLowerCase() || null, note: f.note.trim() }, t.id);
         closeModal(); ctx.rerender(); savedToast();
       };

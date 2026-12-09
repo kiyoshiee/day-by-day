@@ -293,9 +293,11 @@ export async function addItems(names, from = '', list = MAIN) {
 // Suma dla pozycji z ilością na początku: „400 g kurczaka” ×2 → „800 g”, „2 cebule” ×2 → „4”
 const QUNIT = /^(g|kg|dag|ml|l|szt\.?|łyżk\w*|łyżeczk\w*|szklank\w*|opak\w*|puszk\w*|ząbk\w*|pęcz\w*|tbsp|tsp|cups?|oz|lb)$/i;
 export function qtyTotal(name, qty) {
-  const m = String(name).trim().match(/^(\d+(?:[.,]\d+)?)(?:\s*([^\s\d]+))?/);
+  const m = String(name).trim().match(/^(\d+(?:[.,]\d+)?)(?:(\s*)([^\s\d]+))?/);
   if (!m || qty < 2) return '';
-  let n = Number(m[1].replace(',', '.')) * qty, unit = m[2];
+  // „7up”, „4ever” – liczba przyklejona do słowa to część nazwy, nie ilość
+  if (m[3] && !m[2] && !QUNIT.test(m[3]) && !/^x$/i.test(m[3])) return '';
+  let n = Number(m[1].replace(',', '.')) * qty, unit = m[3];
   if (unit && /^(g|ml)$/i.test(unit) && n >= 1000) { n /= 1000; unit = unit.toLowerCase() === 'g' ? 'kg' : 'l'; } // 1200 g → 1,2 kg
   const val = (Math.round(n * 100) / 100).toString().replace('.', isPL() ? ',' : '.');
   return unit && QUNIT.test(unit) ? `${val} ${unit}` : val;
@@ -318,11 +320,13 @@ export function render(p = {}) {
     const t = [r.data.from, n].filter(Boolean).join(' · ');
     return t ? `<small>${esc(t)}</small>` : '';
   };
+  // „razem 800 g” tylko na liście spożywczej – na własnych listach liczba w tytule („1984”) to nie ilość
+  const total = (r) => (list.main ? qtyTotal(r.data.name, r.data.qty || 1) : '');
   const row = (r, drag) => `<li class="shop-item${r.data.done ? ' done' : ''}" data-id="${r.id}">
       ${drag ? `<span class="shop-drag" data-drag title="${L('Przeciągnij, żeby zmienić kolejność', 'Drag to reorder')}" aria-hidden="true"><svg width="12" height="18" viewBox="0 0 12 18" fill="currentColor"><circle cx="3" cy="3" r="1.6"/><circle cx="9" cy="3" r="1.6"/><circle cx="3" cy="9" r="1.6"/><circle cx="9" cy="9" r="1.6"/><circle cx="3" cy="15" r="1.6"/><circle cx="9" cy="15" r="1.6"/></svg></span>` : ''}
-      <button class="tick${r.data.done ? ' on' : ''}" data-action="toggle" data-id="${r.id}" aria-label="${L('Kupione', 'Bought')}">${icon('check', 18)}</button>
+      <button class="tick${r.data.done ? ' on' : ''}" data-action="toggle" data-id="${r.id}" aria-label="${r.data.done ? L('Przywróć na listę', 'Put back on the list') : L('Kupione', 'Bought')}">${icon('check', 18)}</button>
       <span class="shop-emo" aria-hidden="true">${esc(emojiOf(r.data.name, list))}</span>
-      <button class="shop-name" data-action="edit" data-id="${r.id}"><span class="shop-line">${esc(r.data.name)}${(r.data.qty || 1) > 1 ? ` <span class="shop-x">×${r.data.qty}</span>${qtyTotal(r.data.name, r.data.qty) ? `<span class="shop-tot">${L('razem', 'total')} ${esc(qtyTotal(r.data.name, r.data.qty))}</span>` : ''}` : ''}</span>${sub(r)}</button>${linkOf(r) ? `<a class="icon-btn shop-link" href="${esc(linkOf(r))}" target="_blank" rel="noopener noreferrer" aria-label="${L('Otwórz link', 'Open link')}" title="${esc(linkOf(r))}">${icon('link', 16)}</a>` : ''}</li>`;
+      <button class="shop-name" data-action="edit" data-id="${r.id}"><span class="shop-line">${esc(r.data.name)}${(r.data.qty || 1) > 1 ? ` <span class="shop-x">×${r.data.qty}</span>${total(r) ? `<span class="shop-tot">${L('razem', 'total')} ${esc(total(r))}</span>` : ''}` : ''}</span>${sub(r)}</button>${linkOf(r) ? `<a class="icon-btn shop-link" href="${esc(linkOf(r))}" target="_blank" rel="noopener noreferrer" aria-label="${L('Otwórz link', 'Open link')}" title="${esc(linkOf(r))}">${icon('link', 16)}</a>` : ''}</li>`;
 
   return `<header class="page-head"><div><p class="eyebrow">${L('Lista', 'List')}</p><h1>${esc(M.pageTitle('zakupy', L('Zakupy', 'Shopping')))}</h1></div></header>
   <div class="shop-tabrow"><div class="seg block shop-tabs">${lists.map((x) => `<a href="#/zakupy?l=${encodeURIComponent(x.id)}" class="${x.id === id ? 'on' : ''}">${esc(x.emoji)} ${esc(x.name)}${cnt[x.id] ? ` <small class="shop-tn">${cnt[x.id]}</small>` : ''}</a>`).join('')}<button type="button" class="shop-newlist" data-action="new-list">${icon('plus', 16)} ${L('Nowa lista', 'New list')}</button></div><button type="button" class="icon-btn shop-editlist" data-action="edit-list" aria-label="${L('Edytuj listę', 'Edit list')}" title="${L('Edytuj listę', 'Edit list')}">${icon('edit', 18)}</button></div>
@@ -334,9 +338,9 @@ export function render(p = {}) {
   <p class="muted small shop-hint" data-hint>${!list.main ? L('Kilka pozycji naraz oddziel przecinkami.', 'Separate multiple items with commas.') : speech ? L('Kilka pozycji naraz: po przecinku lub dyktowane.', 'Several items at once: comma-separated or dictated.') : L(`Kilka pozycji naraz: po przecinku.${isOpera ? ' Dyktowanie: Win + H na komputerze albo mikrofon na klawiaturze telefonu.' : ''}`, `Several items at once: comma-separated.${isOpera ? ' To dictate: Win + H on a computer or the mic on your phone keyboard.' : ''}`)}</p>
   ${open.length ? `<p class="shop-sum"><b>${open.length}</b> ${L('do kupienia', 'to buy')}</p>` : ''}
   <section class="card shop-card">${open.length ? `<ul class="shop-list" data-sortable>${open.map((r) => row(r, open.length > 1)).join('')}</ul>`
-    : emptyState(list.main ? L('Lista jest pusta. Dopisz coś albo dodaj składniki z przepisu w Kuchni.', 'The list is empty. Add something or add ingredients from a recipe in Kitchen.') : L(`Lista „${esc(list.name)}” jest pusta – dopisz pierwszą rzecz powyżej.`, `“${esc(list.name)}” is empty – add the first thing above.`))}</section>
+    : emptyState(list.main ? L('Lista jest pusta. Składniki można też dodać z przepisu w Kuchni.', 'The list is empty. Ingredients can also be added from a recipe in Kitchen.') : L(`Lista „${esc(list.name)}” jest pusta.`, `“${esc(list.name)}” is empty.`))}</section>
   ${done.length ? `<details class="card shop-done"><summary class="row-between"><h3>${L('Kupione', 'Bought')} <span class="muted">${done.length}</span></h3></summary>
-    <p class="muted small">${L('Odznacz, żeby wróciło na listę.', 'Untick to put it back on the list.')}</p>
+    <p class="muted small">${L('Odznaczone pozycje wracają na listę.', 'Unticked items go back on the list.')}</p>
     <ul class="shop-list">${done.slice(0, 100).map((r) => row(r, false)).join('')}</ul>
     <div class="form-actions"><button class="btn ghost danger" data-action="clear">${icon('trash', 16)} ${L(`Wyczyść kupione (${done.length})`, `Clear bought (${done.length})`)}</button></div></details>` : ''}`;
 }
@@ -525,7 +529,7 @@ function dictate(el, ctx) {
   let finalText = '', gotAny = false, err = '';
   const noResult = setTimeout(() => { if (!gotAny && rec) { err = 'silent'; rec.abort(); } }, 9000); // przeglądarka nic nie zwraca
   btn.classList.add('rec');
-  hint.textContent = L('Słucham… powiedz np. „mleko, jajka i chleb”', 'Listening… say e.g. “milk, eggs and bread”');
+  hint.textContent = L('Nasłuchiwanie… np. „mleko, jajka i chleb”', 'Listening… e.g. “milk, eggs and bread”');
   rec.onresult = (e) => {
     let interim = '';
     gotAny = true;
@@ -535,7 +539,7 @@ function dictate(el, ctx) {
   rec.onerror = (e) => { err = e.error; };
   rec.onend = async () => {
     clearTimeout(noResult);
-    const msg = { 'not-allowed': L('Brak zgody na mikrofon – zezwól w ustawieniach strony.', 'Microphone permission denied – allow it in the site settings.'), 'service-not-allowed': L('Ta przeglądarka nie obsługuje dyktowania. Działa w Chrome i Edge.', 'This browser doesn’t support dictation. It works in Chrome and Edge.'), network: L('Dyktowanie potrzebuje internetu (rozpoznawanie mowy działa na serwerze przeglądarki).', 'Dictation needs the internet (speech is recognised by the browser’s server).'), 'audio-capture': L('Nie znaleziono mikrofonu.', 'No microphone found.'), 'no-speech': L('Nic nie słychać – spróbuj jeszcze raz.', 'Didn’t hear anything – try again.'), silent: L('Przeglądarka nie zwraca rozpoznanego tekstu. Dyktowanie działa w Chrome i Edge.', 'The browser returns no recognised text. Dictation works in Chrome and Edge.') }[err];
+    const msg = { 'not-allowed': L('Brak zgody na mikrofon – zezwól w ustawieniach strony.', 'Microphone permission denied – allow it in the site settings.'), 'service-not-allowed': L('Ta przeglądarka nie obsługuje dyktowania. Działa w Chrome i Edge.', 'This browser doesn’t support dictation. It works in Chrome and Edge.'), network: L('Dyktowanie potrzebuje internetu (rozpoznawanie mowy działa na serwerze przeglądarki).', 'Dictation needs the internet (speech is recognised by the browser’s server).'), 'audio-capture': L('Nie znaleziono mikrofonu.', 'No microphone found.'), 'no-speech': L('Nie wykryto mowy.', 'No speech detected.'), silent: L('Przeglądarka nie zwraca rozpoznanego tekstu. Dyktowanie działa w Chrome i Edge.', 'The browser returns no recognised text. Dictation works in Chrome and Edge.') }[err];
     if (msg) { btn.classList.remove('rec'); rec = null; hint.textContent = msg; return; }
     btn.classList.remove('rec'); rec = null;
     const items = splitItems(finalText, curList);

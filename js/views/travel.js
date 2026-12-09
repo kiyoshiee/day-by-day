@@ -263,7 +263,7 @@ function statsHtml(vis, pl) {
   const byYear = {};
   for (const v of firsts) (byYear[v.first.slice(0, 4)] ||= []).push(v);
   const hcc = Object.values(vis).find((v) => v.home)?.cc, hcity = homeCity();
-  const homeCard = `<div class="card tv-home"><span>🏠 <b>${L('Dom', 'Home')}:</b> ${hcity ? `${esc(hcity.name)}, ` : ''}${hcc ? `${flag(hcc)} ${esc(cName(hcc))}` : L('nie ustawiono', 'not set')}${hcity ? '' : ` <span class="muted small">· ${L('ustaw miasto domowe, żeby liczyć odległości', 'set a home city to measure distances')}</span>`}</span><button class="btn ghost sm" data-action="settings">${L('Zmień', 'Change')}</button></div>`;
+  const homeCard = `<div class="card tv-home"><span>🏠 <b>${L('Dom', 'Home')}:</b> ${hcity ? `${esc(hcity.name)}, ` : ''}${hcc ? `${flag(hcc)} ${esc(cName(hcc))}` : L('nie ustawiono', 'not set')}${hcity ? '' : ` <span class="muted small">· ${L('bez miasta domowego (odległości)', 'no home city (for distances)')}</span>`}</span><button class="btn ghost sm" data-action="settings">${L('Zmień', 'Change')}</button></div>`;
   return `${homeCard}<div class="grid-2">
     <div class="card"><h3>${L('Kontynenty', 'Continents')}</h3><div class="tv-conts">${conts.map((c) => `<div class="tv-cont"><span>${CONT[c.k]}</span>${progressBar(c.total ? c.n / c.total : 0, c.n ? '#7c6cf2' : 'var(--track)')}<b>${c.n}<small class="muted">/${c.total}</small></b></div>`).join('')}</div></div>
     ${factsHtml(vis, pl)}
@@ -275,10 +275,10 @@ function citiesHtml(pl) {
   if (!pl.length) return `<div class="card">${emptyState(L('Dodaj pierwsze miasto – wpisz nazwę, a współrzędne i kraj uzupełnią się same.', 'Add your first city – type its name and the coordinates and country fill in by themselves.'), `<button class="btn" data-action="add">${icon('plus', 18)} ${L('Dodaj miasto', 'Add city')}</button>${db.list('find').length ? ` <button class="btn" data-action="geo-cities">${icon('geo', 18)} ${L('Ze skrytek', 'From caches')}</button>` : ''}`)}</div>`;
   const years = [...new Set(pl.flatMap((p) => p.visits.map((v) => v.slice(0, 4))))].sort().reverse();
   return `<div class="card tv-filters" data-filters="cities">
-      <input type="search" data-f="q" placeholder="${L('Szukaj miasta…', 'Search cities…')}" value="${esc(FL.cq)}">
-      <select data-f="y"><option value="">${L('Wszystkie lata', 'All years')}</option>${years.map((y) => `<option ${FL.cy === y ? 'selected' : ''}>${y}</option>`).join('')}</select>
-      <select data-f="s"><option value="recent" ${FL.cs === 'recent' ? 'selected' : ''}>${L('Ostatnio odwiedzone', 'Recently visited')}</option><option value="az" ${FL.cs === 'az' ? 'selected' : ''}>${L('Alfabetycznie', 'A–Z')}</option><option value="most" ${FL.cs === 'most' ? 'selected' : ''}>${L('Najwięcej pobytów', 'Most stays')}</option></select>
-      <select data-f="cont"><option value="">${L('Wszystkie kontynenty', 'All continents')}</option>${[...new Set(pl.map((p) => WORLD.countries[p.cc] && contOf(WORLD.countries[p.cc])).filter(Boolean))].map((k) => `<option value="${k}" ${FL.ccont === k ? 'selected' : ''}>${CONT[k]}</option>`).join('')}</select>
+      <input type="search" data-f="q" placeholder="${L('Szukaj miasta…', 'Search cities…')}" aria-label="${L('Szukaj miasta', 'Search cities')}" value="${esc(FL.cq)}">
+      <select data-f="y" aria-label="${L('Rok', 'Year')}"><option value="">${L('Wszystkie lata', 'All years')}</option>${years.map((y) => `<option ${FL.cy === y ? 'selected' : ''}>${y}</option>`).join('')}</select>
+      <select data-f="s" aria-label="${L('Sortowanie', 'Sort')}"><option value="recent" ${FL.cs === 'recent' ? 'selected' : ''}>${L('Ostatnio odwiedzone', 'Recently visited')}</option><option value="az" ${FL.cs === 'az' ? 'selected' : ''}>${L('Alfabetycznie', 'A–Z')}</option><option value="most" ${FL.cs === 'most' ? 'selected' : ''}>${L('Najwięcej pobytów', 'Most stays')}</option></select>
+      <select data-f="cont" aria-label="${L('Kontynent', 'Continent')}"><option value="">${L('Wszystkie kontynenty', 'All continents')}</option>${[...new Set(pl.map((p) => WORLD.countries[p.cc] && contOf(WORLD.countries[p.cc])).filter(Boolean))].map((k) => `<option value="${k}" ${FL.ccont === k ? 'selected' : ''}>${CONT[k]}</option>`).join('')}</select>
       <button type="button" class="btn ghost sm" data-toggle-all>${L('Rozwiń / zwiń', 'Expand / collapse')}</button>
     </div>
     <div data-list="cities">${cityGroups(pl)}</div>`;
@@ -308,10 +308,10 @@ function countriesHtml(vis) {
   const years = [...new Set(Object.values(vis).map((v) => v.first?.slice(0, 4)).filter(Boolean))].sort().reverse();
   const conts = [...new Set(Object.keys(vis).map((cc) => WORLD.countries[cc] && contOf(WORLD.countries[cc])).filter(Boolean))];
   return `<div class="card tv-filters" data-filters="countries">
-      <input type="search" data-f="q" placeholder="${L('Szukaj kraju…', 'Search countries…')}" value="${esc(FL.kq)}">
-      <select data-f="c"><option value="">${L('Wszystkie kontynenty', 'All continents')}</option>${conts.map((k) => `<option value="${k}" ${FL.kc === k ? 'selected' : ''}>${CONT[k]}</option>`).join('')}</select>
-      <select data-f="y"><option value="">${L('Pierwszy raz: kiedykolwiek', 'First visit: any time')}</option>${years.map((y) => `<option ${FL.ky === y ? 'selected' : ''}>${y}</option>`).join('')}</select>
-      <select data-f="s"><option value="az" ${FL.ks === 'az' ? 'selected' : ''}>${L('Alfabetycznie', 'A–Z')}</option><option value="first" ${FL.ks === 'first' ? 'selected' : ''}>${L('Najnowsze najpierw', 'Newest first')}</option><option value="cities" ${FL.ks === 'cities' ? 'selected' : ''}>${L('Najwięcej miast', 'Most cities')}</option></select>
+      <input type="search" data-f="q" placeholder="${L('Szukaj kraju…', 'Search countries…')}" aria-label="${L('Szukaj kraju', 'Search countries')}" value="${esc(FL.kq)}">
+      <select data-f="c" aria-label="${L('Kontynent', 'Continent')}"><option value="">${L('Wszystkie kontynenty', 'All continents')}</option>${conts.map((k) => `<option value="${k}" ${FL.kc === k ? 'selected' : ''}>${CONT[k]}</option>`).join('')}</select>
+      <select data-f="y" aria-label="${L('Rok pierwszej wizyty', 'Year of first visit')}"><option value="">${L('Pierwszy raz: kiedykolwiek', 'First visit: any time')}</option>${years.map((y) => `<option ${FL.ky === y ? 'selected' : ''}>${y}</option>`).join('')}</select>
+      <select data-f="s" aria-label="${L('Sortowanie', 'Sort')}"><option value="az" ${FL.ks === 'az' ? 'selected' : ''}>${L('Alfabetycznie', 'A–Z')}</option><option value="first" ${FL.ks === 'first' ? 'selected' : ''}>${L('Najnowsze najpierw', 'Newest first')}</option><option value="cities" ${FL.ks === 'cities' ? 'selected' : ''}>${L('Najwięcej miast', 'Most cities')}</option></select>
     </div>
     <div data-list="countries">${countryRows(vis)}</div>`;
 }
@@ -339,7 +339,7 @@ function bindFilters(el) {
       redraw();
     });
     // sortowanie w obrębie jednego kraju
-    el.addEventListener('click', (e) => { const a = e.target.closest('[data-gsort] [data-s]'); if (!a || kind !== 'cities') return; e.preventDefault(); const cc = a.parentElement.dataset.gsort; FL.gsort[cc] = a.dataset.s; a.parentElement.querySelectorAll('a').forEach((x) => x.classList.toggle('on', x === a)); const pl = places().filter((p) => p.cc === cc); const vis = el.querySelector(`[data-glist="${cc}"]`); const shown = new Set([...vis.querySelectorAll('[data-place]')].map((b) => b.dataset.place)); vis.innerHTML = groupList(pl.filter((p) => shown.has(p.id)), a.dataset.s); });
+    el.addEventListener('click', (e) => { const a = e.target.closest('[data-gsort] [data-s]'); if (!a || kind !== 'cities') return; e.preventDefault(); const cc = a.parentElement.dataset.gsort; FL.gsort[cc] = a.dataset.s; a.parentElement.querySelectorAll('a').forEach((x) => x.classList.toggle('on', x === a)); const pl = places().filter((p) => p.cc === cc); const vis = el.querySelector(`[data-glist="${cc}"]`); const shown = new Set([...vis.querySelectorAll('[data-place]')].map((b) => b.dataset.place)); vis.innerHTML = groupList(pl.filter((p) => shown.has(p.id)), a.dataset.s, (p) => (FL.cy ? p.visits.filter((v) => v.startsWith(FL.cy)) : p.visits).at(-1) || ''); });
     box.querySelector('[data-toggle-all]')?.addEventListener('click', () => {
       const ds = [...el.querySelectorAll('.tv-group')]; const open = !ds.every((d) => d.open);
       ds.forEach((d) => { d.open = open; if (open) FL.open.add(d.dataset.gcc); else FL.open.delete(d.dataset.gcc); });
@@ -353,7 +353,7 @@ function bindFilters(el) {
 export function render(p) {
   const head = `<header class="page-head"><div><p class="eyebrow">${L('Świat', 'The world')}</p><h1>${esc(M.pageTitle('podroze', L('Podróże', 'Travel')))}</h1></div>
     <div class="head-actions"><button class="btn ghost" data-action="mark">${icon('flag', 18)} ${L('Zaznacz kraj', 'Mark a country')}</button><button class="btn" data-action="add">${icon('plus', 18)} ${L('Dodaj miasto', 'Add city')}</button></div></header>`;
-  if (!WORLD) return `${head}<div class="card"><p class="muted center">${L('Wczytuję mapę…', 'Loading the map…')}</p></div>`;
+  if (!WORLD) return `${head}<div class="card"><p class="muted center">${L('Wczytywanie mapy…', 'Loading the map…')}</p></div>`;
   const vis = visited();
   const pl = places();
   const ccs = Object.keys(vis);
@@ -377,8 +377,7 @@ export function render(p) {
     <div class="card kpi"><small>${L(`Nowe w ${y}`, `New in ${y}`)}</small><strong>${newYear.length}</strong><span class="muted small">${newYear.slice(0, 4).map((v) => flag(v.cc)).join(' ') || '–'}</span></div>
   </div>
   <section class="panel-dark tv-wrap">
-    <div class="tv-bar"><div class="seg sm"><a href="${q({ z: 'fit' })}" class="${zoom === 'fit' ? 'on' : ''}">${L('Moje', 'Mine')}</a><a href="${q({ z: 'europe' })}" class="${zoom === 'europe' ? 'on' : ''}">${L('Europa', 'Europe')}</a><a href="${q({ z: 'world' })}" class="${zoom === 'world' ? 'on' : ''}">${L('Świat', 'World')}</a></div>
-      <span class="muted small">${L('Kliknij kraj, żeby zobaczyć szczegóły', 'Click or tap a country for details')}</span></div>
+    <div class="tv-bar"><div class="seg sm"><a href="${q({ z: 'fit' })}" class="${zoom === 'fit' ? 'on' : ''}">${L('Moje', 'Mine')}</a><a href="${q({ z: 'europe' })}" class="${zoom === 'europe' ? 'on' : ''}">${L('Europa', 'Europe')}</a><a href="${q({ z: 'world' })}" class="${zoom === 'world' ? 'on' : ''}">${L('Świat', 'World')}</a></div></div>
     ${mapSvg(vis, pl, view)}
   </section>
   ${realFinds().length && (!pl.some((x) => x.src === 'geo') || oldGeoImport()) ? (oldGeoImport()
@@ -413,7 +412,7 @@ function addCity(ctx) {
     <form class="form" data-save hidden>
       <div class="tv-picked" data-picked></div>
       <div class="row2"><label>${L('Kiedy', 'When')}<input type="date" name="date" value="${today()}"></label><label>${L('Notatka', 'Note')}<input name="note" placeholder="${L('np. z Kasią, festiwal', 'e.g. with Kate, festival')}"></label></div>
-      <p class="muted small">${L('Datę możesz zostawić pustą, jeśli nie pamiętasz.', 'Leave the date empty if you don’t remember.')}</p>
+      <p class="muted small">${L('Data jest opcjonalna.', 'The date is optional.')}</p>
       <div class="form-actions"><button class="btn">${L('Zapisz', 'Save')}</button></div></form>
     <p class="muted small">${L('Wyszukiwanie korzysta z OpenStreetMap (Nominatim).', 'Search uses OpenStreetMap (Nominatim).')}</p>`);
   let picked = null;
@@ -421,7 +420,7 @@ function addCity(ctx) {
   m.querySelector('[data-search]').onsubmit = async (e) => {
     e.preventDefault();
     const q = e.target.q.value.trim(); if (!q) return;
-    res.innerHTML = `<p class="muted small">${L('Szukam…', 'Searching…')}</p>`;
+    res.innerHTML = `<p class="muted small">${L('Wyszukiwanie…', 'Searching…')}</p>`;
     try {
       const list = await searchCities(q);
       res.innerHTML = list.length ? `<ul class="tv-list tv-results">${list.map((x, i) => `<li><button type="button" data-i="${i}"><span class="tv-flag">${flag(x.cc)}</span><span class="tv-main"><b>${esc(x.name)}</b><small class="muted">${esc([x.region, x.country].filter(Boolean).join(', '))}</small></span></button></li>`).join('')}</ul>`
@@ -821,6 +820,6 @@ function dayTimeline(visits, caches, limit) {
     ].filter(Boolean).join('');
     const note = day.note ? `<p class="tv-dnote">${L('„', '“')}${esc(day.note)}”</p>` : '';
     const frame = db.get(`frame:${d}`)?.data;
-    return `<div class="tv-day">${frame?.path ? `<img class="tv-dframe" data-blob="${esc(frame.path)}" data-zoomimg alt="" title="${L('Kliknij, żeby powiększyć', 'Click to enlarge')}">` : ''}<div class="tv-dbody"><b>${fmtDate(d)}</b>${chips ? `<div class="tv-dchips">${chips}</div>` : ''}${note}${!chips && !note ? `<span class="muted small">${L('brak innych wpisów z tego dnia', 'no other entries that day')}</span>` : ''}</div></div>`;
+    return `<div class="tv-day">${frame?.path ? `<img class="tv-dframe" data-blob="${esc(frame.path)}" data-zoomimg alt="" title="${L('Powiększ', 'Enlarge')}">` : ''}<div class="tv-dbody"><b>${fmtDate(d)}</b>${chips ? `<div class="tv-dchips">${chips}</div>` : ''}${note}${!chips && !note ? `<span class="muted small">${L('brak innych wpisów z tego dnia', 'no other entries that day')}</span>` : ''}</div></div>`;
   }).join('');
 }

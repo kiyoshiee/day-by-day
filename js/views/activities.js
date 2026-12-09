@@ -132,7 +132,7 @@ export function mount(el, p, ctx) {
     const a = t.dataset.action;
     if (a === 'add') form({}, ctx);
     else if (a === 'import') stravaImportModal(ctx);
-    else if (a === 'open') { const r = db.get(t.dataset.id); form({ id: r.id, ...r.data }, ctx); }
+    else if (a === 'open') { const r = db.get(t.dataset.id); if (r) form({ id: r.id, ...r.data }, ctx); }
   });
 }
 export { form as actForm }; // formularz otwierany też z „Dziś”

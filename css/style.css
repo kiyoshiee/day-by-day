@@ -140,7 +140,6 @@ a.link-tag:hover { color: var(--text); }
 .kpi strong.kpi-txt { font-size: 20px; line-height: 1.25; }
 .unit-s { font-size: 15px; color: var(--muted); font-weight: 700; }
 .kpi .pbar { margin-top: 6px; flex: none; }
-.big-num { font: 900 28px/1 var(--display); }
 
 /* Wykresy */
 .chart-wrap { position: relative; width: 100%; }
@@ -348,11 +347,12 @@ a.link-tag:hover { color: var(--text); }
 
 /* ---------- Ustawienia ---------- */
 .habit-edit-list { list-style: none; padding: 0; margin: 0; }
-.habit-edit-list li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.habit-edit-list li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.habit-edit-list li:last-child { border-bottom: 0; }
 .habit-edit-list li.off { opacity: .45; }
 .he-name { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .he-name small { font-size: 12px; }
-.he-actions { display: flex; align-items: center; gap: 6px; }
+.he-actions { display: flex; align-items: center; gap: 8px; flex: none; }
 .switch { position: relative; width: 40px; height: 24px; flex: none; cursor: pointer; }
 .switch input { opacity: 0; width: 0; height: 0; position: absolute; }
 .switch span { position: absolute; inset: 0; border-radius: 99px; background: var(--track); transition: background .15s; }
@@ -372,8 +372,8 @@ a.link-tag:hover { color: var(--text); }
 .modal h2 { margin-bottom: 16px; }
 .more-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 .more-item { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 18px; border-radius: 16px; background: var(--card-2); border: 1px solid var(--line); text-decoration: none; font-weight: 700; }
-.toast { position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 20px); background: var(--text); color: var(--bg); padding: 11px 18px; border-radius: 99px; font-weight: 600; font-size: 14px; opacity: 0; transition: all .25s; z-index: 100; max-width: calc(100vw - 32px); text-align: center; }
-.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast { position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, calc(var(--ty, 0px) + 20px)); background: var(--text); color: var(--bg); padding: 11px 18px; border-radius: 20px; font-weight: 600; font-size: 14px; line-height: 1.4; opacity: 0; transition: opacity .25s, transform .25s; z-index: 100; width: max-content; max-width: calc(100vw - 32px); text-align: center; }
+.toast.show { opacity: 1; transform: translate(-50%, var(--ty, 0px)); }
 .empty { text-align: center; padding: 24px 10px; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .empty p { margin: 0; max-width: 420px; }
 details summary { cursor: pointer; list-style: none; }
@@ -382,8 +382,8 @@ details summary h3 { margin: 0; }
 details[open] summary { margin-bottom: 8px; }
 
 /* ---------- Ustawienia: górny pasek, zakładki ---------- */
-/* Ustawienia: obie sekcje w tej samej siatce kolumn, dolne krawędzie kolumn wyrównane */
-.settings-top, .grid-2.settings { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 18px; align-items: start; }
+/* Ustawienia (dół): dwie kolumny; górna część (.settings-top) to kolumny tekstowe – niżej, „Ustawienia (góra)” */
+.grid-2.settings { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 18px; align-items: start; }
 /* karty mają naturalną wysokość – bez rozciągania ostatniej (zostawiało pustą przestrzeń) */
 .about-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 8px; }
 .about-cols h4 { margin: 0 0 6px; }
@@ -696,7 +696,7 @@ details[open] summary { margin-bottom: 8px; }
   .qa-row { flex-wrap: wrap; }
   .quick-add.big input[name=title] { flex-basis: 100%; }
   .quick-add.big input[type=date] { flex: 1; width: auto; }
-  .settings-top, .about-cols, .recipe-cols, .side-pair { grid-template-columns: minmax(0, 1fr); }
+  .about-cols, .recipe-cols, .side-pair { grid-template-columns: minmax(0, 1fr); }
   .recipe-cols > section:first-child { position: static; }
   .about-cols { gap: 8px; }
   .week-strip { gap: 2px; padding: 6px; }
@@ -725,7 +725,7 @@ details[open] summary { margin-bottom: 8px; }
 
 /* Ustawienia na telefonie i tablecie: wszystko jedno pod drugim (ta reguła musi być na końcu pliku) */
 @media (max-width: 1000px) {
-  .settings-top, .grid-2.settings { grid-template-columns: minmax(0, 1fr); }
+  .grid-2.settings { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Dolny pasek na telefonie: wszystkie zakładki, przewijane w bok (ta reguła na końcu pliku) */
@@ -2206,4 +2206,84 @@ details:is(.ms-month, .month-group) > summary span { margin-left: auto; }
   .seg.block { display: flex; flex-wrap: wrap; overflow: visible; align-self: stretch; border-radius: 18px; }
   .seg.block > a { flex: 1 1 auto; text-align: center; padding: 7px 10px; font-size: 13px; }
   .card .seg { border-radius: 16px; }
+}
+/* === Przegląd 2: Zakupy/Kuchnia/Język/Magia/Migawki/Rok === */
+/* Długie nazwy (linki, tytuły bez spacji) zawijają się zamiast poszerzać stronę */
+.shop-name { min-width: 0; overflow-wrap: anywhere; }
+.shop-done > p.muted { margin: 12px 0 6px; }
+.shop-done .form-actions { margin-top: 14px; }
+.meal-body b, .trick b, .plan-main b, .recipe-title, .wod-word, .wod-tr, .rv-word, .lightbox .center b { overflow-wrap: anywhere; }
+.plan-actions { flex-wrap: wrap; }
+.trick-notes, .run-main > span { overflow-wrap: anywhere; }
+.yr-tiles .yr-tile { min-width: 0; overflow-wrap: anywhere; }
+.yr-tiles-card .empty { grid-column: 1 / -1; }
+/* === Przegląd 2: Dziś/Nawyki/Kalendarz/Zadania === */
+/* Długie teksty (nazwy nawyków, zadania, wydarzenia) zawijają się zamiast poszerzać stronę */
+.task-body { min-width: 0; }
+.task-title, .task-meta .note-prev, .task-list li > .task-txt { overflow-wrap: anywhere; }
+.task-list li > .task-txt { flex: 1; min-width: 0; }
+.hname, .ev-main b, .ev-main small, .otd-notes span, .kpi strong.kpi-txt, .reminder-banner, .vac-banner span, .goals li .row-between > span { overflow-wrap: anywhere; }
+.hist-title > div { min-width: 0; }
+.hist-title h2 { overflow-wrap: anywhere; }
+/* Listy z przyciskiem po prawej: odstęp, żeby tekst nie dotykał przycisku */
+.task-list li { gap: 12px; }
+.vac-list li { gap: 12px; }
+.vac-list li span { min-width: 0; overflow-wrap: anywhere; }
+.qa-hint { line-height: 1.5; padding: 2px 4px 0; }
+.sel-day h3 .link-btn { margin-left: 6px; }
+/* Import nawyków: wybór nawyku mieści się w kolumnie, bez przewijania w bok */
+.map-table td:first-child b { overflow-wrap: anywhere; }
+.map-table td:last-child { width: 45%; }
+.map-table select { width: 100%; max-width: 100%; min-width: 0; }
+/* Kalendarz: zakres dat wydarzenia wielodniowego zawija się w wąskiej kolumnie */
+@media (max-width: 820px) { .ev-time.multi { white-space: normal; } }
+/* === Przegląd 2: wspólne === */
+/* Widoczny fokus z klawiatury – też na przyciskach z „all: unset” i na ukrytych przełącznikach */
+:where(a, button, summary, [tabindex], label.btn):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):focus-visible, select:focus-visible, textarea:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 14%, transparent); }
+.modal:focus { outline: none; }
+/* Ustawienia: opcje z polem wyboru – każda w osobnym wierszu, z oddechem */
+.opt-check { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; margin: 0 0 12px; font-size: 14px; }
+.opt-check > label.inline { display: inline-flex; align-items: center; gap: 8px; }
+.opt-check input[type=checkbox] { flex: none; margin: 0; }
+/* Podpowiedź (data-tip): długi tekst zawija się w obrębie ekranu */
+.tip { width: max-content; max-width: min(320px, calc(100vw - 16px)); white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
+/* Długie słowa (własne nazwy, adresy) nie poszerzają strony */
+h1, h2, h3 { overflow-wrap: break-word; }
+.kpi strong { overflow-wrap: anywhere; }
+.imp-badge { max-width: 100%; white-space: normal; }
+.install-steps .link-btn { overflow-wrap: anywhere; text-align: left; }
+/* Telefon: znacznik synchronizacji w górnym pasku nie rozpycha paska */
+@media (max-width: 820px) {
+  .mobile-top { gap: 8px; }
+  .mobile-top .sync-slot { min-width: 0; }
+  .mobile-top .sync-badge { display: inline-block; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+}
+/* Admin: tabela kont na telefonie jako lista kart – bez przewijania w bok */
+@media (max-width: 600px) {
+  .adm-table, .adm-table thead, .adm-table tbody { display: block; }
+  .adm-table thead tr { display: flex; flex-wrap: wrap; gap: 6px 14px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+  .adm-table th { padding: 0; border: 0; }
+  .adm-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 14px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .adm-table tbody tr:last-child { border-bottom: 0; }
+  .adm-table td { padding: 0; border: 0; white-space: normal; min-width: 0; }
+  .adm-table td::before { content: attr(data-l); display: block; margin-bottom: 2px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  .adm-table td:first-child { grid-column: 1 / -1; min-width: 0; font-weight: 600; }
+  .adm-table td:first-child::before { content: none; }
+  .adm-use { min-width: 0; }
+}
+/* === Przegląd 2: Finanse/Muzyka/Podróże/Geo/Sport/Ciało === */
+/* pierścień wydatków: późniejsza reguła .ring-wrap nadpisywała zwijanie w wąskiej karcie */
+@container (max-width: 440px) {
+  .ring-wrap { grid-template-columns: 1fr; justify-items: center; gap: 14px; }
+  .ring { width: 150px; height: 150px; }
+}
+.subs-due { flex-wrap: wrap; row-gap: 4px; }
+.mu-more { flex-wrap: wrap; }
+.sp-head > b { min-width: 0; }
+@media (max-width: 420px) {
+  .sp-row { grid-template-columns: minmax(0, 1fr) 92px 32px; }
+  .yr-groups li { grid-template-columns: minmax(0, 1fr) auto 64px; }
+  .fin-budgets .fb-row input { width: 96px; }
 }

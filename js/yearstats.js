@@ -30,7 +30,7 @@ export function dayMap(y) {
   const idx = M.buildIndex(), habits = M.activeHabits(), ok = inY(y), t = today();
   const by = (kind, f) => { const m = {}; for (const r of db.list(kind)) if (ok(r.data.date)) f(m, r.data); return m; };
   const move = by('run', (m, d) => { (m[d.date] ||= { km: 0, min: 0 }).km += Number(d.km) || 0; m[d.date].min += (Number(d.sec) || 0) / 60; });
-  for (const k of ['ride', 'act']) by(k, (m, d) => { (move[d.date] ||= { km: 0, min: 0 }).min += (Number(d.sec) || 0) / 60; });
+  for (const k of ['ride', 'act']) by(k, (m, d) => { const x = (move[d.date] ||= { km: 0, min: 0 }); x.min += (Number(d.sec) || 0) / 60; if (k === 'ride') x.km += Number(d.km) || 0; });
   const meals = by('meal', (m, d) => { (m[d.date] ||= []).push(d.name); });
   const lang = by('lang', (m, d) => { if (studied(d)) m[d.date] = Number(d.minutes) || 0; });
   const frames = by('frame', (m, d) => { m[d.date] = 1; });

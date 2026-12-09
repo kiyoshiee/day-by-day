@@ -9,7 +9,9 @@ import { L, isPL } from './i18n.js';
 
 const KEY = 'dpd.weather';
 let locMemo = { raw: 0, v: null }; // jak w urlopie: ustawienia czytamy raz na ich wersję
-const loc = () => { const raw = db.get('settings'); if (raw !== locMemo.raw) locMemo = { raw, v: M.settings().weather || null }; return locMemo.v; };
+// miejsce bez poprawnych współrzędnych (np. uszkodzone ustawienia) traktujemy jak brak miejsca
+const validLoc = (w) => (w && Number.isFinite(Number(w.lat)) && Number.isFinite(Number(w.lon)) ? { ...w, lat: Number(w.lat), lon: Number(w.lon) } : null);
+const loc = () => { const raw = db.get('settings'); if (raw !== locMemo.raw) locMemo = { raw, v: validLoc(M.settings().weather) }; return locMemo.v; };
 let memo = null;
 const locKey = (l) => (l ? `${l.lat.toFixed(2)},${l.lon.toFixed(2)}` : '');
 function store() {
@@ -40,7 +42,9 @@ export function wInfo(code) {
 export function weatherChip(d) {
   const w = weatherOf(d); if (!w) return '';
   const [e, pl, en] = wInfo(w[0]);
-  return `<span class="wx-chip" title="${isPL() ? pl : en}${w[3] ? ` · ${String(w[3]).replace('.', isPL() ? ',' : '.')} mm` : ''}">${e} ${Math.round(w[1])}°<small>/${Math.round(w[2])}°</small></span>`;
+  const rain = Math.round((Number(w[3]) || 0) * 10) / 10;
+  const lo = w[2] === null || w[2] === undefined ? '' : `<small>/${Math.round(w[2])}°</small>`;
+  return `<span class="wx-chip" title="${[isPL() ? pl : en, rain ? `${String(rain).replace('.', isPL() ? ',' : '.')} mm` : ''].filter(Boolean).join(' · ')}">${e} ${Math.round(w[1])}°${lo}</span>`;
 }
 
 // limit 20 s: wolny serwis nie może wisieć w nieskończoność
@@ -89,7 +93,7 @@ export function syncWeather({ history = false } = {}) {
 
 // Wyszukanie miasta (Open-Meteo geocoding)
 export async function findPlace(q) {
-  const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=${isPL() ? 'pl' : 'en'}&format=json`);
+  const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=${isPL() ? 'pl' : 'en'}&format=json`, AbortSignal.timeout ? { signal: AbortSignal.timeout(15000) } : {});
   if (!r.ok) throw new Error('geo');
   const j = await r.json();
   return (j.results || []).map((x) => ({ name: x.name, region: [x.admin1, x.country].filter(Boolean).join(', '), lat: Math.round(x.latitude * 100) / 100, lon: Math.round(x.longitude * 100) / 100 }));

@@ -70,9 +70,9 @@ function dayTab(md) {
     </article>`;
   }).join('');
   return `<div class="toolbar">
-      <a class="icon-btn" href="#/migawki?d=${shiftMD(md, -1)}">${icon('left')}</a>
+      <a class="icon-btn" href="#/migawki?d=${shiftMD(md, -1)}" aria-label="${L('Poprzedni dzień', 'Previous day')}" title="${L('Poprzedni dzień', 'Previous day')}">${icon('left')}</a>
       <h2 class="month-title">${mdLabel(md)}</h2>
-      <a class="icon-btn" href="#/migawki?d=${shiftMD(md, 1)}">${icon('right')}</a>
+      <a class="icon-btn" href="#/migawki?d=${shiftMD(md, 1)}" aria-label="${L('Następny dzień', 'Next day')}" title="${L('Następny dzień', 'Next day')}">${icon('right')}</a>
       ${md !== t.slice(5) ? `${todayBtn('#/migawki')}` : ''}
     </div>
     <div class="frames-grid">${cards}</div>`;
@@ -84,13 +84,13 @@ function yearTab(y) {
   frames.forEach((f) => byMonth[Number(f.date.slice(5, 7)) - 1].push(f));
   const ys = yearsWithFrames();
   return `${ys.length ? `<div class="chips year-sel">${ys.map((yy) => `<a class="chip${yy === y ? ' on' : ''}" href="#/migawki?tab=rok&y=${yy}">${yy} <b>${db.list('frame').filter((f) => f.date.startsWith(String(yy))).length}</b></a>`).join('')}</div>` : ''}
-    <p class="muted small">${L(`Kliknij klatkę, żeby ją powiększyć. Kadr poprawisz w zakładce <a href="#/migawki?tab=import&y=${y}">Import filmu</a>: wczytaj ten sam film, a pod spodem pojawią się wszystkie klatki.`, `Click a frame to enlarge it. To fix a shot, go to <a href="#/migawki?tab=import&y=${y}">Video import</a>: load the same video and all frames will appear below.`)}</p>
     <div class="toolbar">
-      <a class="icon-btn" href="#/migawki?tab=rok&y=${y - 1}">${icon('left')}</a>
+      <a class="icon-btn" href="#/migawki?tab=rok&y=${y - 1}" aria-label="${L('Poprzedni rok', 'Previous year')}" title="${L('Poprzedni rok', 'Previous year')}">${icon('left')}</a>
       <h2 class="month-title">${y} <span class="muted small">${nFrames(frames.length)}</span></h2>
-      <a class="icon-btn" href="#/migawki?tab=rok&y=${y + 1}">${icon('right')}</a>
+      <a class="icon-btn${y >= new Date().getFullYear() ? ' disabled' : ''}" href="#/migawki?tab=rok&y=${y + 1}" aria-label="${L('Następny rok', 'Next year')}" title="${L('Następny rok', 'Next year')}">${icon('right')}</a>
     </div>
-    ${frames.length ? byMonth.map((fs, i) => fs.length ? `<h3 class="section-title">${cap(MONTHS[i])}</h3><div class="thumbs">${fs.map((f) => `<button class="thumb" data-action="zoom" data-date="${f.date}"><img data-blob="${esc(f.data.path)}" alt=""><span>${Number(f.date.slice(8))}</span></button>`).join('')}</div>` : '').join('')
+    ${frames.length ? `<p class="muted small">${L(`Kadry można poprawić w zakładce <a href="#/migawki?tab=import&y=${y}">Import filmu</a> po wczytaniu tego samego filmu.`, `Shots can be fixed in <a href="#/migawki?tab=import&y=${y}">Video import</a> after loading the same video.`)}</p>` : ''}
+    ${frames.length ? byMonth.map((fs, i) => fs.length ? `<h3 class="section-title">${cap(MONTHS[i])}</h3><div class="thumbs">${fs.map((f) => `<button class="thumb" data-action="zoom" data-date="${f.date}" aria-label="${fmtDate(f.date)}"><img data-blob="${esc(f.data.path)}" alt=""><span>${Number(f.date.slice(8))}</span></button>`).join('')}</div>` : '').join('')
       : `<div class="card">${emptyState(L(`Brak klatek z ${y}.`, `No frames from ${y}.`), `<a class="btn" href="#/migawki?tab=import&y=${y}">${icon('upload', 18)} ${L(`Wgraj film z ${y}`, `Upload the ${y} video`)}</a>`)}</div>`}`;
 }
 
@@ -153,16 +153,16 @@ function lightbox(date) {
     if (!f) return;
     const i = all.indexOf(d);
     const m = openModal(`<div class="lightbox"><img data-blob="${esc(f.data.path)}" alt="">
-      <div class="row-between"><button class="icon-btn" data-nav="${all[i - 1] || ''}" ${i > 0 ? '' : 'disabled'}>${icon('left')}</button>
+      <div class="row-between"><button class="icon-btn" data-nav="${all[i - 1] || ''}" ${i > 0 ? '' : 'disabled'} aria-label="${L('Poprzednia klatka', 'Previous frame')}" title="${L('Poprzednia klatka', 'Previous frame')}">${icon('left')}</button>
       <div class="center"><b>${fmtDate(d)}</b>${daySummary(d, M.buildIndex())}</div>
-      <button class="icon-btn" data-nav="${all[i + 1] || ''}" ${i < all.length - 1 ? '' : 'disabled'}>${icon('right')}</button></div>
+      <button class="icon-btn" data-nav="${all[i + 1] || ''}" ${i < all.length - 1 ? '' : 'disabled'} aria-label="${L('Następna klatka', 'Next frame')}" title="${L('Następna klatka', 'Next frame')}">${icon('right')}</button></div>
       ${dayDetails(d)}
       <div class="center"><a class="btn ghost sm" href="#/migawki?d=${d.slice(5)}" data-close>${L('Ten dzień w innych latach', 'This day in other years')}</a>
       <label class="btn ghost sm">${icon('camera', 14)} ${L('Wgraj zdjęcie', 'Upload a photo')}<input type="file" accept="image/*" hidden data-replace="${d}"></label></div></div>`, { wide: true });
     m.addEventListener('click', (e) => { const b = e.target.closest('[data-nav]'); if (b && b.dataset.nav) show(b.dataset.nav); });
     m.querySelector('[data-replace]').onchange = async (e) => { await saveFrame(d, e.target.files[0]); show(d); };
     bindDayDetails(m, d);
-    const key = (e) => { if (!document.body.contains(m)) return document.removeEventListener('keydown', key); if (e.key === 'ArrowLeft' && all[i - 1]) { document.removeEventListener('keydown', key); show(all[i - 1]); } if (e.key === 'ArrowRight' && all[i + 1]) { document.removeEventListener('keydown', key); show(all[i + 1]); } };
+    const key = (e) => { if (!document.body.contains(m)) return document.removeEventListener('keydown', key); if (e.target.closest?.('input, textarea, select')) return; /* strzałki w polu „Miejsce” przesuwają kursor, nie klatkę */ if (e.key === 'ArrowLeft' && all[i - 1]) { document.removeEventListener('keydown', key); show(all[i - 1]); } if (e.key === 'ArrowRight' && all[i + 1]) { document.removeEventListener('keydown', key); show(all[i + 1]); } };
     document.addEventListener('keydown', key);
   };
   show(date);
@@ -311,9 +311,9 @@ function mountImport(el, ctx) {
     panel.hidden = !frames.length;
     panel.querySelector('.ft').textContent = L(`Klatki z ${year()} (${frames.length})`, `Frames from ${year()} (${frames.length})`);
     panel.querySelector('.fhint').textContent = url && video.duration
-      ? L('Kliknij klatkę, żeby dobrać lepszy kadr z filmu (np. gdy wyszła prześwietlona). Po zapisaniu zostaje na stałe, film nie jest już potrzebny.', 'Click a frame to pick a better shot from the video (e.g. if it came out overexposed). Once saved it stays for good; the video is no longer needed.')
-      : L(`Kliknij klatkę, żeby ją poprawić (potrzebny film z ${year()}; zostaje na komputerze).`, `Click a frame to fix it (needs the ${year()} video; it stays on your computer).`);
-    panel.querySelector('.thumbs').innerHTML = frames.map((x) => `<button type="button" class="thumb" data-fix="${x.date}" title="${fmtDate(x.date)}"><img data-blob="${esc(x.data.path)}" alt=""><span>${Number(x.date.slice(8))}.${x.date.slice(5, 7)}</span></button>`).join('');
+      ? L('Wybrana klatka otwiera dobór lepszego kadru z filmu. Zapisany kadr zostaje na stałe – film nie jest już potrzebny.', 'Selecting a frame lets you pick a better shot from the video. A saved shot stays for good; the video is no longer needed.')
+      : L(`Do poprawienia kadru potrzebny jest film z ${year()} (nie jest nigdzie wysyłany).`, `Fixing a shot needs the ${year()} video (it is never uploaded).`);
+    panel.querySelector('.thumbs').innerHTML = frames.map((x) => `<button type="button" class="thumb" data-fix="${x.date}" title="${fmtDate(x.date)}" aria-label="${L(`Popraw kadr: ${fmtDate(x.date)}`, `Fix shot: ${fmtDate(x.date)}`)}"><img data-blob="${esc(x.data.path)}" alt=""><span>${Number(x.date.slice(8))}.${x.date.slice(5, 7)}</span></button>`).join('');
     hydrateImages(panel);
   };
   const saveOffset = async (v) => {
@@ -404,7 +404,7 @@ function mountImport(el, ctx) {
         status.textContent = `${fmtDate(date)} · ${nFrames(made)}`;
       }
       if (batch.length) await db.saveMany(batch);
-      status.innerHTML = `<b>${cancel ? L('Przerwano.', 'Stopped.') : L('Gotowe!', 'Done!')}</b> ${L(`Zapisano ${nFramesAcc(made)}${skipped ? `, pominięto ${skipped} ${plural(skipped, 'istniejącą', 'istniejące', 'istniejących')}` : ''}. Poniżej możesz poprawić pojedyncze kadry.`, `Saved ${nFramesAcc(made)}${skipped ? `, skipped ${skipped} existing` : ''}. You can fix individual shots below.`)}`;
+      status.innerHTML = `<b>${cancel ? L('Przerwano.', 'Stopped.') : L('Gotowe.', 'Done.')}</b> ${L(`Zapisano ${nFramesAcc(made)}${skipped ? `, pominięto ${skipped} ${plural(skipped, 'istniejącą', 'istniejące', 'istniejących')}` : ''}. Pojedyncze kadry można poprawić poniżej.`, `Saved ${nFramesAcc(made)}${skipped ? `, skipped ${skipped} existing` : ''}. Individual shots can be fixed below.`)}`;
       renderFrames();
       panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
       toast(L(`Zapisano ${nFramesAcc(made)}`, `Saved ${nFramesAcc(made)}`));
@@ -412,7 +412,7 @@ function mountImport(el, ctx) {
       if (batch.length) await db.saveMany(batch);
       status.textContent = L(`Błąd: ${err.message}`, `Error: ${err.message}`);
     } finally {
-      running = false; setBusy(true);
+      running = false; setBusy(false);
       window.removeEventListener('beforeunload', onLeave);
       updateInfo();
     }
@@ -459,12 +459,12 @@ function dayDetails(d) {
   const geoHtml = finds.length ? `<details class="dd-sec dd-geo"${finds.length <= 3 ? ' open' : ''}><summary><h4>${L('Geocaching', 'Geocaching')} · ${finds.length}</h4></summary>
     <ul class="dd-finds">${finds.map((c) => `<li><a href="https://coord.info/${esc(c.gc)}" target="_blank" rel="noopener"><b>${esc(c.name || c.gc)}</b></a> <span class="muted">${esc(c.gc)}${c.d ? ` · D${c.d}/T${c.t}` : ''}${(c.state && c.state !== 'None') || c.country ? ` · ${esc(c.state && c.state !== 'None' ? c.state : c.country)}` : ''}</span></li>`).join('')}</ul></details>` : '';
   const local = db.list('event').filter((r) => r.data.date <= d && d <= (r.data.endDate || r.data.date)).map((r) => r.data);
-  const evHtml = (list) => list.map((e) => `<li>${e.birthday ? '🎂' : `<span class="dd-time">${e.time || L('cały dzień', 'all day')}</span>`} ${esc(e.title)}${e.location ? ` <span class="muted">· ${esc(e.location)}</span>` : ''}</li>`).join('');
+  const evHtml = (list) => list.map((e) => `<li>${e.birthday ? '🎂' : `<span class="dd-time">${esc(e.time || L('cały dzień', 'all day'))}</span>`} ${esc(e.title)}${e.location ? ` <span class="muted">· ${esc(e.location)}</span>` : ''}</li>`).join('');
   return `<div class="day-details">
     ${habits.length ? `<div class="dd-sec"><h4>${L('Nawyki', 'Habits')}</h4><div class="dd-habits">${chips}</div></div>` : ''}
     ${weekly ? `<div class="dd-sec"><h4>${L('Tygodniowe (cały tydzień)', 'Weekly (whole week)')}</h4><div class="dd-habits">${weekly}</div></div>` : ''}
     ${geoHtml}
-    <label class="dd-place">📍 <input data-place value="${esc(day.place || '')}" placeholder="${L('Miejsce (opcjonalnie)', 'Place (optional)')}"></label>
+    <label class="dd-place">📍 <input data-place value="${esc(day.place || '')}" placeholder="${L('Miejsce (opcjonalnie)', 'Place (optional)')}" aria-label="${L('Miejsce', 'Place')}"></label>
     ${day.mood || day.energy ? `<p class="small muted">${day.mood ? `${L('Nastrój', 'Mood')} ${MOOD_FACES[day.mood - 1] || ''}` : ''}${day.mood && day.energy ? ' · ' : ''}${day.energy ? `${L('Energia', 'Energy')} ${day.energy}/5` : ''}</p>` : ''}
     <div class="dd-sec" data-events ${local.length ? '' : 'hidden'}><h4>${L('Kalendarz', 'Calendar')}</h4><ul class="dd-events">${evHtml(local)}</ul></div>
   </div>`;
@@ -478,7 +478,7 @@ function bindDayDetails(m, d) {
     if (!list?.length || !document.body.contains(m)) return;
     const box = m.querySelector('[data-events]');
     const ul = box.querySelector('ul');
-    ul.insertAdjacentHTML('beforeend', list.map((e) => `<li>${e.birthday ? '🎂' : `<span class="dd-time">${e.time || L('cały dzień', 'all day')}</span>`} ${esc(e.title)}${e.location ? ` <span class="muted">· ${esc(e.location)}</span>` : ''}</li>`).join(''));
+    ul.insertAdjacentHTML('beforeend', list.map((e) => `<li>${e.birthday ? '🎂' : `<span class="dd-time">${esc(e.time || L('cały dzień', 'all day'))}</span>`} ${esc(e.title)}${e.location ? ` <span class="muted">· ${esc(e.location)}</span>` : ''}</li>`).join(''));
     box.hidden = false;
   }).catch(() => {});
 }

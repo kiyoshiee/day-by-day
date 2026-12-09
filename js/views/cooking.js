@@ -50,7 +50,7 @@ const planOf = (r) => r.data.plan; // { date?: 'YYYY-MM-DD' } – przepis zaplan
 export function render(p) {
   const tab = ['przepisy', 'plan'].includes(p.tab) ? p.tab : 'dziennik';
   const meals = db.list('meal').sort((a, b) => b.data.date.localeCompare(a.data.date));
-  const recipes = db.list('recipe').sort((a, b) => a.data.title.localeCompare(b.data.title, locale()));
+  const recipes = db.list('recipe').sort((a, b) => (a.data.title || '').localeCompare(b.data.title || '', locale()));
   const t = today();
   const rated = meals.filter((m) => m.data.rating);
   const avg = rated.length ? sum(rated.map((m) => m.data.rating)) / rated.length : null;
@@ -66,9 +66,9 @@ export function render(p) {
   ${seg}
   <div class="grid-4 kpis">
     <div class="card kpi"><small>${L('W tym miesiącu', 'This month')}</small><strong>${monthN}</strong><span class="muted small">${plural(monthN, 'danie', 'dania', 'dań', ['dish', 'dishes'])}</span></div>
-    <div class="card kpi"><small>${L('Wszystkich dań', 'All dishes')}</small><strong>${meals.length}</strong><span class="muted small">${L(`${byName.length} różnych`, `${byName.length} different`)}</span></div>
+    <div class="card kpi"><small>${L('Wszystkich dań', 'All dishes')}</small><strong>${meals.length}</strong><span class="muted small">${((n) => L(`${n} ${plural(n, 'potrawa', 'różne potrawy', 'różnych potraw')}`, enN(n, 'unique dish', 'different dishes')))(byName.length)}</span></div>
     <div class="card kpi"><small>${L('Średnia ocena', 'Average rating')}</small><strong>${avg ? fmtR(avg) : '–'}</strong>${avg ? stars(avg) : ''}</div>
-    <div class="card kpi"><small>${L('Przepisy', 'Recipes')}</small><strong>${recipes.length}</strong><span class="muted small">${recipes.filter((r) => !mealsOf(r, meals).length).length} ${L('jeszcze niegotowanych', 'not cooked yet')}</span></div>
+    <div class="card kpi"><small>${L('Przepisy', 'Recipes')}</small><strong>${recipes.length}</strong><span class="muted small">${((n) => L(`${n} ${plural(n, 'jeszcze niegotowany', 'jeszcze niegotowane', 'jeszcze niegotowanych')}`, `${n} not cooked yet`))(recipes.filter((r) => !mealsOf(r, meals).length).length)}</span></div>
   </div>
   ${cookBanner()}`;
   const fab = tab !== 'przepisy' ? `<button class="fab" data-action="add" aria-label="${L('Dodaj danie', 'Add dish')}">${icon('camera', 22)}<span>${L('Dodaj danie', 'Add dish')}</span></button>` : `<button class="fab" data-action="new-recipe" aria-label="${L('Dodaj przepis', 'Add recipe')}">${icon('plus', 22)}<span>${L('Przepis', 'Recipe')}</span></button>`;
@@ -100,15 +100,15 @@ function journalTab(p, meals, byName) {
         ${m.data.verdict ? `<span class="verdict v-${m.data.verdict}">${VERDICT_SHORT[m.data.verdict]}</span>` : ''}</span>
       <span class="meal-body"><b>${esc(m.data.name)}</b><span class="row-between">${stars(m.data.rating || 0)}<small class="muted">${m.data.minutes ? `${icon('cook', 12)} ${fmtMin(Number(m.data.minutes))} · ` : ''}${fmtDate(m.data.date, !m.data.date.startsWith(t.slice(0, 4)))}</small></span></span>
     </button>`;
-  return `${favs.length ? `<div class="card"><h3>${L('Najczęściej gotowane', 'Cooked most often')}</h3><div class="fav-row">${favs.map((x) => `<a class="chip" href="#/kuchnia?q=${encodeURIComponent(x.name)}">${esc(x.name)} <b>${x.n}×</b></a>`).join('')}</div></div>` : ''}
+  return `${favs.length ? `<div class="card"><h3>${L('Najczęściej gotowane', 'Cooked most often')}</h3><div class="fav-row">${favs.map((x) => `<a class="chip" href="#/kuchnia?tab=dziennik&q=${encodeURIComponent(x.name)}">${esc(x.name)} <b>${x.n}×</b></a>`).join('')}</div></div>` : ''}
   <div class="filter-bar">
     <div class="chips">${chip('all', L('Wszystkie', 'All'))}${chip('top', '★ 4+')}${chip('again', L('Wracam', 'Again'))}${chip('maybe', L('Może', 'Maybe'))}${chip('never', L('Nigdy więcej', 'Never again'))}</div>
-    <input class="search" type="search" placeholder="${L('Szukaj dania…', 'Search dishes…')}" value="${esc(p.q || '')}" data-action="search">
+    <input class="search" type="search" placeholder="${L('Szukaj dania…', 'Search dishes…')}" aria-label="${L('Szukaj dania', 'Search dishes')}" value="${esc(p.q || '')}" data-action="search">
   </div>
   <div class="chips cat-chips">${TIMES().map(tchip).join('')}</div>
   ${groups.length ? groups.map((g, i) => `<details class="month-group"${i === 0 || searching ? ' open' : ''}><summary><b>${cap(MONTHS[Number(g.k.slice(5)) - 1])} ${g.k.slice(0, 4)}</b><span class="muted small">${g.list.length} ${plural(g.list.length, 'danie', 'dania', 'dań', ['dish', 'dishes'])}</span></summary>
       <div class="meal-grid">${g.list.map(card).join('')}</div></details>`).join('')
-    : `<div class="card">${emptyState(meals.length ? L('Nic nie pasuje do filtra.', 'Nothing matches this filter.') : L('Ugotuj coś, zrób zdjęcie i oceń.', 'Cook something, snap a photo and rate it.'))}</div>`}`;
+    : `<div class="card">${emptyState(meals.length ? L('Nic nie pasuje do filtra.', 'Nothing matches this filter.') : L('Dziennik jest pusty.', 'The journal is empty.'), meals.length ? '' : `<button class="btn" data-action="add">${icon('camera', 18)} ${L('Dodaj danie', 'Add dish')}</button>`)}</div>`}`;
 }
 
 function recipesTab(p, recipes, meals) {
@@ -145,14 +145,14 @@ function recipesTab(p, recipes, meals) {
   const stChip = (k, l) => `<a class="chip sm${st === k ? ' on' : ''}" href="${href({ st: st === k ? '' : k })}">${l}</a>`;
   return `<div class="filter-bar">
     <div class="chips">${usedCats.length ? `<a class="chip${!c ? ' on' : ''}" href="${href({ c: '' })}">${L('Wszystkie', 'All')} <b>${recipes.length}</b></a>${usedCats.map((k) => `<a class="chip${c === k ? ' on' : ''}" href="${href({ c: k })}">${CATS[k]}</a>`).join('')}` : ''}</div>
-    <input class="search" type="search" placeholder="${L('Szukaj przepisu lub składnika…', 'Search recipes or ingredients…')}" value="${esc(p.q || '')}" data-action="search">
+    <input class="search" type="search" placeholder="${L('Szukaj przepisu lub składnika…', 'Search recipes or ingredients…')}" aria-label="${L('Szukaj przepisu lub składnika', 'Search recipes or ingredients')}" value="${esc(p.q || '')}" data-action="search">
   </div>
   <div class="recipe-filters">
     <div class="chips">${TIMES().map(([k, l]) => `<a class="chip sm${tm === k ? ' on' : ''}" href="${href({ tm: k })}">${k ? '⏱ ' : ''}${l}</a>`).join('')}</div>
     <div class="chips">${stChip('new', L('Jeszcze niegotowane', 'Not cooked yet'))}${stChip('fav', '★ 4+')}${stChip('plan', L('Zaplanowane', 'Planned'))}</div>
     <label class="sort-sel">${L('Sortuj', 'Sort')}<select data-action="sort">${[['az', L('A–Z', 'A–Z')], ['most', L('Najczęściej gotowane', 'Most cooked')], ['recent', L('Ostatnio gotowane', 'Cooked recently')], ['rating', L('Najwyżej oceniane', 'Best rated')], ['fast', L('Najszybsze', 'Quickest')]].map(([k, l]) => `<option value="${k}"${so === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
   </div>
-  ${list.length ? `<div class="meal-grid">${cards}</div>` : `<div class="card">${emptyState(recipes.length ? L('Nic nie pasuje do filtra.', 'Nothing matches this filter.') : L('Nie masz jeszcze przepisów. Zaimportuj plik .md z czatu albo wpisz przepis ręcznie.', 'No recipes yet. Import a .md file from a chat or add one by hand.'), `<button class="btn ghost" data-action="import">${icon('upload', 18)} ${L('Import', 'Import')}</button><button class="btn" data-action="new-recipe">${icon('plus', 18)} ${L('Dodaj przepis', 'Add recipe')}</button>`)}</div>`}`;
+  ${list.length ? `<div class="meal-grid">${cards}</div>` : `<div class="card">${emptyState(recipes.length ? L('Nic nie pasuje do filtra.', 'Nothing matches this filter.') : L('Brak przepisów. Można je zaimportować z pliku .md albo dodać ręcznie.', 'No recipes yet. Import them from a .md file or add one by hand.'), recipes.length ? '' : `<button class="btn ghost" data-action="import">${icon('upload', 18)} ${L('Import', 'Import')}</button><button class="btn" data-action="new-recipe">${icon('plus', 18)} ${L('Dodaj przepis', 'Add recipe')}</button>`)}</div>`}`;
 }
 
 // Zaplanowane: przepisy do ugotowania (z datą albo „kiedyś”); „Ugotowane” zapisuje danie i zdejmuje z planu
@@ -160,7 +160,7 @@ function planTab(planned, meals) {
   const t = today();
   const when = (d) => (!d ? L('kiedyś', 'someday') : d === t ? L('dziś', 'today') : d === addDays(t, 1) ? L('jutro', 'tomorrow') : d < t ? `${fmtDate(d, false)} · ${L('zaległe', 'overdue')}` : fmtDate(d, false));
   const list = [...planned].sort((a, b) => (planOf(a).date || '9999').localeCompare(planOf(b).date || '9999'));
-  if (!list.length) return `<div class="card">${emptyState(L('Nic nie jest zaplanowane. Otwórz przepis i kliknij „Zaplanuj”, żeby trafił tutaj.', 'Nothing planned yet. Open a recipe and click “Plan” to put it here.'))}</div>`;
+  if (!list.length) return `<div class="card">${emptyState(L('Nic nie jest zaplanowane. Przepisy dodane przez „Zaplanuj” pojawiają się tutaj.', 'Nothing planned. Recipes added with “Plan” appear here.'))}</div>`;
   return `<div class="plan-list">${list.map((r) => { const d = planOf(r).date; const ms = mealsOf(r, meals); return `<div class="card plan-item${d && d < t ? ' late' : ''}">
       <button class="plan-main" data-action="recipe" data-id="${r.id}"><span class="plan-when">${icon('calendar', 14)} ${when(d)}</span><b>${esc(r.data.title)}</b><span class="tm-row">${timeChips(r, ms)}</span></button>
       <div class="plan-actions"><button class="btn ghost sm" data-action="unplan" data-id="${r.id}">${L('Usuń z planu', 'Remove from plan')}</button><button class="btn sm" data-action="cook-planned" data-id="${r.id}">${icon('check', 16)} ${L('Ugotowane', 'Cooked')}</button></div>
@@ -169,13 +169,13 @@ function planTab(planned, meals) {
 // Okno „Zaplanuj”: data (opcjonalnie)
 function planModal(rec, ctx) {
   const cur = planOf(rec)?.date || '';
-  openModal(`<h2>${L('Zaplanuj', 'Plan')}: ${esc(rec.data.title)}</h2><form class="form">
+  openModal(`<h2>${L('Zaplanuj', 'Plan')}: ${itemTitle(rec.data.title, L('przepis', 'recipe'))}</h2><form class="form">
     <label>${L('Kiedy (opcjonalnie)', 'When (optional)')}<input type="date" name="date" value="${cur}"></label>
     <div class="due-chips">${[[today(), L('Dziś', 'Today')], [addDays(today(), 1), L('Jutro', 'Tomorrow')], ['', L('Kiedyś', 'Someday')]].map(([v, l]) => `<button type="button" class="chip sm" data-d="${v}">${l}</button>`).join('')}</div>
     <div class="form-actions">${planOf(rec) ? `<button type="button" class="btn ghost danger" data-un>${L('Usuń z planu', 'Remove from plan')}</button>` : ''}<button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {
     onMount(m) {
       m.querySelectorAll('[data-d]').forEach((b) => (b.onclick = () => { m.querySelector('[name=date]').value = b.dataset.d; }));
-      m.querySelector('[data-un]')?.addEventListener('click', async () => { const { plan, ...rest } = rec.data; await db.save('recipe', rest, rec.id); closeModal(); ctx.rerender(); });
+      m.querySelector('[data-un]')?.addEventListener('click', async () => { const { plan, ...rest } = rec.data; await db.save('recipe', rest, rec.id); closeModal(); ctx.rerender(); toast(L('Usunięto z planu', 'Removed from plan')); });
       m.querySelector('form').onsubmit = async (e) => { e.preventDefault(); const d = e.target.elements.date.value; await db.save('recipe', { ...rec.data, plan: { date: d || null } }, rec.id); closeModal(); ctx.rerender(); toast(L('Zaplanowano', 'Planned')); };
     },
   });
@@ -194,7 +194,7 @@ export function mealForm(m = {}, ctx) {
   const photosHtml = () => photos.map((ph) => `<span class="ph"><img ${newBlobs.has(ph) ? `src="${URL.createObjectURL(newBlobs.get(ph))}"` : `data-blob="${esc(ph)}"`} alt=""><button type="button" class="ph-x" data-rm="${esc(ph)}" aria-label="${L('Usuń zdjęcie', 'Remove photo')}">${icon('close', 14)}</button></span>`).join('')
     + `<label class="ph add">${icon('camera', 26)}<span>${L('Dodaj zdjęcie', 'Add photo')}</span><input type="file" accept="image/*" multiple hidden></label>`;
 
-  openModal(`<h2>${m.id ? esc(m.name) : L('Nowe danie', 'New dish')}</h2><form class="form">
+  openModal(`<h2>${m.id ? itemTitle(m.name, L('Edytuj danie', 'Edit dish')) : L('Nowe danie', 'New dish')}</h2><form class="form">
     <div class="photos">${photosHtml()}</div>
     <label>${L('Danie', 'Dish')}<input name="name" value="${esc(m.name || '')}" required list="meal-names" placeholder="${L('np. Ramen z boczkiem', 'e.g. Pork belly ramen')}"><datalist id="meal-names">${[...new Set([...names, ...recipes.map((r) => r.data.title)])].map((n) => `<option value="${esc(n)}">`).join('')}</datalist></label>
     <div class="row2"><label>${L('Data', 'Date')}<input type="date" name="date" value="${m.date || today()}" required></label>
@@ -420,7 +420,7 @@ function importModal(ctx) {
   let parsed = [];
   openModal(`<h2>${L('Import przepisów', 'Import recipes')}</h2>
   <div class="form">
-    <p class="muted">${L('Wklej tekst albo wybierz plik <b>.md</b>, <b>.txt</b> lub <b>.json</b>. Najprościej: poproś czat o eksport w formacie poniżej (przycisk „Kopiuj polecenie”), zapisz odpowiedź jako plik albo wklej ją tutaj.', 'Paste text or pick a <b>.md</b>, <b>.txt</b> or <b>.json</b> file. Easiest: ask a chat to export in the format below (the “Copy prompt” button), then save the reply as a file or paste it here.')}</p>
+    <p class="muted">${L('Tekst albo plik <b>.md</b>, <b>.txt</b> lub <b>.json</b>. Format pliku i gotowe polecenie dla czatu – poniżej.', 'Text or a <b>.md</b>, <b>.txt</b> or <b>.json</b> file. The file format and a ready-made chat prompt are below.')}</p>
     <details class="prompt-box"><summary>${L('Polecenie dla czatu i format pliku', 'Chat prompt and file format')}</summary><pre>${esc(chatPrompt())}</pre></details>
     <div class="form-actions left"><button type="button" class="btn ghost sm" data-copy-prompt>${icon('copy', 14)} ${L('Kopiuj polecenie', 'Copy prompt')}</button>
       <label class="btn ghost sm">${icon('upload', 14)} ${L('Wybierz plik(i)', 'Choose file(s)')}<input type="file" accept=".md,.markdown,.txt,.json,text/*,application/json" multiple hidden data-file></label></div>
@@ -474,11 +474,12 @@ export function mount(el, p, ctx) {
     if (!t) return;
     const a = t.dataset.action;
     if (a === 'add') mealForm({}, ctx);
-    else if (a === 'open') { const r = db.get(t.dataset.id); mealForm({ id: r.id, ...r.data }, ctx); }
+    else if (a === 'open') { const r = db.get(t.dataset.id); if (r) mealForm({ id: r.id, ...r.data }, ctx); else ctx.rerender(); }
     else if (a === 'recipe') { const r = db.get(t.dataset.id); if (r) recipeView(r, ctx); else { cookSet(null); ctx.rerender(); } }
-    else if (a === 'unplan') { const r = db.get(t.dataset.id); const { plan, ...rest } = r.data; db.save('recipe', rest, r.id).then(() => ctx.rerender()); }
+    else if (a === 'unplan') { const r = db.get(t.dataset.id); if (!r) return ctx.rerender(); const { plan, ...rest } = r.data; db.save('recipe', rest, r.id).then(() => { ctx.rerender(); toast(L('Usunięto z planu', 'Removed from plan')); }); }
     else if (a === 'cook-planned') {
       const r = db.get(t.dataset.id);
+      if (!r) return ctx.rerender();
       mealForm({ unplan: r.id, name: r.data.title, recipeId: r.id, cat: r.data.cat, tags: r.data.tags, link: /^https?:/.test(r.data.source || '') ? r.data.source : '', date: today() }, ctx);
     }
     else if (a === 'new-recipe') recipeForm(null, ctx);
@@ -533,6 +534,7 @@ function shopModal(r, rec, ctx) {
         let p = new Set((M.settings().pantry || PANTRY_DEFAULT).map(pnorm));
         boxes.forEach((b) => { const k = shopKey(items[Number(b.dataset.i)]); if (!k) return; if (b.checked) [...p].forEach((x) => { if (k.includes(x) || x.includes(k)) p.delete(x); }); else p.add(k); });
         await db.saveSettings({ ...M.settings(), pantry: [...p] });
+        if (!chosen.length) { toast(L('Nic nie zaznaczono', 'Nothing selected')); return; }
         const { added, dup } = await addItems(chosen, r.title);
         back(); // zostajesz w przepisie
         toast(L(`Na liście zakupów: +${added}${dup ? ` (zwiększono ilość: ${dup})` : ''}`, `On the shopping list: +${added}${dup ? ` (quantity increased: ${dup})` : ''}`), 3000);
@@ -582,7 +584,7 @@ function stepsHtml(list) {
 // Przez druk przeglądarki polskie znaki zawsze są poprawne i nie trzeba żadnej biblioteki.
 function printRecipe(r) {
   const meta = [r.time && `⏱ ${r.time}`, r.servings && `${r.servings} ${plural(Number(r.servings) || 2, 'porcja', 'porcje', 'porcji', ['serving', 'servings'])}`, CATS[r.cat]].filter(Boolean).map(esc).join(' · ');
-  const ingr = (r.ingredients || []).map((x) => (x.startsWith('# ') ? `</ul><h4>${esc(x.slice(2))}</h4><ul>` : `<li>${esc(x)}</li>`)).join('');
+  const ingr = (r.ingredients || []).map((x) => (x.startsWith('# ') ? `</ul><h4>${esc(x.slice(2))}</h4><ul class="ingr">` : `<li>${esc(x)}</li>`)).join('');
   const html = `<!doctype html><html lang="${L('pl', 'en')}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(r.title)}</title><style>
   @page { margin: 16mm 15mm; }

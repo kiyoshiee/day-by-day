@@ -63,7 +63,7 @@ function monthsCard({ days, moveOn, finOn }) {
   const trend = p3 === null ? '' : Math.abs(a3 - p3) < 0.03 ? L(`Ostatnie 3 miesiące – równy poziom (${P(a3)}).`, `Last 3 months – steady (${P(a3)}).`)
     : a3 > p3 ? L(`Ostatnie 3 miesiące: <b class="up">${P(a3)}</b>, wcześniej ${P(p3)}.`, `Last 3 months: <b class="up">${P(a3)}</b>, before ${P(p3)}.`)
       : L(`Ostatnie 3 miesiące: <b class="down">${P(a3)}</b>, wcześniej ${P(p3)}.`, `Last 3 months: <b class="down">${P(a3)}</b>, before ${P(p3)}.`);
-  const tips = ms.map((m) => [`${mName(m.k)}: ${P(m.h)} ${L('nawyków', 'of habits')}`, m.m !== null ? `${L('nastrój', 'mood')} ${fmtNum(m.m, 1)}` : '', moveOn ? `${m.act} ${L('dni z ruchem', 'active days')}` : '', finOn ? money(m.tot) : ''].filter(Boolean).join(' · '));
+  const tips = ms.map((m) => [`${mName(m.k)}: ${P(m.h)} ${L('nawyków', 'of habits')}`, m.m !== null ? `${L('nastrój', 'mood')} ${fmtNum(m.m, 1)}` : '', moveOn ? `${m.act} ${plural(m.act, 'dzień z ruchem', 'dni z ruchem', 'dni z ruchem', ['active day', 'active days'])}` : '', finOn ? money(m.tot) : ''].filter(Boolean).join(' · '));
   return `<section class="card in-card">${head}
     <p class="in-lead">${L(`Najlepszy: <b>${mName(best.k, false)}</b> (${P(best.h)}), najsłabszy: <b>${mName(worst.k, false)}</b> (${P(worst.h)}).`, `Best: <b>${mName(best.k)}</b> (${P(best.h)}), weakest: <b>${mName(worst.k)}</b> (${P(worst.h)}).`)} ${trend}</p>
     ${barChart({ values: ms.map((m) => Math.round(m.h * 100)), labels: ms.map((m) => MONTHS_SHORT[Number(m.k.slice(5)) - 1]), color: heat(ms.map((m) => Math.round(m.h * 100))), fmt: (v) => `${v}`, height: 140, tips })}
@@ -77,7 +77,7 @@ const enDow = ['on Mondays', 'on Tuesdays', 'on Wednesdays', 'on Thursdays', 'on
 function weekdayCard({ days, habits, moveOn, finOn }) {
   const per = [...Array(7)].map((_, i) => stat(days.filter((x) => x.dow === i)));
   const head = `<h3>🗓️ ${L('Dni tygodnia', 'Days of the week')}</h3>`;
-  if (per.some((p) => p.n < 3 || p.h === null)) return `<section class="card in-card">${head}<p class="muted small">${L('Za mało danych – wróć za kilka tygodni.', 'Not enough data yet – check back in a few weeks.')}</p></section>`;
+  if (per.some((p) => p.n < 3 || p.h === null)) return `<section class="card in-card">${head}<p class="muted small">${L('Za mało danych – potrzeba kilku tygodni wpisów.', 'Not enough data yet – a few weeks of entries are needed.')}</p></section>`;
   const hv = per.map((p) => p.h), bi = hv.indexOf(Math.max(...hv)), wi = hv.indexOf(Math.min(...hv));
   const lines = [L(`Najlepiej <b>${plDow[bi]}</b> (${P(hv[bi])}), najtrudniej <b>${plDow[wi]}</b> (${P(hv[wi])}).`, `Best <b>${enDow[bi]}</b> (${P(hv[bi])}), hardest <b>${enDow[wi]}</b> (${P(hv[wi])}).`)];
   const rateOf = (h, xs) => { const v = xs.map((x) => x.hs.find(([y]) => y.id === h.id)).filter(Boolean); return v.length >= 3 ? v.filter(([, ok]) => ok).length / v.length : null; };
@@ -114,8 +114,8 @@ function trendsCard({ days, habits }) {
 function weatherCard({ days }) {
   if (!weatherOn()) {
     return `<section class="card in-card wx-card"><h3>🌤️ ${L('Pogoda', 'Weather')}</h3>
-      <p class="muted">${L('Podaj miasto, a przy każdym dniu pokaże się pogoda (także wstecz), a tutaj – czy wpływa na Twoje dni. Dane z darmowego serwisu Open-Meteo; wysyłane są tylko współrzędne miasta.', 'Pick a city to see the weather on every day (also in the past) and here – whether it affects your days. Data from the free Open-Meteo service; only the city’s coordinates are sent.')}</p>
-      <form class="wx-find" data-wxfind><input name="q" placeholder="${L('np. Kraków', 'e.g. London')}" required><button class="btn sm">${L('Szukaj', 'Search')}</button></form><div class="chips wx-res"></div></section>`;
+      <p class="muted">${L('Pogoda przy każdym dniu (także wstecz) i jej związek z nawykami. Dane: Open-Meteo; wysyłane są tylko współrzędne miasta.', 'Weather on every day (also in the past) and how it relates to your habits. Data: Open-Meteo; only the city’s coordinates are sent.')}</p>
+      <form class="wx-find" data-wxfind><input name="q" placeholder="${L('np. Kraków', 'e.g. London')}" aria-label="${L('Miasto', 'City')}" required><button class="btn sm">${L('Szukaj', 'Search')}</button></form><div class="chips wx-res"></div></section>`;
   }
   const G = { sun: ['☀️', L('słonecznie', 'sunny'), L('słonecznie', 'sunny')], cloud: ['☁️', L('pochmurno', 'cloudy'), L('pochmurno', 'cloudy')], rain: ['🌧️', L('deszcz', 'rain'), L('pada', 'raining')], snow: ['❄️', L('śnieg', 'snow'), L('pada śnieg', 'snowing')] };
   const withW = days.filter((x) => x.w);
@@ -127,23 +127,23 @@ function weatherCard({ days }) {
   if (groups.length > 1) {
     const bg = groups.reduce((a, b) => (b.h > a.h ? b : a)), wg = groups.reduce((a, b) => (b.h < a.h ? b : a));
     lead = bg.h - wg.h >= 0.05 ? L(`Najlepiej Ci idzie, gdy jest <b>${bg.s}</b> (${P(bg.h)}), najsłabiej, gdy <b>${wg.s}</b> (${P(wg.h)}).`, `You do best when it's <b>${bg.s}</b> (${P(bg.h)}), worst when it's <b>${wg.s}</b> (${P(wg.h)}).`)
-      : L('Pogoda nie robi dużej różnicy – nawyki idą Ci podobnie przy każdej.', 'The weather makes little difference – your habits go about the same in any.');
+      : L('Pogoda nie robi dużej różnicy – wyniki są podobne przy każdej.', 'The weather makes little difference – results are similar in any.');
   }
   const row = (g) => `<div class="in-tr"><span class="in-name">${g.l} <small class="muted">${nDays(g.n)}</small></span><span class="in-h">${bar(g.h)}<b>${P(g.h)}</b></span>${hasMood ? `<span>${g.m === null ? '–' : fmtNum(g.m, 1)}</span>` : ''}</div>`;
   return `<section class="card in-card wx-card"><div class="row-between"><h3>🌤️ ${L('Pogoda a Twoje dni', 'Weather and your days')}</h3><span class="small muted">${esc(placeName())} · <button class="link-btn small" data-wxchange>${L('zmień', 'change')}</button></span></div>
     ${all.length ? `${lead ? `<p class="in-lead">${lead}</p>` : ''}<div class="in-table c${hasMood ? 1 : 0}"><div class="in-tr hd"><span></span><small>${L('nawyki', 'habits')}</small>${hasMood ? `<small>${L('nastrój', 'mood')}</small>` : ''}</div>${groups.map(row).join('')}${temps.length ? `<div class="in-sep"></div>${temps.map(row).join('')}` : ''}</div>`
-      : `<p class="muted">${L('Pobieram pogodę… Porównanie pojawi się, gdy będzie po kilka dni każdego rodzaju.', 'Fetching weather… The comparison appears once there are a few days of each kind.')}</p>`}
+      : `<p class="muted">${L('Za mało dni z pogodą – porównanie pojawi się, gdy będzie po kilka dni każdego rodzaju.', 'Not enough days with weather yet – the comparison appears once there are a few days of each kind.')}</p>`}
   </section>`;
 }
 
 export function insightsView() {
-  return `<div data-insights><p class="muted in-wait">${L('Liczę wnioski…', 'Crunching the numbers…')}</p></div>`;
+  return `<div data-insights><p class="muted in-wait">${L('Obliczanie…', 'Calculating…')}</p></div>`;
 }
 
 function fill(box, ctx) {
   const c = collect();
   const vac = M.vacations().length;
-  box.innerHTML = `<p class="muted small in-intro">${L(`Na podstawie ${c.days.length} ${plural(c.days.length, 'dnia', 'dni', 'dni')} z ostatnich 12 miesięcy${vac ? ' (bez dni urlopu)' : ''}.`, `Based on ${c.days.length} days from the last 12 months${vac ? ' (excluding breaks)' : ''}.`)}</p>
+  box.innerHTML = `<p class="muted small in-intro">${L(`Na podstawie ${c.days.length} ${plural(c.days.length, 'dnia', 'dni', 'dni')} z ostatnich 12 miesięcy${vac ? ' (bez dni urlopu)' : ''}.`, `Based on ${c.days.length} ${c.days.length === 1 ? 'day' : 'days'} from the last 12 months${vac ? ' (excluding breaks)' : ''}.`)}</p>
     <div class="grid-2 in-grid">${monthsCard(c)}${weekdayCard(c)}${trendsCard(c)}${weatherCard(c)}</div>`;
   bindWeather(box, ctx);
 }
@@ -160,10 +160,11 @@ function bindWeather(el, ctx) {
   if (f) f.onsubmit = async (e) => {
     e.preventDefault();
     const box = el.querySelector('.wx-res');
+    if (!f.elements.q.value.trim()) return;
     try {
       const res = await findPlace(f.elements.q.value.trim());
       box.innerHTML = res.length ? res.map((p, i) => `<button type="button" class="chip" data-wxpick="${i}">${esc(p.name)} <small class="muted">${esc(p.region)}</small></button>`).join('') : `<span class="muted small">${L('Nie znaleziono', 'Not found')}</span>`;
-      box.querySelectorAll('[data-wxpick]').forEach((b) => b.addEventListener('click', async () => { await setPlace(res[Number(b.dataset.wxpick)]); toast(L('Zapisano miasto – pobieram pogodę', 'City saved – fetching weather')); ctx.rerender(); }));
+      box.querySelectorAll('[data-wxpick]').forEach((b) => b.addEventListener('click', async () => { await setPlace(res[Number(b.dataset.wxpick)]); toast(L('Zapisano miasto', 'City saved')); ctx.rerender(); }));
     } catch { toast(L('Brak połączenia z serwisem pogody', 'Can’t reach the weather service')); }
   };
   el.querySelector('[data-wxchange]')?.addEventListener('click', async () => { if (confirm(L('Zmienić miasto? Pogoda zostanie pobrana od nowa.', 'Change the city? Weather will be fetched again.'))) { await setPlace(null); ctx.rerender(); } });

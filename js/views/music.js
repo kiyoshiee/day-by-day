@@ -4,10 +4,10 @@ import * as M from '../model.js';
 import * as MU from '../music.js';
 import { yearHeatmap, barChart } from '../charts.js';
 import { icon, todayBtn, sortTh, sortableTable, openModal, closeModal, toast, emptyState } from '../ui.js';
-import { today, addDays, weekStart, fmtDate, esc, sum } from '../util.js';
+import { today, addDays, weekStart, fmtDate, esc, sum, iso } from '../util.js';
 import { L, plural, locale } from '../i18n.js';
 
-const plays = (n) => `${n.toLocaleString()} ${plural(n, 'odsłuch', 'odsłuchy', 'odsłuchań', ['play', 'plays'])}`;
+const plays = (n) => `${n.toLocaleString(locale())} ${plural(n, 'odsłuch', 'odsłuchy', 'odsłuchań', ['play', 'plays'])}`;
 // Ocenione piosenki: po 10 w tabeli, „Pokaż więcej” odsłania kolejne (bez przeładowania widoku)
 const PAGE = 10;
 const shortDate = (d, t) => new Date(`${d}T12:00`).toLocaleDateString(locale(), { day: 'numeric', month: 'short', ...(d.slice(0, 4) !== t.slice(0, 4) ? { year: '2-digit' } : {}) });
@@ -17,7 +17,7 @@ function topArtistsHtml(rated) {
   const by = new Map();
   for (const x of rated) {
     const s = MU.rateOf(x);
-    for (const a of new Set(String(s?.a || '').split(/\s*,\s*|\s+&\s+|\s+(?:feat\.?|ft\.?)\s+/i).map((z) => z.trim()).filter(Boolean))) by.set(a, [...(by.get(a) || []), x.rating]);
+    for (const a of new Set(MU.splitArtists(s?.a))) by.set(a, [...(by.get(a) || []), x.rating]);
   }
   let rows = [...by].map(([a, v]) => ({ a, n: v.length, avg: sum(v) / v.length }));
   const min2 = rows.filter((r) => r.n >= 2);
@@ -49,19 +49,19 @@ export function render(p) {
   const syncedAt = MU.cfg().syncedAt;
   return `${head}
   <div class="grid-4 kpis">
-    <div class="card kpi"><small>${L('Dziś', 'Today')}</small><strong>${(byDate[t]?.plays || 0).toLocaleString()}</strong><span class="muted small">${plural(byDate[t]?.plays || 0, 'odsłuch', 'odsłuchy', 'odsłuchań', ['play', 'plays'])}</span></div>
-    <div class="card kpi"><small>${L('Ten tydzień', 'This week')}</small><strong>${sumFrom(weekStart(t)).toLocaleString()}</strong><span class="muted small">${plural(sumFrom(weekStart(t)), 'odsłuch', 'odsłuchy', 'odsłuchań', ['play', 'plays'])}</span></div>
-    <div class="card kpi"><small>${L('Ten rok', 'This year')}</small><strong>${sumFrom(`${t.slice(0, 4)}-01-01`).toLocaleString()}</strong><span class="muted small">${((n) => `${n} ${plural(n, "dzień z muzyką", "dni z muzyką", "dni z muzyką", ["day with music", "days with music"])}`)(recs.filter((x) => x.date.startsWith(t.slice(0, 4)) && x.plays).length)}</span></div>
-    <div class="card kpi"><small>${L('Łącznie', 'All time')}</small><strong>${sum(recs.map((x) => x.plays || 0)).toLocaleString()}</strong><span class="muted small">${syncedAt ? `${L('odświeżono', 'updated')} ${new Date(syncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}</span></div>
+    <div class="card kpi"><small>${L('Dziś', 'Today')}</small><strong>${(byDate[t]?.plays || 0).toLocaleString(locale())}</strong><span class="muted small">${plural(byDate[t]?.plays || 0, 'odsłuch', 'odsłuchy', 'odsłuchań', ['play', 'plays'])}</span></div>
+    <div class="card kpi"><small>${L('Ten tydzień', 'This week')}</small><strong>${sumFrom(weekStart(t)).toLocaleString(locale())}</strong><span class="muted small">${plural(sumFrom(weekStart(t)), 'odsłuch', 'odsłuchy', 'odsłuchań', ['play', 'plays'])}</span></div>
+    <div class="card kpi"><small>${L('Ten rok', 'This year')}</small><strong>${sumFrom(`${t.slice(0, 4)}-01-01`).toLocaleString(locale())}</strong><span class="muted small">${((n) => `${n} ${plural(n, "dzień z muzyką", "dni z muzyką", "dni z muzyką", ["day with music", "days with music"])}`)(recs.filter((x) => x.date.startsWith(t.slice(0, 4)) && x.plays).length)}</span></div>
+    <div class="card kpi"><small>${L('Łącznie', 'All time')}</small><strong>${sum(recs.map((x) => x.plays || 0)).toLocaleString(locale())}</strong><span class="muted small">${syncedAt ? `${L('odświeżono', 'updated')} ${iso(new Date(syncedAt)) === t ? '' : `${fmtDate(iso(new Date(syncedAt)), false)}, `}${new Date(syncedAt).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}` : ''}</span></div>
   </div>
   <div class="grid-2 mu-top">
     <div class="stack">
-      <div class="mu-daynav"><a class="icon-btn" href="#/muzyka?d=${addDays(d, -1)}">${icon('left')}</a><span class="mu-dpick"><b>${d === t ? L('Dziś', 'Today') : fmtDate(d)}</b><label class="icon-btn date-pick" aria-label="${L('Wybierz dzień', 'Pick a day')}">${icon('calendar', 18)}<input type="date" value="${d}" max="${t}" data-mu-date></label></span><a class="icon-btn${d >= t ? ' disabled' : ''}" href="#/muzyka?d=${addDays(d, 1)}">${icon('right')}</a>${d !== t ? todayBtn('#/muzyka') : ''}</div>
+      <div class="mu-daynav"><a class="icon-btn" href="#/muzyka?d=${addDays(d, -1)}" aria-label="${L('Poprzedni dzień', 'Previous day')}">${icon('left')}</a><span class="mu-dpick"><b>${d === t ? L('Dziś', 'Today') : fmtDate(d)}</b><label class="icon-btn date-pick" aria-label="${L('Wybierz dzień', 'Pick a day')}">${icon('calendar', 18)}<input type="date" value="${d}" max="${t}" data-mu-date></label></span><a class="icon-btn${d >= t ? ' disabled' : ''}" href="#/muzyka?d=${addDays(d, 1)}" aria-label="${L('Następny dzień', 'Next day')}">${icon('right')}</a>${d !== t ? todayBtn('#/muzyka') : ''}</div>
       ${MU.songCard(d)}
       ${r?.tracks?.length > 1 ? `<details class="card mu-played"><summary><h3>${L('Tego dnia słuchane', 'Played that day')} <span class="muted">${r.tracks.length}</span></h3></summary><ul class="mu-list">${r.tracks.map((s, i) => `<li>${MU.coverHtml(s, 38)}<span class="mu-meta"><b>${esc(s.t)}</b><small class="muted">${esc(s.a)}</small></span>${MU.spotifyHtml(s)}<small class="mu-cnt">${s.n}×</small><button class="btn ghost sm" data-pick="${i}">${L('Piosenka dnia', 'Song of the day')}</button></li>`).join('')}</ul></details>` : ''}
     </div>
     <section class="card tp-card"><div class="row-between"><h3>${L('Najczęściej', 'Top')}</h3><div class="seg sm" data-period>${PERIODS().map(([k, l], i) => `<a href="#" data-per="${k}" class="${i === 0 ? 'on' : ''}">${l}</a>`).join('')}</div></div>
-      <div data-top><p class="muted small">${L('Wczytuję…', 'Loading…')}</p></div></section>
+      <div data-top><p class="muted small">${L('Wczytywanie…', 'Loading…')}</p></div></section>
   </div>
   <section class="panel-dark"><div class="heat-head"><h3>${L('Mapa słuchania', 'Listening map')} ${y}</h3>${years.length > 1 ? `<div class="year-chips">${years.map((yy) => `<a class="${Number(yy) === y ? 'on' : ''}" href="#/muzyka?y=${yy}">${yy}</a>`).join('')}</div>` : ''}</div>
     <div class="heat-wrap">${yearHeatmap(y, (dd) => { const n = byDate[dd]?.plays || 0; return n ? Math.max(0.2, Math.min(1, n / maxP)) : 0; }, { color: '#e11d48', onClickAttr: 'mu-day', titleFn: (dd) => `${fmtDate(dd)}: ${byDate[dd]?.plays || 0}${MU.songOf(byDate[dd]) ? ' · ' + MU.songOf(byDate[dd]).t : ''}` })}</div>
@@ -78,13 +78,14 @@ export function render(p) {
 function setupCard() {
   const A = (href, text) => `<a href="${href}" target="_blank" rel="noopener">${text}</a>`;
   return `<section class="card"><h3>${icon('music', 18)} ${L('Połącz ListenBrainz', 'Connect ListenBrainz')}</h3>
-    <p class="muted small">${L('ListenBrainz to darmowy, otwarty odpowiednik Last.fm. Zapisuje, czego słuchasz na Spotify, a ta zakładka robi z tego piosenkę dnia, mapę i statystyki. Klucz API nie jest potrzebny.', 'ListenBrainz is a free, open alternative to Last.fm. It records what you play on Spotify, and this tab turns it into a song of the day, a map and stats. No API key needed.')}</p>
+    <p class="muted small">${L('ListenBrainz to darmowy, otwarty serwis, który zapisuje, czego słuchasz na Spotify. Z tych danych powstaje piosenka dnia, mapa i statystyki. Klucz API nie jest potrzebny.', 'ListenBrainz is a free, open service that records what you play on Spotify. That data becomes the song of the day, a map and stats. No API key needed.')}</p>
     <ol class="steps">
       <li>${L(`Załóż konto na ${A('https://listenbrainz.org/login/', 'listenbrainz.org')} (logowanie przez MusicBrainz – „Create account”, potem potwierdź e-mail).`, `Create an account at ${A('https://listenbrainz.org/login/', 'listenbrainz.org')} (sign-in goes through MusicBrainz – “Create account”, then confirm the email).`)}</li>
       <li>${L(`Wejdź w ${A('https://listenbrainz.org/settings/music-services/details/', 'Settings → Connect services')} i przy Spotify wybierz <b>Record listening history</b>, potem zaloguj się do Spotify. Od teraz każdy utwór zapisze się sam.`, `Go to ${A('https://listenbrainz.org/settings/music-services/details/', 'Settings → Connect services')} and for Spotify choose <b>Record listening history</b>, then sign in to Spotify. From now on every track is saved automatically.`)}</li>
-      <li>${L(`Starsza historia (opcjonalnie): ${A('https://listenbrainz.org/settings/import/', 'Settings → Import')} – z Last.fm (wystarczy nazwa użytkownika) albo z pliku z danymi Spotify („Extended streaming history” z ustawień prywatności Spotify).`, `Older history (optional): ${A('https://listenbrainz.org/settings/import/', 'Settings → Import')} – from Last.fm (just the username) or from your Spotify data file (“Extended streaming history” from Spotify’s privacy settings).`)}</li>
-      <li>${L('Kliknij „ListenBrainz” powyżej i wpisz swoją nazwę użytkownika. Pierwsze pobranie całej historii może potrwać kilka minut.', 'Click “ListenBrainz” above and enter your username. The first download of your whole history can take a few minutes.')}</li>
+      <li>${L('Starsza historia (opcjonalnie): „Import ze Spotify” u góry wczytuje plik z rozszerzoną historią odtwarzania Spotify.', 'Older history (optional): “Import from Spotify” at the top reads your Spotify extended streaming history file.')}</li>
+      <li>${L('Podaj tu swoją nazwę użytkownika ListenBrainz. Pierwsze pobranie całej historii może potrwać kilka minut.', 'Enter your ListenBrainz username here. The first download of your whole history can take a few minutes.')}</li>
     </ol>
+    <div class="form-actions left"><button class="btn" data-action="cfg">${icon('link', 16)} ${L('Połącz ListenBrainz', 'Connect ListenBrainz')}</button></div>
     <p class="muted small">${L('Spotify wysyła do ListenBrainz utwory z kilkuminutowym opóźnieniem. Statystyki „Najczęściej” ListenBrainz liczy raz na dobę.', 'Spotify sends tracks to ListenBrainz with a few minutes’ delay. The “Top” stats are computed by ListenBrainz once a day.')}</p></section>`;
 }
 
@@ -95,14 +96,17 @@ function cfgModal(ctx) {
     <p class="muted small">${L('Wystarczy nazwa – odsłuchy na ListenBrainz są publiczne, więc hasło ani klucz nie są potrzebne.', 'The username is enough – listens on ListenBrainz are public, so no password or key is needed.')}</p>
     <div class="form-actions">${c.user ? `<button type="button" class="btn ghost danger" data-off>${L('Odłącz', 'Disconnect')}</button>` : ''}<button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {
     onMount(m) {
-      m.querySelector('[data-off]')?.addEventListener('click', async () => { await db.saveSettings({ ...M.settings(), musicCfg: null }); closeModal(); ctx.rerender(); });
+      m.querySelector('[data-off]')?.addEventListener('click', async () => { if (!confirm(L('Odłączyć ListenBrainz? Zapisane dni i oceny zostają.', 'Disconnect ListenBrainz? Saved days and ratings stay.'))) return; await db.saveSettings({ ...M.settings(), musicCfg: null }); closeModal(); ctx.rerender(); toast(L('Odłączono', 'Disconnected')); });
       m.querySelector('form').onsubmit = async (e) => {
         e.preventDefault();
         const user = e.target.elements.user.value.trim().replace(/^.*listenbrainz\.org\/user\//, '').replace(/\/.*$/, '');
         const prev = M.settings().musicCfg;
         await db.saveSettings({ ...M.settings(), musicCfg: { user, syncedTo: c.user === user ? c.syncedTo || 0 : 0, v: c.user === user ? c.v : 0 } });
         try { await MU.listenCount(); }
-        catch (err) { await db.saveSettings({ ...M.settings(), musicCfg: prev }); toast(L(`Nie ma użytkownika „${user}” na ListenBrainz.`, `Couldn’t find user “${user}” on ListenBrainz.`), 6000); return; }
+        catch (err) {
+          await db.saveSettings({ ...M.settings(), musicCfg: prev });
+          toast(/404|not found|cannot find|doesn.t exist|no such/i.test(err.message) ? L(`Nie ma użytkownika „${user}” na ListenBrainz.`, `Couldn’t find user “${user}” on ListenBrainz.`) : `ListenBrainz: ${err.message}`, 6000); return;
+        }
         closeModal(); runSync(ctx);
       };
     },
@@ -110,10 +114,10 @@ function cfgModal(ctx) {
 }
 
 async function runSync(ctx) {
-  const t = toast(L('Pobieram z ListenBrainz…', 'Fetching from ListenBrainz…'), 600000);
+  const t = toast(L('Pobieranie z ListenBrainz…', 'Fetching from ListenBrainz…'), 600000);
   try {
-    const n = await MU.sync((pg, got) => { if (t) t.textContent = L(`Pobieram z ListenBrainz… ${got.toLocaleString()} ${plural(got, 'odsłuch', 'odsłuchy', 'odsłuchań')}`, `Fetching from ListenBrainz… ${got.toLocaleString()} plays`); });
-    t?.remove?.(); toast(L(`Gotowe – zaktualizowane dni: ${n}`, `Done: ${n} days updated`));
+    const n = await MU.sync((pg, got) => { if (t) t.textContent = L(`Pobieranie z ListenBrainz… ${got.toLocaleString(locale())} ${plural(got, 'odsłuch', 'odsłuchy', 'odsłuchań')}`, `Fetching from ListenBrainz… ${got.toLocaleString(locale())} plays`); });
+    t?.remove?.(); toast(L(`Gotowe – zaktualizowane dni: ${n}`, `Done – days updated: ${n}`));
   } catch (err) { t?.remove?.(); toast(`ListenBrainz: ${err.message}`, 6000); }
   ctx.rerender();
 }
@@ -150,15 +154,17 @@ function topHtml(a, t) {
     const sp = (x) => (isTrack ? MU.spotifyHtml({ t: x.name, a: x.artist, url: x.url }) : artistLink(x.name));
     return `<div class="tp-hero" style="--h:${hue(isTrack ? h.name + h.artist : h.name)}">
         <span class="tp-rank1">1</span>${isTrack ? thumb(h, 64) : avatar(h.name, 64)}
-        <span class="tp-hmeta"><b>${esc(h.name)}</b>${isTrack ? `<small>${esc(h.artist)}</small>` : ''}<span class="tp-plays">${Number(h.playcount).toLocaleString()} ${plural(Number(h.playcount), 'odsłuch', 'odsłuchy', 'odsłuchań', ['play', 'plays'])}</span></span>${sp(h)}</div>
+        <span class="tp-hmeta"><b>${esc(h.name)}</b>${isTrack ? `<small>${esc(h.artist)}</small>` : ''}<span class="tp-plays">${Number(h.playcount).toLocaleString(locale())} ${plural(Number(h.playcount), 'odsłuch', 'odsłuchy', 'odsłuchań', ['play', 'plays'])}</span></span>${sp(h)}</div>
       <ol class="tp-rows">${rest.map((x, i) => `<li style="--w:${Math.max(6, Math.round((x.playcount / max) * 100))}%">
         <span class="tp-rk">${i + 2}</span>${isTrack ? thumb(x, 36) : avatar(x.name, 36)}
-        <span class="tp-nm"><b>${esc(x.name)}</b>${isTrack ? `<small>${esc(x.artist)}</small>` : ''}</span>${sp(x)}<span class="tp-ct">${Number(x.playcount).toLocaleString()}</span></li>`).join('')}</ol>`;
+        <span class="tp-nm"><b>${esc(x.name)}</b>${isTrack ? `<small>${esc(x.artist)}</small>` : ''}</span>${sp(x)}<span class="tp-ct">${Number(x.playcount).toLocaleString(locale())}</span></li>`).join('')}</ol>`;
   };
   return `<div class="tp-grid"><div><h4 class="mu-h">${L('Wykonawcy', 'Artists')}</h4>${col(a, false)}</div><div><h4 class="mu-h">${L('Utwory', 'Tracks')}</h4>${col(t, true)}</div></div>`;
 }
+let topReq = 0; // tylko ostatnio wybrany okres może wypełnić kartę (szybkie przełączanie)
 async function loadTop(el, per) {
   const box = el.querySelector('[data-top]'); if (!box) return;
+  const my = ++topReq;
   let lb = { a: [], t: [] }, err = null;
   if (MU.ready()) {
     try {
@@ -169,6 +175,7 @@ async function loadTop(el, per) {
       lb = topCache[per];
     } catch (e) { err = e; }
   }
+  if (my !== topReq) return;
   const loc = localTop(per);
   const total = (x) => sum(x.t.map((y) => Number(y.playcount) || 0));
   const fromLb = total(lb) >= total(loc) && total(lb) > 0;
@@ -197,7 +204,7 @@ function spotifyImportModal(ctx) {
     onMount(m) {
       m.querySelector('input[type=file]').onchange = async (e) => {
         const res = m.querySelector('.import-result');
-        res.textContent = L('Czytam pliki…', 'Reading files…');
+        res.textContent = L('Odczytywanie plików…', 'Reading files…');
         try {
           const files = [];
           for (const f of e.target.files) {
@@ -207,9 +214,9 @@ function spotifyImportModal(ctx) {
           if (!files.length) { res.textContent = L('Nie znaleziono plików historii (Streaming_History…json).', 'No history files found (Streaming_History…json).'); return; }
           const r = await MU.importSpotify(files);
           for (const k of Object.keys(topCache)) delete topCache[k];
-          res.innerHTML = r.counted ? L(`<b>Zaimportowano ${r.counted.toLocaleString()} ${plural(r.counted, 'odsłuch', 'odsłuchy', 'odsłuchań')}</b> od ${fmtDate(r.from)} · zaktualizowane dni: ${r.days.toLocaleString()}.`, `<b>Imported ${r.counted.toLocaleString()} ${r.counted === 1 ? 'play' : 'plays'}</b> since ${fmtDate(r.from)} · days updated: ${r.days.toLocaleString()}.`) : L('W tych plikach nie było utworów słuchanych dłużej niż 30 s.', 'These files had no tracks played longer than 30 s.');
+          res.innerHTML = r.counted ? L(`<b>Zaimportowano ${r.counted.toLocaleString(locale())} ${plural(r.counted, 'odsłuch', 'odsłuchy', 'odsłuchań')}</b> od ${fmtDate(r.from)} · zaktualizowane dni: ${r.days.toLocaleString(locale())}.`, `<b>Imported ${r.counted.toLocaleString(locale())} ${r.counted === 1 ? 'play' : 'plays'}</b> since ${fmtDate(r.from)} · days updated: ${r.days.toLocaleString(locale())}.`) : L('W tych plikach nie było utworów słuchanych dłużej niż 30 s.', 'These files had no tracks played longer than 30 s.');
           ctx.rerender();
-        } catch (err) { res.textContent = err.message; }
+        } catch (err) { res.textContent = err.message === 'zip' ? L('Nie udało się odczytać pliku ZIP. Wybierz ZIP od Spotify albo pliki JSON z niego.', 'Couldn’t read the ZIP file. Choose the ZIP from Spotify or the JSON files from it.') : err.message; }
       };
     },
   });
@@ -228,7 +235,7 @@ export function mount(el, p, ctx) {
     if (a.dataset.per) {
       e.preventDefault();
       a.parentElement.querySelectorAll('a').forEach((x) => x.classList.toggle('on', x === a));
-      el.querySelector('[data-top]').innerHTML = `<p class="muted small">${L('Wczytuję…', 'Loading…')}</p>`;
+      el.querySelector('[data-top]').innerHTML = `<p class="muted small">${L('Wczytywanie…', 'Loading…')}</p>`;
       loadTop(el, a.dataset.per);
     } else if (a.dataset.pick) {
       const s = MU.dayRec(d)?.tracks?.[Number(a.dataset.pick)];

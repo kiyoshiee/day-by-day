@@ -46,7 +46,7 @@ function slides(S) {
   if (on('finanse') && S.spend) add('#10b981', '💸', L('Wydatki', 'Spending'), money(S.spend), [S.topGroup ? L(`najwięcej: ${S.topGroup.emoji || ''} ${esc(S.topGroup.name)}`, `most: ${S.topGroup.emoji || ''} ${esc(S.topGroup.name)}`) : '', S.topPayee ? L(`najczęstsze miejsce: ${esc(S.topPayee.name)} (${S.topPayee.n}×)`, `most visited: ${esc(S.topPayee.name)} (${S.topPayee.n}×)`) : ''].filter(Boolean).join('<br>'));
   if (on('sekunda') && S.frames) add('#ec4899', '📸', L('Migawki', 'Snapshots'), `${S.frames}`, L(plural(S.frames, 'dzień uwieczniony', 'dni uwiecznione', 'dni uwiecznionych'), S.frames === 1 ? 'day captured' : 'days captured'));
   if (on('zadania') && S.tasks) add('#6366f1', '✅', L('Zadania', 'Tasks'), `${S.tasks}`, L(plural(S.tasks, 'zrobione', 'zrobione', 'zrobionych'), 'done'));
-  if (S.bestMonth !== null) add('#7c6cf2', '📅', L('Najlepszy miesiąc', 'Best month'), cap(MONTHS[S.bestMonth]), S.bestWeekday === null ? '' : L(`a najlepszy dzień tygodnia to ${DOW_FULL[S.bestWeekday]}`, `and your best weekday: ${['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][S.bestWeekday]}`));
+  if (S.bestMonth !== null) add('#7c6cf2', '📅', L('Najlepszy miesiąc', 'Best month'), cap(MONTHS[S.bestMonth]), S.bestWeekday === null ? '' : L(`a najlepszy dzień tygodnia to ${DOW_FULL[S.bestWeekday]}`, `and your best weekday: ${DOW_FULL[S.bestWeekday]}`));
   return out;
 }
 
@@ -54,7 +54,7 @@ const tip = (x) => {
   if (!x) return '';
   const p = [fmtDate(x.d)];
   if (x.hs.total) p.push(L(`nawyki ${x.hs.done}/${x.hs.total}`, `habits ${x.hs.done}/${x.hs.total}`));
-  if (x.move) p.push(x.move.km ? km(x.move.km) : hours(x.move.min));
+  if (x.move && (x.move.km || x.move.min >= 1)) p.push(x.move.km ? km(x.move.km) : hours(x.move.min));
   if (x.meals.length) p.push(`🍳 ${x.meals[0]}`);
   if (x.lang !== undefined) p.push(L('język', 'language'));
   if (x.geo) p.push(`📦 ${x.geo}`);
@@ -71,7 +71,7 @@ export function render(p) {
   const tiles = slides(S).slice(1);
   return `<header class="page-head"><div><p class="eyebrow">${L('Podsumowanie', 'Summary')}</p><h1>${L(`Twój ${y}`, `Your ${y}`)}</h1></div>
     <div class="head-actions"><button class="btn" data-action="story">${icon('film', 18)} ${L('Opowieść', 'Story')}</button></div></header>
-  <div class="toolbar"><a class="icon-btn${i > 0 ? '' : ' disabled'}" href="#/rok?y=${years[i - 1] || y}">${icon('left')}</a><h2 class="month-title">${y}</h2><a class="icon-btn${i < years.length - 1 ? '' : ' disabled'}" href="#/rok?y=${years[i + 1] || y}">${icon('right')}</a></div>
+  <div class="toolbar"><a class="icon-btn${i > 0 ? '' : ' disabled'}" href="#/rok?y=${years[i - 1] || y}" aria-label="${L('Poprzedni rok', 'Previous year')}" title="${L('Poprzedni rok', 'Previous year')}">${icon('left')}</a><h2 class="month-title">${y}</h2><a class="icon-btn${i < years.length - 1 ? '' : ' disabled'}" href="#/rok?y=${years[i + 1] || y}" aria-label="${L('Następny rok', 'Next year')}" title="${L('Następny rok', 'Next year')}">${icon('right')}</a></div>
   <section class="panel-dark yr-heat"><div class="heat-head"><h3>${L('Każdy dzień roku', 'Every day of the year')}</h3></div>
     <div class="heat-wrap">${yearHeatmap(y, (d) => { const x = S.days[d]; return x && x.score > 0 ? Math.max(0.08, x.score) : 0; }, { color: '#7c6cf2', onClickAttr: 'goto-day', titleFn: (d) => tip(S.days[d]) || fmtDate(d) })}</div>
     <p class="heat-legend" style="--hc:#7c6cf2">${L('mniej', 'less')} <i style="opacity:.3"></i><i style="opacity:.55"></i><i style="opacity:.8"></i><i></i> ${L('więcej', 'more')} · ${L('aktywne dni', 'active days')}: <b>${S.activeDays}</b>${S.perfect ? ` · ${L('pełne', 'full')}: <b>${S.perfect}</b>` : ''}</p>
@@ -97,7 +97,7 @@ function story(S) {
       <div class="st-body">${s.final ? `<p class="st-e">${s.e}</p><h2>${s.h}</h2><ul class="st-final">${sl.slice(1, 9).map((x) => `<li><span>${x.e}</span><span>${x.h}</span><b>${x.big}</b></li>`).join('')}</ul>
         <div class="st-actions"><button class="btn" data-share>${icon('download', 16)} ${L('Zapisz obrazek', 'Save image')}</button><button class="btn ghost" data-again>↺ ${L('Od początku', 'Replay')}</button></div>`
         : `<p class="st-e">${s.e}</p><p class="st-h">${s.h}</p><p class="st-big">${s.big}</p>${s.sub ? `<p class="st-sub">${s.sub}</p>` : ''}`}</div>
-      ${s.final ? '' : `<p class="st-hint">${L('dotknij, żeby przejść dalej', 'tap to continue')}</p>`}`;
+      ${s.final ? '' : `<p class="st-hint">${L('‹ wstecz · dalej ›', '‹ back · next ›')}</p>`}`;
     clearTimeout(timer);
     if (!s.final) timer = setTimeout(() => { i++; draw(); }, 6000);
   };
@@ -154,8 +154,6 @@ async function shareImage(S, sl) {
 export function mount(el, p, ctx) {
   const years = yearsWithData();
   const y = years.includes(Number(p.y)) ? Number(p.y) : Number(today().slice(0, 4));
-  // na telefonie mapa przewija się w bok – pokazujemy bieżące miesiące
-  const hw = el.querySelector('.yr-heat'); if (hw && y === Number(today().slice(0, 4))) hw.scrollLeft = hw.scrollWidth;
   if (p.story) { history.replaceState(null, '', `#/rok?y=${y}`); story(yearSummary(y)); }
   el.addEventListener('click', (e) => {
     const t = e.target.closest('[data-action]'); if (!t) return;

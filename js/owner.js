@@ -13,8 +13,10 @@ export async function refreshOwner() {
   checkedFor = email;
   let ok = false;
   if (email && crypto.subtle) {
-    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(email));
-    ok = [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('') === OWNER_EMAIL_SHA256;
+    try {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(email));
+      ok = [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('') === OWNER_EMAIL_SHA256;
+    } catch { ok = false; }
   }
   const changed = ok !== owner;
   owner = ok;

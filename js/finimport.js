@@ -13,7 +13,13 @@ export const rules = () => M.settings().finCfg?.rules || {};
 // prosty, stały skrót (do wykrywania duplikatów między importami)
 const hash = (s) => { let h = 5381; for (const c of String(s)) h = ((h << 5) + h + c.charCodeAt(0)) >>> 0; return h.toString(36); };
 // numery rachunków / kart / długie ciągi cyfr nie są potrzebne – usuwamy z opisu
-export const scrub = (s) => String(s || '').replace(/\b(?:PL)?\d[\d ]{18,}\d\b/g, '').replace(/\d{2,6} ?[*xX]{3,}[\d *xX]*\d{2,4}/g, '').replace(/\b\d{2}(?:[ -]?\d{4}){6}\b/g, '').replace(/\b\d{4}(?:[ -]?\d{4}){3,6}\b/g, '').replace(/\b\d{12,}\b/g, '').replace(/\s{2,}/g, ' ').trim();
+// (też IBAN-y zagraniczne i zamaskowane numery kart w grupach: „4246 41XX XXXX 1234”, „************1234”)
+export const scrub = (s) => String(s || '').replace(/\b[A-Z]{2}\d{2}(?: ?[A-Z\d]{4}){3,7}(?: ?[A-Z\d]{1,3})?\b/g, '')
+  .replace(/\b(?:PL)?\d[\d ]{18,}\d\b/g, '').replace(/\d{2,6} ?[*xX]{3,}[\d *xX]*\d{2,4}/g, '').replace(/\b\d{2}(?:[ -]?\d{4}){6}\b/g, '').replace(/\b\d{4}(?:[ -]?\d{4}){3,6}\b/g, '').replace(/\b\d{12,}\b/g, '')
+  .replace(/(^|[^\w*])(?=[\d*xX -]{12,}\d)[\d*xX]{4}(?:[ -]?[\d*xX]{4}){2,4}(?![\w*])/g, '$1').replace(/(^|[^\w*])[*xX]{4,}[ -]?\d{4}\b/g, '$1')
+  .replace(/\s{2,}/g, ' ').trim();
+// poprzednia wersja (tylko do rozpoznawania duplikatów z importów sprzed zmiany – nic nie zapisuje)
+const scrubV1 = (s) => String(s || '').replace(/\b(?:PL)?\d[\d ]{18,}\d\b/g, '').replace(/\d{2,6} ?[*xX]{3,}[\d *xX]*\d{2,4}/g, '').replace(/\b\d{2}(?:[ -]?\d{4}){6}\b/g, '').replace(/\b\d{4}(?:[ -]?\d{4}){3,6}\b/g, '').replace(/\b\d{12,}\b/g, '').replace(/\s{2,}/g, ' ').trim();
 
 // ---------- CSV ----------
 function decode(buf) {
@@ -55,7 +61,9 @@ export async function readBankFile(file) {
   const find = (re, not) => head.findIndex((c) => re.test(c) && !(not && not.test(c)));
   const date = [find(/data (operacji|transakcji)|started date|data ksi/i), find(/data|date/i, /waluty|valuta/i)].find((x) => x >= 0) ?? -1;
   const amount = [find(/kwota transakcji|kwota operacji/i), find(/^kwota$|amount/i, /saldo|balance|fee/i), find(/kwota/i, /saldo|blokad/i)].find((x) => x >= 0) ?? -1;
-  const desc = head.map((c, i) => (/opis|tytu|kontrahent|odbiorc|nadawc|description|szczeg|nazwa|typ transakcji/i.test(c) ? i : -1)).filter((i) => i >= 0);
+  // kolumny z numerem rachunku / karty (np. „Rachunek odbiorcy”, „Nr konta”) nie wchodzą do opisu
+  const ACCT = /rachun|konto|konta|account|iban|nr karty|numer karty|card/i;
+  const desc = head.map((c, i) => (/opis|tytu|kontrahent|odbiorc|nadawc|description|szczeg|nazwa|typ transakcji/i.test(c) && !ACCT.test(c) ? i : -1)).filter((i) => i >= 0);
   // PKO: opis rozbity na kilka bezimiennych kolumn za „Opis transakcji”
   const opis = find(/opis transakcji/i);
   if (opis >= 0) for (let i = opis + 1; i < head.length; i++) if (!head[i]) desc.push(i);
@@ -65,10 +73,10 @@ export async function readBankFile(file) {
 // Opis z PKO zawiera etykiety („Tytuł: …”, „Lokalizacja: Adres: …”, „Nazwa odbiorcy: …”) – zostawiamy treść, bez szumu
 // (daty, oryginalne kwoty, numery kart/rachunków, same cyfry); typ operacji („Płatność kartą”) idzie na koniec.
 const NOISE = /^(data wykonania|data transakcji|oryginalna kwota|kwota operacji|numer karty|numer rachunku|rachunek (nadawcy|odbiorcy)|numer telefonu|referencje|numer referencyjny|'?operacja|adres (nadawcy|odbiorcy)|id transakcji)\b/i;
-export const cleanDesc = (parts) => {
+export const cleanDesc = (parts, sc = scrub) => {
   const segs = parts.map((p) => String(p || '').trim()).filter(Boolean)
     .filter((p) => !NOISE.test(p))
-    .map((p) => scrub(p.replace(/^(tytu[lł]|lokalizacja|adres|nazwa odbiorcy|nazwa nadawcy|odbiorca|nadawca|operacja)\s*:\s*/gi, '').replace(/\b(adres|miasto|kraj)\s*:\s*/gi, ' ').replace(/\b(polska|poland)\b/gi, '')))
+    .map((p) => sc(p.replace(/^(tytu[lł]|lokalizacja|adres|nazwa odbiorcy|nazwa nadawcy|odbiorca|nadawca|operacja)\s*:\s*/gi, '').replace(/\b(adres|miasto|kraj)\s*:\s*/gi, ' ').replace(/\b(polska|poland)\b/gi, '')))
     .map((p) => p.replace(/\s{2,}/g, ' ').trim()).filter((p) => p && !/^[\d\s/.-]+$/.test(p));
   if (segs.length > 1 && /^(p[lł]atno[sś][cć]|zakup|przelew|wyp[lł]ata|blik|op[lł]ata)/i.test(segs[0])) segs.push(segs.shift());
   return segs.join(' · ').slice(0, 160);
@@ -87,7 +95,8 @@ export async function bankToPending(parsed, map) {
     const desc = cleanDesc(map.desc.map((i) => row[i]));
     const base = hash(`${date}|${amt}|${fold(desc)}`), k = (occ.get(base) || 0) + 1; occ.set(base, k);
     const h = k > 1 ? `${base}#${k}` : base;
-    if (seen.has(h)) { dup++; continue; }
+    const d1 = cleanDesc(map.desc.map((i) => row[i]), scrubV1), b1 = d1 === desc ? base : hash(`${date}|${amt}|${fold(d1)}`);
+    if (seen.has(h) || seen.has(k > 1 ? `${b1}#${k}` : b1)) { dup++; continue; }
     const type = amt < 0 ? 'out' : 'in';
     const sug = suggestCat(desc, { type, rules: r });
     // ten sam zakup jest już rozpisany z paragonu (ta sama kwota, ±1 dzień) – proponujemy odrzucić
@@ -152,8 +161,11 @@ export async function receiptToPending(rc) {
     const sug = suggestCat(x.name, { rules: r, product: true }) || suggestCat(rc.shop, { rules: r });
     return { kind: 'txp', id: `txp:${base}-${i}`, data: { date, amount: x.amount, type: 'out', desc: `${x.name}${rc.shop ? ` · ${rc.shop}` : ''}`, cat: sug?.cat || '', by: sug?.by || '', src: 'receipt', h: `${base}-${i}`, rcpt: i === 0 ? { date, total } : undefined } };
   });
-  await db.saveMany(items);
-  return items.length;
+  // ten sam paragon zatwierdzony albo odrzucony wcześniej – nie wraca do „Oczekujących”
+  const rejected = new Set(M.settings().finCfg?.rejected || []);
+  const fresh = items.filter((x) => !db.get(`tx:${x.data.h}`) && !rejected.has(x.data.h));
+  if (fresh.length) await db.saveMany(fresh);
+  return fresh.length;
 }
 
 // Zatwierdzone pozycje → wydatki/przychody; uczymy się reguły „kontrahent → kategoria”
@@ -166,7 +178,7 @@ export async function approve(ids, catFor) {
     const { desc, by, src, covered, ...rest } = p.data;
     out.push({ kind: 'tx', id: `tx:${p.data.h}`, data: { ...rest, cat, note: desc, src, created: Date.now() } });
     if (p.data.split) continue;
-    const k = src === 'receipt' ? ruleKey(desc.split(' · ')[0]) : ruleKey(desc);
+    const k = src === 'receipt' ? ruleKey(String(desc || '').split(' · ')[0]) : ruleKey(desc);
     if (k && k.length >= 4) newRules[k] = cat;
   }
   if (out.length) await db.saveMany(out);

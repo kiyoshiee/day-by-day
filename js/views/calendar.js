@@ -10,7 +10,7 @@
 import * as db from '../db.js';
 import * as M from '../model.js';
 import { icon, todayBtn, openModal, closeModal, formData, toast, savedToast, deletedToast, emptyState } from '../ui.js';
-import { today, addDays, fmtDate, fmtDow, esc, cap, parseISO, pad, MONTHS, MONTHS_SHORT, DOW_SHORT } from '../util.js';
+import { today, addDays, fmtDate, fmtDow, esc, itemTitle, cap, parseISO, pad, MONTHS, MONTHS_SHORT, DOW_SHORT } from '../util.js';
 import { L, locale } from '../i18n.js';
 const fmtTime = (ts) => { const d = new Date(ts); const opt = { hour: '2-digit', minute: '2-digit' }; return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString(locale(), opt) : d.toLocaleString(locale(), { day: 'numeric', month: 'short', ...opt }); };
 import { GOOGLE_CLIENT_ID } from '../config.js';
@@ -67,7 +67,7 @@ async function connectServer(ctx) {
         // Bez automatycznego przełączania: okienko otwarte nie z kliknięcia telefon i tak zablokuje.
         // Kolejne „Połącz” w tej sesji użyje zwykłego sposobu (dostęp na godzinę).
         serverOk = false; gError = `server: ${data?.error || data?.code || status}`;
-        toast(L(`Serwer kalendarza zwrócił błąd: ${data?.error || data?.code || status}${data?.detail ? ` (${data.detail})` : ''}. Kliknij „Połącz”, żeby połączyć ponownie.`, `Calendar server error: ${data?.error || data?.code || status}${data?.detail ? ` (${data.detail})` : ''}. Click “Connect” to connect again.`), 9000);
+        toast(L(`Serwer kalendarza zwrócił błąd: ${data?.error || data?.code || status}${data?.detail ? ` (${data.detail})` : ''}. Połącz ponownie.`, `Calendar server error: ${data?.error || data?.code || status}${data?.detail ? ` (${data.detail})` : ''}. Connect again.`), 9000);
         ctx.rerender(); return;
       }
       setToken(data); ls.set('dpd.gcal.on', 'server'); gError = null;
@@ -187,9 +187,9 @@ export function render(p) {
   const expired = gError === 'auth';
 
   const status = !hasClient
-    ? `<p class="muted small">${L('Wydarzenia zapisują się w aplikacji; przy każdym możesz kliknąć „Do kalendarza telefonu”. Połączenie z Kalendarzem Google wymaga jednorazowej konfiguracji: ', 'Events are saved in the app; each one has an “Add to phone calendar” button. Connecting Google Calendar needs a one-time setup: ')}<button class="link-btn" data-action="setup">${L('jak to zrobić', 'how to set it up')}</button></p>`
-    : !connected() && renewing ? `<span class="small muted">${L('Odświeżam połączenie z Google…', 'Refreshing the Google connection…')}</span>`
-    : !connected() && wasOn() ? `<span class="small muted">${`${gAt ? L(`Wydarzenia z ${fmtTime(gAt)}.`, `Events as of ${fmtTime(gAt)}.`) + ' ' : ''}${L('Dotknij strony, żeby odświeżyć.', 'Tap the page to refresh.')}`}</span><span class="cal-links"><button class="btn sm" data-action="connect">${icon('sync', 16)} ${L('Odśwież', 'Refresh')}</button><button class="link-btn small" data-action="disconnect">${L('rozłącz', 'disconnect')}</button></span>`
+    ? `<p class="muted small">${L('Wydarzenia zapisują się w aplikacji. Kalendarz Google wymaga jednorazowej konfiguracji: ', 'Events are saved in the app. Google Calendar needs a one-time setup: ')}<button class="link-btn" data-action="setup">${L('konfiguracja', 'setup')}</button></p>`
+    : !connected() && renewing ? `<span class="small muted">${L('Odświeżanie połączenia z Google…', 'Refreshing the Google connection…')}</span>`
+    : !connected() && wasOn() ? `<span class="small muted">${gAt ? L(`Wydarzenia z ${fmtTime(gAt)}`, `Events as of ${fmtTime(gAt)}`) : L('Kalendarz Google – połączenie wygasło', 'Google Calendar – connection expired')}</span><span class="cal-links"><button class="btn sm" data-action="connect">${icon('sync', 16)} ${L('Odśwież', 'Refresh')}</button><button class="link-btn small" data-action="disconnect">${L('rozłącz', 'disconnect')}</button></span>`
     : connected() ? `<span class="small ok-line">● ${L('Kalendarz Google', 'Google Calendar')}</span><span class="cal-links"><button class="link-btn small" data-action="refresh">${L('odśwież', 'refresh')}</button><button class="link-btn small" data-action="disconnect">${L('rozłącz', 'disconnect')}</button></span>`
       : `<span class="small ${expired ? 'warn-line' : 'muted'}">${expired ? L('Połączenie z Google wygasło (trzyma się ok. godzinę).', 'The Google connection expired (it lasts about an hour).') : gError ? `${L('Nie udało się połączyć', 'Could not connect')} (${esc(gError)})` : L('Kalendarz Google nie jest połączony.', 'Google Calendar is not connected.')}</span>
         <span class="cal-links"><button class="btn sm" data-action="connect">${icon('calendar', 16)} ${expired ? L('Połącz ponownie', 'Reconnect') : L('Połącz', 'Connect')}</button><button class="link-btn small" data-action="setup">${L('ustawienia', 'settings')}</button></span>`;
@@ -208,12 +208,12 @@ export function render(p) {
       <ul class="ev-list">${up.filter((e) => e.shown === d).map(item).join('')}${tasks.filter((r) => r.data.due === d).map(taskItem).join('')}</ul></div></section>`).join('')
       : emptyState(L('Nic zaplanowanego na najbliższe tygodnie.', 'Nothing planned for the coming weeks.'));
   } else {
-    const m = /^\d{4}-\d{2}$/.test(p.m || '') ? p.m : t.slice(0, 7);
+    const m = /^\d{4}-(0[1-9]|1[0-2])$/.test(p.m || '') ? p.m : t.slice(0, 7);
     const first = `${m}-01`, start = addDays(first, -((parseISO(first).getDay() + 6) % 7));
     const prevM = addDays(first, -1).slice(0, 7), nextM = addDays(first, 32).slice(0, 7);
     const cells = [...Array(42)].map((_, i) => addDays(start, i));
-    const sel = /^\d{4}-\d{2}-\d{2}$/.test(p.d || '') ? p.d : (t.startsWith(m) ? t : first);
-    body = `<div class="toolbar cal-nav"><a class="icon-btn" href="#/kalendarz?v=month&m=${prevM}">${icon('left')}</a><h2 class="month-title">${cap(MONTHS[Number(m.slice(5)) - 1])} ${m.slice(0, 4)}</h2><a class="icon-btn" href="#/kalendarz?v=month&m=${nextM}">${icon('right')}</a>${m !== t.slice(0, 7) ? `${todayBtn('#/kalendarz?v=month')}` : ''}</div>
+    const sel = /^\d{4}-\d{2}-\d{2}$/.test(p.d || '') && addDays(p.d, 0) === p.d ? p.d : (t.startsWith(m) ? t : first);
+    body = `<div class="toolbar cal-nav"><a class="icon-btn" href="#/kalendarz?v=month&m=${prevM}" aria-label="${L('Poprzedni miesiąc', 'Previous month')}">${icon('left')}</a><h2 class="month-title">${cap(MONTHS[Number(m.slice(5)) - 1])} ${m.slice(0, 4)}</h2><a class="icon-btn" href="#/kalendarz?v=month&m=${nextM}" aria-label="${L('Następny miesiąc', 'Next month')}">${icon('right')}</a>${m !== t.slice(0, 7) ? `${todayBtn('#/kalendarz?v=month')}` : ''}</div>
       <div class="cal-grid">${DOW_SHORT.map((w) => `<span class="cal-h">${w}</span>`).join('')}${cells.map((d) => {
         const evs = all.filter((e) => onDay(e, d)), tk = tasks.filter((r) => r.data.due === d);
         return `<a class="cal-cell${d.startsWith(m) ? '' : ' out'}${d === t ? ' today' : ''}${d === sel ? ' sel' : ''}" href="#/kalendarz?v=month&m=${m}&d=${d}"><span class="cal-n">${Number(d.slice(8))}</span>${evs.slice(0, 3).map((e) => `<span class="cal-ev${e.gid ? ' g' : ''}${multi(e) ? ` multi${e.date === d ? ' first' : ''}${endOf(e) === d ? ' last' : ''}` : ''}">${e.kind === 'birthday' ? '🎂 ' : ''}${esc(e.title)}</span>`).join('')}${evs.length > 3 ? `<span class="cal-more">+${evs.length - 3}</span>` : ''}${tk.length ? '<i class="cal-dot"></i>' : ''}</a>`;
@@ -264,14 +264,14 @@ if (!window.__tp) { window.__tp = true; document.addEventListener('click', (e) =
 
 function eventForm(e = {}, ctx) {
   const google = connected();
-  openModal(`<h2>${e.id || e.gid ? esc(e.title) : L('Nowe wydarzenie', 'New event')}</h2><form class="form">
+  openModal(`<h2>${e.id || e.gid ? itemTitle(e.title, L('Wydarzenie', 'Event')) : L('Nowe wydarzenie', 'New event')}</h2><form class="form">
     <label>${L('Co', 'What')}<input name="title" value="${esc(e.title || '')}" required placeholder="${L('np. Kawa z Kubą', 'e.g. Coffee with Alex')}"></label>
     <div class="ev-when"><div class="row2"><label>${L('Od dnia', 'From')}<input type="date" name="date" value="${e.date || today()}" required></label><label>${L('Do dnia', 'Until')}<input type="date" name="endDate" value="${(e.endDate && e.endDate > e.date ? e.endDate : e.date) || today()}"></label></div>
       <div class="ev-chips"><button type="button" class="chip sm" data-day="0">${L('Dziś', 'Today')}</button><button type="button" class="chip sm" data-day="1">${L('Jutro', 'Tomorrow')}</button><button type="button" class="chip sm" data-day="2">${L('Pojutrze', 'In 2 days')}</button></div>
       <div class="ev-times"><span class="muted small">${L('Godzina', 'Time')}</span>${timeBtn('time', e.time, L('Od', 'From'))}<span class="muted">–</span>${timeBtn('end', e.end, L('Do', 'To'))}<span class="muted small ev-allday">${L('bez godziny = cały dzień', 'no time = all day')}</span></div></div>
     <label>${L('Gdzie', 'Where')}<input name="location" value="${esc(e.location || '')}" placeholder="${L('np. kawiarnia na rynku', 'e.g. café on the square')}"></label>
     <label>${L('Notatka', 'Note')}<textarea name="notes" rows="2" placeholder="${L('Co zabrać, link, szczegóły…', 'What to bring, link, details…')}">${esc(e.notes || '')}</textarea></label>
-    <p class="small ${google ? 'ok-line' : 'muted'}">${google ? L('Zapisze się w Twoim Kalendarzu Google.', 'Will be saved to your Google Calendar.') : L('Zapisze się w aplikacji. Potem „Do kalendarza telefonu”, żeby dodać je też tam.', 'Saved in the app. Then use “Add to phone calendar” to put it there too.')}</p>
+    <p class="small ${google ? 'ok-line' : 'muted'}">${google ? L('Zapis w Kalendarzu Google.', 'Saved to Google Calendar.') : L('Zapis w aplikacji. Do telefonu: „Do kalendarza telefonu” w otwartym wydarzeniu.', 'Saved in the app. For your phone: “Add to phone calendar” in the opened event.')}</p>
     <div class="form-actions">${e.id || e.gid ? `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button>` : ''}
       ${(e.id || e.gid) && !google ? `<button type="button" class="btn ghost" data-ics>${icon('download', 16)} ${L('Do kalendarza telefonu', 'Add to phone calendar')}</button>` : ''}
       ${e.link ? `<a class="btn ghost" href="${esc(e.link)}" target="_blank" rel="noopener">Google</a>` : ''}
@@ -293,6 +293,7 @@ function eventForm(e = {}, ctx) {
       f.onsubmit = async (ev) => {
         ev.preventDefault();
         const x = read();
+        if (!x.title) { toast(L('Wpisz nazwę wydarzenia', 'Enter the event name')); return; }
         if (x.time && x.end && !x.endDate && x.end <= x.time) { toast(L('Koniec musi być po początku', 'The end must be after the start')); return; }
         if (google) {
           const body = gBody(x);
@@ -302,13 +303,12 @@ function eventForm(e = {}, ctx) {
             closeModal(); toast(e.gid ? L('Zapisano w Kalendarzu Google', 'Saved to Google Calendar') : L('Dodano do Kalendarza Google', 'Added to Google Calendar')); fetchGoogle(ctx); return;
           } catch {
             if (e.gid) { toast(L('Google nie przyjął zmian – sprawdź godziny i połączenie', 'Google refused the change – check the times and the connection'), 4000); return; }
-            toast(L('Google nie przyjął wydarzenia – zapisuję w aplikacji', 'Google refused the event – saving in the app'));
+            toast(L('Google nie przyjął wydarzenia – zapisano w aplikacji', 'Google refused the event – saved in the app'), 4000);
           }
-        } else if (e.gid) { toast(L('To wydarzenie z Google – połącz kalendarz, żeby je zmienić', 'This is a Google event – connect the calendar to change it'), 4000); return; }
+        } else if (e.gid) { toast(L('Wydarzenie z Google – zmiana wymaga połączenia z kalendarzem', 'Google event – changing it needs the calendar connection'), 4000); return; }
         const saved = await db.save('event', { ...(e.id ? db.get(e.id)?.data : {}), ...x }, e.id || null);
         closeModal(); ctx.rerender();
-        if (!e.id) toast(L('Zapisano. Kliknij wydarzenie → „Do kalendarza telefonu”.', 'Saved. Click the event → “Add to phone calendar”.'), 4000);
-        else savedToast();
+        if (!google) savedToast();
         return saved;
       };
       m.querySelector('[data-del]')?.addEventListener('click', async () => {
@@ -317,7 +317,7 @@ function eventForm(e = {}, ctx) {
         const hide = async () => { const s = M.settings(); await db.saveSettings({ ...s, calendar: { ...(s.calendar || {}), hidden: [...new Set([...(s.calendar?.hidden || []), e.gid])] } }); };
         let hidden = false; // ukrycie ma własny komunikat – wtedy bez „Usunięto”
         if (e.gid) {
-          if (!google && e.kind !== 'birthday') { toast(L('Połącz Kalendarz Google, żeby usunąć to wydarzenie', 'Connect Google Calendar to delete this event'), 4000); return; }
+          if (!google && e.kind !== 'birthday') { toast(L('Usunięcie wymaga połączenia z Kalendarzem Google', 'Deleting needs the Google Calendar connection'), 4000); return; }
           if (e.kind === 'birthday') { await hide(); hidden = true; toast(L('Ukryto w aplikacji (urodzin z Kontaktów Google nie da się tu usunąć)', 'Hidden in the app (birthdays from Google Contacts can’t be deleted here)'), 4000); }
           else { try { await gapi(`${API}/${encodeURIComponent(e.gid)}`, { method: 'DELETE' }); } catch { await hide(); hidden = true; toast(L('Google nie pozwolił usunąć – ukryto w aplikacji', 'Google refused to delete it – hidden in the app')); } }
         }
@@ -357,7 +357,7 @@ function setupModal(ctx) {
 
 export function mount(el, p, ctx) {
   if (clientId() && !connected()) loadGis().catch(() => {}); // okienko Google ma się otworzyć od razu po „Połącz”
-  if (p.add) { history.replaceState(null, '', '#/kalendarz'); eventForm({ date: p.d || today() }, ctx); }
+  if (p.add) { history.replaceState(null, '', '#/kalendarz'); eventForm({ date: /^\d{4}-\d{2}-\d{2}$/.test(p.d || '') ? p.d : today() }, ctx); }
   if (connected() && (!fresh || Date.now() - gAt > 5 * 60e3)) fetchGoogle(ctx); // po 5 min od ostatniego pobrania – świeże wydarzenia
   // Brak ważnego dostępu: najpierw po cichu z serwera (działa też na nowym urządzeniu po zalogowaniu)
   else if (!connected() && (!serverTriedAt || (ls.get('dpd.gcal.on') === 'server' && Date.now() - serverTriedAt > 60e3)) && !renewing && db.sync.user && serverOk && clientId()) {
@@ -378,6 +378,7 @@ export function mount(el, p, ctx) {
     else if (a === 'connect') { if (ls.get('dpd.gcal.hint') || connected() || wasOn()) connect(ctx); else connectHelp(ctx); }
     else if (a === 'refresh') fetchGoogle(ctx);
     else if (a === 'disconnect') {
+      if (!confirm(L('Rozłączyć Kalendarz Google?', 'Disconnect Google Calendar?'))) return;
       if (ls.get('dpd.gcal.on') === 'server') db.callFunction('google-token', { action: 'disconnect' }).catch(() => {});
       token = null; gEvents = null; gAt = 0; fresh = false; ['dpd.gtoken', 'dpd.gcal.on', 'dpd.gcal.cache'].forEach(ls.del); ctx.rerender(); }
     else if (a === 'open') {
@@ -409,7 +410,7 @@ export async function googleEventsOn(date) {
   if (!connected()) await serverRenew();
   if (!connected()) return null;
   try {
-    const start = new Date(`${date}T00:00:00`), end = new Date(start.getTime() + 86400000);
+    const start = new Date(`${date}T00:00:00`), end = new Date(`${addDays(date, 1)}T00:00:00`); // północ–północ (dzień zmiany czasu ma 23/25 h)
     const q = new URLSearchParams({ timeMin: start.toISOString(), timeMax: end.toISOString(), singleEvents: 'true', orderBy: 'startTime', maxResults: '50' });
     const j = await gapi(`${API}?${q}`);
     const hid = hidden();

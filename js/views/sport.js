@@ -192,14 +192,14 @@ export function makeSport(cfg) {
       ${items.length ? `<ul class="run-list">${items.slice(0, 150).map((r) => `<li><button data-action="open" data-id="${r.id}">
         <span class="run-date">${Number(r.date.slice(8))}<small>${MONTHS_SHORT[Number(r.date.slice(5, 7)) - 1]}${sel === 'all' && r.date.slice(0, 4) !== t.slice(0, 4) ? ` ’${r.date.slice(2, 4)}` : ''}</small></span>
         <span class="run-main"><span><b>${fmtNum(r.km, cfg.kind === 'run' ? 2 : 1)} km</b> · ${fmtDuration(r.sec)} · ${speedText(cfg, r)}${r.elev ? ` · ↗ ${fmtNum(r.elev, 0)} m` : ''}</span><small class="muted">${esc([r.name, cfg.types[r.type], r.route].filter(Boolean).join(' · '))}</small></span>
-        ${r.link ? `<span class="muted">${icon('link', 16)}</span>` : ''}</button></li>`).join('')}</ul>` : emptyState(all.length ? L(`Brak treningów w ${sel === 'all' ? 'tym okresie' : sel}.`, `No workouts in ${sel === 'all' ? 'this period' : sel}.`) : L(`Pusto. Dodaj pierwszy trening albo zaimportuj historię ze Stravy.`, `Nothing here yet. Add your first workout or import your history from Strava.`))}
+        ${r.link ? `<span class="muted">${icon('link', 16)}</span>` : ''}</button></li>`).join('')}</ul>` : emptyState(all.length ? L(`Brak treningów w ${sel === 'all' ? 'tym okresie' : sel}.`, `No workouts in ${sel === 'all' ? 'this period' : sel}.`) : L('Brak treningów. Dodaj pierwszy albo zaimportuj historię ze Stravy.', 'No workouts yet. Add your first one or import your history from Strava.'))}
       </section>
     </div>`;
   }
 
   function form(r = {}, ctx) {
     const isNew = !r.id;
-    openModal(`<h2>${isNew ? cfg.newTitle : cfg.title}</h2><form class="form">
+    openModal(`<h2>${isNew ? cfg.newTitle : `${cfg.noun.charAt(0).toUpperCase()}${cfg.noun.slice(1)} · ${fmtDate(r.date, false)}`}</h2><form class="form">
       <div class="row2"><label>${L('Data', 'Date')}<input type="date" name="date" value="${r.date || today()}" required></label>
       <label>${L('Godzina', 'Time')}${timeBtn('time', r.time, L('Bez godziny', 'No time'))}</label></div>
       <div class="row2"><label>${L('Dystans (km)', 'Distance (km)')}<input name="km" inputmode="decimal" value="${r.km ? (getLang() === 'pl' ? String(r.km).replace('.', ',') : String(r.km)) : ''}" required placeholder="${cfg.kind === 'run' ? L('5,2', '5.2') : L('42,5', '42.5')}"></label>
@@ -240,7 +240,7 @@ export function makeSport(cfg) {
       if (!t) return;
       if (t.dataset.action === 'add') form({}, ctx);
       else if (t.dataset.action === 'import') stravaImportModal(ctx);
-      else if (t.dataset.action === 'open') { const r = db.get(t.dataset.id); form({ id: r.id, ...r.data }, ctx); }
+      else if (t.dataset.action === 'open') { const r = db.get(t.dataset.id); if (r) form({ id: r.id, ...r.data }, ctx); }
     });
   }
   return { render, mount, form };
@@ -273,6 +273,7 @@ export function classifyStrava(type) {
 
 export function importStravaCSV(text) {
   const rows = parseCSV(text.replace(/^﻿/, ''));
+  if (!rows.length) throw new Error(L('Plik jest pusty', 'The file is empty'));
   const head = rows.shift().map((h) => h.trim());
   // Strava eksportuje nagłówki w języku konta (angielski / polski). Bierzemy pierwsze wystąpienie
   // (pierwszy "Distance"/"Dystans" jest w km; drugi, dalej, w metrach).

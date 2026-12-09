@@ -1,7 +1,7 @@
 // Service worker: aplikacja działa offline i instaluje się jak aplikacja na telefonie.
 // Strategia "najpierw sieć, potem pamięć": z internetem zawsze najnowsza wersja,
 // bez internetu ostatnia zapamiętana. Przy instalacji od razu zapamiętujemy cały szkielet aplikacji.
-const CACHE = 'dpd-v140';
+const CACHE = 'dpd-v141';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/style.css',
   './icons/icon.svg', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png',
@@ -28,19 +28,26 @@ self.addEventListener('fetch', (e) => {
   // Własne pliki zawsze sprawdzamy na serwerze (no-cache = szybkie "czy się zmieniło?"),
   // żeby po wdrożeniu nowej wersji nie czekać aż wygaśnie pamięć przeglądarki (GitHub Pages: 10 min).
   const own = url.origin === location.origin;
+  // Strona startowa aplikacji (./ albo ./index.html) – tylko ją zapamiętujemy jako zapasowy index.html;
+  // inne strony (np. privacy.html) nie mogą go nadpisać, bo offline startowałaby zła strona.
+  const root = new URL('./', self.registration.scope).pathname;
+  const isShell = own && (url.pathname === root || url.pathname === `${root}index.html`);
   e.respondWith(
     fetch(own ? new Request(req, { cache: 'no-cache' }) : req)
       .then((res) => {
-        if (res.ok && (own || /jsdelivr|cdnjs|fonts\.|tile\.openstreetmap/.test(url.hostname))) {
+        // tylko pełne odpowiedzi 200 (206 z zakresem bajtów nie da się zapisać w cache)
+        if (res.status === 200 && res.type !== 'opaque' && (own || /jsdelivr|cdnjs|fonts\.|tile\.openstreetmap/.test(url.hostname))) {
           const copy = res.clone();
-          caches.open(CACHE).then((c) => {
-            c.put(req, copy.clone());
-            if (req.mode === 'navigate') c.put('./index.html', copy); // start offline z dowolnego adresu
-          });
+          caches.open(CACHE).then((c) => Promise.all([
+            c.put(req, copy.clone()),
+            req.mode === 'navigate' && isShell ? c.put('./index.html', copy) : null, // start offline z dowolnego adresu
+          ])).catch(() => {});
         }
         return res;
       })
-      .catch(() => caches.match(req, { ignoreSearch: true }).then((r) => r || (req.mode === 'navigate' ? caches.match('./index.html') : undefined))),
+      .catch(() => caches.match(req, { ignoreSearch: true })
+        .then((r) => r || (req.mode === 'navigate' ? caches.match('./index.html') : null))
+        .then((r) => r || Response.error())),
   );
 });
 
@@ -63,8 +70,9 @@ async function checkReminder() {
   const cache = await caches.open('dpd-meta');
   const last = await cache.match('reminder-day');
   if (last && (await last.text()) === d) return; // raz dziennie
+  if ((s.vacations || []).some((v) => v.from && v.to && d >= v.from && d <= v.to)) return; // urlop od nawyków
   const day = (await idbGet(`day:${d}`))?.data?.h || {};
-  const left = (s.habits || []).filter((h) => h.active && !h.perWeek && (h.type === 'check' ? !day[h.id] : h.type === 'number' ? !(Number(day[h.id]) >= Number(h.goal || 1)) : false));
+  const left = (s.habits || []).filter((h) => h.active && !h.perWeek && (!h.module || s.modules?.[h.module] !== false) && (h.type === 'check' ? !day[h.id] : h.type === 'number' ? !(Number(day[h.id]) >= Number(h.goal || 1)) : false));
   if (!left.length) return;
   await cache.put('reminder-day', new Response(d));
   await self.registration.showNotification('Day by day', {
@@ -80,7 +88,7 @@ const idbAll = () => new Promise((res) => {
 });
 async function checkTasks() {
   const s = (await idbGet('settings'))?.data;
-  if (!s?.reminder?.tasks) return;
+  if (!s?.reminder?.tasks || s.modules?.zadania === false) return;
   const now = new Date(), d = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
   if (now.getHours() < 8) return;
   const cache = await caches.open('dpd-meta');
