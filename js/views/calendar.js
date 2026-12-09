@@ -9,7 +9,7 @@
 
 import * as db from '../db.js';
 import * as M from '../model.js';
-import { icon, openModal, closeModal, formData, toast, savedToast, deletedToast, emptyState } from '../ui.js';
+import { icon, todayBtn, openModal, closeModal, formData, toast, savedToast, deletedToast, emptyState } from '../ui.js';
 import { today, addDays, fmtDate, fmtDow, esc, cap, parseISO, pad, MONTHS, MONTHS_SHORT, DOW_SHORT } from '../util.js';
 import { L, locale } from '../i18n.js';
 const fmtTime = (ts) => { const d = new Date(ts); const opt = { hour: '2-digit', minute: '2-digit' }; return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString(locale(), opt) : d.toLocaleString(locale(), { day: 'numeric', month: 'short', ...opt }); };
@@ -213,7 +213,7 @@ export function render(p) {
     const prevM = addDays(first, -1).slice(0, 7), nextM = addDays(first, 32).slice(0, 7);
     const cells = [...Array(42)].map((_, i) => addDays(start, i));
     const sel = /^\d{4}-\d{2}-\d{2}$/.test(p.d || '') ? p.d : (t.startsWith(m) ? t : first);
-    body = `<div class="toolbar cal-nav"><a class="icon-btn" href="#/kalendarz?v=month&m=${prevM}">${icon('left')}</a><h2 class="month-title">${cap(MONTHS[Number(m.slice(5)) - 1])} ${m.slice(0, 4)}</h2><a class="icon-btn" href="#/kalendarz?v=month&m=${nextM}">${icon('right')}</a>${m !== t.slice(0, 7) ? `<a class="btn ghost sm" href="#/kalendarz?v=month">${L('Dziś', 'Today')}</a>` : ''}</div>
+    body = `<div class="toolbar cal-nav"><a class="icon-btn" href="#/kalendarz?v=month&m=${prevM}">${icon('left')}</a><h2 class="month-title">${cap(MONTHS[Number(m.slice(5)) - 1])} ${m.slice(0, 4)}</h2><a class="icon-btn" href="#/kalendarz?v=month&m=${nextM}">${icon('right')}</a>${m !== t.slice(0, 7) ? `${todayBtn('#/kalendarz?v=month')}` : ''}</div>
       <div class="cal-grid">${DOW_SHORT.map((w) => `<span class="cal-h">${w}</span>`).join('')}${cells.map((d) => {
         const evs = all.filter((e) => onDay(e, d)), tk = tasks.filter((r) => r.data.due === d);
         return `<a class="cal-cell${d.startsWith(m) ? '' : ' out'}${d === t ? ' today' : ''}${d === sel ? ' sel' : ''}" href="#/kalendarz?v=month&m=${m}&d=${d}"><span class="cal-n">${Number(d.slice(8))}</span>${evs.slice(0, 3).map((e) => `<span class="cal-ev${e.gid ? ' g' : ''}${multi(e) ? ` multi${e.date === d ? ' first' : ''}${endOf(e) === d ? ' last' : ''}` : ''}">${e.kind === 'birthday' ? '🎂 ' : ''}${esc(e.title)}</span>`).join('')}${evs.length > 3 ? `<span class="cal-more">+${evs.length - 3}</span>` : ''}${tk.length ? '<i class="cal-dot"></i>' : ''}</a>`;

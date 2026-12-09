@@ -3,7 +3,7 @@
 import * as db from '../db.js';
 import * as M from '../model.js';
 import { donut } from '../charts.js';
-import { icon, toast } from '../ui.js';
+import { icon, toast, todayBtn } from '../ui.js';
 import { today, addDays, fmtDate, fmtDow, cap, esc, num, parseMinutes, weekStart, DOW_SHORT, parseISO, pad } from '../util.js';
 import { L, isPL } from '../i18n.js';
 import { quickAddButton, quickAddModal, weekSummaryHtml, goalsHtml, reminderBanner } from '../extras.js';
@@ -158,7 +158,7 @@ export function render(params) {
     <div class="date-nav">
       ${quickAddButton()}
       <a class="icon-btn" href="#/dzis?d=${addDays(d, -1)}" aria-label="${L('Poprzedni dzień', 'Previous day')}">${icon('left')}</a>
-      ${isToday ? '' : `<a class="btn ghost sm" href="#/dzis?d=${today()}">${L('Dziś', 'Today')}</a>`}
+      ${isToday ? '' : `${todayBtn(`#/dzis?d=${today()}`)}`}
       <label class="icon-btn date-pick" aria-label="${L('Wybierz datę', 'Pick a date')}">${icon('grid', 18)}<input type="date" value="${d}" data-action="pick-date"></label>
       <a class="icon-btn${d >= today() ? ' disabled' : ''}" href="#/dzis?d=${addDays(d, 1)}" aria-label="${L('Następny dzień', 'Next day')}">${icon('right')}</a>
     </div>

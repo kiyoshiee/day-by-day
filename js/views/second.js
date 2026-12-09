@@ -5,7 +5,7 @@
 import * as db from '../db.js';
 import * as M from '../model.js';
 import { setBusy } from '../app.js';
-import { icon, openModal, closeModal, toast, compressImage, hydrateImages, emptyState } from '../ui.js';
+import { icon, todayBtn, openModal, closeModal, toast, compressImage, hydrateImages, emptyState } from '../ui.js';
 import { today, iso, fmtDate, esc, daysInYear, MONTHS, MONTHS_GEN, cap, fmtNum, fmtMinutes, sum, pad } from '../util.js';
 import { L, plural, locale } from '../i18n.js';
 import * as MU from '../music.js';
@@ -73,7 +73,7 @@ function dayTab(md) {
       <a class="icon-btn" href="#/migawki?d=${shiftMD(md, -1)}">${icon('left')}</a>
       <h2 class="month-title">${mdLabel(md)}</h2>
       <a class="icon-btn" href="#/migawki?d=${shiftMD(md, 1)}">${icon('right')}</a>
-      ${md !== t.slice(5) ? `<a class="btn ghost sm" href="#/migawki">${L('Dziś', 'Today')}</a>` : ''}
+      ${md !== t.slice(5) ? `${todayBtn('#/migawki')}` : ''}
     </div>
     <div class="frames-grid">${cards}</div>`;
 }
