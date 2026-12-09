@@ -55,11 +55,10 @@ function modulesCard() {
   // Bieganie i Rower to podzakładki „Aktywności” – w ustawieniach jedna pozycja, przełącznik działa na wszystkie trzy
   const order = M.tabOrder(s).filter((k) => k !== 'bieganie' && k !== 'rower' && k !== 'cialo');
   const desc = { ...TAB_DESC(), aktywnosci: L('bieganie, rower, inne sporty i waga, wspólny import ze Stravy', 'running, cycling, other sports and weight, one Strava import') };
-  const renamed = order.some((k) => M.customName(k, s));
-  return `<section class="card"><div class="card-head"><h3>${icon('grid', 18)} ${L('Zakładki i moduły', 'Tabs and modules')}</h3>${renamed ? `<button class="btn ghost sm" data-action="tab-names-reset">${L('Domyślne nazwy', 'Default names')}</button>` : ''}</div>
+  return `<section class="card"><div class="card-head"><h3>${icon('grid', 18)} ${L('Zakładki i moduły', 'Tabs and modules')}</h3></div>
     <p class="muted small">${L('Kliknij nazwę, żeby ją zmienić (puste = domyślna). Strzałki zmieniają kolejność (też na dolnym pasku w telefonie). Wyłączony moduł znika, dane zostają.', 'Click a name to rename it (empty = default). Arrows change the order (also in the phone’s bottom bar). A module you turn off disappears, its data stays.')}</p>
     <ul class="habit-edit-list tabs-edit">${order.map((k, i) => { const m = M.MODULES[k]; const off = k === 'aktywnosci' ? ['bieganie', 'rower', 'aktywnosci', 'cialo'].every((x) => s.modules[x] === false) : m && s.modules[k] === false; return `<li class="${off ? 'off' : ''}">
-      <span class="he-name"><input class="name-input" data-action="tab-name" data-key="${k}" value="${esc(M.customName(k, s))}" placeholder="${esc(M.TABS[k])}" aria-label="${esc(M.TABS[k])}" maxlength="24"><small class="muted">${esc(desc[k] || (m ? m.desc : ''))}</small></span>
+      <span class="he-name"><span class="tn-row">${M.customName(k, s) ? `<button type="button" class="icon-btn sm tn-reset" data-action="tab-name-reset" data-key="${k}" title="${esc(L(`Przywróć domyślną nazwę: ${M.TABS[k]}`, `Restore the default name: ${M.TABS[k]}`))}" aria-label="${esc(L('Przywróć domyślną nazwę', 'Restore the default name'))}">↺</button>` : ''}<input class="name-input" data-action="tab-name" data-key="${k}" value="${esc(M.customName(k, s))}" placeholder="${esc(M.TABS[k])}" aria-label="${esc(M.TABS[k])}" maxlength="24"></span><small class="muted">${esc(desc[k] || (m ? m.desc : ''))}</small></span>
       <span class="he-actions">
         <button class="icon-btn sm" data-action="tab-up" data-i="${i}" ${i === 0 ? 'disabled' : ''} aria-label="${L('W górę', 'Up')}">▲</button>
         <button class="icon-btn sm" data-action="tab-down" data-i="${i}" ${i === order.length - 1 ? 'disabled' : ''} aria-label="${L('W dół', 'Down')}">▼</button>
@@ -260,9 +259,9 @@ export function mount(el, p, ctx) {
       const habits = [...s.habits]; const j = a === 'habit-up' ? i - 1 : i + 1;
       [habits[i], habits[j]] = [habits[j], habits[i]];
       await db.saveSettings({ ...s, habits }); ctx.rerender();
-    } else if (a === 'tab-names-reset') {
-      if (!confirm(L('Przywrócić domyślne nazwy wszystkich zakładek?', 'Restore the default names of all tabs?'))) return;
-      await db.saveSettings({ ...s, names: {} }); savedToast(L('Przywrócono domyślne nazwy', 'Default names restored')); ctx.rerender();
+    } else if (a === 'tab-name-reset') {
+      const k = t.dataset.key;
+      await db.saveSettings({ ...s, names: { ...(s.names || {}), [k]: '' } }); savedToast(L(`Przywrócono nazwę „${M.TABS[k]}”`, `Restored “${M.TABS[k]}”`)); ctx.rerender();
     } else if (a === 'tab-up' || a === 'tab-down') {
       const order = M.tabOrder(s).filter((k) => k !== 'bieganie' && k !== 'rower' && k !== 'cialo'); const j = a === 'tab-up' ? i - 1 : i + 1;
       [order[i], order[j]] = [order[j], order[i]];
