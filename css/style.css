@@ -2182,3 +2182,28 @@ details:is(.ms-month, .month-group) > summary span { margin-left: auto; }
   .tv-wrap { margin-left: 0; margin-right: 0; }
   .kpis .kpi::before, .mini-kpis .kpi::before { left: 16px; }
 }
+/* Bez przewijania na boki: tabela ocen mieści się w karcie, długie tytuły skracają się wielokropkiem */
+.mu-table-wrap { min-width: 0; }
+.mu-table { width: 100%; }
+.mu-table td { overflow: hidden; }
+.mu-table td:first-child { min-width: 0; word-break: normal; white-space: nowrap; }
+.adm-table-wrap { margin: 4px 0 8px; }
+/* Paski filtrów zawijają się zamiast przewijać */
+.tv-tags, .cat-chips { flex-wrap: wrap; overflow: visible; margin-right: 0; padding-right: 0; }
+@media (max-width: 820px) { .cat-chips { flex-wrap: wrap; overflow: visible; margin-right: 0; padding-right: 0; } }
+/* Mapa roku: na wąskim ekranie dwie połówki roku jedna pod drugą zamiast przewijania */
+.heat-wrap { overflow: visible; }
+.heat { min-width: 0; }
+.heat-half { display: none; }
+@media (max-width: 700px) {
+  .heat-full { display: none; }
+  .heat-half { display: block; }
+  .heat-half + .heat-half { margin-top: 10px; }
+}
+/* Zakładki i przełączniki: na telefonie rozciągnięte na szerokość i zawijane, bez przewijania w bok */
+.card .seg { overflow: visible; flex-wrap: wrap; }
+@media (max-width: 700px) {
+  .seg.block { display: flex; flex-wrap: wrap; overflow: visible; align-self: stretch; border-radius: 18px; }
+  .seg.block > a { flex: 1 1 auto; text-align: center; padding: 7px 10px; font-size: 13px; }
+  .card .seg { border-radius: 16px; }
+}
