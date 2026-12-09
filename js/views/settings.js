@@ -56,7 +56,7 @@ function modulesCard() {
   const order = M.tabOrder(s).filter((k) => k !== 'bieganie' && k !== 'rower' && k !== 'cialo');
   const desc = { ...TAB_DESC(), aktywnosci: L('bieganie, rower, inne sporty i waga, wspólny import ze Stravy', 'running, cycling, other sports and weight, one Strava import') };
   return `<section class="card"><div class="card-head"><h3>${icon('grid', 18)} ${L('Zakładki i moduły', 'Tabs and modules')}</h3></div>
-    <p class="muted small">${L('Kliknij nazwę, żeby ją zmienić (puste = domyślna). Strzałki zmieniają kolejność (też na dolnym pasku w telefonie). Wyłączony moduł znika, dane zostają.', 'Click a name to rename it (empty = default). Arrows change the order (also in the phone’s bottom bar). A module you turn off disappears, its data stays.')}</p>
+    <p class="muted small">${L('Puste = nazwa domyślna. Wyłączony moduł znika, dane zostają.', 'Empty = default name. A module you turn off is hidden; its data stays.')}</p>
     <ul class="habit-edit-list tabs-edit">${order.map((k, i) => { const m = M.MODULES[k]; const off = k === 'aktywnosci' ? ['bieganie', 'rower', 'aktywnosci', 'cialo'].every((x) => s.modules[x] === false) : m && s.modules[k] === false; return `<li class="${off ? 'off' : ''}">
       <span class="he-name"><span class="tn-row">${M.customName(k, s) ? `<button type="button" class="icon-btn sm tn-reset" data-action="tab-name-reset" data-key="${k}" title="${esc(L(`Przywróć domyślną nazwę: ${M.TABS[k]}`, `Restore the default name: ${M.TABS[k]}`))}" aria-label="${esc(L('Przywróć domyślną nazwę', 'Restore the default name'))}">↺</button>` : ''}<input class="name-input" data-action="tab-name" data-key="${k}" value="${esc(M.customName(k, s))}" placeholder="${esc(M.TABS[k])}" aria-label="${esc(M.TABS[k])}" maxlength="24"></span><small class="muted">${esc(desc[k] || (m ? m.desc : ''))}</small></span>
       <span class="he-actions">
@@ -70,7 +70,7 @@ function habitsCard() {
   const s0 = M.settings();
   const hs = s0.habits;
   return `<section class="card"><div class="card-head"><h3>${icon('check', 18)} ${L('Nawyki', 'Habits')}</h3><span class="head-btns"><button class="btn ghost sm" data-action="habit-import">${icon('upload', 16)} CSV</button><button class="btn sm" data-action="habit-new">${icon('plus', 16)} ${L('Dodaj', 'Add')}</button></span></div>
-    <p class="muted small">${L('Kolejność tutaj = kolejność w „Dziś” i w siatce. Wyłączony nawyk znika z widoków, ale jego historia zostaje.', 'Order here = order in “Today” and in the grid. A habit you turn off disappears from views, its history stays.')}</p>
+    <p class="muted small">${L('Wyłączony nawyk znika z widoków, historia zostaje.', 'A habit you turn off is hidden; its history stays.')}</p>
     <ul class="habit-edit-list">${hs.map((h, i) => `<li class="${h.active ? '' : 'off'}">
       <span class="dot" style="--c:${h.color}"></span>
       <span class="he-name"><b>${esc(h.name)}</b><small class="muted">${esc(M.TYPES[h.type])}${h.type === 'auto' ? ' · ' + esc(M.SOURCES[h.source] || '') : ''}${h.goal ? ' · ' + (h.type === 'limit' ? L('limit ', 'limit ') : L('cel ', 'goal ')) + h.goal + ' ' + (h.unit || '') : ''}${h.perWeek ? ` · ${h.perWeek}×/${L('tydz.', 'wk')}` : ''}${!M.moduleOn(M.habitModule(h), s0) ? ' · ' + L('moduł wyłączony', 'module off') : ''}</small></span>
@@ -136,7 +136,7 @@ function extrasCard() {
   const notif = 'Notification' in window ? Notification.permission : 'unsupported';
   return `<section class="card"><h3>${icon('calendar', 18)} ${L('Przypomnienie', 'Reminder')}</h3>
     <label class="inline"><input type="checkbox" data-action="rem-on" ${r.on ? 'checked' : ''}> ${L('Przypomnij o nieodhaczonych nawykach po', 'Remind me about unticked habits after')} <input type="time" class="time-sm" data-action="rem-time" value="${r.time || '21:00'}"></label>${M.moduleOn('zadania') ? `<label class="inline"><input type="checkbox" data-action="rem-tasks" ${r.tasks ? 'checked' : ''}> ${L('Rano przypomnij o zaległych i dzisiejszych zadaniach (po 8:00)', 'In the morning, remind me about overdue and today’s tasks (after 8:00)')}</label>` : ''}
-    <p class="muted small">${L('Na stronie „Dziś” pojawi się baner. W zainstalowanej aplikacji (Chrome na Androidzie) także powiadomienie; telefon budzi aplikację co kilka godzin, więc przychodzi przy pierwszej okazji po tej godzinie.', 'A banner shows on “Today”. In the installed app (Chrome on Android) also a notification; the phone wakes the app every few hours, so it arrives at the first chance after that time.')}
+    <p class="muted small">${L('Baner na stronie „Dziś”; w zainstalowanej aplikacji (Chrome na Androidzie) także powiadomienie, z opóźnieniem do kilku godzin.', 'A banner on “Today”; in the installed app (Chrome on Android) also a notification, up to a few hours late.')}
       ${(r.on || r.tasks) && notif === 'default' ? `<button class="link-btn" data-action="rem-perm">${L('Zezwól na powiadomienia', 'Allow notifications')}</button>` : ''}${(r.on || r.tasks) && notif === 'denied' ? L(' Powiadomienia są zablokowane w przeglądarce.', ' Notifications are blocked in the browser.') : ''}</p>
   </section>`;
 }
@@ -166,7 +166,7 @@ export function render() {
       ${aboutCard()}
       ${syncCard()}
       <section class="card"><h3>${icon('download', 18)} ${L('Kopia zapasowa', 'Backup')}</h3>
-        <p class="muted small">${L('Plik JSON ze wszystkimi wpisami (bez zdjęć). Dane są też w chmurze i na każdym urządzeniu, ale własna kopia raz w miesiącu to dobry pomysł.', 'A JSON file with all entries (no photos). Your data also lives in the cloud and on each device, but a copy of your own once a month is a good idea.')}</p>
+        <p class="muted small">${L('Plik JSON ze wszystkimi wpisami (bez zdjęć).', 'A JSON file with all entries (no photos).')}</p>
         ${backupInfo()}
         <label class="inline small auto-bk"><input type="checkbox" data-action="auto-backup" ${(() => { try { return localStorage.getItem('dpd.autoBackup') === '1' ? 'checked' : ''; } catch { return ''; } })()}> ${L('Automatycznie pobieraj kopię co tydzień na tym urządzeniu', 'Automatically download a backup every week on this device')}</label>
         <div class="form-actions left"><button class="btn ghost sm" data-action="export">${icon('download', 16)} ${L('Pobierz', 'Download')}</button>
@@ -177,7 +177,7 @@ export function render() {
 <div class="opt-row"><span>${L('Motyw', 'Theme')}</span>${pills('theme', { auto: L('Jak system', 'System'), light: L('Jasny', 'Light'), dark: L('Ciemny', 'Dark') }, s.theme, { toggleable: false })}</div>        <div class="opt-row"><span>${L('Język', 'Language')}</span>${langPills(s.lang || 'en')}</div>        <div class="opt-row"><span>${L('Menu w telefonie', 'Phone menu')}</span>${pills('nav', { bottom: L('Pasek na dole', 'Bottom bar'), drawer: L('Wysuwane z boku', 'Side drawer') }, navMode(), { toggleable: false })}</div>
       </section>
       <section class="card strava-tile"><h3><span class="strava-mark">S</span> Strava</h3>
-        <p class="muted small">${L('Import z pliku activities.csv (z archiwum konta Strava): biegi → Bieganie, jazdy → Rower, reszta → Aktywności. Ponowny import niczego nie dubluje.', 'Import activities.csv (from your Strava account archive): runs → Running, rides → Cycling, the rest → Activities. Re-importing never duplicates.')}</p>
+        <p class="muted small">${L('Import z pliku activities.csv (z archiwum konta Strava): biegi → Bieganie, jazdy → Rower, reszta → Inne. Ponowny import niczego nie dubluje.', 'Import activities.csv (from your Strava account archive): runs → Running, rides → Cycling, the rest → Other. Re-importing never duplicates.')}</p>
         <div class="form-actions left"><button class="btn sm" data-action="strava">${icon('upload', 16)} ${L('Import ze Stravy', 'Import from Strava')}</button>${stravaBadge()}</div>
       </section>
       ${appCard()}
@@ -261,7 +261,7 @@ export function mount(el, p, ctx) {
       await db.saveSettings({ ...s, habits }); ctx.rerender();
     } else if (a === 'tab-name-reset') {
       const k = t.dataset.key;
-      await db.saveSettings({ ...s, names: { ...(s.names || {}), [k]: '' } }); savedToast(L(`Przywrócono nazwę „${M.TABS[k]}”`, `Restored “${M.TABS[k]}”`)); ctx.rerender();
+      await db.saveSettings({ ...s, habits: M.retitleModuleHabits(s, k, (s.names?.[k] || '').trim()), names: { ...(s.names || {}), [k]: '' } }); savedToast(L(`Przywrócono nazwę „${M.TABS[k]}”`, `Restored “${M.TABS[k]}”`)); ctx.rerender();
     } else if (a === 'tab-up' || a === 'tab-down') {
       const order = M.tabOrder(s).filter((k) => k !== 'bieganie' && k !== 'rower' && k !== 'cialo'); const j = a === 'tab-up' ? i - 1 : i + 1;
       [order[i], order[j]] = [order[j], order[i]];
@@ -281,7 +281,7 @@ export function mount(el, p, ctx) {
     else if (a === 'sb-reset') { localStorage.removeItem('dpd.sbUrl'); localStorage.removeItem('dpd.sbKey'); location.reload(); }
     else if (a === 'forgot') {
       const m = openModal(`<h2>${L('Reset hasła', 'Reset password')}</h2><form class="form">
-        <p class="muted small">${L('Wyślę na ten adres link do ustawienia nowego hasła.', 'I’ll send a link to set a new password to this address.')}</p>
+        <p class="muted small">${L('Na ten adres zostanie wysłany link do ustawienia nowego hasła.', 'A link to set a new password will be sent to this address.')}</p>
         <label>${L('E-mail', 'Email')}<input name="email" type="email" required value="${esc(el.querySelector('[data-form="login"] [name=email]')?.value || '')}" placeholder="${L('ty@przyklad.pl', 'you@example.com')}"></label>
         <div class="form-actions"><button class="btn">${L('Wyślij link', 'Send link')}</button></div></form>`);
       m.querySelector('form').onsubmit = async (e) => {
@@ -339,7 +339,7 @@ export function mount(el, p, ctx) {
     }
     if (t.dataset.action === 'tab-name') {
       const s = M.settings();
-      await db.saveSettings({ ...s, names: { ...(s.names || {}), [t.dataset.key]: t.value.trim() } });
+      await db.saveSettings({ ...s, habits: M.retitleModuleHabits(s, t.dataset.key, (s.names?.[t.dataset.key] || '').trim()), names: { ...(s.names || {}), [t.dataset.key]: t.value.trim() } });
       toast(L('Zapisano nazwę', 'Name saved')); ctx.rerender();
     } else if (t.dataset.action === 'module') {
       const s = M.settings();

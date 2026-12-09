@@ -83,7 +83,7 @@ function yearTab(y) {
   const byMonth = Array.from({ length: 12 }, () => []);
   frames.forEach((f) => byMonth[Number(f.date.slice(5, 7)) - 1].push(f));
   const ys = yearsWithFrames();
-  return `${ys.length ? `<div class="chips">${ys.map((yy) => `<a class="chip${yy === y ? ' on' : ''}" href="#/migawki?tab=rok&y=${yy}">${yy} <b>${db.list('frame').filter((f) => f.date.startsWith(String(yy))).length}</b></a>`).join('')}</div>` : ''}
+  return `${ys.length ? `<div class="chips year-sel">${ys.map((yy) => `<a class="chip${yy === y ? ' on' : ''}" href="#/migawki?tab=rok&y=${yy}">${yy} <b>${db.list('frame').filter((f) => f.date.startsWith(String(yy))).length}</b></a>`).join('')}</div>` : ''}
     <p class="muted small">${L(`Kliknij klatkę, żeby ją powiększyć. Kadr poprawisz w zakładce <a href="#/migawki?tab=import&y=${y}">Import filmu</a>: wczytaj ten sam film, a pod spodem pojawią się wszystkie klatki.`, `Click a frame to enlarge it. To fix a shot, go to <a href="#/migawki?tab=import&y=${y}">Video import</a>: load the same video and all frames will appear below.`)}</p>
     <div class="toolbar">
       <a class="icon-btn" href="#/migawki?tab=rok&y=${y - 1}">${icon('left')}</a>
@@ -299,7 +299,7 @@ function mountImport(el, ctx) {
     const nd = Math.max(0, fits);
     f.querySelector('.info').innerHTML = `${L(`Film trwa ${fmtNum(video.duration, 1)} s.`, `The video is ${fmtNum(video.duration, 1)} s long.`)} ${ok
       ? L(`Ostatni dzień (31 grudnia) wypada na ${fmtNum(last, 1)} s ✓`, `The last day (31 December) falls at ${fmtNum(last, 1)} s ✓`)
-      : L(`Przy tym przesunięciu zmieści się ${nd} ${plural(nd, 'dzień', 'dni', 'dni')} (do ${fmtDate(dayDate(Math.max(1, fits)), false)}). Jeśli film kończy się wcześniej, to normalne.`, `With this offset ${nd} ${nd === 1 ? 'day fits' : 'days fit'} (up to ${fmtDate(dayDate(Math.max(1, fits)), false)}). It's fine if the video ends early.`)}`;
+      : L(`Przy tym przesunięciu zmieści się ${nd} ${plural(nd, 'dzień', 'dni', 'dni')} (do ${fmtDate(dayDate(Math.max(1, fits)), false)}).`, `With this offset ${nd} ${nd === 1 ? 'day fits' : 'days fit'} (up to ${fmtDate(dayDate(Math.max(1, fits)), false)}).`)}`;
     const nc = Math.min(n, Math.max(0, fits));
     f.querySelector('[type=submit]').innerHTML = `${icon('film', 18)} ${L(`Wytnij ${nFramesAcc(nc)} z ${year()}`, `Cut ${nFramesAcc(nc)} from ${year()}`)}`;
   };
@@ -312,7 +312,7 @@ function mountImport(el, ctx) {
     panel.querySelector('.ft').textContent = L(`Klatki z ${year()} (${frames.length})`, `Frames from ${year()} (${frames.length})`);
     panel.querySelector('.fhint').textContent = url && video.duration
       ? L('Kliknij klatkę, żeby dobrać lepszy kadr z filmu (np. gdy wyszła prześwietlona). Po zapisaniu zostaje na stałe, film nie jest już potrzebny.', 'Click a frame to pick a better shot from the video (e.g. if it came out overexposed). Once saved it stays for good; the video is no longer needed.')
-      : L(`Kliknij klatkę, żeby ją poprawić. Najpierw poprosimy o film z ${year()} (zostaje na Twoim komputerze).`, `Click a frame to fix it. We'll first ask for the ${year()} video (it stays on your computer).`);
+      : L(`Kliknij klatkę, żeby ją poprawić (potrzebny film z ${year()}; zostaje na komputerze).`, `Click a frame to fix it (needs the ${year()} video; it stays on your computer).`);
     panel.querySelector('.thumbs').innerHTML = frames.map((x) => `<button type="button" class="thumb" data-fix="${x.date}" title="${fmtDate(x.date)}"><img data-blob="${esc(x.data.path)}" alt=""><span>${Number(x.date.slice(8))}.${x.date.slice(5, 7)}</span></button>`).join('');
     hydrateImages(panel);
   };

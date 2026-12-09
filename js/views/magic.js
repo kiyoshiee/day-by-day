@@ -52,8 +52,7 @@ export function render(p) {
   const byMonth = [];
   for (const s of sessions) { const k = s.data.date.slice(0, 7); const g = byMonth[byMonth.length - 1]; if (g && g.k === k) g.list.push(s); else byMonth.push({ k, list: [s] }); }
   const minOf = (list) => sum(list.map((s) => Number(s.data.minutes) || 0));
-  const sessionsHtml = sessions.length ? `<p class="muted small ms-note">${L(`Wszystkie sesje (${sessions.length}), od najnowszych, pogrupowane po miesiącach. Kliknij miesiąc, żeby go zwinąć lub rozwinąć.`, `All sessions (${sessions.length}), newest first, grouped by month. Click a month to collapse or expand it.`)}</p>
-    ${byMonth.map((g, i) => {
+  const sessionsHtml = sessions.length ? `${byMonth.map((g, i) => {
       const y = g.k.slice(0, 4), newYear = i === 0 || byMonth[i - 1].k.slice(0, 4) !== y;
       const yearList = sessions.filter((s) => s.data.date.startsWith(y));
       return `${newYear ? `<h3 class="ms-year">${y}<span class="muted small">${yearList.length} ${plural(yearList.length, 'sesja', 'sesje', 'sesji', ['session', 'sessions'])} · ${fmtMinutes(minOf(yearList))}</span></h3>` : ''}
@@ -82,6 +81,7 @@ export function render(p) {
 
   return `<header class="page-head"><div><p class="eyebrow">${L('Pasja', 'Hobby')}</p><h1>${esc(pageTitle('magia', L('Magia karciana', 'Card magic')))}</h1></div>
     <div class="head-actions"><button class="btn ghost" data-action="new-trick">${icon('plus', 18)} ${L('Dodaj do biblioteki', 'Add to library')}</button><button class="btn" data-action="new-session">${icon('plus', 18)} ${L('Dodaj sesję', 'Add session')}</button></div></header>
+  <div class="seg block"><a href="#/magia?tab=sesje" class="${tab === 'sesje' ? 'on' : ''}">${L('Sesje', 'Sessions')}</a><a href="#/magia?tab=triki" class="${tab === 'triki' ? 'on' : ''}">${L('Biblioteka', 'Library')}</a></div>
   <div class="grid-4 kpis">
     <div class="card kpi"><small>${L('Ten miesiąc', 'This month')}</small><strong class="kpi-txt">${fmtMinutes(monthMin)}</strong><span class="muted small">${((n) => `${n} ${plural(n, 'sesja', 'sesje', 'sesji', ['session', 'sessions'])}`)(sessions.filter((s) => s.data.date.startsWith(t.slice(0, 7))).length)}</span></div>
     <div class="card kpi"><small>${L('Ten rok', 'This year')}</small><strong class="kpi-txt">${fmtMinutes(yearMin)}</strong><span class="muted small">${((n) => `${n} ${plural(n, 'sesja', 'sesje', 'sesji', ['session', 'sessions'])}`)(sessions.filter((s) => s.data.date.startsWith(t.slice(0, 4))).length)}</span></div>
@@ -89,7 +89,6 @@ export function render(p) {
     <div class="card kpi"><small>${L('Opanowane i pokazywane', 'Mastered and performing')}</small><strong>${counts.mastered + counts.performing}</strong></div>
   </div>
   <div class="card"><h3>${L('Minuty ćwiczeń tygodniowo', 'Practice minutes per week')}</h3>${barChart({ values: weekMin, labels: weeks.map((w) => dm(w)), color: '#f5a524', height: 150, highlightLast: true, labelEvery: 2 })}</div>
-  <div class="seg block"><a href="#/magia?tab=sesje" class="${tab === 'sesje' ? 'on' : ''}">${L('Sesje', 'Sessions')}</a><a href="#/magia?tab=triki" class="${tab === 'triki' ? 'on' : ''}">${L('Biblioteka', 'Library')}</a></div>
   ${tab === 'sesje' ? `<section class="card">${sessionsHtml}</section>` : tricksHtml}
   <button class="fab" data-action="new-session" aria-label="${L('Dodaj sesję', 'Add session')}">${icon('plus', 22)}<span>${L('Sesja', 'Session')}</span></button>`;
 }

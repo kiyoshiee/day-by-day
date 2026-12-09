@@ -4,7 +4,7 @@
 import * as db from '../db.js';
 import { pageTitle } from '../model.js';
 import { barChart, lineChart } from '../charts.js';
-import { icon, openModal, closeModal, toast, deletedToast, pills, bindPills, emptyState, formData, pickYear, yearChips } from '../ui.js';
+import { icon, openModal, closeModal, toast, savedToast, deletedToast, pills, bindPills, emptyState, formData, pickYear, yearChips } from '../ui.js';
 import { today, addDays, weekStart, fmtDate, esc, num, fmtNum, fmtDuration, parseDuration, fmtPace, fmtMinutes, sum, parseCSV, iso, pad, MONTHS_SHORT, MONTHS, dm } from '../util.js';
 import { L, plural, getLang } from '../i18n.js';
 import { markImported, stravaBadge } from '../imports.js';
@@ -226,7 +226,7 @@ export function makeSport(cfg) {
           const km = num(d.km), sec = parseDuration(d.sec);
           if (!km || !sec) { toast(L('Podaj dystans i czas', 'Enter distance and time')); return; }
           await db.save(cfg.kind, { ...(r.id ? db.get(r.id).data : {}), date: d.date, time: d.time, km, sec, elev: num(d.elev), name: d.name.trim(), route: d.route.trim(), type: d.type, feel: d.feel ? Number(d.feel) : null, link: d.link.trim(), note: d.note.trim() }, r.id || null);
-          closeModal(); ctx.rerender(); toast(L('Zapisano', 'Saved'));
+          closeModal(); ctx.rerender(); savedToast();
         };
         m.querySelector('[data-del]')?.addEventListener('click', async () => { if (confirm(L('Usunąć ten trening?', 'Delete this workout?'))) { await db.remove(r.id); closeModal(); ctx.rerender(); deletedToast(); } });
       },

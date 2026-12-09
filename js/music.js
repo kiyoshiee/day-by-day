@@ -118,7 +118,7 @@ export const coverHtml = (s, size = 56) => `<span class="mu-cover" style="width:
 // Karta „Piosenka dnia” (używana na „Dziś” i w zakładce Muzyka)
 export function songCard(d, { link = false } = {}) {
   const r = dayRec(d), s = songOf(r);
-  const head = `<div class="row-between"><h2>${icon('music', 18)} ${L('Piosenka dnia', 'Song of the day')}</h2>${link ? `<a href="#/muzyka" class="muted small">${L('muzyka', 'music')}</a>` : ''}</div>`;
+  const head = `<div class="row-between"><h3>${icon('music', 18)} ${L('Piosenka dnia', 'Song of the day')}</h3>${link ? `<a href="#/muzyka" class="muted small">${L('muzyka', 'music')}</a>` : ''}</div>`;
   if (!ready() && !r) return `<section class="card mu-day">${head}<p class="muted small">${L('Połącz ListenBrainz w zakładce Muzyka, a piosenka dnia uzupełni się sama.', 'Connect ListenBrainz in the Music tab and the song of the day fills itself in.')}</p></section>`;
   if (!s) return `<section class="card mu-day">${head}<p class="muted small">${L('Jeszcze nic tego dnia nie słuchane.', 'Nothing played on this day yet.')}</p></section>`;
   const q = rateOf(r); // losowa piosenka z tego dnia – do oceny
@@ -149,6 +149,7 @@ export const rateOf = (r) => {
 // Wybór piosenki do oceny: raz wylosowana zostaje (chyba że oceniono ją innego dnia, a ten dzień jeszcze nie);
 // nowa – tylko spośród nieocenionych, najlepiej niewylosowanych jeszcze w tej partii; brak takich = nic do oceny
 function pickRnd(d, old, all, used, ratedAt) {
+  if (old?.rnd && old.rating) return old.rnd; // oceniona zostaje, nawet gdy import zapisał wykonawców inaczej
   const keep = old?.rnd && all.find((x) => tkey(x) === tkey(old.rnd));
   if (keep && (old.rating || !ratedElsewhere(keep, d, ratedAt))) return keep;
   return drawFrom(all.filter((x) => !ratedElsewhere(x, d, ratedAt)), used);

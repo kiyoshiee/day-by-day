@@ -4,7 +4,7 @@
 import * as db from '../db.js';
 import { pageTitle, PALETTE } from '../model.js';
 import { donut, barChart } from '../charts.js';
-import { icon, openModal, closeModal, formData, toast, savedToast, emptyState } from '../ui.js';
+import { icon, openModal, closeModal, formData, toast, savedToast, deletedToast, emptyState } from '../ui.js';
 import { today, addDays, weekStart, fmtDate, esc, itemTitle, parseISO, dowMon, DOW_SHORT, dm } from '../util.js';
 import { L } from '../i18n.js';
 
@@ -108,7 +108,7 @@ export function render(p) {
       </form>
       ${listChips}
       ${groups.filter(([, , l]) => l.length).map(([k, name, l]) => `<section class="card task-group g-${k}"><h3>${name} <span class="count">${l.length}</span></h3><ul class="task-list">${l.sort(sortFn).map((t) => item(t, d)).join('')}</ul></section>`).join('')
-        || `<div class="card">${emptyState(all.length ? L('Wszystko zrobione. Dobra robota.', 'All done. Nice work.') : L('Pusto. Dodaj pierwsze zadanie powyżej.', 'Nothing here yet. Add your first task above.'))}</div>`}
+        || `<div class="card">${emptyState(all.length ? L('Wszystko zrobione.', 'All done.') : L('Pusto. Dodaj pierwsze zadanie powyżej.', 'Nothing here yet. Add your first task above.'))}</div>`}
       ${done.length ? `<details class="card task-group g-done"><summary><h3>${L('Zrobione', 'Done')} <span class="count">${doneAll.length}</span></h3></summary><ul class="task-list">${done.map((t) => item(t, d)).join('')}</ul></details>` : ''}
     </div>
     <aside class="stack">
@@ -145,7 +145,7 @@ function editModal(t, ctx) {
         await db.save('task', { ...x, title: f.title.trim(), due: f.due || null, prio: Number(f.prio), list: f.list.trim().replace(/^#/, '').toLowerCase() || null, note: f.note.trim() }, t.id);
         closeModal(); ctx.rerender(); savedToast();
       };
-      m.querySelector('[data-del]').onclick = async () => { if (!confirm(L('Usunąć to zadanie?', 'Delete this task?'))) return; await db.remove(t.id); closeModal(); ctx.rerender(); toast(L('Usunięto', 'Deleted')); };
+      m.querySelector('[data-del]').onclick = async () => { if (!confirm(L('Usunąć to zadanie?', 'Delete this task?'))) return; await db.remove(t.id); closeModal(); ctx.rerender(); deletedToast(); };
     },
   });
 }

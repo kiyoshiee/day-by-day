@@ -108,11 +108,12 @@ export function render(p) {
   else if (tab === 'skrytki') body = cachesHtml;
   else if (tab === 'statystyki') body = statsHtml(imported, byDate);
   else if (tab === 'moje') body = ownedHtml();
-  else body = imported.length ? `<div class="card map-card"><div id="geo-map"></div><p class="muted small">${L('Kolor = typ skrytki. Kliknij punkt, żeby zobaczyć nazwę i link.', 'Colour = cache type. Click a point for the name and link.')}</p></div>`
+  else body = imported.length ? `<div class="card map-card"><div id="geo-map"></div><p class="muted small">${L('Kolor = typ skrytki.', 'Colour = cache type.')}</p></div>`
     : `<div class="card">${emptyState(L('Mapa pokazuje skrytki z importu. Zaimportuj historię z geocaching.com.', 'The map shows imported caches. Import your history from geocaching.com.'), `<button class="btn" data-action="import">${icon('upload', 18)} Import</button>`)}</div>`;
 
   return `<header class="page-head"><div><p class="eyebrow">${L('Skarby w terenie', 'Treasure in the wild')}</p><h1>${esc(M.pageTitle('geo', 'Geocaching'))}</h1></div>
     <div class="head-actions">${importBadge('geo', db.list('find').length > 0)}<button class="btn ghost" data-action="import">${icon('upload', 18)} Import</button><button class="btn ghost" data-action="new-cache">${icon('star', 18)} ${L('Zapamiętaj skrytkę', 'Remember a cache')}</button><button class="btn" data-action="new-out">${icon('plus', 18)} ${L('Dodaj wyjście', 'Add outing')}</button></div></header>
+  <div class="seg block">${tabLink('wyjscia', L('Wyjścia', 'Outings'))}${tabLink('skrytki', L('Skrytki', 'Caches'))}${tabLink('statystyki', L('Statystyki', 'Stats'))}${tabLink('mapa', L('Mapa', 'Map'))}${tabLink('moje', L('Moje skrytki', 'My caches'))}</div>
   <div class="grid-4 kpis">
     <div class="card kpi"><small>${L('Wszystkie znalezione', 'Total finds')}</small><strong>${total}</strong><span class="muted small"><a href="#" data-action="cfg" class="link-btn">${cfg().before ? L(`w tym ${cfg().before} sprzed aplikacji`, `incl. ${cfg().before} before the app`) : imported.length ? L(`${imported.length} z importu${labs ? ` + ${labs} Labów` : ''}`, `${imported.length} imported${labs ? ` + ${labs} Labs` : ''}`) : L('ustaw stan początkowy', 'set starting count')}</a></span></div>
     <div class="card kpi"><small>${L('W tym roku', 'This year')}</small><strong>${yearFinds}</strong><span class="muted small">${yearDays.length} ${plural(yearDays.length, 'dzień', 'dni', 'dni', ['day', 'days'])} ${L('w terenie', 'out caching')}</span></div>
@@ -121,11 +122,10 @@ export function render(p) {
   </div>
   <div class="stack">
     <div class="card"><h3>${L('Znalezione miesięcznie', 'Finds per month')}</h3>${barChart({ values: perMonth, labels: months.map((m) => MONTHS_SHORT[Number(m.slice(5)) - 1]), color: '#84cc16', height: 150, highlightLast: true })}</div>
-    <div class="panel-dark"><div class="heat-head"><h3>${L('Dni z geocachingiem', 'Caching days')} ${hy}</h3>${heatYears.length > 1 ? `<div class="year-chips">${heatYears.map((y) => `<a class="${y === hy ? 'on' : ''}" href="#/geo?${new URLSearchParams({ ...(tab !== 'wyjscia' ? { tab } : {}), y })}">${y}</a>`).join('')}</div>` : ''}</div>
+    <div class="panel-dark"><div class="heat-head"><h3>${L('Dni w terenie', 'Caching days')} ${hy}</h3>${heatYears.length > 1 ? `<div class="year-chips">${heatYears.map((y) => `<a class="${y === hy ? 'on' : ''}" href="#/geo?${new URLSearchParams({ ...(tab !== 'wyjscia' ? { tab } : {}), y })}">${y}</a>`).join('')}</div>` : ''}</div>
       <div class="heat-wrap">${yearHeatmap(hy, (d) => { const n = byDate[d]; return n ? Math.min(1, 0.35 + n / 10) : null; }, { color: '#84cc16', onClickAttr: 'geo-day', titleFn: (d, v) => `${fmtDate(d)} · ${v ? `${dayN(d)} ${plural(dayN(d), 'znaleziona', 'znalezione', 'znalezionych', ['find', 'finds'])}` : L('bez skrytek', 'no finds')}` })}</div>
-      <p class="muted small heat-hint">${L('Najedź na dzień, żeby zobaczyć liczbę; kliknij, żeby zobaczyć skrytki.', 'Hover a day to see the count; click to see the caches.')}</p></div>
+      <p class="heat-legend" style="--hc:#84cc16">${L('mniej', 'less')} <i style="opacity:.45"></i><i style="opacity:.7"></i><i></i> ${L('więcej znalezisk · dni w terenie:', 'more finds · days out:')} <b>${heatYears.length ? Object.keys(byDate).filter((d) => d.startsWith(String(hy))).length : 0}</b></p></div>
   </div>
-  <div class="seg block">${tabLink('wyjscia', L('Wyjścia', 'Outings'))}${tabLink('skrytki', L('Skrytki', 'Caches'))}${tabLink('statystyki', L('Statystyki', 'Stats'))}${tabLink('mapa', L('Mapa', 'Map'))}${tabLink('moje', L('Moje skrytki', 'My caches'))}</div>
   ${body}
   <button class="fab" data-action="new-out" aria-label="${L('Dodaj wyjście', 'Add outing')}">${icon('plus', 22)}<span>${L('Wyjście', 'Outing')}</span></button>`;
 }
@@ -282,7 +282,7 @@ async function drawMap(el) {
 function importModal(ctx) {
   let parsed = null;
   openModal(`<h2>${L('Import historii z geocaching.com', 'Import history from geocaching.com')}</h2>
-  <p class="small"><button type="button" class="link-btn" data-fav-paste>★ ${L('Chcesz tylko oznaczyć ulubione (FP)? Wklej kody lub linki', 'Only want to mark favourites (FP)? Paste codes or links')}</button></p>
+  <p class="small"><button type="button" class="link-btn" data-fav-paste>★ ${L('Tylko ulubione (FP): wklej kody lub linki', 'Favourites (FP) only: paste codes or links')}</button></p>
   <div class="form">
     <ol class="steps-list small">
       <li>${L('Wejdź na', 'Go to')} <a href="https://www.geocaching.com/pocket/default.aspx" target="_blank" rel="noopener">geocaching.com → Pocket Queries</a> (Premium).</li>
@@ -456,7 +456,7 @@ function cfgModal(ctx) {
   const imp = db.list('find').length;
   openModal(`<h2>${L('Licznik znalezień', 'Find count')}</h2><form class="form">
     <label>${L('Adventure Laby', 'Adventure Labs')}<input name="labs" inputmode="numeric" value="${cfg().labs || ''}" placeholder="0"></label>
-    <p class="muted small">${L(`Laby nie trafiają do plików GPX z Pocket Query (to osobna aplikacja), więc wpisz ich liczbę ręcznie. Najprościej: suma z profilu na geocaching.com minus ${imp} z importu.`, `Labs are not included in Pocket Query GPX files (separate app), so enter their count by hand. Easiest: your geocaching.com profile total minus the ${imp} imported.`)}</p>
+    <p class="muted small">${L(`Laby nie trafiają do plików GPX z Pocket Query – wpisz ich liczbę ręcznie (suma z profilu minus ${imp} z importu).`, `Labs aren’t in Pocket Query GPX files – enter their count by hand (profile total minus the ${imp} imported).`)}</p>
     <label>${L('Znalezione przed aplikacją (bez importu)', 'Found before the app (without import)')}<input name="before" inputmode="numeric" value="${cfg().before || ''}" placeholder="0"></label>
     <p class="muted small">${L('Tylko jeśli nie importujesz historii z GPX. Po imporcie zostaw 0.', 'Only if you don’t import your GPX history. Leave 0 after an import.')}</p>
     <div class="form-actions"><button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {
@@ -474,7 +474,7 @@ function cfgModal(ctx) {
 // Oznaczanie FP: wklej kody GC albo linki (np. skopiowaną stronę ulubionych z geocaching.com)
 function favPasteModal(ctx) {
   openModal(`<h2>${L('Oznacz ulubione (FP)', 'Mark favourites (FP)')}</h2><div class="form">
-    <p class="muted small">${L('Wklej kody GC albo linki do skrytek, w dowolnej formie: po przecinku, w kolumnie, razem z innym tekstem. Możesz też zaznaczyć i skopiować całą listę z geocaching.com: kody zostaną wyłowione automatycznie.', 'Paste GC codes or cache links in any form: comma-separated, one per line, mixed with other text. You can also select and copy a whole list page from geocaching.com: I’ll pick out the codes.')}</p>
+    <p class="muted small">${L('Wklej kody GC albo linki do skrytek, w dowolnej formie: po przecinku, w kolumnie, razem z innym tekstem. Możesz też zaznaczyć i skopiować całą listę z geocaching.com: kody zostaną wyłowione automatycznie.', 'Paste GC codes or cache links in any form: comma-separated, one per line, mixed with other text. You can also select and copy a whole list page from geocaching.com: codes are picked out automatically.')}</p>
     <textarea rows="8" data-text placeholder="GC12AB3, https://coord.info/GC4XYZ1 …"></textarea>
     <div data-preview class="small"></div>
     <label class="inline"><input type="checkbox" data-replace> ${L('To pełna lista: zdejmij FP ze skrytek spoza niej', 'This is the full list: remove FP from caches not in it')}</label>
@@ -608,7 +608,7 @@ function ownedForm(o = {}, ctx) {
         const hist = [...(prev.hist || [])].filter((h) => h.date !== today());
         if (data.finds !== null && (data.finds !== prev.finds || data.fps !== prev.fps || !prev.hist?.length)) hist.push({ date: today(), finds: data.finds, fps: data.fps || 0 });
         await db.save('owned', { ...data, hist: hist.length ? hist : prev.hist || [] }, o.id || null);
-        closeModal(); ctx.go('geo', { tab: 'moje' }); toast(L('Zapisano', 'Saved'));
+        closeModal(); ctx.go('geo', { tab: 'moje' }); savedToast();
       };
       m.querySelector('[data-del]')?.addEventListener('click', async () => {
         if (!confirm(L('Usunąć tę skrytkę z aplikacji?', 'Delete this cache from the app?'))) return;

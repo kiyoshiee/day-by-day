@@ -47,7 +47,8 @@ export function splitItems(text, list = MAIN) {
   let t = ` ${String(text || '').trim()} `;
   // słowo "przecinek" z dyktowania = przecinek
   t = t.replace(/\s+(przecinek|kropka|comma)\b/gi, ',');
-  t = t.replace(/^\s*(wpisz|dodaj|dopisz|kup|kupić|add|put|buy)( mi)?( na listę| do listy| na liste| to the list| on the list)?( zakupów| zakupow)?[:,]?\s*/i, ' ');
+  // polecenie na początku („dodaj mleko”) – tylko całe słowo, żeby nie uciąć „Kupcy…”, „Addams…”
+  t = t.replace(/^\s*(wpisz|dodaj|dopisz|kupić|kupic|kup|add|put|buy)(?=[\s:,]|$)( mi)?( na listę| do listy| na liste| to the list| on the list)?( zakupów| zakupow)?[:,]?\s*/i, ' ');
   const grocery = list === MAIN;
   return t.split(/\s*(?:,|;|\n|\.\s)\s*/)
     .flatMap((c) => (grocery ? splitConj(c).flatMap(smartSplit) : [c]))
@@ -61,7 +62,10 @@ export function splitItems(text, list = MAIN) {
 const FILLER = /^(dobra|dobrze|okej|ok|no|to|yyy|eee|więc|wiec|tak|tylko|jeszcze|potrzebuję|potrzebuje|kupić|kupic|weź|wez)$/i;
 const UNIT = /^(szt|sztuk[ia]?|sztukę|opak|opakowani[ae]|opakowań|paczk[aię]|paczek|kg|kilo|g|gram|gramów|dekagram|deko|l|litr[ayów]*|ml|butelk[aię]|butelek|puszk[aię]|puszek|słoik[ia]?|słoików|kostk[aię]|kostek|bochen\w*|pęcz\w*|pieces?|packs?|bottles?|cans?)$/i;
 const ADJ = /(owy|owa|owe|owej|owych|ny|na|ne|ni|nych|ski|ska|skie|ckie|cki|cka|ąś|aś|ą|ego|ej|ym)$/i;
-const isProduct = (w) => CATS().some(([, , , re]) => re.test(norm(w)) || re.test(w.toLowerCase()));
+// Ogólne działy dopasowujemy od początku słowa („sokół” to nie sok, „piwnica” to nie piwo)
+let CRE = null;
+const catRes = () => (CRE ||= CATS().map(([k, , e, re]) => [k, null, e, new RegExp(`(?:^|[^a-ząćęłńóśźż0-9])(?:${re.source})`)]));
+const isProduct = (w) => catRes().some(([, , , re]) => re.test(norm(w)) || re.test(w.toLowerCase()));
 function smartSplit(chunk) {
   const words = chunk.trim().split(/\s+/).filter(Boolean);
   while (words.length && FILLER.test(words[0])) words.shift();
@@ -126,7 +130,7 @@ const SPEC = [
   // nabiał i lodówka
   ['🥛', 'dairy', 'mlek|mleczk|milk|kefir|maslank|jogurt|yog|smietan|smietank|cream|skyr|zsiadl|ayran|danio|monte|actimel|jogobell|serek homo|maslank|napoj owsian|napoj sojow|napoj migdal|alpro'],
   ['🧀', 'dairy', 'ser(?![wc])|serek|serki|twarog|mozzarell|parmezan|parmigian|grana padano|feta|gouda|cheese|halloumi|camembert|brie|ricott|mascarpone|cheddar|edam|emmental|gorgonzol|oscypek|burrata|hochland|almette|philadelphi|bryndz|korycin|salami serow'],
-  ['🧈', 'dairy', 'masl(o|a|em)(?![a-z])|butter|margaryn|smalec|ghee|delma|rama(?![a-z])|kasi(?![a-z])'],
+  ['🧈', 'dairy', 'masl(o|a|em)(?![a-z])|butter|margaryn|smalec|ghee|delma|rama(?![a-z])|kasia?(?![a-z])'],
   ['🥚', 'dairy', 'jaj|egg'],
   ['🧆', 'dairy', 'hummus|falafel|tofu|tempeh|seitan|pasta z ciecierz|pasta kanapk|pasta jajeczn|pasta z tunczyk'],
   ['🥗', 'dairy', 'salatk|surowk|coleslaw|gotowa salat'],
@@ -215,7 +219,7 @@ const SPEC = [
   ['🧦', 'home', 'skarpet|rajstop|majtk|bielizn|sznurowadl'], ['🔧', 'home', 'srubk|gwozdz|wkret|kolki|tasma izol|silikon|farb|pedzel|wkretak|klucz'],
 ].map(([e, g, s]) => [e, g, new RegExp(`(^|[^a-z0-9])(${s.match(/(?:\([^)]*\)|[^|])+/g).sort((a, b) => b.length - a.length).join('|')})`)]);
 // ilość i opakowanie na początku nie decydują („2 butelki wina” → wino, „paczka makaronu” → makaron)
-const LEAD = /^(?:(?:\d+(?:[.,]\d+)?\s*(?:x|szt\.?|kg|dag|g|l|ml)?|pol|kilka|dwie|dwa|trzy|cztery|piec|(?:paczk|opakowan|butelk|puszk|sloik|karton|torebk|kostk|pek|siatk|kilo|litr|zgrzewk|tabliczk|bochen|kawalek|kawalk|szklank|garsc|pudel|tubk)\w*)\s+)+/;
+const LEAD = /^(?:(?:\d+(?:[.,]\d+)?\s*(?:x|szt\.?|kg|dag|g|l|ml)?|pol|kilka|dwie|dwa|trzy|cztery|piec|(?:paczk|opakowan|butelk|puszk|sloik|karton|torebk|pek|siatk|kilo|litr|zgrzewk|tabliczk|bochen|kawalek|kawalk|szklank|garsc|pudel|tubk)\w*)\s+)+/;
 function spec(name) {
   const t = norm(name).replace(LEAD, '');
   let best = null;
@@ -227,7 +231,7 @@ function spec(name) {
   return best;
 }
 // Emoji pozycji: dokładna reguła, potem ogólny dział (np. 🥕), a jak nic nie pasuje – emoji listy
-const catOf = (name) => (CATS().find(([, , , re]) => re.test(norm(name)) || re.test(String(name).toLowerCase())) || []);
+const catOf = (name) => (catRes().find(([, , , re]) => re.test(norm(name)) || re.test(String(name).toLowerCase())) || []);
 // Pierwszy adres http(s) z notatki pozycji
 const URL_RE = /https?:\/\/[^\s<>"']+/gi;
 const linkOf = (r) => ((r.data.note || '').match(URL_RE) || [])[0] || '';
@@ -317,22 +321,22 @@ export function render(p = {}) {
   const row = (r, drag) => `<li class="shop-item${r.data.done ? ' done' : ''}" data-id="${r.id}">
       ${drag ? `<span class="shop-drag" data-drag title="${L('Przeciągnij, żeby zmienić kolejność', 'Drag to reorder')}" aria-hidden="true"><svg width="12" height="18" viewBox="0 0 12 18" fill="currentColor"><circle cx="3" cy="3" r="1.6"/><circle cx="9" cy="3" r="1.6"/><circle cx="3" cy="9" r="1.6"/><circle cx="9" cy="9" r="1.6"/><circle cx="3" cy="15" r="1.6"/><circle cx="9" cy="15" r="1.6"/></svg></span>` : ''}
       <button class="tick${r.data.done ? ' on' : ''}" data-action="toggle" data-id="${r.id}" aria-label="${L('Kupione', 'Bought')}">${icon('check', 18)}</button>
-      <span class="shop-emo" aria-hidden="true">${emojiOf(r.data.name, list)}</span>
+      <span class="shop-emo" aria-hidden="true">${esc(emojiOf(r.data.name, list))}</span>
       <button class="shop-name" data-action="edit" data-id="${r.id}"><span class="shop-line">${esc(r.data.name)}${(r.data.qty || 1) > 1 ? ` <span class="shop-x">×${r.data.qty}</span>${qtyTotal(r.data.name, r.data.qty) ? `<span class="shop-tot">${L('razem', 'total')} ${esc(qtyTotal(r.data.name, r.data.qty))}</span>` : ''}` : ''}</span>${sub(r)}</button>${linkOf(r) ? `<a class="icon-btn shop-link" href="${esc(linkOf(r))}" target="_blank" rel="noopener noreferrer" aria-label="${L('Otwórz link', 'Open link')}" title="${esc(linkOf(r))}">${icon('link', 16)}</a>` : ''}</li>`;
 
   return `<header class="page-head"><div><p class="eyebrow">${L('Lista', 'List')}</p><h1>${esc(M.pageTitle('zakupy', L('Zakupy', 'Shopping')))}</h1></div></header>
-  <div class="shop-tabrow"><div class="seg block shop-tabs">${lists.map((x) => `<a href="#/zakupy?l=${encodeURIComponent(x.id)}" class="${x.id === id ? 'on' : ''}">${x.emoji} ${esc(x.name)}${cnt[x.id] ? ` <small class="shop-tn">${cnt[x.id]}</small>` : ''}</a>`).join('')}<button type="button" class="shop-newlist" data-action="new-list">${icon('plus', 16)} ${L('Nowa lista', 'New list')}</button></div><button type="button" class="icon-btn shop-editlist" data-action="edit-list" aria-label="${L('Edytuj listę', 'Edit list')}" title="${L('Edytuj listę', 'Edit list')}">${icon('edit', 18)}</button></div>
+  <div class="shop-tabrow"><div class="seg block shop-tabs">${lists.map((x) => `<a href="#/zakupy?l=${encodeURIComponent(x.id)}" class="${x.id === id ? 'on' : ''}">${esc(x.emoji)} ${esc(x.name)}${cnt[x.id] ? ` <small class="shop-tn">${cnt[x.id]}</small>` : ''}</a>`).join('')}<button type="button" class="shop-newlist" data-action="new-list">${icon('plus', 16)} ${L('Nowa lista', 'New list')}</button></div><button type="button" class="icon-btn shop-editlist" data-action="edit-list" aria-label="${L('Edytuj listę', 'Edit list')}" title="${L('Edytuj listę', 'Edit list')}">${icon('edit', 18)}</button></div>
   <form class="card shop-add" data-form="add">
     <input name="t" placeholder="${list.main ? L('Co kupić? np. mleko, 2 jogurty i chleb', 'What to buy? e.g. milk, 2 yogurts and bread') : L(`Dopisz do listy „${esc(list.name)}”…`, `Add to “${esc(list.name)}”…`)}" autocomplete="off" enterkeyhint="done">
     ${speech ? `<button type="button" class="icon-btn mic" data-action="mic" aria-label="${L('Dyktuj', 'Dictate')}" title="${L('Dyktuj', 'Dictate')}"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>` : ''}
     <button class="btn" aria-label="${L('Dodaj', 'Add')}">${icon('plus', 18)}</button>
   </form>
-  <p class="muted small shop-hint" data-hint>${!list.main ? L('Kilka pozycji naraz oddziel przecinkami.', 'Separate multiple items with commas.') : speech ? L('Możesz wpisać albo podyktować kilka rzeczy naraz – rozdzielę je na osobne pozycje.', 'Type or dictate several things at once – I’ll split them into separate items.') : L(`Możesz wpisać kilka rzeczy naraz, po przecinku.${isOpera ? ' Dyktowanie: Win + H na komputerze albo mikrofon na klawiaturze telefonu – nawet bez przecinków rozdzielę rzeczy.' : ''}`, `You can type several things at once, separated by commas.${isOpera ? ' To dictate: Win + H on a computer or the mic on your phone keyboard – I’ll split items even without commas.' : ''}`)}</p>
+  <p class="muted small shop-hint" data-hint>${!list.main ? L('Kilka pozycji naraz oddziel przecinkami.', 'Separate multiple items with commas.') : speech ? L('Kilka pozycji naraz: po przecinku lub dyktowane.', 'Several items at once: comma-separated or dictated.') : L(`Kilka pozycji naraz: po przecinku.${isOpera ? ' Dyktowanie: Win + H na komputerze albo mikrofon na klawiaturze telefonu.' : ''}`, `Several items at once: comma-separated.${isOpera ? ' To dictate: Win + H on a computer or the mic on your phone keyboard.' : ''}`)}</p>
   ${open.length ? `<p class="shop-sum"><b>${open.length}</b> ${L('do kupienia', 'to buy')}</p>` : ''}
   <section class="card shop-card">${open.length ? `<ul class="shop-list" data-sortable>${open.map((r) => row(r, open.length > 1)).join('')}</ul>`
     : emptyState(list.main ? L('Lista jest pusta. Dopisz coś albo dodaj składniki z przepisu w Kuchni.', 'The list is empty. Add something or add ingredients from a recipe in Kitchen.') : L(`Lista „${esc(list.name)}” jest pusta – dopisz pierwszą rzecz powyżej.`, `“${esc(list.name)}” is empty – add the first thing above.`))}</section>
   ${done.length ? `<details class="card shop-done"><summary class="row-between"><h3>${L('Kupione', 'Bought')} <span class="muted">${done.length}</span></h3></summary>
-    <p class="muted small">${L('Odhacz ponownie, żeby wróciło na listę.', 'Untick to put it back on the list.')}</p>
+    <p class="muted small">${L('Odznacz, żeby wróciło na listę.', 'Untick to put it back on the list.')}</p>
     <ul class="shop-list">${done.slice(0, 100).map((r) => row(r, false)).join('')}</ul>
     <div class="form-actions"><button class="btn ghost danger" data-action="clear">${icon('trash', 16)} ${L(`Wyczyść kupione (${done.length})`, `Clear bought (${done.length})`)}</button></div></details>` : ''}`;
 }
@@ -348,7 +352,7 @@ function editModal(r, ctx) {
     <input type="hidden" name="emoji" value="${esc(own)}">
     <label>${L('Notatka', 'Note')}<input name="note" value="${esc(r.data.note || '')}" placeholder="${L('np. link do sklepu, rozmiar, kolor', 'e.g. shop link, size, colour')}" autocomplete="off"></label>
     <label>${L('Ilość', 'Quantity')}<input name="qty" type="number" min="1" max="99" inputmode="numeric" value="${r.data.qty || 1}"></label>
-    ${lists.length > 1 ? `<label>${L('Lista', 'List')}<select name="list">${lists.map((x) => `<option value="${esc(x.id)}"${x.id === cur ? ' selected' : ''}>${x.emoji} ${esc(x.name)}</option>`).join('')}</select></label>` : ''}
+    ${lists.length > 1 ? `<label>${L('Lista', 'List')}<select name="list">${lists.map((x) => `<option value="${esc(x.id)}"${x.id === cur ? ' selected' : ''}>${esc(x.emoji)} ${esc(x.name)}</option>`).join('')}</select></label>` : ''}
     ${r.data.from ? `<p class="muted small">${L('Z przepisu', 'From recipe')}: ${esc(r.data.from)}</p>` : ''}
     <p class="muted small">${L('Dodane', 'Added')} ${fmtDate(r.data.added || today())}</p>
     <div class="form-actions"><button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button><button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {
@@ -499,7 +503,9 @@ export function mount(el, p, ctx) {
       // odznaczenie kupionego, gdy ta sama rzecz już czeka na tej liście → łączymy ilości zamiast dublować
       const twin = !done && db.list('shop').find((x) => x.id !== r.id && !x.data.done && listOf(x) === listOf(r) && norm(x.data.name) === norm(r.data.name));
       if (twin) { await db.save('shop', { ...twin.data, qty: (twin.data.qty || 1) + (r.data.qty || 1) }, twin.id); await db.remove(r.id); setTimeout(() => ctx.rerender(), 180); return; }
-      await db.save('shop', { ...r.data, done, doneAt: done ? new Date().toISOString() : null }, r.id);
+      // odznaczona wraca na koniec listy (stare „order” kupionych mogłoby kolidować z przenumerowaną listą)
+      const order = done ? r.data.order : Math.max(0, ...db.list('shop').filter((x) => listOf(x) === listOf(r) && !x.data.done).map((x) => x.data.order || 0)) + 1;
+      await db.save('shop', { ...r.data, done, doneAt: done ? new Date().toISOString() : null, order }, r.id);
       setTimeout(() => ctx.rerender(), 180);
     } else if (a === 'edit') editModal(r, ctx);
   });

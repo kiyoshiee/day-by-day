@@ -67,7 +67,7 @@ async function connectServer(ctx) {
         // Bez automatycznego przełączania: okienko otwarte nie z kliknięcia telefon i tak zablokuje.
         // Kolejne „Połącz” w tej sesji użyje zwykłego sposobu (dostęp na godzinę).
         serverOk = false; gError = `server: ${data?.error || data?.code || status}`;
-        toast(L(`Serwer kalendarza zwrócił błąd: ${data?.error || data?.code || status}${data?.detail ? ` (${data.detail})` : ''}. Kliknij „Połącz”, żeby połączyć zwykłym sposobem.`, `Calendar server error: ${data?.error || data?.code || status}${data?.detail ? ` (${data.detail})` : ''}. Tap “Connect” to use the normal way.`), 9000);
+        toast(L(`Serwer kalendarza zwrócił błąd: ${data?.error || data?.code || status}${data?.detail ? ` (${data.detail})` : ''}. Kliknij „Połącz”, żeby połączyć ponownie.`, `Calendar server error: ${data?.error || data?.code || status}${data?.detail ? ` (${data.detail})` : ''}. Click “Connect” to connect again.`), 9000);
         ctx.rerender(); return;
       }
       setToken(data); ls.set('dpd.gcal.on', 'server'); gError = null;
@@ -223,7 +223,8 @@ export function render(p) {
   }
 
   return `<header class="page-head"><div><p class="eyebrow">${L('Plan', 'Plan')}</p><h1>${esc(M.pageTitle('kalendarz', L('Kalendarz', 'Calendar')))}</h1></div>
-    <div class="head-actions"><div class="seg"><a href="#/kalendarz?v=list" class="${view === 'list' ? 'on' : ''}">${L('Lista', 'List')}</a><a href="#/kalendarz?v=month" class="${view === 'month' ? 'on' : ''}">${L('Miesiąc', 'Month')}</a></div><button class="btn" data-action="add">${icon('plus', 18)} ${L('Dodaj wydarzenie', 'Add event')}</button></div></header>
+    <div class="head-actions"><button class="btn" data-action="add">${icon('plus', 18)} ${L('Dodaj wydarzenie', 'Add event')}</button></div></header>
+  <div class="seg block"><a href="#/kalendarz?v=list" class="${view === 'list' ? 'on' : ''}">${L('Lista', 'List')}</a><a href="#/kalendarz?v=month" class="${view === 'month' ? 'on' : ''}">${L('Miesiąc', 'Month')}</a></div>
   <div class="cal-status">${status}</div>
   <div class="card cal-body">${body}</div>
   <button class="fab" data-action="add" aria-label="${L('Dodaj wydarzenie', 'Add event')}">${icon('plus', 22)}<span>${L('Wydarzenie', 'Event')}</span></button>`;
@@ -306,7 +307,7 @@ function eventForm(e = {}, ctx) {
         } else if (e.gid) { toast(L('To wydarzenie z Google – połącz kalendarz, żeby je zmienić', 'This is a Google event – connect the calendar to change it'), 4000); return; }
         const saved = await db.save('event', { ...(e.id ? db.get(e.id)?.data : {}), ...x }, e.id || null);
         closeModal(); ctx.rerender();
-        if (!e.id) toast(L('Zapisano. Kliknij wydarzenie → „Do kalendarza telefonu”.', 'Saved. Tap the event → “Add to phone calendar”.'), 4000);
+        if (!e.id) toast(L('Zapisano. Kliknij wydarzenie → „Do kalendarza telefonu”.', 'Saved. Click the event → “Add to phone calendar”.'), 4000);
         else savedToast();
         return saved;
       };
@@ -393,8 +394,8 @@ function connectHelp(ctx) {
     <p class="muted small">${L('„Day by day” to prywatna aplikacja, której Google nie weryfikował, więc po drodze pokaże ostrzeżenie. To normalne i trzeba je przeklikać tylko raz.', '“Day by day” is a private app that Google hasn’t verified, so it will show a warning along the way. That’s normal and you only go through it once.')}</p>
     <ol class="steps-list small">
       <li>${L('Wybierz swoje konto Google.', 'Choose your Google account.')}</li>
-      <li>${L('Na ekranie <b>„Google nie zweryfikował tej aplikacji”</b> kliknij <b>Zaawansowane</b>, a potem <b>Otwórz: ${location.host} (niebezpieczne)</b>.', 'On the <b>“Google hasn’t verified this app”</b> screen tap <b>Advanced</b>, then <b>Go to ${location.host} (unsafe)</b>.')}</li>
-      <li>${L('<b>Zaznacz</b> pole z dostępem do kalendarza (inaczej nic się nie pokaże) i kliknij <b>Dalej</b>.', '<b>Tick</b> the calendar access box (otherwise nothing shows up) and tap <b>Continue</b>.')}</li>
+      <li>${L('Na ekranie <b>„Google nie zweryfikował tej aplikacji”</b> kliknij <b>Zaawansowane</b>, a potem <b>Otwórz: ${location.host} (niebezpieczne)</b>.', 'On the <b>“Google hasn’t verified this app”</b> screen click <b>Advanced</b>, then <b>Go to ${location.host} (unsafe)</b>.')}</li>
+      <li>${L('<b>Zaznacz</b> pole z dostępem do kalendarza (inaczej nic się nie pokaże) i kliknij <b>Dalej</b>.', '<b>Tick</b> the calendar access box (otherwise nothing shows up) and click <b>Continue</b>.')}</li>
     </ol>
     <p class="muted small">${L('Aplikacja widzi tylko Twój główny kalendarz i tylko na Twoim koncie. Dostęp cofniesz przyciskiem „rozłącz” albo na myaccount.google.com/permissions.', 'The app only sees your main calendar, only on your account. Revoke access with “disconnect” or at myaccount.google.com/permissions.')}</p>
     <div class="form-actions"><button class="btn" data-go>${icon('calendar', 16)} ${L('Połącz', 'Connect')}</button></div>`);

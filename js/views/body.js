@@ -66,7 +66,7 @@ const moveMin = (a, b) => sum(['run', 'ride', 'act'].flatMap((k) => db.list(k)).
 function estimates(now, c) {
   if (!c.height) return '';
   const age = c.born ? Number(today().slice(0, 4)) - Number(c.born) : null;
-  if (!age || !c.sex) return `<p class="muted small body-est-hint">${L('Podaj rok urodzenia i płeć, a policzę też przemianę materii, dzienne zapotrzebowanie i szacunkowy % tkanki tłuszczowej.', 'Add your birth year and sex to also see metabolic rate, daily energy needs and estimated body fat.')} <button class="link-btn small" data-action="body-cfg">${L('Uzupełnij', 'Fill in')}</button></p>`;
+  if (!age || !c.sex) return `<p class="muted small body-est-hint">${L('Rok urodzenia i płeć pozwolą policzyć przemianę materii, zapotrzebowanie i % tkanki tłuszczowej.', 'Add your birth year and sex to also see metabolic rate, daily energy needs and estimated body fat.')} <button class="link-btn small" data-action="body-cfg">${L('Uzupełnij', 'Fill in')}</button></p>`;
   const male = c.sex === 'm';
   const bmr = 10 * now + 6.25 * c.height - 5 * age + (male ? 5 : -161);
   const wk = moveMin(addDays(today(), -27), today()) / 4;
@@ -84,7 +84,7 @@ function estimates(now, c) {
 export function render(p) {
   const list = entries(), c = bodyCfg(), t = today();
   if (!list.length) {
-    return `<section class="card body-empty">${emptyState(L('Wpisuj wagę, kiedy się ważysz – codziennie albo raz w tygodniu. Pokażę trend (średnią z 7 dni, bo waga skacze z dnia na dzień), tempo zmian, BMI i to, jak waga zmienia się w tygodniach z większą ilością ruchu.', 'Log your weight whenever you weigh yourself – daily or once a week. You’ll see the trend (a 7-day average, since weight jumps from day to day), the pace of change, BMI and how weight moves in weeks with more exercise.'),
+    return `<section class="card body-empty">${emptyState(L('Trend (średnia z 7 dni), tempo zmian, BMI i waga a ruch.', 'Trend (7-day average), pace of change, BMI and weight vs exercise.'),
       `<div class="form-actions center"><button class="btn" data-action="add">${icon('plus', 18)} ${L('Pierwszy pomiar', 'First weigh-in')}</button><button class="btn ghost" data-action="body-cfg">${L('Wzrost i cel', 'Height and goal')}</button></div>`)}</section>`;
   }
   const last = list[list.length - 1], now = trendAt(list, last.date);
@@ -161,9 +161,7 @@ export function weighForm(x = {}, ctx) {
     <div class="row2"><label>${L('Waga (kg)', 'Weight (kg)')}<input name="kg" inputmode="decimal" required value="${x.kg ? fmtNum(x.kg, 1) : ''}" placeholder="${prev ? fmtNum(prev.kg, 1) : L('np. 78,4', 'e.g. 78.4')}" autofocus></label>
       <label>${L('Data', 'Date')}<input type="date" name="date" value="${x.date || today()}" max="${today()}" required></label></div>
     <label>${L('Obwód pasa (cm, opcjonalnie)', 'Waist (cm, optional)')}<input name="waist" inputmode="decimal" value="${x.waist ? fmtNum(x.waist, 1) : ''}"></label>
-    <label>${L('Notatka', 'Note')}<input name="note" value="${esc(x.note || '')}" placeholder="${L('np. po urlopie, wieczorem', 'e.g. after holidays, evening')}"></label>
-    <p class="muted small">${L('Najlepiej ważyć się rano, przed śniadaniem – wtedy pomiary są porównywalne.', 'Weigh yourself in the morning before breakfast – that keeps readings comparable.')}</p>
-    <div class="form-actions">${x.id ? `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button>` : ''}<button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {
+    <label>${L('Notatka', 'Note')}<input name="note" value="${esc(x.note || '')}" placeholder="${L('np. po urlopie, wieczorem', 'e.g. after holidays, evening')}"></label>    <div class="form-actions">${x.id ? `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button>` : ''}<button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {
     onMount(m) {
       const f = m.querySelector('form');
       f.onsubmit = async (e) => {
@@ -188,7 +186,7 @@ function cfgForm(ctx) {
       <label>${L('Waga docelowa (kg, opcjonalnie)', 'Goal weight (kg, optional)')}<input name="goal" inputmode="decimal" value="${c.goal ? fmtNum(c.goal, 1) : ''}"></label></div>
     <div class="row2"><label>${L('Rok urodzenia (opcjonalnie)', 'Birth year (optional)')}<input name="born" inputmode="numeric" value="${c.born || ''}" placeholder="${L('np. 1992', 'e.g. 1992')}"></label>
       <label>${L('Płeć (opcjonalnie)', 'Sex (optional)')}<select name="sex"><option value="">–</option><option value="m"${c.sex === 'm' ? ' selected' : ''}>${L('mężczyzna', 'male')}</option><option value="f"${c.sex === 'f' ? ' selected' : ''}>${L('kobieta', 'female')}</option></select></label></div>
-    <p class="muted small">${L('Wzrost jest potrzebny do BMI, a wiek i płeć – do szacunku przemiany materii, zapotrzebowania i % tkanki tłuszczowej. Cel pokaże się jako przerywana linia na wykresie, razem z szacowanym czasem dojścia przy obecnym tempie.', 'Height is used for BMI; age and sex for metabolism, energy needs and body fat estimates. The goal shows as a dashed line on the chart, with an estimate of when you’ll reach it at the current pace.')}</p>
+    <p class="muted small">${L('Wzrost – do BMI; wiek i płeć – do przemiany materii i % tkanki tłuszczowej. Cel – przerywana linia na wykresie.', 'Height: BMI; age and sex: metabolism and body fat. Goal: dashed line on the chart.')}</p>
     <div class="form-actions"><button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {
     onMount(m) {
       m.querySelector('form').onsubmit = async (e) => {

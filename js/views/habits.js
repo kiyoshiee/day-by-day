@@ -3,7 +3,7 @@
 import * as db from '../db.js';
 import * as M from '../model.js';
 import { lineChart, barChart, yearHeatmap, progressBar } from '../charts.js';
-import { icon } from '../ui.js';
+import { icon, emptyState } from '../ui.js';
 import { today, iso, addDays, daysInMonth, parseISO, dowMon, MONTHS, MONTHS_SHORT, DOW_SHORT, esc, cap, fmtNum, sum, fmtMinutes, fmtDate, dm } from '../util.js';
 import { L, plural } from '../i18n.js';
 import { GOALS } from '../extras.js';
@@ -107,7 +107,7 @@ function monthView(m) {
   <div class="weeks">${weekChips}</div>
   <div class="grid-2">
     <div class="card"><div class="row-between"><h3>${L('Nastrój i energia', 'Mood and energy')}</h3><span class="legend"><i style="--c:#ec4899"></i>${L('nastrój', 'mood')} <i style="--c:#f5a524"></i>${L('energia', 'energy')}</span></div>
-      ${moods.some((v) => v) || energy.some((v) => v) ? lineChart({ series: [{ values: moods, color: '#ec4899' }, { values: energy, color: '#f5a524' }], labels, height: 130, yMin: 1, yMax: 5, showDots: true, labelEvery: 7 }) : `<p class="muted">${L('Zaznaczaj nastrój w widoku „Dziś”, a tu zobaczysz, czemu niektóre tygodnie są trudniejsze.', 'Log your mood in “Today” and you’ll see here why some weeks feel harder.')}</p>`}
+      ${moods.some((v) => v) || energy.some((v) => v) ? lineChart({ series: [{ values: moods, color: '#ec4899' }, { values: energy, color: '#f5a524' }], labels, height: 130, yMin: 1, yMax: 5, showDots: true, labelEvery: 7 }) : emptyState(L('Nastrój zaznaczasz w widoku „Dziś”.', 'Mood is logged on “Today”.'))}
     </div>
     <div class="card"><h3>${L('Nawyki w tym miesiącu', 'Habits this month')}</h3><div class="rate-list">${rates.map((r) => `<div class="rate"><span class="dot" style="--c:${r.h.color}"></span><a class="rate-link" href="#/nawyki?v=historia&h=${r.h.id}">${esc(r.h.name)}</a>${progressBar(r.rate, r.h.color)}<b>${M.hasEntries(r.h, idx) ? Math.round(r.rate * 100) + '%' : '–'}</b></div>`).join('')}</div></div>
   </div>
@@ -141,7 +141,7 @@ function yearView(y, sel) {
     <a class="chip${!h ? ' on' : ''}" href="#/nawyki?v=rok&y=${y}">${L('Wszystkie', 'All')}</a>
     ${habits.map((x) => `<a class="chip${x.id === sel ? ' on' : ''}" style="--c:${x.color}" href="#/nawyki?v=rok&y=${y}&h=${x.id}"><span class="dot"></span>${esc(x.name)}</a>`).join('')}
   </div>
-  <section class="panel-dark heat-wrap">${yearHeatmap(y, valueFn, { color: h ? h.color : '#7c6cf2', onClickAttr: 'goto-day' })}
+  <section class="panel-dark"><div class="heat-wrap">${yearHeatmap(y, valueFn, { color: h ? h.color : '#7c6cf2', onClickAttr: 'goto-day' })}</div>
     <p class="heat-legend" style="--hc:${h ? h.color : '#7c6cf2'}">${L('mniej', 'less')} <i style="opacity:.3"></i><i style="opacity:.55"></i><i style="opacity:.8"></i><i></i> ${L('więcej · dni z czymkolwiek odhaczonym:', 'more · days with anything ticked:')} <b>${activeDays}</b></p>
   </section>
   <div class="grid-2">
@@ -287,7 +287,7 @@ function historyView(sel) {
   </div>
   ${yearCard(h, idx, t, start)}
   ${runsHtml}
-  <section class="panel-dark heat-wrap hist-years">${years.map((y) => `<div class="hist-year"><h3>${y}</h3>${yearHeatmap(y, (d) => (d < start || d > t ? 0 : M.level(h, val(d))), { color: h.color, onClickAttr: 'goto-day' })}</div>`).join('')}</section>
+  <section class="panel-dark hist-years">${years.map((y) => `<div class="hist-year"><h3>${y}</h3><div class="heat-wrap">${yearHeatmap(y, (d) => (d < start || d > t ? 0 : M.level(h, val(d))), { color: h.color, onClickAttr: 'goto-day' })}</div></div>`).join('')}</section>
   <div class="grid-2">
     <div class="card"><h3>${L('Skuteczność miesiąc po miesiącu', 'Success month by month')}</h3>${barChart({ values: months.map((m) => Math.round(m.rate * 100)), labels: months.map((m) => MONTHS_SHORT[Number(m.key.slice(5)) - 1]), color: h.color, fmt: (v) => v + '%', height: 170, highlightLast: true, labelEvery: months.length > 12 ? 2 : 1, tips: months.map((m) => `${MONTHS[Number(m.key.slice(5)) - 1]} ${m.key.slice(0, 4)}: ${Math.round(m.rate * 100)}%`) })}</div>
     ${trend || `<div class="card"><h3>${L('Dni tygodnia', 'Days of the week')}</h3>${(() => { const dw = [0, 0, 0, 0, 0, 0, 0], all = [0, 0, 0, 0, 0, 0, 0]; for (const d of dates) { const i = dowMon(parseISO(d)); all[i]++; if (M.isDone(h, val(d))) dw[i]++; } return barChart({ values: dw.map((v, i) => (all[i] ? Math.round((v / all[i]) * 100) : 0)), labels: DOW_SHORT, color: h.color, fmt: (v) => v + '%', height: 170 }); })()}</div>`}
