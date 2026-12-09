@@ -69,8 +69,8 @@ export function render(p) {
   <section class="card mu-rated-card"><div class="row-between"><h3>${L('Ocenione piosenki', 'Rated songs')} <span class="muted">${rated.length}</span></h3>${rated.length > 1 ? `<div class="seg sm" data-rsort>${[['score', L('Ocena', 'Score')], ['date', L('Data', 'Date')]].map(([k, l]) => `<a href="#/muzyka?${new URLSearchParams({ ...(p.d ? { d: p.d } : {}), rs: k })}" class="${rsort === k ? 'on' : ''}">${l}</a>`).join('')}</div>` : ''}</div>
     ${rated.length ? `<div class="mu-rated-grid"><div><h4 class="mu-h">${L('Rozkład ocen', 'Score distribution')}</h4>${barChart({ values: dist, labels: dist.map((_, i) => String(i + 1)), color: '#e11d48', fmt: (v) => (v ? v : ''), height: 150, tips: dist.map((v, i) => `${i + 1}/10: ${v}`) })}
         <p class="muted small">${L('Średnia', 'Average')}: <b>${(sum(rated.map((x) => x.rating)) / rated.length).toFixed(1)}</b>/10</p>${topArtistsHtml(rated)}</div>
-      <div><table class="adm-table mu-table"><colgroup><col class="mu-c-date"><col><col class="mu-c-score"></colgroup><thead><tr><th>${L('Data', 'Date')}</th><th>${L('Utwór', 'Track')}</th><th>${L('Ocena', 'Score')}</th></tr></thead><tbody>
-        ${rated.map((x, i) => { const s = MU.rateOf(x); return `<tr data-go="${x.date}"${i >= PAGE ? ' hidden' : ''}><td class="mu-date">${shortDate(x.date, t)}</td><td class="mu-track"><b title="${esc(s.t)}">${esc(s.t)}</b><small class="muted" title="${esc(s.a)}">${esc(s.a)}</small></td><td><span class="mu-badge" style="--s:${x.rating}">${x.rating}</span></td></tr>`; }).join('')}
+      <div><table class="adm-table mu-table"><colgroup><col class="mu-c-date"><col class="mu-c-sp"><col><col class="mu-c-score"></colgroup><thead><tr><th>${L('Data', 'Date')}</th><th></th><th>${L('Utwór', 'Track')}</th><th>${L('Ocena', 'Score')}</th></tr></thead><tbody>
+        ${rated.map((x, i) => { const s = MU.rateOf(x); return `<tr data-go="${x.date}"${i >= PAGE ? ' hidden' : ''}><td class="mu-date">${shortDate(x.date, t)}</td><td class="mu-sp-td">${MU.spotifyHtml(s)}</td><td class="mu-track"><b title="${esc(s.t)}">${esc(s.t)}</b><small class="muted" title="${esc(s.a)}">${esc(s.a)}</small></td><td><button type="button" class="mu-badge" style="--s:${x.rating}" data-rerate="${x.date}" title="${L('Zmień ocenę', 'Change score')}">${x.rating}</button></td></tr>`; }).join('')}
       </tbody></table>${rated.length > PAGE ? `<div class="mu-more"><button type="button" class="btn ghost sm" data-mu-more>${L('Pokaż więcej', 'Show more')}</button><small class="muted" data-mu-shown>${PAGE} / ${rated.length}</small></div>` : ''}</div></div>`
       : `<p class="muted small">${L('Codziennie losuje się jedna piosenka z tego dnia do oceny w skali 1–10 – tu zbierze się tabela i rozkład ocen.', 'Every day a random song from that day comes up for a 1–10 rating – a table and the score distribution will collect here.')}</p>`}</section>`;
 }
@@ -246,6 +246,18 @@ export function mount(el, p, ctx) {
     el.querySelector('[data-mu-shown]').textContent = `${shown} / ${all}`;
     if (shown >= all) e.currentTarget.remove();
   });
-  el.addEventListener('click', (e) => { const tr = e.target.closest('tr[data-go]'); if (tr) ctx.go('muzyka', { d: tr.dataset.go });
+  el.addEventListener('click', (e) => {
+    // ocena w tabeli: okienko ze skalą 1–10 (ta sama liczba drugi raz = usuń ocenę)
+    const rb = e.target.closest('[data-rerate]');
+    if (rb) {
+      const d = rb.dataset.rerate, rec = MU.dayRec(d), s = MU.rateOf(rec);
+      openModal(`<h2>${esc(s?.t || L('Ocena', 'Score'))}</h2><p class="muted small">${esc(s?.a || '')} · ${fmtDate(d)}</p><div class="mu-rerate">${MU.starsHtml(d, rec?.rating || 0)}</div>`, {
+        onMount(m) { m.addEventListener('click', async (ev) => { const b = ev.target.closest('[data-mrate]'); if (!b) return; await MU.rate(d, Number(b.dataset.mrate)); closeModal(); ctx.rerender(); }); },
+      });
+      return;
+    }
+    if (e.target.closest('a')) return; // Spotify
+    const tr = e.target.closest('tr[data-go]');
+    if (tr) { ctx.go('muzyka', { d: tr.dataset.go }); window.scrollTo({ top: 0, behavior: 'smooth' }); }
   });
 }

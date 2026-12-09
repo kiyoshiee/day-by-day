@@ -397,6 +397,10 @@ details[open] summary { margin-bottom: 8px; }
 .tabs-edit .name-input:focus { border-color: var(--text); background: var(--card-2); }
 .tabs-edit .name-input::placeholder { color: var(--text); opacity: 1; }
 .tabs-edit .he-name small { padding-left: 11px; }
+.tn-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.tn-row .name-input { flex: 1; min-width: 0; }
+.tn-reset { flex: none; font-size: 16px; color: var(--muted); }
+.tn-reset:hover { color: var(--text); }
 .switch-ph { width: 40px; flex: none; }
 .settings-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; align-items: stretch; }
 .settings-tiles .card { padding: 18px; }
@@ -1378,6 +1382,12 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 .mu-table td { padding-top: 11px; padding-bottom: 11px; }
 .mu-table { table-layout: fixed; }
 .mu-table .mu-c-date { width: 76px; } .mu-table .mu-c-score { width: 62px; }
+.mu-table .mu-c-sp { width: 34px; }
+.mu-sp-td { padding-left: 0 !important; padding-right: 0 !important; }
+.mu-sp-td .mu-sp { display: inline-flex; }
+button.mu-badge { border: 0; cursor: pointer; transition: transform .12s, box-shadow .12s; }
+button.mu-badge:hover { transform: scale(1.08); box-shadow: 0 0 0 2px var(--line); }
+.mu-rerate { margin-top: 14px; }
 .mu-table td { vertical-align: middle; }
 .mu-date { white-space: nowrap; color: var(--muted); font-size: 13px; }
 .mu-track b, .mu-track small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
