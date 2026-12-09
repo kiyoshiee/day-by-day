@@ -5,9 +5,29 @@ import * as MU from '../music.js';
 import { yearHeatmap, barChart } from '../charts.js';
 import { icon, openModal, closeModal, toast } from '../ui.js';
 import { today, addDays, weekStart, fmtDate, esc, sum } from '../util.js';
-import { L, plural } from '../i18n.js';
+import { L, plural, locale } from '../i18n.js';
 
 const plays = (n) => `${n.toLocaleString()} ${plural(n, 'odsłuch', 'odsłuchy', 'odsłuchań', ['play', 'plays'])}`;
+// Ocenione piosenki: po 10 w tabeli, „Pokaż więcej” odsłania kolejne (bez przeładowania widoku)
+const PAGE = 10;
+const shortDate = (d, t) => new Date(`${d}T12:00`).toLocaleDateString(locale(), { day: 'numeric', month: 'short', ...(d.slice(0, 4) !== t.slice(0, 4) ? { year: '2-digit' } : {}) });
+// Najwyżej oceniani wykonawcy: średnia z ocen (każdy współwykonawca liczy się osobno), min. 2 oceny –
+// a dopóki takich nie ma co najmniej 3, wszyscy ocenieni
+function topArtistsHtml(rated) {
+  const by = new Map();
+  for (const x of rated) {
+    const s = MU.rateOf(x);
+    for (const a of new Set(String(s?.a || '').split(/\s*,\s*|\s+&\s+|\s+(?:feat\.?|ft\.?)\s+/i).map((z) => z.trim()).filter(Boolean))) by.set(a, [...(by.get(a) || []), x.rating]);
+  }
+  let rows = [...by].map(([a, v]) => ({ a, n: v.length, avg: sum(v) / v.length }));
+  const min2 = rows.filter((r) => r.n >= 2);
+  const strict = min2.length >= 3;
+  if (strict) rows = min2;
+  rows = rows.sort((x, y) => y.avg - x.avg || y.n - x.n).slice(0, 5);
+  if (rows.length < 2) return '';
+  return `<h4 class="mu-h mu-h2">${L('Najwyżej oceniani wykonawcy', 'Top-rated artists')}${strict ? ` <small class="muted">${L('min. 2 oceny', '2+ ratings')}</small>` : ''}</h4>
+    <ul class="mu-arts">${rows.map((r) => `<li><span class="mu-an" title="${esc(r.a)}">${esc(r.a)}</span><span class="mu-ab"><i style="width:${r.avg * 10}%;--s:${Math.round(r.avg)}"></i></span><b>${r.avg.toFixed(1)}</b><small class="muted">${r.n}×</small></li>`).join('')}</ul>`;
+}
 const PERIODS = () => [['week', L('Tydzień', 'Week')], ['month', L('Miesiąc', 'Month')], ['year', L('Rok', 'Year')], ['all_time', L('Od początku', 'All time')]];
 
 export function render(p) {
@@ -48,10 +68,10 @@ export function render(p) {
     ${yearHeatmap(y, (dd) => { const n = byDate[dd]?.plays || 0; return n ? Math.max(0.2, Math.min(1, n / maxP)) : 0; }, { color: '#e11d48', onClickAttr: 'mu-day', titleFn: (dd) => `${fmtDate(dd)}: ${byDate[dd]?.plays || 0}${MU.songOf(byDate[dd]) ? ' · ' + MU.songOf(byDate[dd]).t : ''}` })}</section>
   <section class="card mu-rated-card"><div class="row-between"><h3>${L('Ocenione piosenki', 'Rated songs')} <span class="muted">${rated.length}</span></h3>${rated.length > 1 ? `<div class="seg sm" data-rsort>${[['score', L('Ocena', 'Score')], ['date', L('Data', 'Date')]].map(([k, l]) => `<a href="#/muzyka?${new URLSearchParams({ ...(p.d ? { d: p.d } : {}), rs: k })}" class="${rsort === k ? 'on' : ''}">${l}</a>`).join('')}</div>` : ''}</div>
     ${rated.length ? `<div class="mu-rated-grid"><div><h4 class="mu-h">${L('Rozkład ocen', 'Score distribution')}</h4>${barChart({ values: dist, labels: dist.map((_, i) => String(i + 1)), color: '#e11d48', fmt: (v) => (v ? v : ''), height: 150, tips: dist.map((v, i) => `${i + 1}/10: ${v}`) })}
-        <p class="muted small">${L('Średnia', 'Average')}: <b>${(sum(rated.map((x) => x.rating)) / rated.length).toFixed(1)}</b>/10</p></div>
-      <div class="adm-table-wrap"><table class="adm-table mu-table"><thead><tr><th>${L('Data', 'Date')}</th><th>${L('Utwór', 'Track')}</th><th>${L('Wykonawca', 'Artist')}</th><th>${L('Ocena', 'Score')}</th></tr></thead><tbody>
-        ${rated.map((x) => { const s = MU.rateOf(x); return `<tr data-go="${x.date}"><td>${fmtDate(x.date)}</td><td><b>${esc(s.t)}</b></td><td class="muted">${esc(s.a)}</td><td><span class="mu-badge" style="--s:${x.rating}">${x.rating}</span></td></tr>`; }).join('')}
-      </tbody></table></div></div>`
+        <p class="muted small">${L('Średnia', 'Average')}: <b>${(sum(rated.map((x) => x.rating)) / rated.length).toFixed(1)}</b>/10</p>${topArtistsHtml(rated)}</div>
+      <div><table class="adm-table mu-table"><colgroup><col class="mu-c-date"><col><col class="mu-c-score"></colgroup><thead><tr><th>${L('Data', 'Date')}</th><th>${L('Utwór', 'Track')}</th><th>${L('Ocena', 'Score')}</th></tr></thead><tbody>
+        ${rated.map((x, i) => { const s = MU.rateOf(x); return `<tr data-go="${x.date}"${i >= PAGE ? ' hidden' : ''}><td class="mu-date">${shortDate(x.date, t)}</td><td class="mu-track"><b title="${esc(s.t)}">${esc(s.t)}</b><small class="muted" title="${esc(s.a)}">${esc(s.a)}</small></td><td><span class="mu-badge" style="--s:${x.rating}">${x.rating}</span></td></tr>`; }).join('')}
+      </tbody></table>${rated.length > PAGE ? `<div class="mu-more"><button type="button" class="btn ghost sm" data-mu-more>${L('Pokaż więcej', 'Show more')}</button><small class="muted" data-mu-shown>${PAGE} / ${rated.length}</small></div>` : ''}</div></div>`
       : `<p class="muted small">${L('Codziennie losuje się jedna piosenka z tego dnia do oceny w skali 1–10 – tu zbierze się tabela i rozkład ocen.', 'Every day a random song from that day comes up for a 1–10 rating – a table and the score distribution will collect here.')}</p>`}</section>`;
 }
 
@@ -219,6 +239,13 @@ export function mount(el, p, ctx) {
     else if (a.dataset.action === 'mu-day') ctx.go('muzyka', { d: a.dataset.date });
   });
   el.addEventListener('change', (e) => { if (e.target.matches('[data-mu-date]') && e.target.value) ctx.go('muzyka', { d: e.target.value }); });
+  el.querySelector('[data-mu-more]')?.addEventListener('click', (e) => {
+    const hid = [...el.querySelectorAll('.mu-table tr[hidden]')];
+    hid.slice(0, PAGE).forEach((tr) => { tr.hidden = false; });
+    const all = el.querySelectorAll('.mu-table tbody tr').length, shown = all - el.querySelectorAll('.mu-table tr[hidden]').length;
+    el.querySelector('[data-mu-shown]').textContent = `${shown} / ${all}`;
+    if (shown >= all) e.currentTarget.remove();
+  });
   el.addEventListener('click', (e) => { const tr = e.target.closest('tr[data-go]'); if (tr) ctx.go('muzyka', { d: tr.dataset.go });
   });
 }

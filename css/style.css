@@ -323,7 +323,7 @@ a.link-tag:hover { color: var(--text); }
 .frame-empty:hover { color: #fff; }
 .frame-meta { display: flex; justify-content: space-between; align-items: baseline; padding-top: 12px !important; }
 .frame-meta b { font: 900 22px var(--display); }
-.quote { font-size: 14px; margin: 6px 0; line-height: 1.45; }
+.quote { font-style: italic; font-size: 14px; margin: 6px 0; line-height: 1.45; }
 .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
 .thumb { position: relative; aspect-ratio: 1; border: 0; padding: 0; border-radius: 10px; overflow: hidden; background: var(--track); cursor: pointer; }
 .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -1376,6 +1376,22 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 .mu-rated-card .mu-h { margin-bottom: 12px; }
 .mu-rated-card .chart + p, .mu-rated-grid p.muted { margin-top: 14px; }
 .mu-table td { padding-top: 11px; padding-bottom: 11px; }
+.mu-table { table-layout: fixed; }
+.mu-table .mu-c-date { width: 76px; } .mu-table .mu-c-score { width: 62px; }
+.mu-table td { vertical-align: middle; }
+.mu-date { white-space: nowrap; color: var(--muted); font-size: 13px; }
+.mu-track b, .mu-track small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mu-track small { font-size: 12px; margin-top: 2px; }
+.mu-more { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.mu-h2 { margin-top: 22px; }
+.mu-h2 small { font-weight: 500; }
+.mu-arts { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.mu-arts li { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 30px 26px; align-items: center; gap: 8px; font-size: 13px; }
+.mu-an { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mu-ab { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.mu-ab i { display: block; height: 100%; border-radius: 99px; background: color-mix(in srgb, var(--accent) calc(var(--s) * 10%), var(--muted-2)); }
+.mu-arts b { text-align: right; font-variant-numeric: tabular-nums; }
+.mu-arts small { text-align: right; }
 /* Muzyka: karta „Najczęściej” – odstęp między nagłówkiem z przełącznikiem a treścią */
 .mu-top > section.card > .row-between { margin-bottom: 16px; gap: 12px; flex-wrap: wrap; }
 .mu-top > section.card > .row-between h3 { margin: 0; }

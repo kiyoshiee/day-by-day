@@ -88,14 +88,12 @@ export function sync(onProgress) {
       if (stop || oldest >= maxTs) break;
       maxTs = oldest;
     }
-    // do oceny losujemy utwór jeszcze nieoceniony (i niewylosowany w tej partii); gdy wszystkie były oceniane – dowolny
-    const kk = (x) => `${x.a}\u0000${x.t}`;
-    const used = new Set(db.list('music').map((r) => r.data).filter((r) => r.rating && r.rnd).map((r) => kk(r.rnd)));
+    // do oceny: utwór jeszcze nieoceniony (patrz pickRnd); gdy wszystkie z tego dnia już oceniono – nic
+    const used = ratedKeys(), ratedAt = ratedDates();
     const items = Object.entries(days).sort(([a], [b]) => a.localeCompare(b)).map(([d, v]) => {
       const old = dayRec(d) || {};
       const all = Object.values(v.map), tracks = [...all].sort((x, y) => y.n - x.n).slice(0, 8);
-      const keep = old.rnd && all.find((x) => x.a === old.rnd.a && x.t === old.rnd.t); // raz wylosowana zostaje
-      return { kind: 'music', id: `music:${d}`, data: { ...old, date: d, plays: v.plays, tracks, arts: topArts(v.arts), rnd: keep || drawFrom(all, used) } };
+      return { kind: 'music', id: `music:${d}`, data: { ...old, date: d, plays: v.plays, tracks, arts: topArts(v.arts), rnd: pickRnd(d, old, all, used, ratedAt) } };
     });
     for (let i = 0; i < items.length; i += 400) await db.saveMany(items.slice(i, i + 400));
     await db.saveSettings({ ...M.settings(), musicCfg: { ...cfg(), syncedTo: maxUts, syncedAt: Date.now(), v: 4 } });
@@ -135,14 +133,31 @@ export function bindRating(el, after) {
   });
 }
 // Piosenka do oceny: losowa spośród słuchanych tego dnia (wylosowana raz przy pobieraniu)
-export const rateOf = (r) => (r ? r.rnd || null : null);
-// Losowanie piosenki do oceny: najpierw spośród jeszcze nieocenionych
-function drawFrom(all, used) {
-  const k = (x) => `${x.a}\u0000${x.t}`;
-  const fresh = all.filter((x) => !used.has(k(x)));
-  const pool = fresh.length ? fresh : all;
-  const pick = pool[Math.floor(Math.random() * pool.length)];
-  if (pick) used.add(k(pick));
+// Nieoceniony dzień nie podsuwa utworu ocenionego już innego dnia (np. po północy słuchana ta sama piosenka).
+const tkey = (x) => `${x.a}\u0000${x.t}`;
+const ratedDates = () => {
+  const m = new Map();
+  for (const { data: r } of db.list('music')) if (r.rating && r.rnd) m.set(tkey(r.rnd), [...(m.get(tkey(r.rnd)) || []), r.date]);
+  return m;
+};
+const ratedKeys = () => new Set(ratedDates().keys());
+const ratedElsewhere = (x, d, ratedAt) => (ratedAt.get(tkey(x)) || []).some((dd) => dd !== d);
+export const rateOf = (r) => {
+  if (!r?.rnd) return null;
+  return r.rating || !ratedElsewhere(r.rnd, r.date, ratedDates()) ? r.rnd : null;
+};
+// Wybór piosenki do oceny: raz wylosowana zostaje (chyba że oceniono ją innego dnia, a ten dzień jeszcze nie);
+// nowa – tylko spośród nieocenionych, najlepiej niewylosowanych jeszcze w tej partii; brak takich = nic do oceny
+function pickRnd(d, old, all, used, ratedAt) {
+  const keep = old?.rnd && all.find((x) => tkey(x) === tkey(old.rnd));
+  if (keep && (old.rating || !ratedElsewhere(keep, d, ratedAt))) return keep;
+  return drawFrom(all.filter((x) => !ratedElsewhere(x, d, ratedAt)), used);
+}
+function drawFrom(pool0, used) {
+  const fresh = pool0.filter((x) => !used.has(tkey(x)));
+  const pool = fresh.length ? fresh : pool0;
+  const pick = pool[Math.floor(Math.random() * pool.length)] || null;
+  if (pick) used.add(tkey(pick));
   return pick;
 }
 // Link do Spotify: bezpośredni, jeśli ListenBrainz go zna (odsłuchy ze Spotify), inaczej wyszukiwanie w Spotify
@@ -180,8 +195,7 @@ export async function importSpotify(files) {
       const e = (day.map[k] ||= { a, t, n: 0, img: '', url: id ? `https://open.spotify.com/track/${id}` : '' }); e.n++;
     }
   }
-  const kk = (x) => `${x.a}\u0000${x.t}`;
-  const used = new Set(db.list('music').map((r) => r.data).filter((r) => r.rating && r.rnd).map((r) => kk(r.rnd)));
+  const used = ratedKeys(), ratedAt = ratedDates();
   const items = [];
   for (const [d, v] of Object.entries(days).sort(([a], [b]) => a.localeCompare(b))) {
     const old = dayRec(d);
@@ -189,8 +203,7 @@ export async function importSpotify(files) {
     const all = Object.values(v.map), tracks = [...all].sort((x, y) => y.n - x.n).slice(0, 8);
     // okładki z ListenBrainz zostają, jeśli utwór się powtarza
     for (const tr of tracks) { const o = old?.tracks?.find((z) => z.a === tr.a && z.t === tr.t); if (o?.img) tr.img = o.img; }
-    const keep = old?.rnd && all.find((x) => x.a === old.rnd.a && x.t === old.rnd.t);
-    items.push({ kind: 'music', id: `music:${d}`, data: { ...(old || {}), date: d, plays: v.plays, tracks, arts: topArts(v.arts), rnd: keep || drawFrom(all, used) } });
+    items.push({ kind: 'music', id: `music:${d}`, data: { ...(old || {}), date: d, plays: v.plays, tracks, arts: topArts(v.arts), rnd: pickRnd(d, old, all, used, ratedAt) } });
   }
   for (let i = 0; i < items.length; i += 400) await db.saveMany(items.slice(i, i + 400));
   return { rows, counted, days: items.length, from: Object.keys(days).sort()[0] || null };
