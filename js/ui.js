@@ -55,6 +55,8 @@ const P = {
   repeat: '<path d="M17 1l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3"/>',
 };
 export const icon = (name, size = 20) => `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || ''}</svg>`;
+// Wyróżniony przycisk „Dziś” – skok do bieżącego dnia (Dziś, Muzyka, Migawki, Kalendarz)
+export const todayBtn = (href, label) => `<a class="btn sm today-jump" href="${href}" title="${L('Przejdź do dzisiaj', 'Go to today')}">${icon('today', 15)}<span>${label || L('Dziś', 'Today')}</span></a>`;
 
 // ---------- Komunikaty ----------
 export function toast(msg, ms = 2200) {
