@@ -84,14 +84,19 @@ export function yearHeatmap(year, valueFn, { color = 'var(--accent)', onClickAtt
   const first = iso(new Date(year, 0, 1));
   const start = addDays(first, -dowMon(parseISO(first)));
   const cell = 12, gap = 3, step = cell + gap, top = 22, left = 22;
-  const weeks = 54;
   const t = iso(new Date());
-  let out = `<svg class="heat" viewBox="0 0 ${left + weeks * step} ${top + 7 * step}" role="img" aria-label="${year}">`;
+  // Cały rok (komputer) + dwie połówki (telefon, CSS pokazuje jedną z wersji) – bez przewijania w bok
+  const svg = (w0, w1, cls) => {
+  const weeks = w1 - w0;
+  let out = `<svg class="heat ${cls}" viewBox="0 0 ${left + weeks * step} ${top + 7 * step}" role="img" aria-label="${year}">`;
   [DOW_SHORT[0], '', DOW_SHORT[2], '', DOW_SHORT[4], '', DOW_SHORT[6]].forEach((l, i) => { if (l) out += `<text x="0" y="${top + i * step + 10}" class="axis">${l}</text>`; });
   let lastMonth = -1;
-  for (let w = 0; w < weeks; w++) {
+  for (let ww = w0; ww < w1; ww++) {
+    const w = ww - w0;
+    // w drugiej połówce pierwszy tydzień nie dostaje etykiety miesiąca, jeśli zaraz zaczyna się następny
+    if (ww === w0 && w0 > 0 && parseISO(addDays(start, (ww + 1) * 7)).getMonth() !== parseISO(addDays(start, ww * 7)).getMonth()) lastMonth = parseISO(addDays(start, ww * 7)).getMonth();
     for (let d = 0; d < 7; d++) {
-      const date = addDays(start, w * 7 + d);
+      const date = addDays(start, ww * 7 + d);
       const dt = parseISO(date);
       if (dt.getFullYear() !== year) continue;
       if (dt.getMonth() !== lastMonth && d === 0 || (dt.getDate() === 1 && dt.getMonth() !== lastMonth)) {
@@ -104,6 +109,8 @@ export function yearHeatmap(year, valueFn, { color = 'var(--accent)', onClickAtt
     }
   }
   return out + '</svg>';
+  };
+  return svg(0, 54, 'heat-full') + svg(0, 27, 'heat-half') + svg(27, 54, 'heat-half');
 }
 
 // Ocena 0–5 co pół gwiazdki. W trybie interaktywnym kliknięcie w lewą połowę gwiazdki daje .5
