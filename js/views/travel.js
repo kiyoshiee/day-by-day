@@ -370,7 +370,6 @@ export function render(p) {
   const tab = ['miasta', 'kraje'].includes(p.tab) ? p.tab : 'staty';
   const q = (o) => `#/podroze?${new URLSearchParams({ ...(p.tab ? { tab: p.tab } : {}), ...(p.z ? { z: p.z } : {}), ...o })}`;
   return `${head}
-  <div class="seg block tv-tabs"><a href="#/podroze?tab=staty${p.z ? `&z=${p.z}` : ''}" class="${tab === 'staty' ? 'on' : ''}">${L('Statystyki', 'Stats')}</a><a href="${q({ tab: 'kraje' })}" class="${tab === 'kraje' ? 'on' : ''}">${L('Kraje', 'Countries')} <small>${ccs.length}</small></a><a href="${q({ tab: 'miasta' })}" class="${tab === 'miasta' ? 'on' : ''}">${L('Miasta', 'Cities')} <small>${pl.length}</small></a></div>
   <div class="grid-4 kpis tv-kpis">
     <div class="card kpi"><small>${L('Kraje', 'Countries')}</small><strong>${ccs.length}</strong><span class="muted small">${L(`${fmtNum((unVisited / unCount) * 100, 1)}% z ${unCount} państw ONZ`, `${fmtNum((unVisited / unCount) * 100, 1)}% of ${unCount} UN members`)}</span>${progressBar(unVisited / unCount)}</div>
     <div class="card kpi"><small>${L('Miasta', 'Cities')}</small><strong>${pl.length}</strong><span class="muted small">${((n) => `${n} ${plural(n, 'pobyt', 'pobyty', 'pobytów', ['stay', 'stays'])}`)(pl.reduce((s, x) => s + (x.visits.length || 1), 0))}</span></div>
@@ -389,6 +388,7 @@ export function render(p) {
     : `<div class="card tv-cta"><div><b>${L('Dodaj miasta ze swoich skrytek', 'Add cities from your caches')}</b>
       <p class="muted small">${L(`Masz ${realFinds().length} ${plural(realFinds().length, 'znalezioną skrytkę', 'znalezione skrytki', 'znalezionych skrytek')} – zostaną dodane miejscowości, w których leżą, z datami. Trwa kilka minut.`, `You have ${realFinds().length} ${realFinds().length === 1 ? 'find' : 'finds'} – the towns they are in will be added with dates. Takes a few minutes.`)}</p></div>
       <button class="btn" data-action="geo-cities">${icon('geo', 16)} ${L('Dodaj miasta', 'Add cities')}</button></div>`) : ''}
+  <div class="seg block tv-tabs"><a href="#/podroze?tab=staty${p.z ? `&z=${p.z}` : ''}" class="${tab === 'staty' ? 'on' : ''}">${L('Statystyki', 'Stats')}</a><a href="${q({ tab: 'kraje' })}" class="${tab === 'kraje' ? 'on' : ''}">${L('Kraje', 'Countries')} <small>${ccs.length}</small></a><a href="${q({ tab: 'miasta' })}" class="${tab === 'miasta' ? 'on' : ''}">${L('Miasta', 'Cities')} <small>${pl.length}</small></a></div>
   ${tab === 'miasta' ? citiesHtml(pl) : tab === 'kraje' ? countriesHtml(vis) : statsHtml(vis, pl)}
   <p class="muted small tv-note">${cfg().useGeo === false ? L('Kraje z geocachingu są wyłączone.', 'Countries from geocaching are off.') : L('Kraje uzupełniają się też ze znalezionych skrytek geocachingowych.', 'Countries also fill in from your geocaching finds.')} <button class="link-btn" data-action="settings">${L('ustawienia', 'settings')}</button>${db.list('find').length ? ` · <button class="link-btn" data-action="geo-cities">${L('dodaj miasta ze skrytek', 'add cities from caches')}</button>` : ''}</p>
   <button class="fab" data-action="add" aria-label="${L('Dodaj miasto', 'Add city')}">${icon('plus', 22)}<span>${L('Miasto', 'City')}</span></button>`;

@@ -113,7 +113,6 @@ export function render(p) {
 
   return `<header class="page-head"><div><p class="eyebrow">${L('Skarby w terenie', 'Treasure in the wild')}</p><h1>${esc(M.pageTitle('geo', 'Geocaching'))}</h1></div>
     <div class="head-actions">${importBadge('geo', db.list('find').length > 0)}<button class="btn ghost" data-action="import">${icon('upload', 18)} Import</button><button class="btn ghost" data-action="new-cache">${icon('star', 18)} ${L('Zapamiętaj skrytkę', 'Remember a cache')}</button><button class="btn" data-action="new-out">${icon('plus', 18)} ${L('Dodaj wyjście', 'Add outing')}</button></div></header>
-  <div class="seg block">${tabLink('wyjscia', L('Wyjścia', 'Outings'))}${tabLink('skrytki', L('Skrytki', 'Caches'))}${tabLink('statystyki', L('Statystyki', 'Stats'))}${tabLink('mapa', L('Mapa', 'Map'))}${tabLink('moje', L('Moje skrytki', 'My caches'))}</div>
   <div class="grid-4 kpis">
     <div class="card kpi"><small>${L('Wszystkie znalezione', 'Total finds')}</small><strong>${total}</strong><span class="muted small"><a href="#" data-action="cfg" class="link-btn">${cfg().before ? L(`w tym ${cfg().before} sprzed aplikacji`, `incl. ${cfg().before} before the app`) : imported.length ? L(`${imported.length} z importu${labs ? ` + ${labs} Labów` : ''}`, `${imported.length} imported${labs ? ` + ${labs} Labs` : ''}`) : L('ustaw stan początkowy', 'set starting count')}</a></span></div>
     <div class="card kpi"><small>${L('W tym roku', 'This year')}</small><strong>${yearFinds}</strong><span class="muted small">${yearDays.length} ${plural(yearDays.length, 'dzień', 'dni', 'dni', ['day', 'days'])} ${L('w terenie', 'out caching')}</span></div>
@@ -126,6 +125,7 @@ export function render(p) {
       <div class="heat-wrap">${yearHeatmap(hy, (d) => { const n = byDate[d]; return n ? Math.min(1, 0.35 + n / 10) : null; }, { color: '#84cc16', onClickAttr: 'geo-day', titleFn: (d, v) => `${fmtDate(d)} · ${v ? `${dayN(d)} ${plural(dayN(d), 'znaleziona', 'znalezione', 'znalezionych', ['find', 'finds'])}` : L('bez skrytek', 'no finds')}` })}</div>
       <p class="heat-legend" style="--hc:#84cc16">${L('mniej', 'less')} <i style="opacity:.45"></i><i style="opacity:.7"></i><i></i> ${L('więcej znalezisk · dni w terenie:', 'more finds · days out:')} <b>${heatYears.length ? Object.keys(byDate).filter((d) => d.startsWith(String(hy))).length : 0}</b></p></div>
   </div>
+  <div class="seg block">${tabLink('wyjscia', L('Wyjścia', 'Outings'))}${tabLink('skrytki', L('Skrytki', 'Caches'))}${tabLink('statystyki', L('Statystyki', 'Stats'))}${tabLink('mapa', L('Mapa', 'Map'))}${tabLink('moje', L('Moje skrytki', 'My caches'))}</div>
   ${body}
   <button class="fab" data-action="new-out" aria-label="${L('Dodaj wyjście', 'Add outing')}">${icon('plus', 22)}<span>${L('Wyjście', 'Outing')}</span></button>`;
 }
