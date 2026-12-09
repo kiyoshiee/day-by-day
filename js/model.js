@@ -2,7 +2,7 @@
 
 import * as db from './db.js';
 import { addDays, parseISO, dowMon, weekStart, today, sum } from './util.js';
-import { L, locale, isPL, plural } from './i18n.js';
+import { L, locale, isPL, plural, withLang } from './i18n.js';
 
 export const PALETTE = ['#7c6cf2', '#4f8ff7', '#2ec4b6', '#22c55e', '#f5a524', '#fb7a3c', '#ef4444', '#ec4899', '#a855f7', '#14b8a6', '#38bdf8', '#e11d48'];
 
@@ -108,7 +108,7 @@ export function settings() {
     const n = HABIT_NAMES[h.id];
     const unit = h.unit === 'str.' || h.unit === 'pages' ? L('str.', 'pages') : h.unit;
     // Nawyk z modułu z niezmienioną nazwą nosi nazwę zakładki, jeśli ją zmieniono (np. Magia → „Cardistry”).
-    const tabName = h.type === 'auto' ? (s.names?.[habitModule(h)] || '').trim() : '';
+    const tabName = h.type === 'auto' ? customName(habitModule(h), s) : '';
     return n && n.includes(h.name) ? { ...h, name: tabName || L(n[0], n[1]), unit } : { ...h, unit };
   });
   return s;
@@ -123,11 +123,17 @@ export const TABS = {
   get podroze() { return L('Podróże', 'Travel'); },
   get finanse() { return L('Finanse', 'Finances'); },
   get muzyka() { return L('Muzyka', 'Music'); },
-  get sekunda() { return L('Migawki', 'Daily snippets'); },
+  get sekunda() { return L('Migawki', 'Snapshots'); },
 };
-// Własna nazwa zakładki – chyba że to jedna z domyślnych nazw (wtedy zależy od języka, np. Daily Snippets ↔ Migawki)
-const DEFAULT_NAMES = { sekunda: ['daily snippets', 'migawki', 'sekunda', 'second', 'seconds'] };
-const customName = (k, s) => { const n = (s.names?.[k] || '').trim(); return n && !(DEFAULT_NAMES[k] || []).includes(n.toLowerCase()) ? n : ''; };
+// Dawne domyślne nazwy Migawek – zapisane w ustawieniach traktujemy jak „brak własnej nazwy”
+const DEFAULT_NAMES = { sekunda: ['daily snippets', 'snapshots', 'migawki', 'sekunda'] };
+// Własna nazwa zakładki; pusta albo równa domyślnej (w którymkolwiek języku) = domyślna, zależna od języka
+export const customName = (k, s = settings()) => {
+  const n = (s.names?.[k] || '').trim(), low = n.toLowerCase();
+  if (!n || (DEFAULT_NAMES[k] || []).includes(low)) return '';
+  const def = [withLang('pl', () => TABS[k]), withLang('en', () => TABS[k])].map((x) => String(x || '').toLowerCase());
+  return def.includes(low) ? '' : n;
+};
 export const tabName = (k, s = settings()) => customName(k, s) || TABS[k] || k;
 // Tytuł strony: własna nazwa, jeśli ustawiona, inaczej domyślny (dłuższy) tytuł widoku.
 export const pageTitle = (k, fallback, s = settings()) => customName(k, s) || (DEFAULT_NAMES[k] ? TABS[k] : fallback);

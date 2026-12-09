@@ -61,7 +61,9 @@ const enabledRoutes = () => {
     return ROUTES[k] && (!MODULES[k] || s.modules[k] !== false);
   });
 };
-const navHref = (k) => (k === 'aktywnosci' ? `#/${lastSport()}` : `#/${k}`);
+// Adres w pasku: moduł „sekunda” (stara nazwa) pokazujemy jako #/migawki; stare linki #/sekunda dalej działają
+const URL_OF = { sekunda: 'migawki' }, ALIAS = { migawki: 'sekunda' };
+const navHref = (k) => (k === 'aktywnosci' ? `#/${lastSport()}` : `#/${URL_OF[k] || k}`);
 const navActive = (k) => current.route === k || (k === 'aktywnosci' && SPORT_ROUTES.includes(current.route));
 const label = (k) => (k === 'ustawienia' ? L('Ustawienia', 'Settings') : k === 'admin' ? 'Admin' : k === 'cialo' ? L('Ciało', 'Body') : tabName(k));
 // Na telefonie: 4 pierwsze zakładki na dole, reszta pod „Więcej” (Ustawienia zawsze w „Więcej”).
@@ -71,13 +73,13 @@ let pendingRerender = false;
 
 function parseHash() {
   const h = location.hash.replace(/^#\/?/, '');
-  const [route, qs] = h.split('?');
+  const [r0, qs] = h.split('?'); const route = ALIAS[r0] || r0;
   return { route: ROUTES[route] ? route : 'dzis', params: Object.fromEntries(new URLSearchParams(qs || '')) };
 }
 
 export function go(route, params = {}) {
   const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')).toString();
-  const target = `#/${route}${qs ? '?' + qs : ''}`;
+  const target = `#/${URL_OF[route] || route}${qs ? '?' + qs : ''}`;
   if (location.hash === target) render(); else location.hash = target;
 }
 
@@ -131,7 +133,7 @@ function rememberSubtab(cur) {
   try {
     if (!Object.keys(cur.params).length) {
       const v = localStorage.getItem(key);
-      if (v && v !== st[1]) { cur.params = { [st[0]]: v }; history.replaceState(null, '', `#/${cur.route}?${st[0]}=${encodeURIComponent(v)}`); }
+      if (v && v !== st[1]) { cur.params = { [st[0]]: v }; history.replaceState(null, '', `#/${URL_OF[cur.route] || cur.route}?${st[0]}=${encodeURIComponent(v)}`); }
     } else localStorage.setItem(key, cur.params[st[0]] || st[1]);
   } catch { /* brak localStorage */ }
 }

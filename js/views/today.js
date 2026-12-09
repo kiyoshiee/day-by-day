@@ -81,7 +81,7 @@ function onThisDay(d, mmdd, frames) {
   const songLines = songs.map((r) => { const s = MU.songOf(r); return `<li><b>${r.date.slice(0, 4)}</b><span>🎵 ${esc(s.t)}<small>${esc(s.a)}${r.plays ? ` · ${r.plays}×` : ''}</small></span></li>`; }).join('');
   const lines = notes.length || songLines ? `<ul class="otd-notes">${songLines}${notes.map((r) => `<li><b>${r.data.date.slice(0, 4)}</b><span>${r.data.note ? esc(r.data.note) : ''}${r.data.gratitude ? `<small>🙏 ${esc(r.data.gratitude)}</small>` : ''}</span></li>`).join('')}</ul>` : '';
   const empty = !pics && !lines ? `<p class="muted small">${L('Tu pojawią się Twoje zdjęcia i wpisy z tego dnia w poprzednich latach.', 'Your photos and entries from this day in past years will show up here.')}</p>` : '';
-  return sec ? `<a class="card history-card" href="#/sekunda?d=${mmdd}">${head}${pics}${lines}${empty}</a>` : `<div class="card history-card">${head}${lines}</div>`;
+  return sec ? `<a class="card history-card" href="#/migawki?d=${mmdd}">${head}${pics}${lines}${empty}</a>` : `<div class="card history-card">${head}${lines}</div>`;
 }
 
 function tasksHtml(d) {

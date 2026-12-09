@@ -26,6 +26,8 @@ let lang = null; // ustawiane przez setLang() niżej
 export const getLang = () => lang;
 export const isPL = () => lang === 'pl';
 export const L = (pl, en) => (lang === 'pl' ? pl : en);
+// Wynik fn w podanym języku (np. obie domyślne nazwy zakładki), bez zmiany języka aplikacji
+export const withLang = (l, fn) => { const prev = lang; lang = l; try { return fn(); } finally { lang = prev; } };
 export const locale = () => (lang === 'pl' ? 'pl-PL' : 'en-GB');
 export const APP_NAME = () => 'Day by day'; // jedna nazwa w obu językach
 

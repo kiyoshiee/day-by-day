@@ -65,15 +65,15 @@ function dayTab(md) {
       <div class="frame-img">${f ? `<img data-blob="${esc(f.data.path)}" alt="${date}" data-action="zoom" data-date="${date}">`
         : `<label class="frame-empty">${icon('camera', 22)}<span>${L('dodaj zdjęcie', 'add a photo')}</span><input type="file" accept="image/*" hidden data-action="upload" data-date="${date}"></label>`}</div>
       ${(() => { const s = M.moduleOn('muzyka') ? MU.songOf(MU.dayRec(date)) : null; return s ? `<a class="frame-song" href="#/muzyka?d=${date}">🎵 ${esc(s.t)} <span class="muted">– ${esc(s.a)}</span></a>` : ''; })()}
-      <div class="frame-meta"><b>${y}</b><span class="muted small">${cap(new Date(date + 'T12:00').toLocaleDateString(locale(), { weekday: 'long' }))}${f ? ` · <a href="#/sekunda?tab=rok&y=${y}">${L('cały rok →', 'whole year →')}</a>` : ''}</span></div>
+      <div class="frame-meta"><b>${y}</b><span class="muted small">${cap(new Date(date + 'T12:00').toLocaleDateString(locale(), { weekday: 'long' }))}${f ? ` · <a href="#/migawki?tab=rok&y=${y}">${L('cały rok →', 'whole year →')}</a>` : ''}</span></div>
       ${daySummary(date, idx)}
     </article>`;
   }).join('');
   return `<div class="toolbar">
-      <a class="icon-btn" href="#/sekunda?d=${shiftMD(md, -1)}">${icon('left')}</a>
+      <a class="icon-btn" href="#/migawki?d=${shiftMD(md, -1)}">${icon('left')}</a>
       <h2 class="month-title">${mdLabel(md)}</h2>
-      <a class="icon-btn" href="#/sekunda?d=${shiftMD(md, 1)}">${icon('right')}</a>
-      ${md !== t.slice(5) ? `<a class="btn ghost sm" href="#/sekunda">${L('Dziś', 'Today')}</a>` : ''}
+      <a class="icon-btn" href="#/migawki?d=${shiftMD(md, 1)}">${icon('right')}</a>
+      ${md !== t.slice(5) ? `<a class="btn ghost sm" href="#/migawki">${L('Dziś', 'Today')}</a>` : ''}
     </div>
     <div class="frames-grid">${cards}</div>`;
 }
@@ -83,15 +83,15 @@ function yearTab(y) {
   const byMonth = Array.from({ length: 12 }, () => []);
   frames.forEach((f) => byMonth[Number(f.date.slice(5, 7)) - 1].push(f));
   const ys = yearsWithFrames();
-  return `${ys.length ? `<div class="chips">${ys.map((yy) => `<a class="chip${yy === y ? ' on' : ''}" href="#/sekunda?tab=rok&y=${yy}">${yy} <b>${db.list('frame').filter((f) => f.date.startsWith(String(yy))).length}</b></a>`).join('')}</div>` : ''}
-    <p class="muted small">${L(`Kliknij klatkę, żeby ją powiększyć. Kadr poprawisz w zakładce <a href="#/sekunda?tab=import&y=${y}">Import filmu</a>: wczytaj ten sam film, a pod spodem pojawią się wszystkie klatki.`, `Click a frame to enlarge it. To fix a shot, go to <a href="#/sekunda?tab=import&y=${y}">Video import</a>: load the same video and all frames will appear below.`)}</p>
+  return `${ys.length ? `<div class="chips">${ys.map((yy) => `<a class="chip${yy === y ? ' on' : ''}" href="#/migawki?tab=rok&y=${yy}">${yy} <b>${db.list('frame').filter((f) => f.date.startsWith(String(yy))).length}</b></a>`).join('')}</div>` : ''}
+    <p class="muted small">${L(`Kliknij klatkę, żeby ją powiększyć. Kadr poprawisz w zakładce <a href="#/migawki?tab=import&y=${y}">Import filmu</a>: wczytaj ten sam film, a pod spodem pojawią się wszystkie klatki.`, `Click a frame to enlarge it. To fix a shot, go to <a href="#/migawki?tab=import&y=${y}">Video import</a>: load the same video and all frames will appear below.`)}</p>
     <div class="toolbar">
-      <a class="icon-btn" href="#/sekunda?tab=rok&y=${y - 1}">${icon('left')}</a>
+      <a class="icon-btn" href="#/migawki?tab=rok&y=${y - 1}">${icon('left')}</a>
       <h2 class="month-title">${y} <span class="muted small">${nFrames(frames.length)}</span></h2>
-      <a class="icon-btn" href="#/sekunda?tab=rok&y=${y + 1}">${icon('right')}</a>
+      <a class="icon-btn" href="#/migawki?tab=rok&y=${y + 1}">${icon('right')}</a>
     </div>
     ${frames.length ? byMonth.map((fs, i) => fs.length ? `<h3 class="section-title">${cap(MONTHS[i])}</h3><div class="thumbs">${fs.map((f) => `<button class="thumb" data-action="zoom" data-date="${f.date}"><img data-blob="${esc(f.data.path)}" alt=""><span>${Number(f.date.slice(8))}</span></button>`).join('')}</div>` : '').join('')
-      : `<div class="card">${emptyState(L(`Brak klatek z ${y}.`, `No frames from ${y}.`), `<a class="btn" href="#/sekunda?tab=import&y=${y}">${icon('upload', 18)} ${L(`Wgraj film z ${y}`, `Upload the ${y} video`)}</a>`)}</div>`}`;
+      : `<div class="card">${emptyState(L(`Brak klatek z ${y}.`, `No frames from ${y}.`), `<a class="btn" href="#/migawki?tab=import&y=${y}">${icon('upload', 18)} ${L(`Wgraj film z ${y}`, `Upload the ${y} video`)}</a>`)}</div>`}`;
 }
 
 function importTab(y) {
@@ -141,7 +141,7 @@ export function render(p) {
   const md = /^\d{2}-\d{2}$/.test(p.d || '') ? p.d : today().slice(5);
   const y = Number(p.y) || yearsWithFrames()[0] || new Date().getFullYear();
   return `<header class="page-head"><div><p class="eyebrow">${L('Zdjęcie dnia', 'A photo a day')}</p><h1>${esc(M.pageTitle('sekunda', L('Ten dzień w historii', 'This day in history')))}</h1></div></header>
-    <div class="seg block"><a href="#/sekunda?d=${md}" class="${tab === 'dzien' ? 'on' : ''}">${L('Dzień', 'Day')}</a><a href="#/sekunda?tab=rok&y=${y}" class="${tab === 'rok' ? 'on' : ''}">${L('Rok', 'Year')}</a><a href="#/sekunda?tab=import" class="${tab === 'import' ? 'on' : ''}">${L('Import filmu', 'Video import')}</a></div>
+    <div class="seg block"><a href="#/migawki?d=${md}" class="${tab === 'dzien' ? 'on' : ''}">${L('Dzień', 'Day')}</a><a href="#/migawki?tab=rok&y=${y}" class="${tab === 'rok' ? 'on' : ''}">${L('Rok', 'Year')}</a><a href="#/migawki?tab=import" class="${tab === 'import' ? 'on' : ''}">${L('Import filmu', 'Video import')}</a></div>
     ${tab === 'dzien' ? dayTab(md) : tab === 'rok' ? yearTab(y) : importTab(Number(p.y) || new Date().getFullYear() - 1)}`;
 }
 
@@ -157,7 +157,7 @@ function lightbox(date) {
       <div class="center"><b>${fmtDate(d)}</b>${daySummary(d, M.buildIndex())}</div>
       <button class="icon-btn" data-nav="${all[i + 1] || ''}" ${i < all.length - 1 ? '' : 'disabled'}>${icon('right')}</button></div>
       ${dayDetails(d)}
-      <div class="center"><a class="btn ghost sm" href="#/sekunda?d=${d.slice(5)}" data-close>${L('Ten dzień w innych latach', 'This day in other years')}</a>
+      <div class="center"><a class="btn ghost sm" href="#/migawki?d=${d.slice(5)}" data-close>${L('Ten dzień w innych latach', 'This day in other years')}</a>
       <label class="btn ghost sm">${icon('camera', 14)} ${L('Wgraj zdjęcie', 'Upload a photo')}<input type="file" accept="image/*" hidden data-replace="${d}"></label></div></div>`, { wide: true });
     m.addEventListener('click', (e) => { const b = e.target.closest('[data-nav]'); if (b && b.dataset.nav) show(b.dataset.nav); });
     m.querySelector('[data-replace]').onchange = async (e) => { await saveFrame(d, e.target.files[0]); show(d); };
