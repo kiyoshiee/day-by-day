@@ -99,6 +99,8 @@ export const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 
 // Prosty parser CSV (cudzysłowy, przecinki i nowe linie w polach).
 export function parseCSV(text) {
+  text = String(text ?? '');
+  if (text.charCodeAt(0) === 0xfeff) text = text.slice(1); // znacznik BOM (Excel) psułby nazwę pierwszej kolumny
   const rows = []; let row = []; let field = ''; let q = false;
   for (let i = 0; i < text.length; i++) {
     const c = text[i];

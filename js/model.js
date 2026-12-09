@@ -83,6 +83,7 @@ export function settings() {
   // Brak własnych ustawień = start od układu opublikowanego przez właściciela (jeśli jest).
   const s = db.getSettings({ ...DEFAULT_SETTINGS, ...(db.template() || {}) });
   s.modules = { ...DEFAULT_SETTINGS.modules, ...(s.modules || {}) };
+  if (!Array.isArray(s.habits)) s.habits = structuredClone(DEFAULT_SETTINGS.habits); // uszkodzony zapis – bez wywracania widoków
   const raw = db.get('settings')?.data;
   if (raw && (raw.v || 1) < 2) {
     let habits = s.habits.map((h) => (h.id === 'sekunda' && !h.module ? { ...h, module: 'sekunda' } : h));

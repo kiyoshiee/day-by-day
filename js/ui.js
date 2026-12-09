@@ -59,13 +59,38 @@ export const icon = (name, size = 20) => `<svg class="ic" width="${size}" height
 export const todayBtn = (href, label) => `<a class="btn sm today-jump" href="${href}" title="${L('Przejdź do dzisiaj', 'Go to today')}"><span>${label || L('Dziś', 'Today')}</span><span class="tj-arrow" aria-hidden="true">⇥</span></a>`;
 
 // ---------- Komunikaty ----------
+// Kilka komunikatów naraz układa się jeden nad drugim (najnowszy na dole), zamiast nachodzić na siebie;
+// ten sam tekst nie dubluje się.
+const toasts = [];
+function layoutToasts() {
+  let off = 0;
+  for (let i = toasts.length - 1; i >= 0; i--) {
+    const t = toasts[i];
+    t.style.setProperty('--ty', `${-off}px`);
+    off += t.offsetHeight + 8;
+  }
+}
+function dropToast(el) {
+  const i = toasts.indexOf(el);
+  if (i >= 0) toasts.splice(i, 1);
+  el.classList.remove('show');
+  setTimeout(() => el.remove(), 300);
+  layoutToasts();
+}
 export function toast(msg, ms = 2200) {
+  toasts.filter((t) => t.textContent === String(msg)).forEach(dropToast);
   const el = document.createElement('div');
   el.className = 'toast';
+  el.setAttribute('role', 'status');
   el.textContent = msg;
   document.body.appendChild(el);
+  toasts.push(el);
+  layoutToasts();
   requestAnimationFrame(() => el.classList.add('show'));
-  setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 300); }, ms);
+  setTimeout(() => dropToast(el), ms);
+  // usunięcie z zewnątrz (np. komunikat postępu) też porządkuje stos
+  const remove = el.remove.bind(el);
+  el.remove = () => { const i = toasts.indexOf(el); if (i >= 0) { toasts.splice(i, 1); layoutToasts(); } remove(); };
   return el;
 }
 // Jednolite potwierdzenia po zapisie/usunięciu (z własnym tekstem albo domyślnym)
@@ -77,25 +102,47 @@ let modalCleanup = null;
 // Gest/przycisk „wstecz” zamyka okno zamiast cofać stronę: przy otwarciu dokładamy wpis w historii
 // (ten sam adres), a „wstecz” tylko go zdejmuje. Okno zamknięte krzyżykiem zdejmuje wpis samo.
 window.addEventListener('popstate', (e) => { if (modalCleanup && !e.state?.modal) { modalCleanup(); modalCleanup = null; } });
+let modalOpener = null; // element, który miał fokus przed otwarciem okna – po zamknięciu wraca na niego
 export function openModal(html, { onMount, wide = false } = {}) {
-  if (modalCleanup) { modalCleanup(); modalCleanup = null; } // okno zamiast okna: wpis w historii zostaje
-  else if (!history.state?.modal) history.pushState({ ...(history.state || {}), modal: true }, '');
+  if (modalCleanup) { modalCleanup(true); modalCleanup = null; } // okno zamiast okna: wpis w historii zostaje
+  else {
+    modalOpener = document.activeElement;
+    if (!history.state?.modal) history.pushState({ ...(history.state || {}), modal: true }, '');
+  }
   const wrap = document.createElement('div');
   wrap.className = 'modal-wrap';
-  wrap.innerHTML = `<div class="modal${wide ? ' wide' : ''}" role="dialog" aria-modal="true">
-    <button class="icon-btn modal-x" data-close aria-label="${L('Zamknij', 'Close')}">${icon('close')}</button>${html}</div>`;
+  wrap.innerHTML = `<div class="modal${wide ? ' wide' : ''}" role="dialog" aria-modal="true" tabindex="-1">
+    <button type="button" class="icon-btn modal-x" data-close aria-label="${L('Zamknij', 'Close')}" title="${L('Zamknij', 'Close')}">${icon('close')}</button>${html}</div>`;
   document.body.appendChild(wrap);
   document.body.classList.add('no-scroll');
-  const onKey = (e) => { if (e.key === 'Escape') closeModal(); };
-  wrap.addEventListener('click', (e) => { if (e.target === wrap || e.target.closest('[data-close]')) closeModal(); });
+  const onKey = (e) => { if (e.key === 'Escape' && !e.defaultPrevented) closeModal(); };
+  // Zamknięcie kliknięciem w tło tylko, gdy i naciśnięcie, i puszczenie było na tle
+  // (zaznaczanie tekstu w polu z puszczeniem myszy poza oknem nie zamyka formularza).
+  let downOnBg = false;
+  wrap.addEventListener('pointerdown', (e) => { downOnBg = e.target === wrap; });
+  wrap.addEventListener('click', (e) => {
+    if (e.target.closest('[data-close]') || (e.target === wrap && downOnBg)) closeModal();
+    downOnBg = false;
+  });
   document.addEventListener('keydown', onKey);
-  modalCleanup = () => { document.removeEventListener('keydown', onKey); wrap.remove(); document.querySelectorAll('.tp-pop').forEach((n) => n.remove()); document.body.classList.remove('no-scroll'); };
+  modalCleanup = (replacing = false) => {
+    document.removeEventListener('keydown', onKey); wrap.remove(); document.querySelectorAll('.tp-pop').forEach((n) => n.remove()); document.body.classList.remove('no-scroll');
+    if (!replacing) {
+      const o = modalOpener; modalOpener = null;
+      // (bez pól tekstowych – na telefonie fokus w polu wysunąłby klawiaturę)
+      if (o && o.isConnected && typeof o.focus === 'function' && o !== document.body && !o.matches?.('input, textarea, select')) { try { o.focus({ preventScroll: true }); } catch { /* brak */ } }
+      document.dispatchEvent(new Event('dpd:modalclose'));
+    }
+  };
   requestAnimationFrame(() => wrap.classList.add('show'));
   const modal = wrap.querySelector('.modal');
+  const h = modal.querySelector('h2, h3');
+  if (h) { h.id ||= `mh-${Date.now().toString(36)}`; modal.setAttribute('aria-labelledby', h.id); }
   hydrateImages(modal);
   onMount?.(modal);
   const first = modal.querySelector('input:not([type=hidden]):not([type=file]), textarea, select');
   if (first && window.matchMedia('(min-width: 820px)').matches) first.focus();
+  else if (!modal.contains(document.activeElement)) { try { modal.focus({ preventScroll: true }); } catch { /* brak */ } }
   return modal;
 }
 export function closeModal() {
@@ -156,7 +203,8 @@ const io = 'IntersectionObserver' in window ? new IntersectionObserver((entries)
 }, { rootMargin: '300px' }) : null;
 
 async function loadImg(img) {
-  const url = await db.getBlobUrl(img.dataset.blob);
+  let url = null;
+  try { url = await db.getBlobUrl(img.dataset.blob); } catch { /* brak sieci / błąd bazy – pokażemy brak zdjęcia */ }
   if (url) { img.src = url; img.classList.add('loaded'); }
   else img.classList.add('missing');
 }
@@ -168,7 +216,7 @@ export function hydrateImages(root) {
 export async function compressImage(file, maxSide = 1600, quality = 0.82) {
   let bmp;
   try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
-  catch { bmp = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error(L('Nie da się odczytać zdjęcia (format HEIC?)', 'Cannot read this photo (HEIC format?)'))); i.src = URL.createObjectURL(file); }); }
+  catch { bmp = await new Promise((res, rej) => { const i = new Image(), u = URL.createObjectURL(file); i.onload = () => { URL.revokeObjectURL(u); res(i); }; i.onerror = () => { URL.revokeObjectURL(u); rej(new Error(L('Nie da się odczytać zdjęcia (format HEIC?)', 'Cannot read this photo (HEIC format?)'))); }; i.src = u; }); }
   const w = bmp.width, h = bmp.height, s = Math.min(1, maxSide / Math.max(w, h));
   const c = document.createElement('canvas');
   c.width = Math.round(w * s); c.height = Math.round(h * s);

@@ -20,7 +20,7 @@ const WB_LABEL = () => ({ mood: L('ciężko|słabo|tak sobie|dobrze|świetnie', 
 const dec = (v) => (isPL() ? String(v).replace('.', ',') : String(v)); // przecinek tylko po polsku
 const goalText = (h) => {
   if (h.type === 'number') return h.goal ? L(`cel: ${dec(h.goal)} ${h.unit || ''}`, `goal: ${dec(h.goal)} ${h.unit || ''}`) : (h.unit || '');
-  if (h.type === 'limit') return `limit: ${h.goal} ${h.unit || ''}${h.unit === 'min' && h.goal >= 60 ? ` (${fmtHM(h.goal)})` : ''}`;
+  if (h.type === 'limit') return `limit: ${dec(h.goal ?? '–')} ${h.unit || ''}${h.unit === 'min' && h.goal >= 60 ? ` (${fmtHM(h.goal)})` : ''}`;
   if (h.type === 'auto') return h.perWeek ? L(`${h.perWeek}× w tygodniu`, `${h.perWeek}× a week`) : L('z modułu', 'from module');
   return h.perWeek ? L(`${h.perWeek}× w tygodniu`, `${h.perWeek}× a week`) : '';
 };
@@ -39,7 +39,7 @@ function habitControl(h, v, d) {
     if (h.source === 'lang') { const on = !!db.get(`lang:${d}`)?.data?.anki; return `${v && !on ? `<span class="auto-val">${esc(M.displayValue(h, v))}</span>` : ''}<button class="tick${on ? ' on' : ''}" data-action="lang-anki" data-id="${h.id}" title="${L('Anki zrobione', 'Anki done')}" aria-label="${esc(h.name)}">${icon('check', 18)}</button>`; }
     // pozostałe moduły: formularz otwiera się tu, na „Dziś”, dla wybranego dnia (geocaching – w swojej zakładce)
     const inPlace = ['magic', 'meal', 'run', 'ride', 'act'].includes(h.source);
-    return `<span class="auto-val">${v ? esc(M.displayValue(h, v)) : '—'}</span>${inPlace ? `<button class="icon-btn sm" data-action="mod-add" data-src="${h.source}" title="${L('Dodaj', 'Add')}">${icon('plus', 16)}</button>` : `<a class="icon-btn sm" href="#/${route}?add=1&d=${d}" title="${L('Dodaj', 'Add')}">${icon('plus', 16)}</a>`}`;
+    return `<span class="auto-val">${v ? esc(M.displayValue(h, v)) : '—'}</span>${inPlace ? `<button class="icon-btn sm" data-action="mod-add" data-src="${h.source}" title="${L('Dodaj', 'Add')}" aria-label="${L('Dodaj', 'Add')}: ${esc(h.name)}">${icon('plus', 16)}</button>` : `<a class="icon-btn sm" href="#/${route}?add=1&d=${d}" title="${L('Dodaj', 'Add')}" aria-label="${L('Dodaj', 'Add')}: ${esc(h.name)}">${icon('plus', 16)}</a>`}`;
   }
   return `<span class="hnum"><input class="hinput" data-habit="${h.id}" inputmode="${h.unit === 'min' && h.type === 'limit' ? 'numeric' : 'decimal'}" value="${esc(inputValue(h, v))}" placeholder="0" aria-label="${esc(h.name)}">${h.unit ? `<small class="unit">${esc(h.unit)}</small>` : ''}</span>`;
 }
@@ -58,7 +58,7 @@ function topCards(d) {
   const frames = db.list('frame').filter((f) => f.date?.slice(5) === mmdd && f.date < d).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4);
   return `
     <div class="card stat-card">
-      ${sc.off && !sc.total ? donut(0, { size: 112, label: "🏖", sub: L("urlop", "break") }) : donut(sc.pct, { size: 112, label: `${Math.round(sc.pct * 100)}%`, sub: L(`${sc.done} z ${sc.total}`, `${sc.done} of ${sc.total}`) })}
+      ${sc.off && !sc.total ? donut(0, { size: 112, label: "🏖", sub: L("urlop", "break") }) : !sc.total ? donut(0, { size: 112, label: '–', sub: L('brak codziennych', 'no daily habits') }) : donut(sc.pct, { size: 112, label: `${Math.round(sc.pct * 100)}%`, sub: L(`${sc.done} z ${sc.total}`, `${sc.done} of ${sc.total}`) })}
       <div><h3>${L('Ten dzień', 'This day')}</h3>${sc.done ? `<p class="muted">${sc.done === sc.total ? L('Wszystko odhaczone.', 'All done.') : L(`Jeszcze ${sc.total - sc.done} do pełnego dnia.`, `${sc.total - sc.done} more for a full day.`)}</p>` : ''}</div>
     </div>
     <div class="card">
@@ -88,9 +88,9 @@ function tasksHtml(d) {
   const ts = db.list('task').filter((t) => (!t.data.done && t.data.due && t.data.due <= d) || (t.data.done && t.data.doneAt === d))
     .sort((a, b) => (a.data.done - b.data.done) || (a.data.due || '').localeCompare(b.data.due || ''));
   return `<ul class="task-list">${ts.map((t) => `<li class="${t.data.done ? 'done' : ''}">
-      <button class="tick sm${t.data.done ? ' on' : ''}" data-action="task" data-id="${t.id}">${icon('check', 14)}</button>
-      <span>${esc(t.data.title)}${t.data.due && t.data.due < d && !t.data.done ? ` <em class="late">${L('zaległe', 'overdue')}</em>` : ''}</span></li>`).join('')}</ul>
-    <form class="quick-add" data-form="task"><input name="title" placeholder="${L('Dodaj zadanie na ten dzień…', 'Add a task for this day…')}" autocomplete="off"><button class="icon-btn" aria-label="${L('Dodaj', 'Add')}">${icon('plus')}</button></form>`;
+      <button class="tick sm${t.data.done ? ' on' : ''}" data-action="task" data-id="${t.id}" aria-label="${L('Zrobione', 'Done')}: ${esc(t.data.title)}">${icon('check', 14)}</button>
+      <span class="task-txt">${esc(t.data.title)}${t.data.due && t.data.due < d && !t.data.done ? ` <em class="late">${L('zaległe', 'overdue')}</em>` : ''}</span></li>`).join('')}</ul>
+    <form class="quick-add" data-form="task"><input name="title" placeholder="${L('Dodaj zadanie na ten dzień…', 'Add a task for this day…')}" autocomplete="off" aria-label="${L('Nowe zadanie', 'New task')}"><button class="icon-btn" aria-label="${L('Dodaj zadanie', 'Add task')}">${icon('plus')}</button></form>`;
 }
 
 // Lista nawyków na „Dziś”: dwie grupy – codzienne i tygodniowe (X razy w tygodniu, z postępem tygodnia).
@@ -101,11 +101,13 @@ function weekDone(h, d, idx) {
   for (let i = 0; i < 7; i++) { const day = addDays(ws, i); if (day <= today() && M.isDone(h, M.habitValue(h, day, idx))) n++; }
   return n;
 }
+// Cel tygodnia pomniejszony o dni urlopu (jak w wyniku tygodnia); cały tydzień urlopu – pełny cel
+const weekGoal = (h, d) => M.weekTarget(h, weekStart(d)) || Math.min(7, h.perWeek);
 // Dopisek przy biegu/rowerze/aktywnościach, gdy ten dzień jest po ostatnim imporcie ze Stravy
 const stravaNote = (h, d) => (h.type === 'auto' && stravaPending(h.source, d) ? ` <span class="strava-wait" title="${L('Treningi z tego dnia pojawią się po następnym imporcie ze Stravy', 'Workouts from this day will appear after the next Strava import')}">· ${L('Strava do', 'Strava until')} ${shortDay(stravaUntil())}</span>` : '');
 function habitSub(h, d, idx) {
   if (!h.perWeek) return esc(goalText(h)) + stravaNote(h, d);
-  const n = weekDone(h, d, idx), goal = Math.min(7, h.perWeek);
+  const n = weekDone(h, d, idx), goal = weekGoal(h, d);
   return `<span class="wk-prog">${[...Array(goal)].map((_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>${L(`${n} z ${goal} w tym tygodniu`, `${n} of ${goal} this week`)}${n >= goal ? ' ✓' : ''}${stravaNote(h, d)}`;
 }
 function habitRow(h, d, idx) {
@@ -117,7 +119,7 @@ function habitRow(h, d, idx) {
     </div>`;
 }
 function groupHead(key, label, list, d, idx) {
-  const done = key === 'week' ? list.filter((h) => weekDone(h, d, idx) >= Math.min(7, h.perWeek)).length : list.filter((h) => M.isDone(h, M.habitValue(h, d, idx))).length;
+  const done = key === 'week' ? list.filter((h) => weekDone(h, d, idx) >= weekGoal(h, d)).length : list.filter((h) => M.isDone(h, M.habitValue(h, d, idx))).length;
   return `<div class="hgroup-head" data-ghead="${key}"><span>${label}</span><b>${done}/${list.length}</b></div>`;
 }
 function habitsHtml(habits, d, idx) {
@@ -131,7 +133,7 @@ function habitsHtml(habits, d, idx) {
 // „wczoraj”, gdy wracasz z innej zakładki). Pamięć wygasa po 6 h; przycisk „Dziś” skacze do bieżącego dnia.
 const LASTD = 'dpd.lastDay';
 function dayOf(params) {
-  const ok = (x) => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x);
+  const ok = (x) => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x) && addDays(x, 0) === x; // też odrzuca np. 2026-02-31
   if (ok(params.d)) {
     try { sessionStorage.setItem(LASTD, JSON.stringify({ d: params.d, at: Date.now() })); } catch { /* brak */ }
     return params.d;
@@ -174,12 +176,12 @@ export function render(params) {
     <div class="stack">
       <section class="card">
         <h3>${icon('star', 18)} ${L('Samopoczucie', 'Wellbeing')}</h3>
-        <div class="wb-block"><div class="wb-head"><span>${L('Nastrój', 'Mood')}</span><b data-wb="mood">${day.mood ? WB_LABEL().mood[day.mood - 1] : ''}</b></div><div class="moods">${MOODS.map((m, i) => `<button class="mood${day.mood === i + 1 ? ' on' : ''}" data-action="mood" data-key="mood" data-v="${i + 1}" title="${WB_LABEL().mood[i]}">${m}</button>`).join('')}</div></div>
+        <div class="wb-block"><div class="wb-head"><span>${L('Nastrój', 'Mood')}</span><b data-wb="mood">${day.mood ? WB_LABEL().mood[day.mood - 1] : ''}</b></div><div class="moods">${MOODS.map((m, i) => `<button class="mood${day.mood === i + 1 ? ' on' : ''}" data-action="mood" data-key="mood" data-v="${i + 1}" title="${WB_LABEL().mood[i]}" aria-label="${L('Nastrój', 'Mood')}: ${WB_LABEL().mood[i]}">${m}</button>`).join('')}</div></div>
         <div class="wb-block"><div class="wb-head"><span>${L('Energia', 'Energy')}</span><b data-wb="energy">${day.energy ? WB_LABEL().energy[day.energy - 1] : ''}</b></div><div class="moods">${[1, 2, 3, 4, 5].map((i) => `<button class="mood num${day.energy === i ? ' on' : ''}" data-action="mood" data-key="energy" data-v="${i}" title="${WB_LABEL().energy[i - 1]}">${i}</button>`).join('')}</div></div>
       </section>
       <section class="card">
         <h3>${icon('edit', 18)} ${L('Dzień w skrócie', 'Day in brief')}</h3>
-        <textarea class="note" data-action="note" rows="2" placeholder="${L('Jak minął dzień?', 'How was the day?')}">${esc(day.note || '')}</textarea>
+        <textarea class="note" data-action="note" rows="2" aria-label="${L('Dzień w skrócie', 'Day in brief')}" placeholder="${L('Jak minął dzień?', 'How was the day?')}">${esc(day.note || '')}</textarea>
         <div class="grat-block"><div class="wb-head"><span>${icon('heart', 15)} ${L('Wdzięczność', 'Grateful for')}</span></div><input class="grat-input" data-action="gratitude" value="${esc(day.gratitude || '')}" placeholder="${L('Jedna dobra rzecz z tego dnia', 'One good thing from the day')}" aria-label="${L('Wdzięczność', 'Grateful for')}"></div>
       </section>
       ${M.moduleOn('zadania') ? `<section class="card">
@@ -209,7 +211,8 @@ export function mount(el, params, ctx) {
   if (M.moduleOn('muzyka')) { MU.bindRating(el, refreshSong); MU.syncIfStale().then((n) => { if (n) refreshSong(); }); }
   const refreshTop = () => { el.querySelector('#today-top').innerHTML = topCards(d); import('../ui.js').then((u) => u.hydrateImages(el)); };
   const refreshRow = (id) => {
-    const h = hab(id); const row = el.querySelector(`[data-row="${id}"]`);
+    const h = hab(id); if (!h) return;
+    const row = el.querySelector(`[data-row="${id}"]`);
     const idx = M.buildIndex();
     row?.classList.toggle('done', M.isDone(h, M.habitValue(h, d, idx)));
     if (h.perWeek) { const sm = row?.querySelector('.hname small'); if (sm) sm.innerHTML = habitSub(h, d, idx); }
@@ -242,6 +245,7 @@ export function mount(el, params, ctx) {
       const lab = el.querySelector(`[data-wb="${key}"]`); if (lab) lab.textContent = nv ? WB_LABEL()[key][nv - 1] : '';
     } else if (a === 'task') {
       const r = db.get(t.dataset.id);
+      if (!r) { el.querySelector('#today-tasks').innerHTML = tasksHtml(d); return; }
       const done = !r.data.done;
       await db.save('task', { ...r.data, done, doneAt: done ? d : null }, r.id);
       el.querySelector('#today-tasks').innerHTML = tasksHtml(d);
@@ -252,6 +256,7 @@ export function mount(el, params, ctx) {
     const t = e.target;
     if (t.dataset.habit) {
       const h = hab(t.dataset.habit);
+      if (!h) return;
       let v = h.unit === 'min' && h.type === 'limit' ? parseMinutes(t.value) : num(t.value);
       if (t.value.trim() && v === null) { toast(L('Nieprawidłowa wartość', 'Invalid value')); return; }
       await db.updateDay(d, { h: { [h.id]: v } });

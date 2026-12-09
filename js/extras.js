@@ -31,7 +31,7 @@ export const quickAddButton = () => `<button class="btn quick-add-btn" data-acti
 export function quickAddModal(ctx) {
   const items = QUICK().filter(([mod]) => M.moduleOn(mod));
   openModal(`<div class="qa-modal"><h2>${L('Szybkie dodawanie', 'Quick add')}</h2>
-    <form class="quick-task" data-qt ${M.moduleOn('zadania') ? '' : 'hidden'}><p class="qa-lbl">${L('Zadanie', 'Task')}</p><div class="quick-task-row"><input name="t" placeholder="${L('np. zadzwonić do mamy jutro !', 'e.g. call mum tomorrow !')}" autocomplete="off"><button class="btn" aria-label="${L('Dodaj zadanie', 'Add task')}">${icon('plus', 18)}</button></div></form>
+    <form class="quick-task" data-qt ${M.moduleOn('zadania') ? '' : 'hidden'}><p class="qa-lbl">${L('Zadanie', 'Task')}</p><div class="quick-task-row"><input name="t" placeholder="${L('np. zadzwonić do mamy jutro !', 'e.g. call mum tomorrow !')}" aria-label="${L('Nowe zadanie', 'New task')}" autocomplete="off"><button class="btn" aria-label="${L('Dodaj zadanie', 'Add task')}">${icon('plus', 18)}</button></div></form>
     <p class="qa-lbl">${L('Nowy wpis', 'New entry')}</p>
     <div class="quick-grid">${items.filter(([, , , href]) => href !== 'task').map(([, ic, label, href]) => `<a class="quick-item" href="${href}" data-close><span class="qi-ic">${icon(ic, 20)}</span><span>${esc(label)}</span></a>`).join('')}</div></div>`, {
     onMount(m) {
@@ -103,6 +103,7 @@ export function weekSummaryHtml(d, force = false) {
     const dk = prev.kg !== null ? cur.kg - prev.kg : null;
     notes.push(`⚖️ ${L('Średnia waga', 'Average weight')}: <b>${fmtNum(cur.kg, 1)} kg</b>${dk !== null && Math.abs(dk) >= 0.05 ? ` <span class="${kgClass(cur.kg, prev.kg)}">(${dk > 0 ? '+' : '−'}${fmtNum(Math.abs(dk), 1)} kg)</span>` : ''}.`);
   }
+  if (!rows.length && !notes.length) return ''; // pusty tydzień – bez pustej karty
   // pasek zwinięty: 3 najważniejsze liczby
   const teaser = rows.slice(0, 3).map(([l, v]) => `<span><small>${esc(l)}</small> ${v}</span>`).join('');
   return `<details class="card week-sum"><summary><span class="wsum-t">${icon('calendar', 16)} <b>${L('Tydzień w skrócie', 'Week in brief')}</b><small class="muted">${fmtDate(ws, false)} – ${fmtDate(we, false)}</small></span><span class="wsum-teaser">${teaser}</span><span class="wsum-chev">${icon('right', 16)}</span></summary>
@@ -135,7 +136,7 @@ export function goalsHtml() {
     const pct = Math.min(100, Math.round((v / target) * 100));
     return `<li><div class="row-between"><span>${esc(defs[k].label)}</span><b>${fmtNum(v, v < 100 ? 1 : 0)} / ${fmtNum(target, 0)}</b></div>
       <span class="goal-track"><span style="width:${pct}%"></span><i style="left:${Math.min(100, frac * 100).toFixed(1)}%" title="${L('plan na dziś', 'plan for today')}"></i></span>
-      <small class="${diff >= 0 ? 'up' : 'muted'}">${v >= target ? L('cel osiągnięty 🎉', 'goal reached 🎉') : diff >= 0 ? L(`${fmtNum(diff, 0)} przed planem`, `${fmtNum(diff, 0)} ahead of plan`) : L(`${fmtNum(-diff, 0)} za planem`, `${fmtNum(-diff, 0)} behind plan`)}</small></li>`;
+      <small class="${diff >= 0 ? 'up' : 'muted'}">${v >= target ? L('cel osiągnięty', 'goal reached') : diff >= 0 ? L(`${fmtNum(diff, 0)} przed planem`, `${fmtNum(diff, 0)} ahead of plan`) : L(`${fmtNum(-diff, 0)} za planem`, `${fmtNum(-diff, 0)} behind plan`)}</small></li>`;
   });
   if (!rows.length) return '';
   return `<section class="card goals-card"><div class="card-head"><h3>${icon('flag', 18)} ${L(`Cele na ${y}`, `Goals for ${y}`)}</h3><a class="link-btn small" href="#/ustawienia">${L('zmień', 'edit')}</a></div><ul class="goals">${rows.join('')}</ul></section>`;
@@ -151,7 +152,7 @@ export const undoneHabits = (d = today()) => {
 export function reminderBanner(d) {
   const r = M.settings().reminder;
   if (!r?.on || d !== today()) return '';
-  const now = new Date(), [hh, mm] = (r.time || '21:00').split(':').map(Number);
+  const now = new Date(), [hh, mm] = (/^\d{1,2}:\d{2}$/.test(r.time || '') ? r.time : '21:00').split(':').map(Number);
   if (now.getHours() * 60 + now.getMinutes() < hh * 60 + mm) return '';
   const left = undoneHabits(d);
   if (!left.length) return '';

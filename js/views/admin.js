@@ -46,7 +46,7 @@ export function render() {
 
   <section class="card">
     <details class="adm-acc" open><summary><h3>${icon('users', 18)} ${L('Konta', 'Accounts')} <span class="muted small" data-acc-count></span></h3></summary>
-    <div data-admin-users><p class="muted small">${L('Wczytuję listę kont…', 'Loading accounts…')}</p></div>
+    <div data-admin-users><p class="muted small">${L('Wczytywanie listy kont…', 'Loading accounts…')}</p></div>
     <p class="muted small">${L('Kliknij nagłówek kolumny, żeby posortować. Kliknij limit, żeby go zmienić (puste = domyślny: 150 MB).', 'Click a column header to sort. Click a limit to change it (empty = default: 150 MB).')}</p>
     </details>
   </section>
@@ -181,9 +181,9 @@ async function loadAdmin(el) {
     const sorted = [...rows].sort((a, b) => { const x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : 0) * sortDir; });
     const d = (t) => (t ? new Date(t).toLocaleDateString(getLang() === 'pl' ? 'pl-PL' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '–');
     box.innerHTML = `<div class="adm-table-wrap"><table class="adm-table"><thead><tr>${COLS.map(([k, l]) => `<th><button type="button" class="adm-sort${sortBy === k ? ' on' : ''}" data-sort="${k}">${l()}${sortBy === k ? (sortDir > 0 ? ' ↑' : ' ↓') : ''}</button></th>`).join('')}</tr></thead><tbody>
-      ${sorted.map((r) => { const used = Number(r.bytes || 0), pct = used / (r.quota_mb * 1048576); return `<tr><td>${esc(r.email || '–')}</td><td>${d(r.created_at)}</td><td>${d(r.last_sign_in_at)}</td><td>${Number(r.records || 0).toLocaleString()}</td>
-        <td><div class="adm-use"><span>${fmtMB(used)} MB</span>${bar(pct)}</div></td>
-        <td><button class="btn ghost sm" data-quota="${r.id}" data-mb="${r.quota_mb}">${r.quota_mb} MB</button></td></tr>`; }).join('')}
+      ${sorted.map((r) => { const used = Number(r.bytes || 0), q = Number(r.quota_mb) || 0, pct = q ? used / (q * 1048576) : 0; const lb = (i) => esc(COLS[i][1]()); return `<tr><td data-l="${lb(0)}">${esc(r.email || '–')}</td><td data-l="${lb(1)}">${d(r.created_at)}</td><td data-l="${lb(2)}">${d(r.last_sign_in_at)}</td><td data-l="${lb(3)}">${Number(r.records || 0).toLocaleString(getLang() === 'pl' ? 'pl-PL' : 'en-GB')}</td>
+        <td data-l="${lb(4)}"><div class="adm-use"><span>${fmtMB(used)} MB</span>${bar(pct)}</div></td>
+        <td data-l="${lb(5)}"><button class="btn ghost sm" data-quota="${esc(r.id)}" data-mb="${q || ''}" aria-label="${esc(`${L('Zmień limit', 'Change limit')}: ${r.email || ''}`)}">${q ? `${q} MB` : '–'}</button></td></tr>`; }).join('')}
       </tbody></table></div>`;
     box.querySelectorAll('[data-sort]').forEach((b) => {
       b.onclick = () => { const k = b.dataset.sort; if (sortBy === k) sortDir = -sortDir; else { sortBy = k; sortDir = k === 'email' ? 1 : -1; } draw(); };

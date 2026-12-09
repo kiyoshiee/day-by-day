@@ -9,7 +9,7 @@ import * as db from '../db.js';
 import * as M from '../model.js';
 import { barChart, yearHeatmap } from '../charts.js';
 import { icon, openModal, closeModal, formData, toast, savedToast, deletedToast, pills, bindPills, emptyState } from '../ui.js';
-import { today, addDays, weekStart, fmtDate, esc, num, sum, fmtMinutes, parseISO, dm } from '../util.js';
+import { today, addDays, weekStart, fmtDate, esc, itemTitle, num, sum, fmtMinutes, parseISO, dm } from '../util.js';
 import { L, plural, locale } from '../i18n.js';
 import { ES_WORDS as ES_MORE } from '../data/es-words.js';
 
@@ -111,10 +111,11 @@ const dayNum = (d) => Math.floor(parseISO(d).getTime() / 864e5);
 function wordOfDay(d, shift = 0) {
   const c = cfg();
   const mine = db.list('word').sort((a, b) => a.id.localeCompare(b.id));
-  if (c.code === 'es') { const w = ES_WORDS[(dayNum(d) * 7 + shift) % ES_WORDS.length]; return { word: w[0], tr: L(w[2], w[1]), ex: w[3] || '', builtin: true }; }
+  const at = (x, n) => ((x % n) + n) % n; // zawsze 0…n-1 (także przy ujemnym przesunięciu z adresu)
+  if (c.code === 'es') { const w = ES_WORDS[at(dayNum(d) * 7 + shift, ES_WORDS.length)]; return { word: w[0], tr: L(w[2], w[1]), ex: w[3] || '', builtin: true }; }
   if (!mine.length) return null;
-  const w = mine[(dayNum(d) + shift) % mine.length].data;
-  return { word: w.word, tr: w.tr, builtin: false };
+  const w = mine[at(dayNum(d) + shift, mine.length)].data;
+  return { word: w.word || '', tr: w.tr || '', builtin: false };
 }
 
 function streak() {
@@ -139,10 +140,10 @@ export function render(p) {
   const weeks = [...Array(12)].map((_, i) => addDays(ws, -7 * (11 - i)));
   const weekMin = weeks.map((w) => sum(logs.filter((x) => x.date >= w && x.date <= addDays(w, 6)).map((x) => Number(x.minutes) || 0)));
   const wod = wordOfDay(t, Number(p.w) || 0);
-  const inBank = wod && words.some((w) => w.data.word.toLowerCase() === wod.word.toLowerCase());
+  const inBank = wod && words.some((w) => (w.data.word || '').toLowerCase() === wod.word.toLowerCase());
   const q = (p.q || '').trim().toLowerCase();
-  const list = words.filter((w) => !q || w.data.word.toLowerCase().includes(q) || (w.data.tr || '').toLowerCase().includes(q))
-    .sort((a, b) => (b.data.added || '').localeCompare(a.data.added || '') || a.data.word.localeCompare(b.data.word, locale()));
+  const list = words.filter((w) => !q || (w.data.word || '').toLowerCase().includes(q) || (w.data.tr || '').toLowerCase().includes(q))
+    .sort((a, b) => (b.data.added || '').localeCompare(a.data.added || '') || (a.data.word || '').localeCompare(b.data.word || '', locale()));
   const s = streak();
   const acts = ACTS();
   const year = Number(t.slice(0, 4));
@@ -181,7 +182,7 @@ export function render(p) {
         <p class="eyebrow">${L('Słówko dnia', 'Word of the day')}</p>
         ${wod ? `<p class="wod-word">${esc(wod.word)}</p><p class="wod-tr">${esc(wod.tr)}</p>${wod.ex ? `<p class="wod-ex">${L('„', '“')}${esc(wod.ex)}”</p>` : ''}
           <div class="form-actions left">${inBank ? `<span class="muted small">✓ ${L('jest w Twoich słówkach', 'in your words')}</span>` : `<button class="btn sm" data-action="wod-add" data-w="${esc(wod.word)}" data-tr="${esc(wod.tr)}" data-ex="${esc(wod.ex || '')}">${icon('plus', 14)} ${L('Do moich słówek', 'Add to my words')}</button>`}
-          <a class="btn ghost sm" href="#/jezyk?w=${(Number(p.w) || 0) + 1}">${L('Następne', 'Next')}</a></div>`
+          <a class="btn ghost sm" href="#/jezyk?w=${(Number(p.w) || 0) + 1}${d !== t ? `&d=${d}` : ''}">${L('Następne', 'Next')}</a></div>`
         : `<p class="wod-tr">${L('Słówko dnia pojawi się po dodaniu słówek.', 'The word of the day appears once you add words.')}</p>`}
       </section>
       ${memeSubs(c).length ? `<section class="card meme" data-meme><div class="card-head"><h3>${L('Losowy mem', 'Random meme')}</h3><button class="btn ghost sm" data-action="meme-next">${L('Losuj', 'Shuffle')}</button></div><div class="meme-body"><p class="muted small">${L('Ładuję…', 'Loading…')}</p></div></section>` : ''}
@@ -189,15 +190,15 @@ export function render(p) {
   </div>
   <div class="panel-dark"><div class="heat-head"><h3>${L('Dni nauki', 'Study days')} ${year}</h3></div><div class="heat-wrap">${yearHeatmap(year, (x) => { const r = dayRec(x); return studied(r) ? (r.anki && Number(r.minutes) >= (c.goal || 1) ? 1 : 0.55) : null; }, { color: '#e879f9', onClickAttr: 'day' })}</div>
     <p class="heat-legend" style="--hc:#e879f9"><i style="opacity:.6"></i> ${L('nauka', 'studied')} <i></i> ${L('Anki + cel minut', 'Anki + minute goal')}</p></div>
-    <section class="card"><div class="card-head"><h3>${L('Moje słówka', 'My words')} <span class="muted">${words.length}</span></h3><input class="search sm" type="search" placeholder="${L('Szukaj…', 'Search…')}" value="${esc(p.q || '')}" data-action="search"></div>
-      ${list.length ? `<ul class="word-list">${list.slice(0, 60).map((w) => `<li><button data-action="word" data-id="${w.id}"><b>${esc(w.data.word)}</b><span class="muted">${esc(w.data.tr || '')}</span><span class="box b${w.data.box || 0}">${BOX_LABEL()[w.data.box || 0]}</span></button></li>`).join('')}</ul>${list.length > 60 ? `<p class="muted small">+${list.length - 60}</p>` : ''}`
+    <section class="card"><div class="card-head"><h3>${L('Moje słówka', 'My words')} <span class="muted">${words.length}</span></h3><input class="search sm" type="search" placeholder="${L('Szukaj…', 'Search…')}" aria-label="${L('Szukaj słówek', 'Search words')}" value="${esc(p.q || '')}" data-action="search"></div>
+      ${list.length ? `<ul class="word-list">${list.slice(0, 60).map((w) => `<li><button data-action="word" data-id="${w.id}"><b>${esc(w.data.word)}</b><span class="muted">${esc(w.data.tr || '')}</span><span class="box b${w.data.box || 0}">${BOX_LABEL()[w.data.box || 0]}</span></button></li>`).join('')}</ul>${list.length > 60 ? `<p class="muted small">${L(`…i ${list.length - 60} więcej – zawęź wyszukiwanie`, `…and ${list.length - 60} more – narrow the search`)}</p>` : ''}`
         : emptyState(words.length ? L('Nic nie pasuje do filtra.', 'Nothing matches this filter.') : L('Jeszcze nie ma słówek.', 'No words yet.'))}
     </section>
   <button class="fab" data-action="new-word" aria-label="${L('Dodaj słówko', 'Add word')}">${icon('plus', 22)}<span>${L('Słówko', 'Word')}</span></button>`;
 }
 
 function wordForm(w = {}, ctx) {
-  openModal(`<h2>${w.id ? esc(w.word) : L('Nowe słówko', 'New word')}</h2><form class="form">
+  openModal(`<h2>${w.id ? itemTitle(w.word, L('Edytuj słówko', 'Edit word')) : L('Nowe słówko', 'New word')}</h2><form class="form">
     <label>${esc(langName())}<input name="word" value="${esc(w.word || '')}" required placeholder="${L('słowo albo zwrot', 'word or phrase')}" autocomplete="off"></label>
     <label>${L('Znaczenie', 'Meaning')}<input name="tr" value="${esc(w.tr || '')}" autocomplete="off" placeholder="${L('Tłumaczenie', 'Translation')}"></label>
     <label>${L('Przykład / notatka', 'Example / note')}<textarea name="note" rows="3" placeholder="${L('zdanie, w którym się pojawiło', 'the sentence where you found it')}">${esc(w.note || '')}</textarea></label>
@@ -208,7 +209,7 @@ function wordForm(w = {}, ctx) {
       m.querySelector('form').onsubmit = async (e) => {
         e.preventDefault();
         const d = formData(e.target);
-        const prev = w.id ? db.get(w.id).data : { box: 0, due: today(), added: today(), lang: cfg().code };
+        const prev = (w.id && db.get(w.id)?.data) || { box: 0, due: today(), added: today(), lang: cfg().code };
         await db.save('word', { ...prev, word: d.word.trim(), tr: d.tr.trim(), note: d.note.trim() }, w.id || null);
         closeModal(); ctx.rerender(); savedToast(L('Zapisano słówko', 'Word saved'));
       };
@@ -220,10 +221,10 @@ function wordForm(w = {}, ctx) {
 function reviewModal(ctx) {
   const t = today();
   const queue = db.list('word').filter((w) => (w.data.due || '0') <= t && (w.data.box || 0) < 5).sort(() => Math.random() - 0.5);
-  let i = 0, known = 0;
+  let i = 0, known = 0, busy = false;
   const draw = (m) => {
     if (i >= queue.length) {
-      m.querySelector('.rv').innerHTML = `<p class="rv-word">🎉</p><p class="center">${L(`Koniec! Znane: ${known} z ${queue.length}.`, `Done! Known: ${known} of ${queue.length}.`)}</p><div class="form-actions"><button class="btn" data-close>${L('Zamknij', 'Close')}</button></div>`;
+      m.querySelector('.rv').innerHTML = `<p class="rv-word">🎉</p><p class="center">${L(`Powtórka zakończona. Znane: ${known} z ${queue.length}.`, `Review finished. Known: ${known} of ${queue.length}.`)}</p><div class="form-actions"><button class="btn" data-close>${L('Zamknij', 'Close')}</button></div>`;
       return;
     }
     const w = queue[i].data;
@@ -239,11 +240,12 @@ function reviewModal(ctx) {
       m.addEventListener('click', async (e) => {
         if (e.target.closest('[data-show]')) { m.querySelector('.rv-back').hidden = false; m.querySelector('[data-show]').parentElement.hidden = true; m.querySelector('[data-grade]').hidden = false; return; }
         const good = e.target.closest('[data-know]'), bad = e.target.closest('[data-again]');
-        if (!good && !bad) return;
+        if ((!good && !bad) || busy || i >= queue.length) return;
+        busy = true; // podwójne kliknięcie nie ocenia dwa razy / nie przeskakuje słówka
         const r = queue[i];
         const box = good ? Math.min(5, (r.data.box || 0) + 1) : 0;
         if (good) known++;
-        await db.save('word', { ...r.data, box, due: addDays(t, good ? BOX_DAYS[box] : 1), last: t }, r.id);
+        try { await db.save('word', { ...r.data, box, due: addDays(t, good ? BOX_DAYS[box] : 1), last: t }, r.id); } finally { busy = false; }
         i++; draw(m);
       });
     },
@@ -310,7 +312,7 @@ export function mount(el, p, ctx) {
     if (!t) return;
     const a = t.dataset.action;
     if (a === 'new-word') wordForm({}, ctx);
-    else if (a === 'word') { const r = db.get(t.dataset.id); wordForm({ id: r.id, ...r.data }, ctx); }
+    else if (a === 'word') { const r = db.get(t.dataset.id); if (r) wordForm({ id: r.id, ...r.data }, ctx); else ctx.rerender(); }
     else if (a === 'review') reviewModal(ctx);
     else if (a === 'cfg') cfgModal(ctx);
     else if (a === 'day') ctx.go('jezyk', { d: t.dataset.date });

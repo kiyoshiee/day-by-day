@@ -24,15 +24,17 @@ const TYPES = () => ({
 const MILESTONES = [10, 25, 50, 100, 150, 200, 250, 300, 400, 500, 600, 750, 1000, 1250, 1500, 2000, 2500, 3000, 4000, 5000, 7500, 10000];
 const cfg = () => ({ before: 0, ...(M.settings().geoCfg || {}) });
 const gcUrl = (gc) => (/^GC[0-9A-Z]+$/i.test(gc || '') ? `https://coord.info/${gc.toUpperCase()}` : null);
+// Link do skrytki albo sam tekst, gdy kod nie wygląda na GC… (bez href="null")
+const gcLink = (gc, inner) => { const u = gcUrl(gc); return u ? `<a href="${u}" target="_blank" rel="noopener">${inner}</a>` : inner; };
 const finds = (x) => Number(x.finds) || 0;
 const TABS = ['wyjscia', 'skrytki', 'statystyki', 'mapa', 'moje'];
 
 export function render(p) {
   const tab = TABS.includes(p.tab) ? p.tab : 'wyjscia';
   const t = today();
-  const outs = db.list('geo').sort((a, b) => b.data.date.localeCompare(a.data.date));
+  const outs = db.list('geo').filter((r) => r.data.date).sort((a, b) => b.data.date.localeCompare(a.data.date));
   const caches = db.list('cache').sort((a, b) => (b.data.date || '').localeCompare(a.data.date || ''));
-  const imported = db.list('find').map((r) => r.data).sort((a, b) => a.date.localeCompare(b.date));
+  const imported = db.list('find').map((r) => r.data).filter((x) => x.date).sort((a, b) => a.date.localeCompare(b.date));
   const byDate = M.geoByDate();
   const dayN = (d) => Math.round(byDate[d] || 0);
   const labs = cfg().labs || 0;
@@ -54,7 +56,7 @@ export function render(p) {
 
   const outsHtml = outs.length ? `<ul class="session-list">${outs.slice(0, 100).map((o) => `<li><button data-action="out" data-id="${o.id}">
       <span class="run-date">${Number(o.data.date.slice(8))}<small>${MONTHS_SHORT[Number(o.data.date.slice(5, 7)) - 1]}</small></span>
-      <span class="run-main"><span><b>${finds(o.data)}</b> ${plural(finds(o.data), 'znaleziona', 'znalezione', 'znalezionych', ['find', 'finds'])}${o.data.dnf ? ` · ${o.data.dnf} DNF` : ''}${o.data.place ? ` · ${esc(o.data.place)}` : ''}${o.data.km ? ` · ${o.data.km} km` : ''}</span>
+      <span class="run-main"><span><b>${finds(o.data)}</b> ${plural(finds(o.data), 'znaleziona', 'znalezione', 'znalezionych', ['find', 'finds'])}${o.data.dnf ? ` · ${o.data.dnf} DNF` : ''}${o.data.place ? ` · ${esc(o.data.place)}` : ''}${o.data.km ? ` · ${fmtNum(Number(o.data.km), 1)} km` : ''}</span>
       <small class="muted">${esc((o.data.note || '').slice(0, 140))}</small></span>
       ${o.data.photos?.length ? `<span class="out-thumb"><img data-blob="${esc(o.data.photos[0])}" alt=""></span>` : ''}</button></li>`).join('')}</ul>`
     : emptyState(imported.length
@@ -182,7 +184,7 @@ function statsHtml(imported, byDate) {
     <div class="card"><h3>${L('Siatka trudność / teren', 'Difficulty / terrain grid')}</h3>
       <div class="dt-grid"><span></span>${steps.map((s) => `<span class="dt-h">T${s}</span>`).join('')}
       ${steps.map((d) => `<span class="dt-h">D${d}</span>${steps.map((t) => { const n = dt[`${d}|${t}`] || 0; return `<span class="dt-c${n ? ' on' : ''}" style="${n ? `--o:${(0.3 + 0.7 * (n / maxDt)).toFixed(2)}` : ''}" title="D${d} T${t}: ${n}">${n || ''}</span>`; }).join('')}`).join('')}</div></div>
-    ${ms.length ? `<div class="card"><h3>${L('Kamienie milowe', 'Milestones')}</h3><ul class="ms-list">${ms.map((m) => `<li><b>#${m.n}</b><a href="${gcUrl(m.x.gc)}" target="_blank" rel="noopener">${esc(m.x.name)}</a><small class="muted">${fmtDate(m.x.date)}</small></li>`).join('')}</ul></div>` : ''}
+    ${ms.length ? `<div class="card"><h3>${L('Kamienie milowe', 'Milestones')}</h3><ul class="ms-list">${ms.map((m) => `<li><b>#${m.n}</b>${gcLink(m.x.gc, esc(m.x.name))}<small class="muted">${fmtDate(m.x.date)}</small></li>`).join('')}</ul></div>` : ''}
   </div>` : ''}
   <div class="grid-2">
     <div class="card"><h3>${L('Dni tygodnia', 'Days of the week')}</h3>${barChart({ values: byDow, labels: [0, 1, 2, 3, 4, 5, 6].map((i) => DOW_SHORT[i]), color: '#84cc16', height: 150 })}</div>
@@ -201,7 +203,7 @@ function statsHtml(imported, byDate) {
       <div class="card"><h3>${L('Najczęściej znajdowani autorzy', 'Owners you found most')}</h3>${hb(count((x) => x.owner).slice(0, 8), '#2563eb')}</div>
     </div>
   </div>
-  <div class="card"><h3>${L('Ciekawostki', 'Fun facts')}</h3><ul class="facts">${funFacts(imported, days, dayN).map(([l, main, sub, gc]) => `<li><span class="muted">${l}</span>${gc ? `<a href="${gcUrl(gc)}" target="_blank" rel="noopener">${esc(main)}</a>` : `<b>${esc(main)}</b>`}<small class="muted">${esc(sub || '')}</small></li>`).join('')}</ul></div>` : ''}`;
+  <div class="card"><h3>${L('Ciekawostki', 'Fun facts')}</h3><ul class="facts">${funFacts(imported, days, dayN).map(([l, main, sub, gc]) => `<li><span class="muted">${l}</span>${gcUrl(gc) ? gcLink(gc, esc(main)) : `<b>${esc(main)}</b>`}<small class="muted">${esc(sub || '')}</small></li>`).join('')}</ul></div>` : ''}`;
 }
 
 // Odległość w km (wzór haversine)
@@ -271,7 +273,7 @@ async function drawMap(el) {
   for (const x of pts) {
     const c = (types[x.type] || types.other)[1];
     Lf.circleMarker([x.lat, x.lon], { radius: 5, color: '#fff', weight: 1, fillColor: c, fillOpacity: 0.9 })
-      .bindPopup(`<b>${esc(x.name)}</b><br>${esc((types[x.type] || types.other)[0])} · D${x.d || '?'}/T${x.t || '?'}<br>${fmtDate(x.date)}<br><a href="${gcUrl(x.gc)}" target="_blank" rel="noopener">${esc(x.gc)}</a>`)
+      .bindPopup(`<b>${esc(x.name)}</b><br>${esc((types[x.type] || types.other)[0])} · D${x.d || '?'}/T${x.t || '?'}<br>${x.date ? fmtDate(x.date) : ''}<br>${gcLink(x.gc, esc(x.gc))}`)
       .addTo(layer);
   }
   layer.addTo(map);
@@ -302,7 +304,7 @@ function importModal(ctx) {
       const prev = m.querySelector('[data-preview]');
       m.querySelector('[data-fav-paste]').onclick = () => favPasteModal(ctx);
       m.querySelector('[data-file]').addEventListener('change', async (e) => {
-        prev.innerHTML = `<p class="muted small">${L('Czytam plik…', 'Reading file…')}</p>`;
+        prev.innerHTML = `<p class="muted small">${L('Odczytywanie pliku…', 'Reading file…')}</p>`;
         try {
           parsed = parseFinds(await readGpxFiles(e.target.files));
         } catch (err) {
@@ -321,7 +323,7 @@ function importModal(ctx) {
       m.querySelector('[data-go]').onclick = async () => {
         if (!parsed?.finds.length) return;
         const fav = m.querySelector('[data-fav]').checked;
-        const btn = m.querySelector('[data-go]'); btn.disabled = true; btn.textContent = L('Importuję…', 'Importing…');
+        const btn = m.querySelector('[data-go]'); btn.disabled = true; btn.textContent = L('Importowanie…', 'Importing…');
         const items = parsed.finds.map((x) => { const old = db.get(`find:${x.gc}`)?.data; return { kind: 'find', id: `find:${x.gc}`, data: { ...(old || {}), ...x, fav: fav || !!old?.fav } }; });
         for (let i = 0; i < items.length; i += 500) await db.saveMany(items.slice(i, i + 500));
         await markImported('geo');
@@ -540,7 +542,7 @@ function ownedHtml() {
         <div class="own-main">
           <p class="eyebrow" style="color:${s[1]}">● ${s[0]}</p>
           <h2>${esc(o.name || o.gc)}</h2>
-          <p class="muted small"><span class="type-dot"></span>${esc(ty[0])}${o.gc ? ` · <a href="${gcUrl(o.gc)}" target="_blank" rel="noopener">${esc(o.gc)}</a>` : ''}${o.d ? ` · D${o.d}/T${o.t || '?'}` : ''}${o.size ? ` · ${esc(o.size)}` : ''}${o.place ? ` · ${esc(o.place)}` : ''}</p>
+          <p class="muted small"><span class="type-dot"></span>${esc(ty[0])}${o.gc ? ` · ${gcLink(o.gc, esc(o.gc))}` : ''}${o.d ? ` · D${o.d}/T${o.t || '?'}` : ''}${o.size ? ` · ${esc(o.size)}` : ''}${o.place ? ` · ${esc(o.place)}` : ''}</p>
           ${o.placed ? `<p class="small">${L('Założona', 'Placed')} ${fmtDate(o.placed)} · <b>${ageText(o.placed)}</b> ${L('temu', 'ago')}</p>` : ''}
           <div class="form-actions left"><button class="btn sm" data-action="own-update" data-id="${r.id}">${icon('sync', 14)} ${L('Aktualizuj liczby', 'Update numbers')}</button><button class="btn ghost sm" data-action="own-maint" data-id="${r.id}">${icon('check', 14)} ${L('Zapisz serwis', 'Log maintenance')}</button><button class="btn ghost sm" data-action="own-edit" data-id="${r.id}">${icon('edit', 14)} ${L('Edytuj', 'Edit')}</button></div>
         </div>
@@ -549,11 +551,11 @@ function ownedHtml() {
         ${stat(L('Znalezienia', 'Finds'), o.finds ?? '–', perMonth ? `${fmtNum(perMonth, 1)} / ${L('mies.', 'mo')}` : '')}
         ${stat(L('Punkty FP', 'Favourite points'), o.fps ?? '–', fpPct !== null ? `${fpPct}% ${L('znalazców', 'of finders')}` : '')}
         ${stat(L('Ostatnie znalezienie', 'Last found'), lf !== null ? (lf === 0 ? L('dziś', 'today') : `${lf} ${plural(lf, 'dzień', 'dni', 'dni', ['day', 'days'])}`) : '–', o.lastFound ? fmtDate(o.lastFound) : '', lf !== null && lf > 180)}
-        ${stat(L('Ostatni serwis', 'Last maintenance'), lm !== null ? `${lm} ${plural(lm, 'dzień', 'dni', 'dni', ['day', 'days'])}` : '–', lm !== null && lm > 365 ? L('czas zajrzeć!', 'time for a check!') : o.lastMaint ? fmtDate(o.lastMaint) : '', lm !== null && lm > 365)}
+        ${stat(L('Ostatni serwis', 'Last maintenance'), lm !== null ? `${lm} ${plural(lm, 'dzień', 'dni', 'dni', ['day', 'days'])}` : '–', lm !== null && lm > 365 ? L('ponad rok temu', 'over a year ago') : o.lastMaint ? fmtDate(o.lastMaint) : '', lm !== null && lm > 365)}
         ${o.dnfs ? stat('DNF', o.dnfs, o.finds ? `${Math.round((o.dnfs / (o.finds + o.dnfs)) * 100)}% ${L('prób', 'of attempts')}` : '') : ''}
         ${eta ? stat(L(`${nextMs}. znalezienie`, `Find #${nextMs}`), L('ok. ', '~') + fmtDate(eta, true), L('przy obecnym tempie', 'at the current pace')) : ''}
       </div>
-      ${hist.length >= 2 ? `<h3>${L('Znalezienia w czasie', 'Finds over time')}</h3>${lineChart({ series: [{ values: hist.map((h) => h.finds), color: ty[1], area: true }, { values: hist.map((h) => h.fps || 0), color: '#f5a524' }], labels: hist.map((h) => `${Number(h.date.slice(8))}.${h.date.slice(5, 7)}.${h.date.slice(2, 4)}`), height: 150, showDots: true, labelEvery: Math.max(1, Math.ceil(hist.length / 6)) })}<p class="muted small"><span style="color:${ty[1]}">●</span> ${L('znalezienia', 'finds')} · <span style="color:#f5a524">●</span> FP</p>` : `<p class="muted small">${L('Klikaj „Aktualizuj liczby” co jakiś czas (np. raz w miesiącu), a pojawi się wykres znalezień w czasie.', 'Hit “Update numbers” every now and then (e.g. monthly) and a finds-over-time chart will appear.')}</p>`}
+      ${hist.length >= 2 ? `<h3>${L('Znalezienia w czasie', 'Finds over time')}</h3>${lineChart({ series: [{ values: hist.map((h) => h.finds), color: ty[1], area: true }, { values: hist.map((h) => h.fps || 0), color: '#f5a524' }], labels: hist.map((h) => `${Number(h.date.slice(8))}.${h.date.slice(5, 7)}.${h.date.slice(2, 4)}`), height: 150, showDots: true, labelEvery: Math.max(1, Math.ceil(hist.length / 6)) })}<p class="muted small"><span style="color:${ty[1]}">●</span> ${L('znalezienia', 'finds')} · <span style="color:#f5a524">●</span> FP</p>` : `<p class="muted small">${L('Wykres znalezień w czasie pojawi się po co najmniej dwóch aktualizacjach liczb.', 'The finds-over-time chart appears after at least two number updates.')}</p>`}
       ${o.logs ? `<div class="recipe-notes"><h3>${L('Najfajniejsze wpisy', 'Favourite logs')}</h3><p>${esc(o.logs).replace(/\n/g, '<br>')}</p></div>` : ''}
     </section>`;
   }).join('');
@@ -643,7 +645,7 @@ function maintModal(r, ctx) {
 function ownedUpdate(r, ctx) {
   const o = r.data;
   openModal(`<h2>${esc(o.name || o.gc || '')}</h2><form class="form">
-    <p class="muted small">${L('Przepisz aktualne liczby ze strony skrytki.', 'Copy the current numbers from the cache page.')} ${o.gc ? `<a href="${gcUrl(o.gc)}" target="_blank" rel="noopener">${L('Otwórz', 'Open')} ${esc(o.gc)}</a>` : ''}</p>
+    <p class="muted small">${L('Przepisz aktualne liczby ze strony skrytki.', 'Copy the current numbers from the cache page.')} ${gcUrl(o.gc) ? gcLink(o.gc, `${L('Otwórz', 'Open')} ${esc(o.gc)}`) : ''}</p>
     <div class="row3"><label>${L('Znalezienia', 'Finds')}<input name="finds" inputmode="numeric" value="${o.finds ?? ''}" placeholder="0" required></label><label>FP<input name="fps" inputmode="numeric" value="${o.fps ?? ''}" placeholder="0"></label><label>DNF<input name="dnfs" inputmode="numeric" value="${o.dnfs ?? ''}" placeholder="0"></label></div>
     <label>${L('Ostatnie znalezienie', 'Last found')}<input type="date" name="lastFound" value="${o.lastFound || ''}" max="${today()}"></label>
     <div class="form-actions"><button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {
@@ -664,12 +666,12 @@ function ownedUpdate(r, ctx) {
 // Szczegóły dnia z mapy: skrytki z importu + ręczne wyjścia
 function dayModal(date, ctx) {
   const types = TYPES();
-  const fs = db.list('find').map((r) => r.data).filter((x) => x.date === date).sort((a, b) => a.name.localeCompare(b.name, locale()));
+  const fs = db.list('find').map((r) => r.data).filter((x) => x.date === date).sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), locale()));
   const outs = db.list('geo').filter((r) => r.data.date === date);
   if (!fs.length && !outs.length) { outForm({ date }, ctx); return; }
   openModal(`<h2>${fmtDate(date)}</h2>
     ${fs.length ? `<p class="muted small">${fs.length} ${plural(fs.length, 'skrytka', 'skrytki', 'skrytek', ['cache', 'caches'])}${[...new Set(fs.map((x) => (x.state && x.state !== 'None' ? x.state : x.country)).filter(Boolean))].length ? ' · ' + esc([...new Set(fs.map((x) => (x.state && x.state !== 'None' ? x.state : x.country)).filter(Boolean))].join(', ')) : ''}</p>
-    <ul class="day-finds">${fs.map((x) => { const ty = types[x.type] || types.other; return `<li style="--c:${ty[1]}"><span class="type-dot"></span><a href="${gcUrl(x.gc)}" target="_blank" rel="noopener"><b>${esc(x.name)}</b></a><small class="muted">${esc(ty[0])} · D${x.d || '?'}/T${x.t || '?'}${x.size ? ' · ' + esc(x.size) : ''}${x.fav ? ' · ★' : ''}</small></li>`; }).join('')}</ul>` : ''}
+    <ul class="day-finds">${fs.map((x) => { const ty = types[x.type] || types.other; return `<li style="--c:${ty[1]}"><span class="type-dot"></span>${gcLink(x.gc, `<b>${esc(x.name || x.gc)}</b>`)}<small class="muted">${esc(ty[0])} · D${x.d || '?'}/T${x.t || '?'}${x.size ? ' · ' + esc(x.size) : ''}${x.fav ? ' · ★' : ''}</small></li>`; }).join('')}</ul>` : ''}
     ${outs.map((o) => `<button class="btn ghost sm" data-out="${o.id}">${icon('edit', 14)} ${L('Wyjście', 'Outing')}: ${finds(o.data)}${o.data.place ? ' · ' + esc(o.data.place) : ''}</button>`).join(' ')}
     <div class="form-actions">${!outs.length ? `<button class="btn ghost" data-new-out>${icon('plus', 16)} ${L('Dodaj notatkę / zdjęcia z tego dnia', 'Add note / photos for this day')}</button>` : ''}</div>`, {
     wide: true,
@@ -690,16 +692,16 @@ export function mount(el, p, ctx) {
     const a = t.dataset.action;
     if (a === 'new-out') outForm({}, ctx);
     else if (a === 'new-cache') cacheForm({}, ctx);
-    else if (a === 'out') { const r = db.get(t.dataset.id); outForm({ id: r.id, ...r.data }, ctx); }
-    else if (a === 'cache') { const r = db.get(t.dataset.id); cacheForm({ id: r.id, ...r.data }, ctx); }
+    else if (a === 'out') { const r = db.get(t.dataset.id); if (r) outForm({ id: r.id, ...r.data }, ctx); }
+    else if (a === 'cache') { const r = db.get(t.dataset.id); if (r) cacheForm({ id: r.id, ...r.data }, ctx); }
     else if (a === 'cfg') cfgModal(ctx);
     else if (a === 'geo-day') { if (t.dataset.date <= today()) dayModal(t.dataset.date, ctx); }
     else if (a === 'import') importModal(ctx);
     else if (a === 'own-new') ownedForm({}, ctx);
     else if (a === 'fav-paste') favPasteModal(ctx);
-    else if (a === 'own-edit') { const r = db.get(t.dataset.id); ownedForm({ id: r.id, ...r.data }, ctx); }
-    else if (a === 'own-update') ownedUpdate(db.get(t.dataset.id), ctx);
-    else if (a === 'own-maint') maintModal(db.get(t.dataset.id), ctx);
+    else if (a === 'own-edit') { const r = db.get(t.dataset.id); if (r) ownedForm({ id: r.id, ...r.data }, ctx); }
+    else if (a === 'own-update') { const r = db.get(t.dataset.id); if (r) ownedUpdate(r, ctx); }
+    else if (a === 'own-maint') { const r = db.get(t.dataset.id); if (r) maintModal(r, ctx); }
     else if (a === 'sort') { let s = 'date-desc'; try { s = localStorage.getItem('dpd.geoSort') || s; } catch { /* brak */ } const [k, d] = s.split('-'); const ns = k === t.dataset.k ? `${k}-${d === 'asc' ? 'desc' : 'asc'}` : `${t.dataset.k}-${t.dataset.k === 'date' ? 'desc' : 'asc'}`; try { localStorage.setItem('dpd.geoSort', ns); } catch { /* brak */ } ctx.rerender(); }
     else if (a === 'view') { try { localStorage.setItem('dpd.geoView', t.dataset.v); } catch { /* brak */ } ctx.rerender(); }
     else if (a === 'remember') { const x = db.get(`find:${t.dataset.gc}`)?.data; if (x) cacheForm({ gc: x.gc, name: x.name, type: x.type, d: x.d, t: x.t, date: x.date, fav: !!x.fav }, ctx); }

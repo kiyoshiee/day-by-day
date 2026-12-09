@@ -156,7 +156,7 @@ const catOf = (s) => Object.keys(CAT_WORDS).find((k) => CAT_WORDS[k].test(s || '
 function fromJSON(text) {
   let j = JSON.parse(text);
   if (!Array.isArray(j)) j = j.recipes || j.przepisy || [j];
-  return j.map((r) => {
+  return j.filter((r) => r && typeof r === 'object').map((r) => {
     const ing = [];
     const pushIng = (list) => (list || []).forEach((x) => {
       if (typeof x === 'string') ing.push(x.trim());
@@ -171,11 +171,12 @@ function fromJSON(text) {
       tags: Array.isArray(r.tags || r.tagi) ? (r.tags || r.tagi).join(', ') : r.tags || r.tagi || '',
       source: r.source || r.zrodlo || r['źródło'] || '', cat: catOf(r.category || r.kategoria || r.cat),
       intro: r.description || r.opis || r.intro || '',
-      ingredients: ing, steps: (Array.isArray(steps) ? steps : String(steps).split('\n')).map((s) => strip(String(s))).filter(Boolean),
+      // kroki jako tekst albo obiekty ({ text } / { step } / { instruction })
+      ingredients: ing, steps: (Array.isArray(steps) ? steps : String(steps).split('\n')).map((s) => strip(String(s && typeof s === 'object' ? s.text || s.step || s.instruction || s.description || '' : s ?? ''))).filter(Boolean),
       notes: Array.isArray(r.notes || r.notatki) ? (r.notes || r.notatki).join('\n') : r.notes || r.notatki || '',
       shop: [r.shopping, r.shop, r.lista_zakupow, r['lista zakupów']].find(Array.isArray) || [],
     });
-  });
+  }).filter((r) => r.ingredients.length || r.steps.length); // jak w Markdown: bez składników i kroków to nie przepis
 }
 
 function clean(r) {
@@ -250,7 +251,7 @@ export function toMarkdown(r) {
   if (r.intro) out.push('', r.intro);
   if (r.ingredients?.length) out.push('', L('## Składniki', '## Ingredients'), ...r.ingredients.map((x) => (x.startsWith('# ') ? `### ${x.slice(2)}` : `- ${x}`)));
   if (r.shop?.length) out.push('', L('## Lista zakupów', '## Shopping list'), ...r.shop.map((x) => `- ${x}`));
-  if (r.steps?.length) { let n = 0; out.push('', L('## Przygotowanie', '## Method'), ...r.steps.map((x) => (x.startsWith('# ') ? `### ${x.slice(2)}` : `${++n}. ${x}`))); }
+  if (r.steps?.length) { let n = 0; out.push('', L('## Przygotowanie', '## Method'), ...r.steps.map((x) => (x.startsWith('# ') ? ((n = 0), `### ${x.slice(2)}`) : `${++n}. ${x}`))); } // każdy etap numerowany od 1 (jak w formacie importu)
   if (r.notes) out.push('', L('## Notatki', '## Notes'), r.notes);
   return out.join('\n') + '\n';
 }

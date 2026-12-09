@@ -1,7 +1,7 @@
 // Start aplikacji: routing (#/dzis, #/nawyki ...), nawigacja, przerysowywanie widoków.
 
 import * as db from './db.js';
-import { icon, openModal, closeModal } from './ui.js';
+import { icon, closeModal, hydrateImages } from './ui.js';
 import { esc } from './util.js';
 import './datepicker.js';
 import { L, setLang } from './i18n.js';
@@ -84,17 +84,21 @@ export function go(route, params = {}) {
 }
 
 function applyTheme() {
-  setLang(settings().lang);
-  const t = settings().theme;
+  const s = settings();
+  setLang(s.lang);
+  const t = s.theme;
   if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
   else delete document.documentElement.dataset.theme;
+  // Kolor paska systemowego (zainstalowana aplikacja) zgodny z wybranym motywem, nie tylko z systemowym
+  const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+  if (bg) document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', bg));
 }
 
 function syncBadge() {
   const s = db.sync;
   if (s.mode === 'local') return `<a href="#/ustawienia" class="sync-badge local" title="${L('Dane tylko na tym urządzeniu', 'Data only on this device')}">● ${L('tylko lokalnie', 'local only')}</a>`;
   if (!s.user) return `<a href="#/ustawienia" class="sync-badge warn">● ${L('zaloguj się', 'sign in')}</a>`;
-  const map = { syncing: ['busy', L('synchronizuję…', 'syncing…')], ok: ['ok', L('zsynchronizowano', 'synced')], error: ['err', L('błąd synchronizacji', 'sync error')], offline: ['warn', L('brak internetu', 'offline')], idle: ['ok', L('połączono', 'connected')] };
+  const map = { syncing: ['busy', L('synchronizacja…', 'syncing…')], ok: ['ok', L('zsynchronizowano', 'synced')], error: ['err', L('błąd synchronizacji', 'sync error')], offline: ['warn', L('brak internetu', 'offline')], idle: ['ok', L('połączono', 'connected')] };
   const [cls, txt] = map[s.status] || map.idle;
   return `<a href="#/ustawienia" class="sync-badge ${cls}" title="${esc(s.error || '')}">● ${txt}${s.pending > 0 ? ` (${s.pending})` : ''}</a>`;
 }
@@ -107,13 +111,16 @@ function renderNav() {
   document.body.classList.toggle('nav-drawer', navMode() === 'drawer');
   const routes = enabledRoutes();
   const side = document.getElementById('side-nav');
+  const cur = (k) => (navActive(k) ? ' aria-current="page"' : '');
+  side.setAttribute('aria-label', L('Menu główne', 'Main menu'));
   side.innerHTML = routes.map((k) =>
-    `<a href="${navHref(k)}" class="nav-item${navActive(k) ? ' active' : ''}">${icon(ROUTES[k].icon)}<span>${esc(label(k))}</span></a>`).join('');
+    `<a href="${navHref(k)}" class="nav-item${navActive(k) ? ' active' : ''}"${cur(k)}>${icon(ROUTES[k].icon)}<span>${esc(label(k))}</span></a>`).join('');
   // Telefon: wszystkie zakładki w jednym pasku, przewijanym w bok (bez "Więcej").
   const bottom = document.getElementById('bottom-nav');
+  bottom.setAttribute('aria-label', L('Zakładki', 'Tabs'));
   const keepScroll = bottom.scrollLeft;
   bottom.innerHTML = routes.map((k) =>
-    `<a href="${navHref(k)}" class="tab${navActive(k) ? ' active' : ''}">${icon(ROUTES[k].icon, 22)}<span>${esc(label(k))}</span></a>`).join('');
+    `<a href="${navHref(k)}" class="tab${navActive(k) ? ' active' : ''}"${cur(k)}>${icon(ROUTES[k].icon, 22)}<span>${esc(label(k))}</span></a>`).join('');
   bottom.scrollLeft = keepScroll;
   // aktywna zakładka zawsze widoczna (np. po wejściu z innego miejsca)
   const act = bottom.querySelector('.tab.active');
@@ -150,17 +157,20 @@ function render() {
   el.id = 'view';
   el.className = `view view-${current.route}`;
   const off = MODULES[current.route] && settings().modules[current.route] === false;
+  const failed = (e) => {
+    console.error(e);
+    el.innerHTML = `<div class="card"><h2>${L('Ups, coś poszło nie tak', 'Oops, something went wrong')}</h2><pre class="muted">${esc(e?.message || e)}</pre></div>`;
+  };
+  let ok = true;
   try {
     el.innerHTML = off
-      ? `<div class="card"><h2>${esc(label(current.route))}: ${L('moduł wyłączony', 'module turned off')}</h2><p class="muted">${L('Możesz go włączyć w ustawieniach.', 'You can turn it on in Settings.')}</p><a class="btn" href="#/ustawienia">${L('Przejdź do ustawień', 'Go to Settings')}</a></div>`
+      ? `<div class="card"><h2>${esc(label(current.route))}: ${L('moduł wyłączony', 'module turned off')}</h2><p class="muted">${L('Można go włączyć w ustawieniach.', 'You can turn it on in Settings.')}</p><a class="btn" href="#/ustawienia">${L('Przejdź do ustawień', 'Go to Settings')}</a></div>`
       : view.render(current.params);
-  } catch (e) {
-    console.error(e);
-    el.innerHTML = `<div class="card"><h2>${L('Ups, coś poszło nie tak', 'Oops, something went wrong')}</h2><pre class="muted">${esc(e.message)}</pre></div>`;
-  }
+  } catch (e) { ok = false; failed(e); }
   old.replaceWith(el);
-  if (!off) view.mount?.(el, current.params, { rerender: render, go });
-  import('./ui.js').then((ui) => ui.hydrateImages(el));
+  // mount tylko po udanym render – inaczej szukałby elementów, których nie ma
+  if (!off && ok) { try { view.mount?.(el, current.params, { rerender: render, go }); } catch (e) { failed(e); } }
+  hydrateImages(el);
 }
 export const rerender = render;
 
@@ -170,8 +180,11 @@ function rerenderSafely() {
   if (typing || document.querySelector('.modal-wrap') || current.busy) { pendingRerender = true; return; }
   render();
 }
-document.addEventListener('focusout', () => setTimeout(() => { if (pendingRerender) { pendingRerender = false; rerenderSafely(); } }, 50));
-export const setBusy = (b) => { current.busy = b; };
+// Odłożone przerysowanie (zmiany z innego urządzenia) – po wyjściu z pola, zamknięciu okna albo końcu pracy
+const flushPending = () => setTimeout(() => { if (pendingRerender) { pendingRerender = false; rerenderSafely(); } }, 50);
+document.addEventListener('focusout', flushPending);
+document.addEventListener('dpd:modalclose', flushPending);
+export const setBusy = (b) => { current.busy = b; if (!b) flushPending(); };
 
 async function start() {
   document.getElementById('view').innerHTML = '<p class="muted pad">…</p>';
@@ -195,6 +208,8 @@ async function start() {
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
   setTimeout(() => db.setUserLang(document.documentElement.lang), 4000); // język konta dla maili (po wczytaniu ustawień)
   render();
+  // Wejście z linku „zresetuj hasło”: sesja mogła się ustawić, zanim podpięliśmy nasłuch zdarzeń logowania
+  if (RECOVERY && db.sync.user) { RECOVERY = false; db.sync.recovery = false; settingsView.newPassModal(); }
   refreshOwner().then((ch) => ch && render()); // zakładka Admin pojawia się tylko u właściciela
   setTimeout(() => import('./extras.js').then((x) => x.autoBackupCheck()), 4000); // cotygodniowa kopia (jeśli włączona)
   if ('serviceWorker' in navigator && location.protocol === 'https:') {

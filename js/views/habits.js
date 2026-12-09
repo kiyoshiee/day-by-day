@@ -3,8 +3,8 @@
 import * as db from '../db.js';
 import * as M from '../model.js';
 import { lineChart, barChart, yearHeatmap, progressBar } from '../charts.js';
-import { icon, emptyState } from '../ui.js';
-import { today, iso, addDays, daysInMonth, parseISO, dowMon, MONTHS, MONTHS_SHORT, DOW_SHORT, esc, cap, fmtNum, sum, fmtMinutes, fmtDate, dm } from '../util.js';
+import { icon, emptyState, toast } from '../ui.js';
+import { today, iso, addDays, daysInMonth, daysInYear,parseISO, dowMon, MONTHS, MONTHS_SHORT, DOW_SHORT, esc, cap, fmtNum, sum, fmtMinutes, fmtDate, dm } from '../util.js';
 import { L, plural } from '../i18n.js';
 import { GOALS } from '../extras.js';
 import { stravaPending, stravaUntil, shortDay } from '../imports.js';
@@ -16,7 +16,8 @@ const tabs = (view, m, y) => `<div class="seg block">
   <a href="#/nawyki?v=historia" class="${view === 'historia' ? 'on' : ''}">${L('Historia', 'History')}</a>
   <a href="#/nawyki?v=wnioski" class="${view === 'wnioski' ? 'on' : ''}">${L('Wnioski', 'Insights')}</a></div>`;
 
-const shiftMonth = (m, n) => { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo - 1 + n, 1); return iso(d).slice(0, 7); };
+const noHabits = () => `<div class="card">${emptyState(L('Brak aktywnych nawyków.', 'No active habits.'), `<a class="btn" href="#/ustawienia">${L('Dodaj w Ustawieniach', 'Add in Settings')}</a>`)}</div>`;
+const shiftMonth =(m, n) => { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo - 1 + n, 1); return iso(d).slice(0, 7); };
 
 function totalFor(h, dates, idx) {
   const vals = dates.map((d) => M.habitValue(h, d, idx)).filter((v) => v !== null && v !== '' && typeof v !== 'boolean'); // ptaszek bez liczby nie wchodzi do sum
@@ -45,6 +46,7 @@ function monthView(m) {
   const past = days.filter((d) => d <= t);
   const idx = M.buildIndex();
   const habits = M.activeHabits();
+  if (!habits.length) return noHabits();
 
   // Tydzień zaczyna się w poniedziałek: przed każdym poniedziałkiem (poza 1. kolumną) jest odstęp.
   const wk = (d, i) => (i > 0 && dowMon(parseISO(d)) === 0 ? ' wk' : '');
@@ -90,9 +92,9 @@ function monthView(m) {
 
   return `
   <div class="toolbar">
-    <a class="icon-btn" href="#/nawyki?v=miesiac&m=${shiftMonth(m, -1)}">${icon('left')}</a>
+    <a class="icon-btn" href="#/nawyki?v=miesiac&m=${shiftMonth(m, -1)}" aria-label="${L('Poprzedni miesiąc', 'Previous month')}">${icon('left')}</a>
     <h2 class="month-title">${cap(MONTHS[mo - 1])} <span class="muted">${y}</span></h2>
-    <a class="icon-btn" href="#/nawyki?v=miesiac&m=${shiftMonth(m, 1)}">${icon('right')}</a>
+    <a class="icon-btn" href="#/nawyki?v=miesiac&m=${shiftMonth(m, 1)}" aria-label="${L('Następny miesiąc', 'Next month')}">${icon('right')}</a>
   </div>
   <div class="grid-4 kpis">
     <div class="card kpi"><small>${L('Średnio dziennie', 'Daily average')}</small><strong>${Math.round(avg * 100)}%</strong>${progressBar(avg)}</div>
@@ -107,7 +109,7 @@ function monthView(m) {
   <div class="weeks">${weekChips}</div>
   <div class="grid-2">
     <div class="card"><div class="row-between"><h3>${L('Nastrój i energia', 'Mood and energy')}</h3><span class="legend"><i style="--c:#ec4899"></i>${L('nastrój', 'mood')} <i style="--c:#f5a524"></i>${L('energia', 'energy')}</span></div>
-      ${moods.some((v) => v) || energy.some((v) => v) ? lineChart({ series: [{ values: moods, color: '#ec4899' }, { values: energy, color: '#f5a524' }], labels, height: 130, yMin: 1, yMax: 5, showDots: true, labelEvery: 7 }) : emptyState(L('Nastrój zaznaczasz w widoku „Dziś”.', 'Mood is logged on “Today”.'))}
+      ${moods.some((v) => v) || energy.some((v) => v) ? lineChart({ series: [{ values: moods, color: '#ec4899' }, { values: energy, color: '#f5a524' }], labels, height: 130, yMin: 1, yMax: 5, showDots: true, labelEvery: 7 }) : emptyState(L('Brak wpisów w tym miesiącu.', 'No entries this month.'))}
     </div>
     <div class="card"><h3>${L('Nawyki w tym miesiącu', 'Habits this month')}</h3><div class="rate-list">${rates.map((r) => `<div class="rate"><span class="dot" style="--c:${r.h.color}"></span><a class="rate-link" href="#/nawyki?v=historia&h=${r.h.id}">${esc(r.h.name)}</a>${progressBar(r.rate, r.h.color)}<b>${M.hasEntries(r.h, idx) ? Math.round(r.rate * 100) + '%' : '–'}</b></div>`).join('')}</div></div>
   </div>
@@ -118,6 +120,7 @@ function yearView(y, sel) {
   const t = today();
   const idx = M.buildIndex();
   const habits = M.activeHabits();
+  if (!habits.length) return noHabits();
   const h = habits.find((x) => x.id === sel);
   const start = `${y}-01-01`, end = `${y}-12-31` < t ? `${y}-12-31` : t;
   const dates = []; for (let d = start; d <= end; d = addDays(d, 1)) dates.push(d);
@@ -132,9 +135,9 @@ function yearView(y, sel) {
   const activeDays = dates.filter((d) => M.dayScore(d, idx, habits).done > 0).length;
   return `
   <div class="toolbar">
-    <a class="icon-btn" href="#/nawyki?v=rok&y=${y - 1}${sel ? '&h=' + sel : ''}">${icon('left')}</a>
+    <a class="icon-btn" href="#/nawyki?v=rok&y=${y - 1}${h ? '&h=' + encodeURIComponent(h.id) : ''}" aria-label="${L('Poprzedni rok', 'Previous year')}">${icon('left')}</a>
     <h2 class="month-title">${y}</h2>
-    <a class="icon-btn" href="#/nawyki?v=rok&y=${y + 1}${sel ? '&h=' + sel : ''}">${icon('right')}</a>
+    <a class="icon-btn" href="#/nawyki?v=rok&y=${y + 1}${h ? '&h=' + encodeURIComponent(h.id) : ''}" aria-label="${L('Następny rok', 'Next year')}">${icon('right')}</a>
     <a class="btn ghost sm yr-link" href="#/rok?y=${y}">✨ ${L(`Twój ${y}`, `Your ${y}`)}</a>
   </div>
   <div class="chips">
@@ -146,7 +149,7 @@ function yearView(y, sel) {
   </section>
   <div class="grid-2">
     <div class="card"><h3>${L('Miesiąc po miesiącu', 'Month by month')}${h ? ' · ' + esc(h.name) : ''}</h3>${barChart({ values: months, labels: MONTHS_SHORT, color: h ? h.color : 'var(--accent)', fmt: (v) => v + '%', height: 170 })}</div>
-    <div class="card"><h3>${L('Podsumowanie roku', 'Year in review')}</h3><div class="rate-list">${per.map((p) => `<div class="rate"><span class="dot" style="--c:${p.h.color}"></span><span><a class="rate-link" href="#/nawyki?v=historia&h=${p.h.id}">${esc(p.h.name)}</a><small class="muted">${[p.total, p.st?.best ? L(`seria ${p.st.best} ${plural(p.st.best, 'dzień', 'dni', 'dni')}`, `${p.st.best}-day streak`) : ''].filter(Boolean).join(' · ')}</small></span>${progressBar(p.rate, p.h.color)}<b>${M.hasEntries(p.h, idx) ? Math.round(p.rate * 100) + '%' : '–'}</b></div>`).join('')}</div></div>
+    <div class="card"><h3>${L('Podsumowanie roku', 'Year in review')}</h3><div class="rate-list">${per.map((p) => `<div class="rate"><span class="dot" style="--c:${p.h.color}"></span><span><a class="rate-link" href="#/nawyki?v=historia&h=${p.h.id}">${esc(p.h.name)}</a><small class="muted">${esc([p.total, p.st?.best ? L(`seria: ${p.st.best} ${plural(p.st.best, 'dzień', 'dni', 'dni')}`, `${p.st.best}-day streak`) : ''].filter(Boolean).join(' · '))}</small></span>${progressBar(p.rate, p.h.color)}<b>${M.hasEntries(p.h, idx) ? Math.round(p.rate * 100) + '%' : '–'}</b></div>`).join('')}</div></div>
   </div>`;
 }
 
@@ -158,21 +161,21 @@ function yearCard(h, idx, t, start) {
   const days = []; for (let d = from; d <= t; d = addDays(d, 1)) days.push(d);
   if (!days.length) return '';
   const done = days.filter((d) => M.isDone(h, M.habitValue(h, d, idx))).length;
-  const yearLen = (Number(y) % 4 === 0 ? 366 : 365) - Math.round((new Date(from) - new Date(`${y}-01-01`)) / 86400000);
+  const yearLen = daysInYear(Number(y)) -Math.round((new Date(from) - new Date(`${y}-01-01`)) / 86400000);
   const proj = Math.round((done / days.length) * yearLen);
   const gk = h.type === 'auto' ? GOAL_OF[h.source] : null, goal = gk ? Number(M.settings().goals?.[gk]) || 0 : 0;
   let goalHtml = '';
   if (goal) {
     const g = GOALS()[gk], val = g.val(String(y)), pct = Math.min(1, val / goal);
-    const yd = Number(y) % 4 === 0 ? 366 : 365, doy = Math.round((new Date(t) - new Date(`${y}-01-01`)) / 86400000) + 1;
+    const yd = daysInYear(Number(y)), doy = Math.round((new Date(t) - new Date(`${y}-01-01`)) / 86400000) + 1;
     const expected = goal * (doy / yd); // plan liczony od 1 stycznia
     goalHtml = `<div class="hist-goal"><div class="row-between"><span>${esc(g.label)}</span><b>${fmtNum(val, 0)} / ${fmtNum(goal, 0)}</b></div>${progressBar(pct, h.color)}
-      <span class="muted small">${val >= goal ? L('Cel osiągnięty!', 'Goal reached!') : val >= expected ? L('Idzie zgodnie z planem albo szybciej.', 'On track or ahead.') : L(`Do planu brakuje ok. ${fmtNum(expected - val, 0)}.`, `About ${fmtNum(expected - val, 0)} behind schedule.`)}</span></div>`;
+      <span class="muted small">${val >= goal ? L('Cel osiągnięty', 'Goal reached') : val >= expected ? L('Zgodnie z planem lub szybciej', 'On track or ahead') : L(`Za planem o ok. ${fmtNum(expected - val, 0)}`, `About ${fmtNum(expected - val, 0)} behind plan`)}</span></div>`;
   }
   return `<section class="card hist-yearcard" style="--c:${h.color}"><h3>${L(`Rok ${y}`, `Year ${y}`)}</h3>
     <div class="hist-ystats"><div><small>${L('Zrobione w tym roku', 'Done this year')}</small><b>${done} ${plural(done, 'dzień', 'dni', 'dni', ['day', 'days'])}</b></div>
     <div><small>${L('Tempo na koniec roku', 'Projected for the year')}</small><b>≈ ${proj} ${plural(proj, 'dzień', 'dni', 'dni', ['day', 'days'])}</b></div></div>
-    ${goalHtml || (gk ? `<p class="muted small">${L('Cel roczny dla tego modułu ustawisz w Ustawieniach → Cele.', 'Set a yearly goal for this module in Settings → Goals.')}</p>` : '')}</section>`;
+    ${goalHtml || (gk ? `<p class="muted small">${L('Cel roczny: Ustawienia → Cele.', 'Yearly goal: Settings → Goals.')}</p>` : '')}</section>`;
 }
 // Eksport historii nawyku do CSV (data, wartość, zrobione)
 function exportCsv(h) {
@@ -193,9 +196,9 @@ function historyView(sel) {
   const habits = M.activeHabits();
   try { if (sel) localStorage.setItem('dpd.histHabit', sel); else sel = localStorage.getItem('dpd.histHabit'); } catch { /* brak */ }
   const h = habits.find((x) => x.id === sel) || habits[0];
-  if (!h) return `<div class="card">${L('Nie masz jeszcze nawyków – dodasz je w Ustawieniach.', 'No habits yet – add them in Settings.')}</div>`;
+  if (!h) return noHabits();
   const picker = `<div class="chips hist-pick">${habits.map((x) => `<a class="chip${x.id === h.id ? ' on' : ''}" style="--c:${x.color}" href="#/nawyki?v=historia&h=${x.id}"><span class="dot"></span>${esc(x.name)}</a>`).join('')}</div>`;
-  if (!M.hasEntries(h, idx)) return `${picker}<div class="card">${L('Ten nawyk nie ma jeszcze żadnego wpisu.', 'This habit has no entries yet.')}</div>`;
+  if (!M.hasEntries(h, idx)) return `${picker}<div class="card">${emptyState(L('Ten nawyk nie ma jeszcze wpisów.', 'This habit has no entries yet.'))}</div>`;
   const start = M.habitStart(h, idx) || t;
   const dates = []; for (let d = start; d <= t; d = addDays(d, 1)) dates.push(d);
   const val = (d) => M.habitValue(h, d, idx);
@@ -245,7 +248,7 @@ function historyView(sel) {
       <span class="hr-bar"><span style="width:${Math.max(4, Math.round((x.n / best) * 100))}%"></span></span>
     </li>`).join('')}</ol></section>` : '';
   const total = totalFor(h, dates, idx);
-  const kind = h.type === 'auto' ? L('automatyczny', 'automatic') : h.type === 'limit' ? L(`limit: ${h.goal} ${h.unit || ''}`, `limit: ${h.goal} ${h.unit || ''}`) : h.type === 'number' ? L(`cel: ${h.goal || '–'} ${h.unit || ''}`, `goal: ${h.goal || '–'} ${h.unit || ''}`) : L('odhaczany', 'checkbox');
+  const kind = h.type === 'auto' ? L('automatyczny', 'automatic') : h.type === 'limit' ? `limit: ${fmtNum(Number(h.goal))} ${esc(h.unit || '')}`.trim() : h.type === 'number' ? (h.goal ? `${L('cel', 'goal')}: ${fmtNum(Number(h.goal))} ${esc(h.unit || '')}`.trim() : L('liczbowy', 'number')) : L('odhaczany', 'checkbox');
   const freq = h.perWeek ? L(`${h.perWeek}× w tygodniu`, `${h.perWeek}× a week`) : L('codziennie', 'every day');
 
   // ostatnie 24 miesiące: skuteczność
@@ -280,7 +283,7 @@ function historyView(sel) {
     <div class="hist-ring" style="--p:${Math.round(r.rate * 100)}"><b>${Math.round(r.rate * 100)}%</b><small>${L('skuteczność', 'success rate')}</small></div>
   </section>
   <div class="grid-4 kpis hist-kpis" style="--c:${h.color}">
-    <div class="card kpi"><small>${L('Obecna seria', 'Current streak')}</small><strong>${cur} <span class="unit-s">${unit(cur)}</span></strong><span class="muted small">${cur && cur >= best ? L('to Twój rekord!', 'your record!') : '&nbsp;'}</span></div>
+    <div class="card kpi"><small>${L('Obecna seria', 'Current streak')}</small><strong>${cur} <span class="unit-s">${unit(cur)}</span></strong><span class="muted small">${cur && cur >= best ? L('rekord', 'record') : '&nbsp;'}</span></div>
     <div class="card kpi"><small>${L('Najdłuższa seria', 'Longest streak')}</small><strong>${best} <span class="unit-s">${unit(best)}</span></strong><span class="muted small">&nbsp;</span></div>
     <div class="card kpi"><small>${L('Dni zrobione', 'Days done')}</small><strong>${doneDays.length}</strong><span class="muted small">${L(`z ${dates.length} od początku`, `of ${dates.length} since the start`)}</span></div>
     <div class="card kpi"><small>${total ? L('Łącznie', 'In total') : L('Ostatnio', 'Last done')}</small><strong class="kpi-txt">${total ? esc(total) : doneDays.length ? fmtD(doneDays[doneDays.length - 1]) : '–'}</strong><span class="muted small">${total && doneDays.length ? `${L('ostatnio', 'last')}: ${fmtD(doneDays[doneDays.length - 1])}` : '&nbsp;'}</span></div>
@@ -299,8 +302,8 @@ function historyView(sel) {
 
 export function render(p) {
   const view = ['rok', 'historia', 'wnioski'].includes(p.v) ? p.v : 'miesiac';
-  const m = /^\d{4}-\d{2}$/.test(p.m || '') ? p.m : today().slice(0, 7);
-  const y = Number(p.y) || Number(m.slice(0, 4));
+  const m = /^\d{4}-(0[1-9]|1[0-2])$/.test(p.m || '') ? p.m : today().slice(0, 7);
+  const y = /^\d{4}$/.test(p.y || '') ? Number(p.y) : Number(m.slice(0, 4));
   return `<header class="page-head"><div><p class="eyebrow">${L('Postęp', 'Progress')}</p><h1>${esc(M.pageTitle('nawyki', L('Nawyki', 'Habits')))}</h1></div><div class="head-actions"><button class="btn ghost" data-action="vacation" title="${L("Urlop od nawyków – dni nie przerywają serii", "Habit break – days don’t break streaks")}">${icon('calendar', 18)} ${L("Urlop", "Break")}</button><button class="btn ghost" data-action="export-all" title="${L('Wszystkie nawyki w formacie CSV z Loop Habit Tracker (ZIP)', 'All habits as Loop Habit Tracker CSV (ZIP)')}">${icon('download', 18)} ${L('Eksport CSV', 'Export CSV')}</button></div></header>
     ${tabs(view, m, y)}
     ${view === 'rok' ? yearView(y, p.h) : view === 'historia' ? historyView(p.h) : view === 'wnioski' ? insightsView() : monthView(m)}`;
@@ -321,6 +324,7 @@ export function mount(el, p, ctx) {
     if (!t) return;
     if (t.dataset.action === 'cell') {
       const h = M.activeHabits().find((x) => x.id === t.dataset.h);
+      if (!h) return;
       if (h.type === 'check') {
         const cur = !!db.getDay(t.dataset.d).h?.[h.id];
         await db.updateDay(t.dataset.d, { h: { [h.id]: !cur } });
@@ -328,7 +332,7 @@ export function mount(el, p, ctx) {
       } else ctx.go('dzis', { d: t.dataset.d });
     } else if (t.dataset.action === 'goto-day') ctx.go('dzis', { d: t.dataset.date });
     else if (t.dataset.action === 'vacation') import('../vacation.js').then((x) => x.vacationModal(ctx));
-    else if (t.dataset.action === 'export-all') import('../habitexport.js').then((x) => x.exportAllHabits());
+    else if (t.dataset.action === 'export-all') { if (!M.activeHabits().length) { toast(L('Brak nawyków do eksportu', 'No habits to export')); return; } import('../habitexport.js').then((x) => x.exportAllHabits()); }
     else if (t.dataset.action === 'hist-csv') { const h = M.activeHabits().find((x) => x.id === t.dataset.h); if (h) exportCsv(h); }
   });
 }

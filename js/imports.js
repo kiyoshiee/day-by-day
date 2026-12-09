@@ -13,9 +13,10 @@ export async function markImported(key) {
 
 // hasData: czy są już jakieś dane z tego importu (wtedy brak daty = „nie wiadomo kiedy”)
 export function importBadge(key, hasData = true) {
-  const at = settings().imports?.[key];
+  const raw = settings().imports?.[key];
+  const at = raw && !Number.isNaN(new Date(raw).getTime()) ? raw : null; // uszkodzona data = jak brak daty (bez „NaN dni”)
   if (!at) return hasData ? `<span class="imp-badge old" title="${L('Zaimportuj jeszcze raz, żeby zacząć zapisywać datę', 'Import again to start tracking the date')}">${L('Ostatni import: nie wiadomo kiedy', 'Last import: unknown')}</span>` : '';
-  const days = Math.floor((Date.now() - new Date(at)) / 86400000);
+  const days = Math.max(0, Math.floor((Date.now() - new Date(at)) / 86400000)); // zegar innego urządzenia mógł się spieszyć
   const date = new Date(at).toLocaleDateString(getLang() === 'pl' ? 'pl-PL' : 'en-GB', { day: 'numeric', month: 'short', ...(days > 300 ? { year: 'numeric' } : {}) });
   const ago = days === 0 ? L('dziś', 'today') : days === 1 ? L('wczoraj', 'yesterday') : L(`${days} ${plural(days, 'dzień', 'dni', 'dni')} temu`, `${days} days ago`);
   const old = days >= REMIND_DAYS;
@@ -32,7 +33,7 @@ export function stravaUntil() {
   if (Date.now() - untilCache.t < 3000) return untilCache.v;
   const at = settings().imports?.strava;
   let v = null;
-  if (at) { const x = new Date(at); v = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; }
+  if (at && !Number.isNaN(new Date(at).getTime())) { const x = new Date(at); v = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; }
   else for (const r of db.allRecords()) if (r.id.includes(':strava-') && r.data?.date && (!v || r.data.date > v)) v = r.data.date;
   untilCache = { t: Date.now(), v };
   return v;

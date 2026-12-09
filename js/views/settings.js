@@ -20,7 +20,7 @@ function syncCard() {
     return `<section class="card">${h}
       <p>${L('Teraz dane są zapisane <b>tylko w tej przeglądarce</b>. Żeby mieć je na telefonie i komputerze naraz, podłącz darmowy projekt Supabase (instrukcja w <code>README.md</code>).', 'Your data is stored <b>only in this browser</b> right now. To use it on your phone and computer, connect a free Supabase project (see <code>README.md</code>).')}</p>
       <form class="form" data-form="sbcfg">
-        <label>Project URL<input name="url" placeholder="https://xxxx.supabase.co" required></label>
+        <label>${L('Adres projektu (Project URL)', 'Project URL')}<input name="url" type="url" inputmode="url" placeholder="https://xxxx.supabase.co" required></label>
         <label>${L('Klucz anon / publishable', 'Anon / publishable key')}<input name="key" placeholder="sb_publishable_…" required></label>
         <div class="form-actions"><button class="btn">${L('Połącz', 'Connect')}</button></div>
       </form></section>`;
@@ -37,13 +37,13 @@ function syncCard() {
       ${SUPABASE_URL && !localStorage.getItem('dpd.sbUrl') ? '' : `<button class="link-btn muted small" data-action="sb-reset">${L('Zmień projekt Supabase', 'Change Supabase project')}</button>`}</section>`;
   }
   const status = {
-    ok: L('Wszystko zsynchronizowane', 'Everything is synced'), syncing: L('Synchronizuję…', 'Syncing…'), error: L('Błąd: ', 'Error: ') + (s.error || ''),
-    offline: L('Brak internetu, zsynchronizuję później', 'Offline, will sync later'), idle: L('Połączono', 'Connected'),
-  }[s.status];
+    ok: L('Wszystko zsynchronizowane', 'Everything is synced'), syncing: L('Synchronizacja…', 'Syncing…'), error: L('Błąd: ', 'Error: ') + (s.error || ''),
+    offline: L('Brak internetu – synchronizacja później', 'Offline – will sync later'), idle: L('Połączono', 'Connected'),
+  }[s.status] || L('Połączono', 'Connected');
   return `<section class="card">${h}
     <p class="small">${L('Zalogowano jako', 'Signed in as')} <b>${esc(s.user.email)}</b></p>
     <p class="muted small">${esc(status)}${s.lastSync ? ` · ${L('ostatnio', 'last')} ${new Date(s.lastSync).toLocaleTimeString(getLang() === 'pl' ? 'pl-PL' : 'en-GB', { hour: '2-digit', minute: '2-digit' })}` : ''}${s.pending ? ` · ${L('plików w kolejce', 'files queued')}: ${s.pending}` : ''}</p>
-    <p class="muted small" data-usage>${L('Liczę zajęte miejsce…', 'Counting used space…')}</p>
+    <p class="muted small" data-usage>${L('Zajęte miejsce: obliczanie…', 'Used space: counting…')}</p>
     <div class="form-actions left"><button class="btn sm" data-action="sync">${icon('sync', 16)} ${L('Synchronizuj', 'Sync now')}</button><button class="btn ghost sm" data-action="newpass">${L('Zmień hasło', 'Change password')}</button><button class="btn ghost sm" data-action="logout">${L('Wyloguj', 'Sign out')}</button></div>
   </section>`;
 }
@@ -62,7 +62,7 @@ function modulesCard() {
       <span class="he-actions">
         <button class="icon-btn sm" data-action="tab-up" data-i="${i}" ${i === 0 ? 'disabled' : ''} aria-label="${L('W górę', 'Up')}">▲</button>
         <button class="icon-btn sm" data-action="tab-down" data-i="${i}" ${i === order.length - 1 ? 'disabled' : ''} aria-label="${L('W dół', 'Down')}">▼</button>
-        ${m ? `<label class="switch" title="${L('Włączony', 'On')}"><input type="checkbox" data-action="module" data-key="${k}" ${off ? '' : 'checked'}><span></span></label>` : '<span class="switch-ph"></span>'}
+        ${m ? `<label class="switch" title="${L('Włączony', 'On')}"><input type="checkbox" data-action="module" data-key="${k}" ${off ? '' : 'checked'} aria-label="${esc(`${L('Włączony', 'On')}: ${M.tabName(k, s)}`)}"><span></span></label>` : '<span class="switch-ph"></span>'}
       </span></li>`; }).join('')}</ul></section>`;
 }
 
@@ -77,8 +77,8 @@ function habitsCard() {
       <span class="he-actions">
         <button class="icon-btn sm" data-action="habit-up" data-i="${i}" ${i === 0 ? 'disabled' : ''} aria-label="${L('W górę', 'Up')}">▲</button>
         <button class="icon-btn sm" data-action="habit-down" data-i="${i}" ${i === hs.length - 1 ? 'disabled' : ''} aria-label="${L('W dół', 'Down')}">▼</button>
-        <label class="switch" title="${L('Aktywny', 'Active')}"><input type="checkbox" data-action="habit-active" data-i="${i}" ${h.active ? 'checked' : ''}><span></span></label>
-        <button class="icon-btn sm" data-action="habit-edit" data-i="${i}" aria-label="${L('Edytuj', 'Edit')}">${icon('edit', 16)}</button>
+        <label class="switch" title="${L('Aktywny', 'Active')}"><input type="checkbox" data-action="habit-active" data-i="${i}" ${h.active ? 'checked' : ''} aria-label="${esc(`${L('Aktywny', 'Active')}: ${h.name}`)}"><span></span></label>
+        <button class="icon-btn sm" data-action="habit-edit" data-i="${i}" aria-label="${esc(`${L('Edytuj', 'Edit')}: ${h.name}`)}" title="${L('Edytuj', 'Edit')}">${icon('edit', 16)}</button>
       </span></li>`).join('')}</ul></section>`;
 }
 
@@ -122,8 +122,8 @@ function settingsHistoryHtml() {
   const h = db.settingsHistory();
   if (!h.length) return '';
   return `<details class="settings-hist"><summary class="small"><b>${L('Poprzednie wersje ustawień', 'Previous settings versions')}</b> <span class="muted">(${h.length})</span></summary>
-    <p class="muted small">${L('Nazwy i kolejność zakładek, nawyki, cele i limity. Przywrócenie nie rusza wpisów.', 'Tab names and order, habits, goals and limits. Restoring doesn’t touch your entries.')}</p>
-    <div class="form-actions left"><select data-hist>${h.map((r) => `<option value="${r.id}">${fmtDateShort(r.id.slice(12))} · ${(r.data.habits || []).length} ${plural((r.data.habits || []).length, 'nawyk', 'nawyki', 'nawyków', ['habit', 'habits'])}</option>`).join('')}</select>
+    <p class="muted small">${L('Nazwy i kolejność zakładek, nawyki, cele i limity. Przywrócenie nie zmienia wpisów.', 'Tab names and order, habits, goals and limits. Restoring doesn’t change your entries.')}</p>
+    <div class="form-actions left"><select data-hist aria-label="${L('Wersja ustawień', 'Settings version')}">${h.map((r) => `<option value="${r.id}">${fmtDateShort(r.id.slice(12))} · ${(r.data.habits || []).length} ${plural((r.data.habits || []).length, 'nawyk', 'nawyki', 'nawyków', ['habit', 'habits'])}</option>`).join('')}</select>
     <button class="btn ghost sm" data-action="hist-restore">${L('Przywróć', 'Restore')}</button></div></details>`;
 }
 
@@ -131,11 +131,9 @@ function settingsHistoryHtml() {
 function extrasCard() {
   const s = M.settings();
   const r = s.reminder || { on: false, time: '21:00' };
-  const goals = s.goals || {};
-  const defs = Object.entries(GOALS()).filter(([, g]) => M.moduleOn(g.mod));
   const notif = 'Notification' in window ? Notification.permission : 'unsupported';
   return `<section class="card"><h3>${icon('calendar', 18)} ${L('Przypomnienie', 'Reminder')}</h3>
-    <label class="inline"><input type="checkbox" data-action="rem-on" ${r.on ? 'checked' : ''}> ${L('Przypomnij o nieodhaczonych nawykach po', 'Remind me about unticked habits after')} <input type="time" class="time-sm" data-action="rem-time" value="${r.time || '21:00'}"></label>${M.moduleOn('zadania') ? `<label class="inline"><input type="checkbox" data-action="rem-tasks" ${r.tasks ? 'checked' : ''}> ${L('Rano przypomnij o zaległych i dzisiejszych zadaniach (po 8:00)', 'In the morning, remind me about overdue and today’s tasks (after 8:00)')}</label>` : ''}
+    <div class="opt-check"><label class="inline"><input type="checkbox" data-action="rem-on" ${r.on ? 'checked' : ''}> ${L('Przypomnij o nieodhaczonych nawykach po', 'Remind me about unticked habits after')}</label> <input type="time" class="time-sm" data-action="rem-time" value="${esc(r.time || '21:00')}" aria-label="${L('Godzina przypomnienia', 'Reminder time')}"></div>${M.moduleOn('zadania') ? `<label class="inline opt-check"><input type="checkbox" data-action="rem-tasks" ${r.tasks ? 'checked' : ''}> ${L('Rano przypomnij o zaległych i dzisiejszych zadaniach (po 8:00)', 'In the morning, remind me about overdue and today’s tasks (after 8:00)')}</label>` : ''}
     <p class="muted small">${L('Baner na stronie „Dziś”; w zainstalowanej aplikacji (Chrome na Androidzie) także powiadomienie, z opóźnieniem do kilku godzin.', 'A banner on “Today”; in the installed app (Chrome on Android) also a notification, up to a few hours late.')}
       ${(r.on || r.tasks) && notif === 'default' ? `<button class="link-btn" data-action="rem-perm">${L('Zezwól na powiadomienia', 'Allow notifications')}</button>` : ''}${(r.on || r.tasks) && notif === 'denied' ? L(' Powiadomienia są zablokowane w przeglądarce.', ' Notifications are blocked in the browser.') : ''}</p>
   </section>`;
@@ -146,8 +144,8 @@ function goalsCard() {
   const goals = M.settings().goals || {};
   const defs = Object.entries(GOALS()).filter(([, g]) => M.moduleOn(g.mod));
   return `<section class="card"><h3>${icon('trophy', 18)} ${L(`Cele na ${today().slice(0, 4)}`, `Goals for ${today().slice(0, 4)}`)}</h3>
-    <p class="muted small">${L('Wpisz tylko te, które chcesz – postęp pokaże się na stronie „Dziś”.', 'Fill in only the ones you want – progress shows on “Today”.')}</p>
-    <div class="goal-inputs">${defs.map(([k, g]) => `<label>${esc(g.label)}<input inputmode="numeric" data-goal="${k}" value="${goals[k] || ''}" placeholder="–"></label>`).join('')}</div></section>`;
+    <p class="muted small">${L('Wszystkie opcjonalne; postęp widać na stronie „Dziś”.', 'All optional; progress shows on “Today”.')}</p>
+    <div class="goal-inputs">${defs.map(([k, g]) => `<label>${esc(g.label)}<input inputmode="decimal" data-goal="${k}" value="${esc(goals[k] ?? '')}" placeholder="–"></label>`).join('')}</div></section>`;
 }
 
 function backupInfo() {
@@ -157,7 +155,8 @@ function backupInfo() {
   if (days === null) return `<p class="small backup-warn">${L('Na tym urządzeniu nie pobrano jeszcze kopii.', 'No backup downloaded on this device yet.')}</p>`;
   return `<p class="small ${days > 30 ? 'backup-warn' : 'muted'}">${L('Ostatnia kopia', 'Last backup')}: ${fmtDateShort(last)}${days > 30 ? ` · ${L(`${days} dni temu, czas na nową`, `${days} days ago, time for a new one`)}` : ''}</p>`;
 }
-const fmtDateShort = (d) => new Date(d).toLocaleDateString(document.documentElement.lang === 'pl' ? 'pl-PL' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+// „RRRR-MM-DD” jako data lokalna (new Date('RRRR-MM-DD') to północ UTC – w Ameryce pokazałoby dzień wcześniej)
+const fmtDateShort = (d) => new Date(/^\d{4}-\d{2}-\d{2}$/.test(d) ? `${d}T12:00` : d).toLocaleDateString(document.documentElement.lang === 'pl' ? 'pl-PL' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
 export function render() {
   const s = M.settings();
@@ -170,7 +169,7 @@ export function render() {
         ${backupInfo()}
         <label class="inline small auto-bk"><input type="checkbox" data-action="auto-backup" ${(() => { try { return localStorage.getItem('dpd.autoBackup') === '1' ? 'checked' : ''; } catch { return ''; } })()}> ${L('Automatycznie pobieraj kopię co tydzień na tym urządzeniu', 'Automatically download a backup every week on this device')}</label>
         <div class="form-actions left"><button class="btn ghost sm" data-action="export">${icon('download', 16)} ${L('Pobierz', 'Download')}</button>
-        <label class="btn ghost sm">${icon('upload', 16)} ${L('Wczytaj', 'Restore')}<input type="file" accept=".json,application/json" hidden data-action="import"></label></div>
+        <label class="btn ghost sm" tabindex="0" role="button" data-filebtn>${icon('upload', 16)} ${L('Wczytaj', 'Restore')}<input type="file" accept=".json,application/json" hidden data-action="import"></label></div>
         ${settingsHistoryHtml()}
       </section>
       <section class="card"><h3>${icon('settings', 18)} ${L('Wygląd i język', 'Appearance and language')}</h3>
@@ -220,8 +219,9 @@ function habitForm(i, ctx) {
       f.onsubmit = async (e) => {
         e.preventDefault();
         const d = formData(f);
+        if (!d.name.trim()) { toast(L('Podaj nazwę nawyku', 'Enter a habit name')); f.querySelector('[name="name"]')?.focus(); return; }
         const habit = { ...h, name: d.name.trim(), type: d.type, color: d.color, unit: d.unit?.trim() || (d.type === 'auto' ? { run: 'km', ride: 'km', act: 'min', magic: 'min', meal: '', lang: 'min', geo: '' }[d.source] : ''),
-          goal: num(d.goal), perWeek: d.freq === 'weekly' ? Math.min(7, num(d.perWeek) || 3) : null, source: d.type === 'auto' ? d.source : undefined };
+          goal: num(d.goal), perWeek: d.freq === 'weekly' ? Math.max(1, Math.min(7, Math.round(num(d.perWeek) || 3))) : null, source: d.type === 'auto' ? d.source : undefined };
         if (!habit.id) habit.id = d.name.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + Date.now().toString(36).slice(-4);
         const habits = [...s.habits];
         if (i === null) { habit.created = today(); habits.push(habit); } else habits[i] = habit;
@@ -242,6 +242,11 @@ export function mount(el, p, ctx) {
   const us = el.querySelector('[data-usage]');
   if (us) Promise.all([db.storageUsage(), db.rpc('quota_mb', { uid: db.sync.user?.id }).catch(() => null)]).then(([u, q]) => { if (!u) { us.remove(); return; } const lim = q || (isOwner() ? 900 : 150); const mb = (b) => (b / 1048576).toLocaleString(getLang() === 'pl' ? 'pl-PL' : 'en-GB', { maximumFractionDigits: 1 }); us.innerHTML = L(`Zajęte miejsce: <b>${mb(u.bytes)} MB</b> zdjęć (${u.files}) z limitu ${lim} MB · wpisy: ${u.records} (${mb(u.recordsBytes)} MB)`, `Used space: <b>${mb(u.bytes)} MB</b> of photos (${u.files}) of the ${lim} MB limit · entries: ${u.records} (${mb(u.recordsBytes)} MB)`); }).catch(() => us.remove());
   bindPills(el);
+  // „Wczytaj” (etykieta z ukrytym polem pliku) działa też z klawiatury
+  el.addEventListener('keydown', (e) => {
+    const fb = e.target.closest?.('[data-filebtn]');
+    if (fb && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); fb.querySelector('input[type=file]')?.click(); }
+  });
   el.addEventListener('click', async (e) => {
     const navPill = e.target.closest('[data-pill="nav"]');
     if (navPill) { try { localStorage.setItem('dpd.nav', navPill.dataset.value); } catch { /* brak */ } rerender(); return; }
@@ -267,7 +272,7 @@ export function mount(el, p, ctx) {
       [order[i], order[j]] = [order[j], order[i]];
       order.splice(order.indexOf('aktywnosci') + 1, 0, 'bieganie', 'rower', 'cialo'); // podzakładki trzymamy przy „Aktywnościach”
       await db.saveSettings({ ...s, order }); ctx.rerender();
-    } else if (a === 'sync') { db.syncNow().then(() => ctx.rerender()); toast(L('Synchronizuję…', 'Syncing…')); }
+    } else if (a === 'sync') { db.syncNow().then(() => ctx.rerender()); toast(L('Synchronizacja…', 'Syncing…')); }
     else if (a === 'logout') {
       if (!confirm(L('Wylogować? Dane zostaną usunięte z tego urządzenia (są bezpieczne w chmurze i wrócą po zalogowaniu).', 'Sign out? Your data will be removed from this device (it’s safe in the cloud and comes back when you sign in).'))) return;
       try { await db.signOut(); }
@@ -278,7 +283,9 @@ export function mount(el, p, ctx) {
       }
       location.reload();
     }
-    else if (a === 'sb-reset') { localStorage.removeItem('dpd.sbUrl'); localStorage.removeItem('dpd.sbKey'); location.reload(); }
+    else if (a === 'sb-reset') {
+      if (!confirm(L('Odłączyć ten projekt Supabase? Dane zapisane na tym urządzeniu zostają.', 'Disconnect this Supabase project? Data saved on this device stays.'))) return;
+      localStorage.removeItem('dpd.sbUrl'); localStorage.removeItem('dpd.sbKey'); location.reload(); }
     else if (a === 'forgot') {
       const m = openModal(`<h2>${L('Reset hasła', 'Reset password')}</h2><form class="form">
         <p class="muted small">${L('Na ten adres zostanie wysłany link do ustawienia nowego hasła.', 'A link to set a new password will be sent to this address.')}</p>
@@ -351,7 +358,8 @@ export function mount(el, p, ctx) {
       await db.saveSettings({ ...s, habits }); ctx.rerender();
     } else if (t.dataset.action === 'import' && t.files[0]) {
       try { const n = await db.importJSON(await t.files[0].text()); toast(L(`Wczytano ${n} ${plural(n, 'wpis', 'wpisy', 'wpisów')}`, `Restored ${n} ${n === 1 ? 'entry' : 'entries'}`)); ctx.rerender(); }
-      catch (err) { toast(err.message, 4000); }
+      catch (err) { toast(err instanceof SyntaxError ? L('To nie jest plik kopii z tej aplikacji', 'This is not a backup file from this app') : err.message, 5000); }
+      finally { t.value = ''; } // ten sam plik można wybrać ponownie
     }
   });
   el.addEventListener('submit', async (e) => {

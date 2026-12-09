@@ -5,7 +5,7 @@ import { esc, addDays, parseISO, dowMon, MONTHS_SHORT, DOW_SHORT, iso, fmtDate }
 const W = 640;
 
 export function donut(pct, { size = 120, stroke = 12, color = 'var(--accent)', label = '', sub = '' } = {}) {
-  const r = (size - stroke) / 2, c = 2 * Math.PI * r, p = Math.max(0, Math.min(1, pct || 0));
+  const r = (size - stroke) / 2, c = 2 * Math.PI * r, p = Math.max(0, Math.min(1, Number(pct) || 0));
   return `<svg class="donut" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="${Math.round(p * 100)}%">
     <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--track)" stroke-width="${stroke}"/>
     <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round"
@@ -17,8 +17,10 @@ export function donut(pct, { size = 120, stroke = 12, color = 'var(--accent)', l
 
 // series: [{values:[number|null], color, area?:bool, label}], labels: [string]
 // tips: [tekst podpowiedzi dla punktu i] – po najechaniu na punkt (globalny tooltip z ui.js, atrybut data-tip)
+// Brak wartości (null, puste, NaN) = przerwa w linii, nigdy „NaN” w rysunku
+const has = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
 export function lineChart({ series, labels = [], height = 160, yMin = 0, yMax = null, yFmt = (v) => v, showDots = false, labelEvery = 5, tips = null }) {
-  const all = series.flatMap((s) => s.values).filter((v) => v !== null && v !== undefined);
+  const all = series.flatMap((s) => s.values).filter(has).map(Number);
   const max = yMax ?? niceMax(Math.max(1, ...all));
   const pad = { l: 8, r: 8, t: 18, b: 22 };
   const n = Math.max(1, ...series.map((s) => s.values.length));
@@ -36,7 +38,7 @@ export function lineChart({ series, labels = [], height = 160, yMin = 0, yMax = 
   labels.forEach((l, i) => { if (l && (i === last || (i % labelEvery === 0 && last - i >= labelEvery / 2))) html += lbl(x(i), height - 9, l, 'middle'); });
   for (const s of series) {
     const segs = []; let cur = [];
-    s.values.forEach((v, i) => { if (v === null || v === undefined) { if (cur.length) segs.push(cur); cur = []; } else cur.push([x(i), y(v)]); });
+    s.values.forEach((v, i) => { if (!has(v)) { if (cur.length) segs.push(cur); cur = []; } else cur.push([x(i), y(Number(v))]); });
     if (cur.length) segs.push(cur);
     for (const seg of segs) {
       const d = seg.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('');
@@ -46,7 +48,7 @@ export function lineChart({ series, labels = [], height = 160, yMin = 0, yMax = 
     }
   }
   // Niewidoczne, większe pola pod punktami – łatwiej najechać myszką / palcem
-  if (tips) series[0].values.forEach((v, i) => { if (v !== null && v !== undefined && tips[i]) out += `<path class="hit" d="M${x(i)},${y(v)}h0" stroke="rgba(0,0,0,0)" stroke-width="18" stroke-linecap="round" vector-effect="non-scaling-stroke" data-tip="${esc(tips[i])}"/>`; });
+  if (tips) series[0].values.forEach((v, i) => { if (has(v) && tips[i]) out += `<path class="hit" d="M${x(i)},${y(v)}h0" stroke="rgba(0,0,0,0)" stroke-width="18" stroke-linecap="round" vector-effect="non-scaling-stroke" data-tip="${esc(tips[i])}"/>`; });
   return `<div class="chart-wrap" style="height:${height}px">${out}</svg>${html}</div>`;
 }
 
@@ -128,5 +130,5 @@ export function stars(n, { interactive = false, name = 'rating', showNum = false
 }
 
 export function progressBar(p, color = 'var(--accent)') {
-  return `<span class="pbar"><span style="width:${Math.round(Math.max(0, Math.min(1, p)) * 100)}%;background:${color}"></span></span>`;
+  return `<span class="pbar"><span style="width:${Math.round(Math.max(0, Math.min(1, Number(p) || 0)) * 100)}%;background:${color}"></span></span>`;
 }

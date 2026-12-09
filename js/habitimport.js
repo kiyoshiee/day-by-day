@@ -92,15 +92,16 @@ const SPECIAL = () => [
 export function habitImportModal(ctx) {
   let parsed = null;
   openModal(`<h2>${L('Import nawyków z CSV', 'Import habits from CSV')}</h2>
-    <p class="muted small">${L('Plik z innej aplikacji do nawyków (np. Loop Habit Tracker, HabitNow) albo arkusza. Każdy nawyk z pliku przypiszesz do nawyku tutaj, utworzysz nowy albo pominiesz. To, co już masz wpisane, nie zostanie nadpisane.', 'A file from another habit app (e.g. Loop Habit Tracker, HabitNow) or a spreadsheet. Map each habit from the file to one here, create a new one or skip it. Anything you already entered stays untouched.')}</p>
+    <p class="muted small">${L('Plik z innej aplikacji do nawyków (np. Loop Habit Tracker, HabitNow) albo z arkusza. Każdy nawyk z pliku można przypisać do istniejącego, dodać jako nowy albo pominąć. Istniejące wpisy nie są nadpisywane.', 'A file from another habit app (e.g. Loop Habit Tracker, HabitNow) or a spreadsheet. Each habit from the file can be mapped to an existing one, added as new or skipped. Existing entries are not overwritten.')}</p>
     <label class="btn ghost">${icon('upload', 16)} ${L('Wybierz plik CSV albo ZIP', 'Choose a CSV or ZIP file')}<input type="file" accept=".csv,.zip,text/csv,application/zip" hidden data-file></label>
     <div data-map></div>`, {
     wide: true,
     onMount(m) {
       const box = m.querySelector('[data-map]');
       m.querySelector('[data-file]').addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (!file) return; // wybór pliku anulowany
         try {
-          const file = e.target.files[0];
           let text;
           if (/\.zip$/i.test(file.name)) { // eksport Loop: zip z Checkmarks.csv w środku
             const { unzip } = await import('./gpx.js');
@@ -116,12 +117,14 @@ export function habitImportModal(ctx) {
         const first = parsed.habits.reduce((a, h) => (h.first < a ? h.first : a), '9999');
         box.innerHTML = `<div class="adm-table-wrap"><table class="map-table"><thead><tr>${sortTh('name', L('W pliku', 'In the file'))}${sortTh('days', L('Dni', 'Days'), 'num')}<th>${L('Do nawyku', 'Into habit')}</th></tr></thead><tbody>
           ${parsed.habits.map((h, i) => `<tr data-s-name="${esc(h.name)}" data-s-days="${h.n}"><td><b>${esc(h.name)}</b><small class="muted">${h.first} → ${h.last}</small></td><td>${h.n}</td>
-            <td><select data-i="${i}">${(() => { const sp = SPECIAL().find(([, , re]) => re.test(norm(h.name))); const g = sp ? sp[0] : guess(h.name, mine); return `<option value="">${L('— pomiń —', '— skip —')}</option><option value="__new">${L('+ nowy nawyk', '+ new habit')}</option>${SPECIAL().map(([v, l]) => `<option value="${v}"${g === v ? ' selected' : ''}>${l}</option>`).join('')}${mine.map((x) => `<option value="${x.id}"${g === x.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}`; })()}</select></td></tr>`).join('')}</tbody></table></div>
+            <td><select data-i="${i}" aria-label="${L('Do nawyku', 'Into habit')}: ${esc(h.name)}">${(() => { const sp = SPECIAL().find(([, , re]) => re.test(norm(h.name))); const g = sp ? sp[0] : guess(h.name, mine); return `<option value="">${L('— pomiń —', '— skip —')}</option><option value="__new">${L('+ nowy nawyk', '+ new habit')}</option>${SPECIAL().map(([v, l]) => `<option value="${v}"${g === v ? ' selected' : ''}>${l}</option>`).join('')}${mine.map((x) => `<option value="${x.id}"${g === x.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}`; })()}</select></td></tr>`).join('')}</tbody></table></div>
           <label class="inline small">${L('Importuj od dnia', 'Import from')} <input type="date" data-from value="${first}" class="date-sm"></label>
           <p class="muted small">${L('Dni przed tą datą zostaną pominięte.', 'Days before this date are skipped.')}</p>
           <div class="form-actions"><button class="btn" data-go>${L('Importuj', 'Import')}</button></div>`;
         sortableTable(box.querySelector('.map-table'), { store: 'dpd.sort.habitImport', key: 'days', dir: 'desc' });
-        box.querySelector('[data-go]').onclick = async () => {
+        box.querySelector('[data-go]').onclick = async (ev) => {
+          if (ev.currentTarget.disabled) return;
+          ev.currentTarget.disabled = true; // bez podwójnego importu po dwukliku
           const from = box.querySelector('[data-from]').value || '0000';
           const s = M.settings();
           const habits = [...s.habits];
@@ -129,7 +132,9 @@ export function habitImportModal(ctx) {
           box.querySelectorAll('select[data-i]').forEach((sel) => {
             const h = parsed.habits[Number(sel.dataset.i)];
             if (sel.value === '__new') {
-              const id = norm(h.name).replace(/ /g, '-').slice(0, 30) + '-' + Date.now().toString(36).slice(-4);
+              const base = norm(h.name).replace(/ /g, '-').slice(0, 30) || 'habit';
+              let id = base + '-' + Date.now().toString(36).slice(-4);
+              while (habits.some((x) => x.id === id)) id = base + '-' + Math.random().toString(36).slice(2, 6).padEnd(4, '0'); // dwa podobne nawyki w jednej milisekundzie
               habits.push({ id, name: h.name, type: h.numeric ? 'number' : 'check', color: M.PALETTE[habits.length % M.PALETTE.length], active: true });
               target[h.name] = id;
             } else if (sel.value) target[h.name] = sel.value;

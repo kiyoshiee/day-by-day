@@ -209,8 +209,11 @@ export async function initRemote() {
       if (ev === 'PASSWORD_RECOVERY') sync.recovery = true; // wejście z linku „zresetuj hasło” z e-maila
       const was = sync.user?.id;
       sync.user = session?.user || null;
-      if (sync.user && sync.user.id !== was) { await claimLocal(sync.user.id); syncNow(); }
-      emit('auth');
+      const changed = (sync.user?.id || null) !== (was || null);
+      if (sync.user && changed) { await claimLocal(sync.user.id); syncNow(); }
+      // Odświeżenie tokenu, powrót do karty (SIGNED_IN tego samego konta) czy zmiana danych konta
+      // nie przerysowują całej strony (gubiło to wpisywany tekst) – wystarczy odświeżyć znacznik.
+      emit(changed || ev === 'PASSWORD_RECOVERY' || ev === 'INITIAL_SESSION' ? 'auth' : 'sync');
     });
     if (sync.user) syncNow();
     loadTemplate();
@@ -244,6 +247,8 @@ export async function signUp(email, password) {
 // (są w chmurze), żeby kolejna osoba na tym samym urządzeniu zaczynała od zera.
 export const unsyncedCount = () => [...mem.values()].filter((r) => r.dirty).length;
 export async function signOut(force = false) {
+  // trwająca synchronizacja mogła nie objąć ostatnich zmian – czekamy na nią i wysyłamy jeszcze raz
+  for (let i = 0; syncing && i < 100; i++) await new Promise((r) => setTimeout(r, 200));
   try { await syncNow(); } catch { /* sprawdzane niżej */ }
   if (!force && unsyncedCount()) throw new Error('unsynced');
   await sb.auth.signOut();
@@ -396,7 +401,12 @@ async function reloadLocal() {
   if (!idb) return;
   const all = await req(store('records').getAll());
   let changed = 0;
-  for (const r of all) { const cur = mem.get(r.id); if (!cur || cur.updated_at !== r.updated_at || cur.dirty !== r.dirty) { mem.set(r.id, r); changed++; } }
+  for (const r of all) {
+    const cur = mem.get(r.id);
+    // własny, jeszcze niezapisany w bazie nowszy zapis (writeLocal w toku) – nie cofamy go do starszej wersji
+    if (cur && cur.dirty && cur.updated_at > r.updated_at) continue;
+    if (!cur || cur.updated_at !== r.updated_at || cur.dirty !== r.dirty) { mem.set(r.id, r); changed++; }
+  }
   if (changed) emit('remote');
 }
 if (channel) channel.onmessage = () => reloadLocal();
@@ -417,9 +427,10 @@ export async function importJSON(text) {
   const tx = idb.transaction('records', 'readwrite');
   let n = 0;
   for (const r of parsed.records) {
+    if (!r || typeof r.id !== 'string' || !r.kind || !r.data) continue; // uszkodzony wpis w pliku
     const local = mem.get(r.id);
     if (!local || r.updated_at > local.updated_at) {
-      const rec = { ...r, dirty: 1 };
+      const rec = { ...r, updated_at: Number(r.updated_at) || Date.now(), deleted: !!r.deleted, dirty: 1 };
       mem.set(rec.id, rec);
       tx.objectStore('records').put(rec);
       n++;
