@@ -162,7 +162,7 @@ export function render(params) {
       <a class="icon-btn" href="#/dzis?d=${addDays(d, -1)}" aria-label="${L('Poprzedni dzień', 'Previous day')}">${icon('left')}</a>
       <label class="icon-btn date-pick" aria-label="${L('Wybierz datę', 'Pick a date')}">${icon('grid', 18)}<input type="date" value="${d}" data-action="pick-date"></label>
       <a class="icon-btn${d >= today() ? ' disabled' : ''}" href="#/dzis?d=${addDays(d, 1)}" aria-label="${L('Następny dzień', 'Next day')}">${icon('right')}</a>
-      ${isToday ? '' : `${todayBtn(`#/dzis?d=${today()}`)}`}
+      ${todayBtn(`#/dzis?d=${today()}`, isToday)}
     </div>
   </header>
   ${reminderBanner(d)}${subsDueHtml(d)}${vacationBanner(d)}

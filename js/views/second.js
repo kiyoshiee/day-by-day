@@ -73,7 +73,7 @@ function dayTab(md) {
       <a class="icon-btn" href="#/migawki?d=${shiftMD(md, -1)}" aria-label="${L('Poprzedni dzień', 'Previous day')}" title="${L('Poprzedni dzień', 'Previous day')}">${icon('left')}</a>
       <h2 class="month-title">${mdLabel(md)}</h2>
       <a class="icon-btn" href="#/migawki?d=${shiftMD(md, 1)}" aria-label="${L('Następny dzień', 'Next day')}" title="${L('Następny dzień', 'Next day')}">${icon('right')}</a>
-      ${md !== t.slice(5) ? `${todayBtn('#/migawki')}` : ''}
+      ${todayBtn('#/migawki', md === t.slice(5))}
     </div>
     <div class="frames-grid">${cards}</div>`;
 }

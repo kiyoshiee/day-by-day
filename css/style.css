@@ -2287,3 +2287,9 @@ h1, h2, h3 { overflow-wrap: break-word; }
   .yr-groups li { grid-template-columns: minmax(0, 1fr) auto 64px; }
   .fin-budgets .fb-row input { width: 96px; }
 }
+.btn.today-jump.is-hidden { visibility: hidden; pointer-events: none; }
+/* Kuchnia: zdjęcie dania da się powiększyć (ikonka w rogu) */
+.meal-img[data-zoom] { cursor: zoom-in; }
+.meal-zoom { position: absolute; top: 8px; right: 8px; display: inline-flex; align-items: center; gap: 4px; padding: 5px 7px; border-radius: 10px; background: rgba(0, 0, 0, .55); color: #fff; backdrop-filter: blur(4px); opacity: .85; transition: opacity .15s, background .15s; pointer-events: none; }
+.meal-zoom small { font-size: 11px; font-weight: 700; }
+.meal-img[data-zoom]:hover .meal-zoom { opacity: 1; background: rgba(0, 0, 0, .75); }

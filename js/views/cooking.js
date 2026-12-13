@@ -96,7 +96,7 @@ function journalTab(p, meals, byName) {
   for (const m of filtered) { const k = m.data.date.slice(0, 7); const g = groups[groups.length - 1]; if (g && g.k === k) g.list.push(m); else groups.push({ k, list: [m] }); }
   const searching = !!(q || tm || f !== 'all');
   const card = (m) => `<button class="meal" data-action="open" data-id="${m.id}">
-      <span class="meal-img">${m.data.photos?.length ? `<img data-blob="${esc(m.data.photos[0])}" alt="">` : `<span class="no-img">${icon('cook', 32)}</span>`}
+      <span class="meal-img"${m.data.photos?.length ? ` data-zoom="${m.id}" title="${L('Powiększ zdjęcie', 'Enlarge photo')}"` : ''}>${m.data.photos?.length ? `<img data-blob="${esc(m.data.photos[0])}" alt=""><span class="meal-zoom" aria-hidden="true">${icon('expand', 15)}${m.data.photos.length > 1 ? `<small>${m.data.photos.length}</small>` : ''}</span>` : `<span class="no-img">${icon('cook', 32)}</span>`}
         ${m.data.verdict ? `<span class="verdict v-${m.data.verdict}">${VERDICT_SHORT[m.data.verdict]}</span>` : ''}</span>
       <span class="meal-body"><b>${esc(m.data.name)}</b><span class="row-between">${stars(m.data.rating || 0)}<small class="muted">${m.data.minutes ? `${icon('cook', 12)} ${fmtMin(Number(m.data.minutes))} · ` : ''}${fmtDate(m.data.date, !m.data.date.startsWith(t.slice(0, 4)))}</small></span></span>
     </button>`;
@@ -466,10 +466,37 @@ function importModal(ctx) {
   });
 }
 
+// Powiększone zdjęcie dania (jak podgląd klatki w Migawkach); strzałki przy kilku zdjęciach
+function photoViewer(r, ctx) {
+  const ph = r.data.photos;
+  const show = (i) => {
+    const m = openModal(`<div class="lightbox"><img data-blob="${esc(ph[i])}" alt="${esc(r.data.name)}">
+      <div class="row-between">${ph.length > 1 ? `<button class="icon-btn" data-nav="${i - 1}" ${i > 0 ? '' : 'disabled'} aria-label="${L('Poprzednie zdjęcie', 'Previous photo')}">${icon('left')}</button>` : '<span></span>'}
+      <div class="center"><b>${esc(r.data.name)}</b><small class="muted">${fmtDate(r.data.date, true)}${ph.length > 1 ? ` · ${i + 1}/${ph.length}` : ''}</small></div>
+      ${ph.length > 1 ? `<button class="icon-btn" data-nav="${i + 1}" ${i < ph.length - 1 ? '' : 'disabled'} aria-label="${L('Następne zdjęcie', 'Next photo')}">${icon('right')}</button>` : '<span></span>'}</div>
+      <div class="center"><button class="btn ghost sm" data-details>${L('Szczegóły dania', 'Dish details')}</button></div></div>`, { wide: true });
+    hydrateImages(m);
+    m.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-nav]'); if (b && !b.disabled) show(Number(b.dataset.nav));
+      if (e.target.closest('[data-details]')) { closeModal(); mealForm({ id: r.id, ...r.data }, ctx); }
+    });
+    const key = (e) => {
+      if (!document.body.contains(m)) return document.removeEventListener('keydown', key);
+      if (e.key === 'ArrowLeft' && i > 0) { document.removeEventListener('keydown', key); show(i - 1); }
+      if (e.key === 'ArrowRight' && i < ph.length - 1) { document.removeEventListener('keydown', key); show(i + 1); }
+    };
+    document.addEventListener('keydown', key);
+  };
+  show(0);
+}
+
 export function mount(el, p, ctx) {
   startCookTick(); // żywy licznik na banerze „Gotujesz”
   if (p.add) { history.replaceState(null, '', '#/kuchnia'); mealForm({ date: p.d || today() }, ctx); }
   el.addEventListener('click', (e) => {
+    // klik w zdjęcie dania → powiększone zdjęcie; klik w resztę karty → szczegóły
+    const z = e.target.closest('[data-zoom]');
+    if (z) { e.preventDefault(); const r = db.get(z.dataset.zoom); if (r?.data.photos?.length) photoViewer(r, ctx); return; }
     const t = e.target.closest('[data-action]');
     if (!t) return;
     const a = t.dataset.action;

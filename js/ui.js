@@ -15,6 +15,7 @@ const P = {
   film: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+  expand: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   left: '<path d="M15 18l-6-6 6-6"/>',
   right: '<path d="M9 18l6-6-6-6"/>',
@@ -56,7 +57,8 @@ const P = {
 };
 export const icon = (name, size = 20) => `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || ''}</svg>`;
 // Wyróżniony przycisk „Dziś” – skok do bieżącego dnia (Dziś, Muzyka, Migawki, Kalendarz)
-export const todayBtn = (href, label) => `<a class="btn sm today-jump" href="${href}" title="${L('Przejdź do dzisiaj', 'Go to today')}"><span>${label || L('Dziś', 'Today')}</span><span class="tj-arrow" aria-hidden="true">⇥</span></a>`;
+// Przycisk zawsze zajmuje miejsce (gdy niepotrzebny – niewidoczny), żeby strzałki obok nie skakały
+export const todayBtn = (href, hidden = false) => `<a class="btn sm today-jump${hidden ? ' is-hidden' : ''}" href="${href}" title="${L('Przejdź do dzisiaj', 'Go to today')}"${hidden ? ' aria-hidden="true" tabindex="-1"' : ''}><span>${L('Dziś', 'Today')}</span><span class="tj-arrow" aria-hidden="true">⇥</span></a>`;
 
 // ---------- Komunikaty ----------
 // Kilka komunikatów naraz układa się jeden nad drugim (najnowszy na dole), zamiast nachodzić na siebie;
