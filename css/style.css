@@ -2355,3 +2355,18 @@ a.card.yr-wrap-card { display: flex; flex-direction: column; align-items: flex-s
 .mu-choose .mu-meta { flex: 1; min-width: 0; }
 .mu-manual { margin: 0 0 14px; }
 .mu-manual summary { cursor: pointer; font-weight: 600; margin-bottom: 10px; }
+/* Trasy ze Stravy: mapka w treningu, miniatura na liście, najlepsze odcinki, import */
+.trk-map { border-radius: 14px; background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--c) 10%, var(--card-2)), var(--card-2)); margin: 0 0 12px; padding: 8px; }
+.trk-map .route-svg { display: block; width: 100%; height: auto; max-height: 260px; }
+.trk-be { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+.trk-be span { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 10px; background: var(--card-2); }
+.trk-be small { font-size: 11px; color: var(--muted); font-weight: 700; }
+.trk-be b { font-size: 15px; }
+.run-map { flex: none; width: 56px; height: 56px; border-radius: 10px; background: var(--card-2); display: inline-flex; align-items: center; justify-content: center; align-self: center; }
+.run-map .route-svg { width: 52px; height: 52px; }
+.trk-box { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+.trk-box h3 { margin: 0 0 6px; }
+.trk-prog { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.trk-prog .bar { flex: 1 1 160px; height: 6px; border-radius: 99px; background: var(--track); overflow: hidden; }
+.trk-prog .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+.trk-result:not(:empty) { margin-top: 10px; }

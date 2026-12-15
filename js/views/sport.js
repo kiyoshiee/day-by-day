@@ -9,6 +9,7 @@ import { today, addDays, weekStart, fmtDate, esc, num, fmtNum, fmtDuration, pars
 import { L, plural, getLang } from '../i18n.js';
 import { markImported, stravaBadge } from '../imports.js';
 import { timeBtn, tpOpen } from './calendar.js'; // ten sam wybór godziny co w Kalendarzu
+import { TRK_VER, zipEntries, parseTrack, analyze, routeSvg } from '../tracks.js';
 
 const FEEL = {
   get 1() { return L('ciężko', 'hard'); },
@@ -86,8 +87,19 @@ function records(cfg, all) {
   const bm = best((d) => d.slice(0, 7));
   if (bm && all.length > 1) out.push({ ic: 'trophy', label: L('Najlepszy miesiąc', 'Best month'), value: fmtNum(bm[1].km, 0), unit: 'km', sub: `${MONTHS[Number(bm[0].slice(5)) - 1]} ${bm[0].slice(0, 4)} · ${bm[1].n} ${countNoun(cfg, bm[1].n)}` });
   for (const [d, label] of cfg.distances) {
-    const c = items.filter((r) => r.km >= d * 0.985 && pace(r)).sort((a, b) => pace(a) - pace(b))[0];
-    if (c) dist.push({ dist: label, d, value: fmtDuration(pace(c) * d), item: c, est: Math.abs(c.km - d) > d * 0.03, sub: `${speedText(cfg, c)} · ${fmtDate(c.date)}` });
+    // prawdziwy najszybszy odcinek z trasy (be), a gdy go nie ma – średnia z całego treningu (szacunek)
+    let c = null, cs = Infinity, fromTrack = false;
+    for (const r of items) {
+      const b = r.be?.[String(d)];
+      const okB = b && d * 1000 / b <= (run ? 6.7 : 22); // odrzucamy fizycznie niemożliwe odcinki (błąd GPS)
+      const s = okB ? b : r.km >= d * 0.985 && pace(r) ? pace(r) * d : null;
+      if (s && s < cs) { c = r; cs = s; fromTrack = !!okB; }
+    }
+    if (c) {
+      const sp = run ? fmtPace(cs / d) : fmtKmh(d / (cs / 3600));
+      const within = fromTrack && c.km > d * 1.03 ? ` · ${L('w trakcie', 'within')} ${fmtNum(c.km, run ? 1 : 0)} km` : '';
+      dist.push({ dist: label, d, value: fmtDuration(cs), item: c, est: !fromTrack && Math.abs(c.km - d) > d * 0.03, sub: `${sp}${within} · ${fmtDate(c.date)}` });
+    }
   }
   // zawsze na końcu: najdłuższy trening z jego prawdziwym czasem (pomijamy tylko, gdy to dokładnie ostatni dystans)
   const lg = items.filter((r) => r.sec).sort((a, b) => b.km - a.km)[0];
@@ -135,7 +147,7 @@ function runRows(cfg, list, recs, sel, t) {
         <span class="run-stats"><b>${fmtNum(r.km, run ? 2 : 1)} km</b><span>${fmtDuration(r.sec)}</span><span class="run-speed${rel ? ` ${rel}` : ''}" ${rel ? `title="${rel === 'fast' ? L('szybciej niż średnio', 'faster than average') : L('wolniej niż średnio', 'slower than average')}"` : ''}>${speedText(cfg, r)}</span>${r.elev ? `<span>↗ ${fmtNum(r.elev, 0)} m</span>` : ''}</span>
         <span class="run-bar"><i style="width:${Math.max(3, Math.round((r.km / maxKm) * 100))}%"></i></span>
         ${meta.length ? `<small class="muted">${esc(meta.join(' · '))}</small>` : ''}
-      </span></button></li>`;
+      </span>${r.poly ? `<span class="run-map">${routeSvg(r.poly, { w: 64, h: 64, color: cfg.color, stroke: 2, dots: false })}</span>` : ''}</button></li>`;
   }
   return out;
 }
@@ -223,7 +235,7 @@ export function makeSport(cfg) {
     <section><h2 class="section-title">${icon('trophy', 20)} ${L('Rekordy', 'Records')}${sel !== 'all' ? ` ${sel}` : ''}</h2>
       ${recs.length ? `<div class="recs">${recs.map(recTile(cfg)).join('')}</div>
       ${drecs.length ? `<h3 class="recs-sub">${L('Najlepsze czasy na dystansach', 'Best times by distance')}</h3><div class="recs">${drecs.map(recTile(cfg)).join('')}</div>` : ''}
-      ${drecs.some((r) => r.est) ? `<p class="muted small recs-note">${L('* szacunek ze średniej całego, dłuższego treningu (Strava w eksporcie nie podaje najlepszych odcinków).', '* estimated from the average of a whole, longer workout (the Strava export doesn\'t include best efforts).')}</p>` : ''}
+      ${drecs.some((r) => r.est) ? `<p class="muted small recs-note">${L('* szacunek ze średniej całego, dłuższego treningu – dokładne odcinki policzy import tras (Import ze Stravy → plik ZIP).', '* estimated from the average of a whole, longer workout – exact segments come from the route import (Import from Strava → ZIP file).')}</p>` : ''}
       ${bad.length ? `<p class="muted small">${L(`Pominięto w tempie, średnich i rekordach: ${bad.length} ${plural(bad.length, 'trening', 'treningi', 'treningów')} z niemożliwym wynikiem (błąd GPS albo zapomniany stoper)`, `Left out of pace, averages and records: ${bad.length} ${bad.length === 1 ? 'workout' : 'workouts'} with an impossible result (GPS glitch or a forgotten stopwatch)`)}: ${bad.slice(0, 5).map((r) => `<button class="link-btn" data-action="open" data-id="${r.id}">${fmtDate(r.date)} (${speedText(cfg, r)})</button>`).join(', ')}${bad.length > 5 ? '…' : ''}</p>` : ''}` : `<div class="card">${emptyState(L('Rekordy pojawią się po pierwszych treningach.', 'Records will show up after your first workouts.'))}</div>`}
     </section>
     <div class="grid-2">
@@ -236,7 +248,8 @@ export function makeSport(cfg) {
 
   function form(r = {}, ctx) {
     const isNew = !r.id;
-    openModal(`<h2>${isNew ? cfg.newTitle : `${cfg.noun.charAt(0).toUpperCase()}${cfg.noun.slice(1)} · ${fmtDate(r.date, false)}`}</h2><form class="form">
+    openModal(`<h2>${isNew ? cfg.newTitle : `${cfg.noun.charAt(0).toUpperCase()}${cfg.noun.slice(1)} · ${fmtDate(r.date, false)}`}</h2>${r.poly ? `<div class="trk-map" style="--c:${cfg.color}">${routeSvg(r.poly, { w: 560, h: 260, color: cfg.color, stroke: 3.5 })}</div>` : ''}
+      ${r.be && Object.keys(r.be).length ? `<div class="trk-be">${cfg.distances.filter(([d]) => r.be[String(d)]).map(([d, l]) => `<span><small>${l}</small><b>${fmtDuration(r.be[String(d)])}</b></span>`).join('')}</div>` : ''}<form class="form">
       <div class="row2"><label>${L('Data', 'Date')}<input type="date" name="date" value="${r.date || today()}" required></label>
       <label>${L('Godzina', 'Time')}${timeBtn('time', r.time, L('Bez godziny', 'No time'))}</label></div>
       <div class="row2"><label>${L('Dystans (km)', 'Distance (km)')}<input name="km" inputmode="decimal" value="${r.km ? (getLang() === 'pl' ? String(r.km).replace('.', ',') : String(r.km)) : ''}" required placeholder="${cfg.kind === 'run' ? L('5,2', '5.2') : L('42,5', '42.5')}"></label>
@@ -318,6 +331,8 @@ export function importStravaCSV(text) {
   const iId = col('Activity ID', 'Identyfikator aktywności'), iDate = col('Activity Date', 'Data aktywności'), iName = col('Activity Name', 'Nazwa aktywności'),
     iType = col('Activity Type', 'Rodzaj aktywności'), iDist = col('Distance', 'Dystans'), iMove = col('Moving Time', 'Czas ruchu'),
     iEl = col('Elapsed Time', 'Czas całkowity'), iDesc = col('Activity Description', 'Opis aktywności'), iElev = col('Elevation Gain', 'Suma przewyższeń');
+  const iFile = col('Filename', 'Nazwa pliku');
+  const files = {}; // nazwa pliku trasy (bez folderu, małe litery) albo #id -> id treningu
   if (iDate < 0 || iDist < 0) throw new Error(L('To nie wygląda na activities.csv ze Stravy', 'This doesn\'t look like a Strava activities.csv'));
   const items = [];
   const counts = { run: 0, ride: 0, act: 0, skipped: 0 };
@@ -339,6 +354,7 @@ export function importStravaCSV(text) {
     }
     if (!dt) { counts.skipped++; continue; }
     const id = r[iId] ? `${cls.kind}:strava-${r[iId]}` : null;
+    if (id) { const fn = iFile >= 0 && r[iFile] ? r[iFile].split('/').pop().toLowerCase() : ''; if (fn) files[fn] = id; files[`#${r[iId]}`] = id; }
     const existing = id && db.get(id);
     items.push({
       kind: cls.kind, id,
@@ -348,7 +364,63 @@ export function importStravaCSV(text) {
     });
     counts[cls.kind]++;
   }
-  return { items, counts };
+  return { items, counts, files };
+}
+
+// Trasy z całego eksportu (rozpakowany folder albo ZIP): najlepsze odcinki + uproszczona mapka.
+// Zapisujemy tylko wyniki (kilkaset bajtów na trening); treningi już policzone pomijamy.
+async function importTracks(src, onProgress, isCancelled) {
+  let csvText, entries; // entries: [{ name, read() }]
+  if (src instanceof File) {
+    const z = await zipEntries(src);
+    const csv = z.find((e) => /(^|\/)activities\.csv$/i.test(e.name));
+    if (!csv) throw new Error(L('W pliku ZIP nie ma activities.csv', 'There is no activities.csv in the ZIP'));
+    csvText = new TextDecoder().decode(await csv.read());
+    entries = z;
+  } else {
+    const list = [...src];
+    const csv = list.find((f) => /(^|\/)activities\.csv$/i.test(f.webkitRelativePath || f.name));
+    if (!csv) throw new Error(L('W tym folderze nie ma activities.csv – wybierz cały rozpakowany eksport', 'No activities.csv in this folder – pick the whole unzipped export'));
+    csvText = await csv.text();
+    entries = list.map((f) => ({ name: f.webkitRelativePath || f.name, read: async () => new Uint8Array(await f.arrayBuffer()) }));
+  }
+  const { items, counts, files } = importStravaCSV(csvText);
+  await db.saveMany(items);
+  await markImported('strava');
+  const jobs = [];
+  for (const e of entries) {
+    const base = e.name.split('/').pop().toLowerCase();
+    if (!/\.(gpx|tcx|fit)(\.gz)?$/.test(base)) continue;
+    const id = files[base] || files[`#${base.replace(/\..*$/, '')}`];
+    const rec = id && db.get(id);
+    if (!rec || rec.data.trk === TRK_VER) continue;
+    jobs.push({ e, id });
+  }
+  let done = 0, withBe = 0, withMap = 0, failed = 0, batch = [];
+  const flush = async () => { if (batch.length) { await db.saveMany(batch); batch = []; } };
+  for (const { e, id } of jobs) {
+    if (isCancelled?.()) break;
+    try {
+      const rec = db.get(id), kind = rec.kind;
+      const pts = await parseTrack(e.name, await e.read());
+      const { be, poly } = analyze(pts, kind, SPORTS[kind].distances.map(([d]) => d));
+      if (Object.keys(be).length) withBe++;
+      if (poly) withMap++;
+      batch.push({ kind, id, data: { ...rec.data, be, poly, trk: TRK_VER } });
+    } catch { failed++; }
+    done++;
+    if (batch.length >= 25) await flush();
+    if (done % 5 === 0 || done === jobs.length) { onProgress?.(done, jobs.length); await new Promise((r) => setTimeout(r, 0)); }
+  }
+  await flush();
+  return { counts, total: jobs.length, done, withBe, withMap, failed };
+}
+// Usunięcie wyliczonych odcinków i tras (rekordy wracają do średnich z CSV)
+async function clearTracks() {
+  const list = [...db.list('run'), ...db.list('ride')].filter((r) => r.data.trk || r.data.be || r.data.poly);
+  const out = list.map((r) => { const { be, poly, trk, ...rest } = r.data; return { kind: r.kind, id: r.id, data: rest }; });
+  for (let i = 0; i < out.length; i += 200) await db.saveMany(out.slice(i, i + 200));
+  return out.length;
 }
 
 export function stravaImportModal(ctx) {
@@ -358,10 +430,39 @@ export function stravaImportModal(ctx) {
     <li>${L('Za kilka minut przyjdzie mail z plikiem ZIP – rozpakuj go i wybierz tu', 'In a few minutes you’ll get an email with a ZIP – unzip it and pick')} <code>activities.csv</code>${L('.', ' here.')}</li>
   </ol>
   <p class="muted small">${L('Jeden plik rozdziela się sam na Bieganie, Rower i Inne. Ponowny import niczego nie dubluje, tylko aktualizuje.', 'One file splits itself into Running, Cycling and Other. Importing again won’t create duplicates, it just updates.')}</p>
-  <label class="btn file-btn">${icon('upload', 18)} ${L('Wybierz activities.csv', 'Choose activities.csv')}<input type="file" accept=".csv,text/csv" hidden></label>
-  <p class="import-result"></p>`, {
+  <label class="btn file-btn">${icon('upload', 18)} ${L('Wybierz activities.csv', 'Choose activities.csv')}<input type="file" accept=".csv,text/csv" hidden data-csv></label>
+  <p class="import-result"></p>
+  <div class="trk-box">
+    <h3>${L('Dokładne rekordy i mapki tras', 'Exact records and route maps')}</h3>
+    <p class="muted small">${L('Z plików tras w eksporcie apka liczy prawdziwe najszybsze odcinki (np. najlepszy 1 km w trakcie dłuższego biegu) i rysuje mapkę. Pliki są czytane tylko na tym urządzeniu – zapisują się same wyniki, ok. 1–2 KB na trening. Wybierz plik ZIP ze Stravy albo rozpakowany folder.', 'From the route files in the export the app finds your real fastest segments (e.g. the best 1 km inside a longer run) and draws a map. Files are read only on this device – only the results are saved, about 1–2 KB per workout. Pick the Strava ZIP or the unzipped folder.')}</p>
+    <div class="form-actions left">
+      <label class="btn ghost file-btn">${icon('upload', 16)} ${L('Plik ZIP', 'ZIP file')}<input type="file" accept=".zip,application/zip" hidden data-zip></label>
+      <label class="btn ghost file-btn">${icon('upload', 16)} ${L('Folder', 'Folder')}<input type="file" webkitdirectory hidden data-dir></label>
+    </div>
+    <div class="trk-prog" hidden><div class="bar"><i></i></div><span class="muted small"></span> <button type="button" class="link-btn small" data-stop>${L('przerwij', 'stop')}</button></div>
+    <p class="trk-result small"></p>
+    ${[...db.list('run'), ...db.list('ride')].some((r) => r.data.trk) ? `<button type="button" class="link-btn small muted" data-clear>${L('Usuń wyliczone odcinki i mapki', 'Remove computed segments and maps')}</button>` : ''}
+  </div>`, {
     onMount(m) {
-      m.querySelector('input[type=file]').onchange = async (e) => {
+      let stop = false;
+      const prog = m.querySelector('.trk-prog'), res = m.querySelector('.trk-result');
+      const runTracks = async (src) => {
+        stop = false; prog.hidden = false; res.textContent = '';
+        prog.querySelector('span').textContent = L('Czytanie eksportu…', 'Reading the export…');
+        try {
+          const r = await importTracks(src, (d, n) => { prog.querySelector('i').style.width = `${Math.round((d / n) * 100)}%`; prog.querySelector('span').textContent = L(`Trasy: ${d} z ${n}`, `Routes: ${d} of ${n}`); }, () => stop);
+          prog.hidden = true;
+          res.innerHTML = r.total
+            ? L(`<b>Gotowe: ${r.done} z ${r.total} tras.</b> Odcinki: ${r.withBe}, mapki: ${r.withMap}${r.failed ? `, nie udało się odczytać: ${r.failed}` : ''}.`, `<b>Done: ${r.done} of ${r.total} routes.</b> Segments: ${r.withBe}, maps: ${r.withMap}${r.failed ? `, unreadable: ${r.failed}` : ''}.`)
+            : L('Wszystkie trasy były już policzone (albo eksport nie ma plików tras).', 'All routes were already processed (or the export has no route files).');
+          ctx.rerender();
+        } catch (err) { prog.hidden = true; res.textContent = err.message === 'zip' ? L('To nie wygląda na plik ZIP.', 'This doesn’t look like a ZIP file.') : err.message; }
+      };
+      m.querySelector('[data-zip]').onchange = (e) => { if (e.target.files[0]) runTracks(e.target.files[0]); };
+      m.querySelector('[data-dir]').onchange = (e) => { if (e.target.files.length) runTracks(e.target.files); };
+      m.querySelector('[data-stop]').onclick = () => { stop = true; };
+      m.querySelector('[data-clear]')?.addEventListener('click', async (e) => { if (!confirm(L('Usunąć wyliczone odcinki i mapki? Rekordy wrócą do szacunków ze średnich.', 'Remove computed segments and maps? Records go back to estimates from averages.'))) return; const n = await clearTracks(); e.target.remove(); res.textContent = L(`Usunięto z ${n} treningów.`, `Removed from ${n} workouts.`); ctx.rerender(); });
+      m.querySelector('[data-csv]').onchange = async (e) => {
         const file = e.target.files[0]; if (!file) return;
         try {
           const { items, counts } = importStravaCSV(await file.text());
