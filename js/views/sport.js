@@ -10,6 +10,7 @@ import { L, plural, getLang } from '../i18n.js';
 import { markImported, stravaBadge } from '../imports.js';
 import { timeBtn, tpOpen } from './calendar.js'; // ten sam wybór godziny co w Kalendarzu
 import { TRK_VER, zipEntries, parseTrack, analyze, routeSvg } from '../tracks.js';
+import { runPanel, goalModal, raceModal } from '../runplan.js';
 
 const FEEL = {
   get 1() { return L('ciężko', 'hard'); },
@@ -229,6 +230,7 @@ export function makeSport(cfg) {
       <div class="card kpi"><small>${cfg.speed === 'pace' ? L('Średnie tempo', 'Average pace') : L('Średnia prędkość', 'Average speed')}</small><strong class="kpi-txt">${avgSpeed}</strong>${items.some((r) => r.elev) ? `<span class="muted small">${L(`${fmtNum(sum(items.map((r) => r.elev)), 0)} m w górę`, `${fmtNum(sum(items.map((r) => r.elev)), 0)} m climbed`)}</span>` : ''}</div>
       <div class="card kpi"><small>${L('Łącznie', 'All time')}</small><strong>${fmtNum(sum(all.map((r) => r.km)), 0)} <span class="unit-s">km</span></strong><span class="muted small">${L(`${fmtMinutes(sum(all.map((r) => r.sec)) / 60)} w ruchu`, `${fmtMinutes(sum(all.map((r) => r.sec)) / 60)} moving`)}</span></div>
     </div>
+    ${cfg.kind === 'run' && isCur ? runPanel() : ''}
     <div class="grid-2">
       <div class="card"><h3>${chart1.title}</h3>${barChart({ values: chart1.values, labels: chart1.labels, color: cfg.color, fmt: (v) => fmtNum(v, 0), height: 170, highlightLast: isCur || sel === 'all', labelEvery: chart1.every, tips: chart1.tips })}</div>
       <div class="card"><h3>${cfg.speed === 'pace' ? L('Tempo ostatnich treningów', 'Pace of recent workouts') : L('Średnia prędkość ostatnich treningów', 'Average speed of recent rides')}${sel !== 'all' && !isCur ? ` (${sel})` : ''}</h3>${recent.length > 1 ? lineChart({ series: [{ values: speedVals, color: cfg.color }], labels: recent.map((r) => dm(r.date)), height: 170, showDots: true, labelEvery: 6, yMin: sMin - sPad, yMax: sMax + sPad, yFmt: (v) => (cfg.speed === 'pace' ? fmtDuration(-v) : fmtNum(v, 0)), tips: recent.map((r) => `${fmtDate(r.date)} · ${speedText(cfg, r)} · ${fmtNum(r.km, cfg.kind === 'run' ? 2 : 1)} km${r.name ? ' · ' + r.name : ''}`) }) + `<p class="muted small">${cfg.speed === 'pace' ? L('min/km, wyżej = szybciej', 'min/km, higher = faster') : L('km/h, wyżej = szybciej', 'km/h, higher = faster')}</p>` : `<p class="muted">${L('Za mało danych.', 'Not enough data yet.')}</p>`}</div>
@@ -292,6 +294,8 @@ export function makeSport(cfg) {
       if (!t) return;
       if (t.dataset.action === 'add') form({}, ctx);
       else if (t.dataset.action === 'import') stravaImportModal(ctx);
+      else if (t.dataset.action === 'run-goal') goalModal(ctx);
+      else if (t.dataset.action === 'run-race') raceModal(ctx);
       else if (t.dataset.action === 'open') { const r = db.get(t.dataset.id); if (r) form({ id: r.id, ...r.data }, ctx); }
     });
   }

@@ -8,6 +8,7 @@ import * as M from './model.js';
 import { icon, toast } from './ui.js';
 import { today, addDays, weekStart, parseISO, esc, pad } from './util.js';
 import { L, plural } from './i18n.js';
+import { lateActions, lateAllBtn, bindLate } from './views/tasks.js';
 
 export const plan = () => M.settings().plan || null;
 const dayRec = (d) => db.get(`plan:${d}`)?.data || { date: d };
@@ -90,6 +91,14 @@ const statsLine = (s) => [
   s.call ? L(`telefon: ${s.call} ✓`, `call: ${s.call} ✓`) : L('telefon –', 'call –'),
 ].filter(Boolean);
 
+// Niezrobione zadania z terminem w przeszłości – w przeglądzie jednym kliknięciem na dziś / jutro / dzień
+function lateTasksHtml() {
+  if (!M.moduleOn('zadania')) return '';
+  const t = today(), late = db.list('task').filter((x) => !x.data.done && x.data.due && x.data.due < t).sort((a, b) => a.data.due.localeCompare(b.data.due));
+  if (!late.length) return '';
+  return `<div class="pc-late"><p class="pc-late-h"><b>${L('Niezrobione zadania', 'Unfinished tasks')}</b> <span class="muted">${late.length}</span> ${lateAllBtn(late.length)}</p>
+    <ul>${late.slice(0, 6).map((x) => `<li><span>${esc(x.data.title)}</span>${lateActions(x.id)}</li>`).join('')}</ul>${late.length > 6 ? `<a class="small muted" href="#/kalendarz?v=tasks">${L(`i ${late.length - 6} więcej →`, `and ${late.length - 6} more →`)}</a>` : ''}</div>`;
+}
 function reviewHtml(p, rws, late) {
   const s = weekStats(p, rws), nwi = weekIdx(p, addDays(rws, 7)), nwp = weekPlan(p, nwi);
   const nextInv = (p.invest || []).filter((x) => x.w === nwi + 1).map((x) => x.t);
@@ -98,6 +107,7 @@ function reviewHtml(p, rws, late) {
   return `<form class="pc-review" data-review="${rws}">
     <p class="eyebrow">${late ? L('Zaległy przegląd tygodnia', 'Overdue weekly review') : L('Niedziela · przegląd tygodnia (10 min)', 'Sunday · weekly review (10 min)')}</p>
     <ul class="pc-stats">${statsLine(s).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+    ${lateTasksHtml()}
     <label>${L('Co poszło do przodu?', 'What moved forward?')}<textarea name="moved" rows="2">${esc(r.moved || '')}</textarea></label>
     <label>${L('Co nie poszło – i dlaczego?', 'What didn’t – and why?')}<textarea name="notMoved" rows="2">${esc(r.notMoved || '')}</textarea></label>
     <label>${L('Zwycięstwo tygodnia', 'Win of the week')}<input name="win" value="${esc(r.win || '')}" placeholder="${L('jedna rzecz, z której jesteś zadowolony', 'one thing you’re glad about')}"></label>
@@ -196,6 +206,7 @@ const nowHM = () => { const n = new Date(); return `${pad(n.getHours())}:${pad(n
 
 export function bindPlan(el, d, after) {
   const redraw = () => { const c = el.querySelector('#plan-card'); if (c) c.outerHTML = planCard(d); after?.(); };
+  bindLate(el, { rerender: redraw });
   el.addEventListener('change', async (e) => {
     const t = e.target;
     if (t.dataset.plan === 'wake-set' && t.value) { await saveDay(d, { wake: t.value }); redraw(); }

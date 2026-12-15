@@ -2655,3 +2655,38 @@ a.card.yr-wrap-card { display: flex; flex-direction: column; align-items: flex-s
   .view-dzis .page-head .day-nav { flex: none; padding-bottom: 0; justify-content: center; }
 }
 @media (max-width: 820px) { .view-dzis .day-nav-add { margin-left: 0; } .view-dzis .page-head .day-nav { justify-content: center; } }
+/* Bieganie: trening pod start */
+.rp { margin: 0; }
+.rp .card h3 { margin: 0; }
+.rp-big { display: flex; align-items: baseline; gap: 8px; margin: 10px 0 8px; }
+.rp-big b { font: 800 32px var(--display); line-height: 1; }
+.rp-big span { color: var(--muted); font-size: 13px; }
+.rp-bar { height: 8px; border-radius: 99px; background: var(--card-2); overflow: hidden; margin-bottom: 8px; }
+.rp-bar i { display: block; height: 100%; background: #22c55e; border-radius: 99px; }
+.rp .up { color: #22c55e; } .rp .down { color: #f59e0b; }
+.rp-weeks { display: flex; gap: 5px; align-items: flex-end; height: 34px; margin-bottom: 8px; }
+.rp-weeks span { flex: 1; height: 6px; border-radius: 4px; background: var(--card-2); }
+.rp-weeks span.on { height: max(8px, var(--h)); background: color-mix(in srgb, #22c55e 70%, transparent); }
+.rp-weeks span.cur { outline: 1.5px solid #22c55e; outline-offset: 1px; }
+.rp-pred1 { margin: 6px 0 0; }
+.rp-predict h3 { margin: 0 0 12px; }
+.rp-preds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 8px; }
+.rp-preds div { background: var(--card-2); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+.rp-preds small { color: var(--muted); font-size: 12px; }
+.rp-preds b { font: 800 19px var(--display); }
+.rp-preds em { font-style: normal; color: var(--muted); font-size: 13px; margin-left: 3px; }
+@media (max-width: 690px) { .rp-preds { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Zaległe zadania → dziś / jutro / dzień */
+.late-acts { display: inline-flex; gap: 4px; align-items: center; flex: none; }
+.chip-btn { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px; border-radius: 99px; border: 1px solid var(--line); background: var(--card-2); color: var(--text); font: 600 12px var(--font); cursor: pointer; position: relative; }
+.chip-btn:hover { border-color: var(--accent); }
+.chip-btn.date-pick { padding: 0 8px; overflow: hidden; }
+.task .late-acts { margin-left: 6px; }
+.ev.task .late-acts { padding-right: 10px; align-self: center; }
+h3 .link-btn { margin-left: 8px; font-weight: 600; }
+.pc-late { margin: 4px 0 12px; }
+.pc-late-h { margin: 0 0 6px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.pc-late ul { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 6px; }
+.pc-late li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pc-late li > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 690px) { .task .late-acts { margin: 6px 0 0 34px; } .pc-late li { flex-wrap: wrap; } }

@@ -39,6 +39,34 @@ function dueLabel(due, d) {
   return fmtDate(due, false);
 }
 
+// Zaległe zadanie → na dziś / jutro / wybrany dzień (jednym kliknięciem); używane też w Kalendarzu i w przeglądzie tygodnia
+export const lateActions = (id) => `<span class="late-acts"><button type="button" class="chip-btn" data-action="move-today" data-id="${id}">${L('Dziś', 'Today')}</button><button type="button" class="chip-btn" data-action="move-tomorrow" data-id="${id}">${L('Jutro', 'Tomorrow')}</button><label class="chip-btn date-pick" title="${L('Wybierz dzień', 'Pick a day')}">${icon('calendar', 14)}<input type="date" data-move-date data-id="${id}" min="${today()}"></label></span>`;
+export const lateAllBtn = (n) => (n > 1 ? `<button type="button" class="link-btn small" data-action="late-all">${L(`wszystkie ${n} na dziś`, `all ${n} to today`)}</button>` : '');
+export async function moveTask(id, due) { const r = db.get(id); if (r) await db.save('task', { ...r.data, due }, r.id); }
+export function bindLate(el, ctx) {
+  el.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-action="move-today"],[data-action="move-tomorrow"],[data-action="late-all"]');
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const a = b.dataset.action, t = today();
+    if (a === 'late-all') {
+      const late = db.list('task').filter((x) => !x.data.done && x.data.due && x.data.due < t);
+      for (const x of late) await moveTask(x.id, t);
+      toast(L(`Przeniesione na dziś: ${late.length}`, `Moved to today: ${late.length}`));
+    } else {
+      await moveTask(b.dataset.id, a === 'move-today' ? t : addDays(t, 1));
+      toast(a === 'move-today' ? L('Na dziś', 'Moved to today') : L('Na jutro', 'Moved to tomorrow'));
+    }
+    ctx.rerender();
+  }, true);
+  el.addEventListener('change', async (e) => {
+    const i = e.target.closest('[data-move-date]');
+    if (!i || !i.value) return;
+    await moveTask(i.dataset.id, i.value);
+    toast(L(`Przeniesione na ${fmtDate(i.value)}`, `Moved to ${fmtDate(i.value)}`)); ctx.rerender();
+  });
+}
+
 function item(t, d) {
   const x = t.data;
   const late = !x.done && x.due && x.due < d;
@@ -52,7 +80,7 @@ function item(t, d) {
         ${x.note ? `<span class="note-prev">${esc(x.note.slice(0, 60))}</span>` : ''}
       </span>
     </button>
-    ${!x.done ? `<button class="icon-btn sm later" data-action="later" data-id="${t.id}" title="${L('Przełóż na jutro', 'Move to tomorrow')}" aria-label="${L('Przełóż na jutro', 'Move to tomorrow')}">${icon('right', 16)}</button>` : ''}
+    ${late ? lateActions(t.id) : !x.done ? `<button class="icon-btn sm later" data-action="later" data-id="${t.id}" title="${L('Przełóż na jutro', 'Move to tomorrow')}" aria-label="${L('Przełóż na jutro', 'Move to tomorrow')}">${icon('right', 16)}</button>` : ''}
   </li>`;
 }
 
@@ -109,7 +137,7 @@ export function render(p, { embedded = false } = {}) {
         <small class="qa-hint muted" data-hint>${L('<b>dziś</b>, <b>jutro</b>, <b>pt</b> – termin · <b>#lista</b> – lista · <b>!</b> – ważne', '<b>today</b>, <b>tomorrow</b>, <b>fri</b> – due date · <b>#list</b> – list · <b>!</b> – important')}</small>
       </form>
       ${listChips}
-      ${groups.filter(([, , l]) => l.length).map(([k, name, l]) => `<section class="card task-group g-${k}"><h3>${name} <span class="count">${l.length}</span></h3><ul class="task-list">${l.sort(sortFn).map((t) => item(t, d)).join('')}</ul></section>`).join('')
+      ${groups.filter(([, , l]) => l.length).map(([k, name, l]) => `<section class="card task-group g-${k}"><h3>${name} <span class="count">${l.length}</span>${k === 'late' ? lateAllBtn(l.length) : ''}</h3><ul class="task-list">${l.sort(sortFn).map((t) => item(t, d)).join('')}</ul></section>`).join('')
         || `<div class="card">${emptyState(all.length ? L('Wszystko zrobione.', 'All done.') : L('Brak zadań.', 'No tasks yet.'))}</div>`}
       ${done.length ? `<details class="card task-group g-done"><summary><h3>${L('Zrobione', 'Done')} <span class="count">${doneAll.length}</span></h3></summary><ul class="task-list">${done.map((t) => item(t, d)).join('')}</ul></details>` : ''}
     </div>
@@ -184,6 +212,7 @@ function bindGrow(root) {
 }
 
 export function mount(el, p, ctx) {
+  bindLate(el, ctx);
   const form = el.querySelector('[data-form="add"]');
   bindGrow(form);
   const hint = el.querySelector('[data-hint]');

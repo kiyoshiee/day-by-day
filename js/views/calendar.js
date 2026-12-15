@@ -224,7 +224,7 @@ export function render(p) {
       : emptyState(L('Nic zaplanowanego na najbliższe tygodnie.', 'Nothing planned for the coming weeks.'));
     // zaległe zadania na górze listy (inaczej znikałyby z oczu, bo lista zaczyna się od dziś)
     if (late.length) body = `<section class="ev-day is-late"><div class="ev-date"><b>!</b><small>${L('zaległe', 'overdue')}</small></div>
-      <div class="ev-col"><h3>${L('Zaległe zadania', 'Overdue tasks')}</h3><ul class="ev-list">${late.map((r) => taskItem(r).replace('</b>', `</b><small class="warn-line">${esc(fmtDate(r.data.due))}</small>`)).join('')}</ul></div></section>${body}`;
+      <div class="ev-col"><h3>${L('Zaległe zadania', 'Overdue tasks')} ${tasksView.lateAllBtn(late.length)}</h3><ul class="ev-list">${late.map((r) => taskItem(r).replace('</b>', `</b><small class="warn-line">${esc(fmtDate(r.data.due))}</small>`).replace(/<\/div><\/li>$/, `${tasksView.lateActions(r.id)}</div></li>`)).join('')}</ul></div></section>${body}`;
   } else {
     const m = /^\d{4}-(0[1-9]|1[0-2])$/.test(p.m || '') ? p.m : t.slice(0, 7);
     const first = `${m}-01`, start = addDays(first, -((parseISO(first).getDay() + 6) % 7));
@@ -394,6 +394,7 @@ function addChooser(date, ctx) {
 
 export function mount(el, p, ctx) {
   if (p.v === 'tasks' && M.moduleOn('zadania')) tasksView.mount(el, p, ctx);
+  else if (M.moduleOn('zadania')) tasksView.bindLate(el, ctx);
   if (clientId() && !connected()) loadGis().catch(() => {}); // okienko Google ma się otworzyć od razu po „Połącz”
   if (p.add) { history.replaceState(null, '', '#/kalendarz'); eventForm({ date: /^\d{4}-\d{2}-\d{2}$/.test(p.d || '') ? p.d : today() }, ctx); }
   if (connected() && (!fresh || Date.now() - gAt > 5 * 60e3)) fetchGoogle(ctx); // po 5 min od ostatniego pobrania – świeże wydarzenia
