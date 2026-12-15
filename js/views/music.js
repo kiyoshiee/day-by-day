@@ -57,7 +57,7 @@ export function render(p) {
   <div class="grid-2 mu-top">
     <div class="stack">
       <div class="mu-daynav"><a class="icon-btn" href="#/muzyka?d=${addDays(d, -1)}" aria-label="${L('Poprzedni dzień', 'Previous day')}">${icon('left')}</a><span class="mu-dpick"><b>${d === t ? L('Dziś', 'Today') : fmtDate(d)}</b><label class="icon-btn date-pick" aria-label="${L('Wybierz dzień', 'Pick a day')}">${icon('calendar', 18)}<input type="date" value="${d}" max="${t}" data-mu-date></label></span><a class="icon-btn${d >= t ? ' disabled' : ''}" href="#/muzyka?d=${addDays(d, 1)}" aria-label="${L('Następny dzień', 'Next day')}">${icon('right')}</a>${todayBtn('#/muzyka', d === t)}</div>
-      ${MU.songCard(d)}
+      ${MU.songCard(d, { choose: true })}
       ${r?.tracks?.length > 1 ? `<details class="card mu-played"><summary><h3>${L('Tego dnia słuchane', 'Played that day')} <span class="muted">${r.tracks.length}</span></h3></summary><ul class="mu-list">${r.tracks.map((s, i) => `<li>${MU.coverHtml(s, 38)}<span class="mu-meta"><b>${esc(s.t)}</b><small class="muted">${esc(s.a)}</small></span>${MU.spotifyHtml(s)}<small class="mu-cnt">${s.n}×</small><button class="btn ghost sm" data-pick="${i}">${L('Piosenka dnia', 'Song of the day')}</button></li>`).join('')}</ul></details>` : ''}
     </div>
     <section class="card tp-card"><div class="row-between"><h3>${L('Najczęściej', 'Top')}</h3><div class="seg sm" data-period>${PERIODS().map(([k, l], i) => `<a href="#" data-per="${k}" class="${i === 0 ? 'on' : ''}">${l}</a>`).join('')}</div></div>
@@ -240,7 +240,8 @@ export function mount(el, p, ctx) {
     } else if (a.dataset.pick) {
       const s = MU.dayRec(d)?.tracks?.[Number(a.dataset.pick)];
       if (s) { await MU.pick(d, s); ctx.rerender(); }
-    } else if (a.dataset.action === 'cfg') cfgModal(ctx);
+    } else if (a.dataset.action === 'song-choose') chooseSong(d, ctx);
+    else if (a.dataset.action === 'cfg') cfgModal(ctx);
     else if (a.dataset.action === 'spotify-import') spotifyImportModal(ctx);
     else if (a.dataset.action === 'sync') runSync(ctx);
     else if (a.dataset.action === 'mu-day') ctx.go('muzyka', { d: a.dataset.date });
@@ -268,4 +269,46 @@ export function mount(el, p, ctx) {
     const tr = e.target.closest('tr[data-go]');
     if (tr) { ctx.go('muzyka', { d: tr.dataset.go }); window.scrollTo({ top: 0, behavior: 'smooth' }); }
   });
+}
+
+// Ręczny wybór piosenki dnia: wszystkie utwory z tego dnia (z ListenBrainz), wyszukiwanie,
+// utwory z innych dni albo wpisanie tytułu i wykonawcy.
+function chooseSong(d, ctx) {
+  const r = MU.dayRec(d);
+  let day = r?.tracks || [], loading = MU.ready();
+  const known = MU.knownTracks();
+  const m = openModal(`<h2>${L('Piosenka dnia', 'Song of the day')} <span class="muted">${fmtDate(d)}</span></h2>
+    <label class="mu-search">${icon('search', 16)}<input type="search" placeholder="${L('Szukaj tytułu lub wykonawcy', 'Search title or artist')}" data-q autocomplete="off"></label>
+    <div class="mu-choose" data-list></div>
+    <details class="mu-manual"><summary>${L('Nie ma na liście? Wpisz ręcznie', 'Not on the list? Type it in')}</summary>
+      <form class="form" data-manual><div class="row2"><label>${L('Tytuł', 'Title')}<input name="t" required></label><label>${L('Wykonawca', 'Artist')}<input name="a"></label></div>
+      <div class="form-actions"><button class="btn sm">${L('Ustaw jako piosenkę dnia', 'Set as song of the day')}</button></div></form></details>
+    ${r?.pick ? `<div class="form-actions left"><button class="btn ghost sm" data-reset>${L('Wróć do najczęściej słuchanej', 'Back to most played')}</button></div>` : ''}`);
+  const qIn = m.querySelector('[data-q]'), list = m.querySelector('[data-list]');
+  const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const cur = MU.songOf(r);
+  const row = (s, i, from) => `<li><button type="button" data-from="${from}" data-i="${i}"${cur && cur.a === s.a && cur.t === s.t ? ' class="on"' : ''}>${MU.coverHtml(s, 38)}<span class="mu-meta"><b>${esc(s.t)}</b><small class="muted">${esc(s.a)}</small></span>${s.n ? `<small class="mu-cnt">${s.n}×</small>` : ''}</button></li>`;
+  let shownDay = [], shownKnown = [];
+  const draw = () => {
+    const q = norm(qIn.value.trim());
+    const hit = (s) => !q || norm(`${s.t} ${s.a}`).includes(q);
+    shownDay = day.filter(hit);
+    const inDay = new Set(day.map((s) => `${s.a}\u0000${s.t}`));
+    shownKnown = q.length > 1 ? known.filter((s) => hit(s) && !inDay.has(`${s.a}\u0000${s.t}`)).slice(0, 30) : [];
+    list.innerHTML = `<h4 class="mu-h">${L('Słuchane tego dnia', 'Played that day')} <span class="muted">${day.length}</span>${loading ? ` <span class="muted small">· ${L('wczytywanie pełnej listy…', 'loading the full list…')}</span>` : ''}</h4>
+      ${shownDay.length ? `<ul class="mu-list">${shownDay.map((s, i) => row(s, i, 'day')).join('')}</ul>` : `<p class="muted small">${q ? L('Brak pasujących z tego dnia.', 'No matches from that day.') : L('Brak odsłuchów tego dnia.', 'No plays that day.')}</p>`}
+      ${shownKnown.length ? `<h4 class="mu-h">${L('Z innych dni', 'From other days')}</h4><ul class="mu-list">${shownKnown.map((s, i) => row(s, i, 'known')).join('')}</ul>` : ''}`;
+  };
+  draw();
+  qIn.addEventListener('input', draw);
+  if (loading) MU.dayTracks(d).then((all) => { if (all.length) day = all; }).catch(() => {}).finally(() => { loading = false; if (m.isConnected) draw(); });
+  const choose = async (s) => { await MU.pick(d, s); closeModal(); ctx.rerender(); toast(L(`Piosenka dnia: ${s.t}`, `Song of the day: ${s.t}`)); };
+  list.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-i]'); if (!b) return;
+    const s = (b.dataset.from === 'day' ? shownDay : shownKnown)[Number(b.dataset.i)];
+    if (s) choose({ a: s.a, t: s.t, n: b.dataset.from === 'day' ? s.n : 0, img: s.img || '', url: s.url || '' });
+  });
+  m.querySelector('[data-manual]').onsubmit = (e) => { e.preventDefault(); const t = e.target.t.value.trim(), a = e.target.a.value.trim(); if (t) choose({ a, t, n: 0, img: '', url: '' }); };
+  m.querySelector('[data-reset]')?.addEventListener('click', async () => { await MU.pick(d, null); closeModal(); ctx.rerender(); });
+  setTimeout(() => qIn.focus(), 50);
 }

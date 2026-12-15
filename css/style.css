@@ -2342,3 +2342,16 @@ a.card.yr-wrap-card { display: flex; flex-direction: column; align-items: flex-s
 .chart-wrap + p, .chart-wrap + .muted, .heat-legend + p, .form-actions + p, .form + .link-btn,
 [class*="grid"] + p.muted, [class*="tiles"] + p.muted, .recs + p.muted { margin-top: 12px; }
 .form + .link-btn { display: inline-block; }
+/* Muzyka: ręczny wybór piosenki dnia */
+.mu-search { display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card-2); color: var(--muted); margin: 4px 0 14px; }
+.mu-search input { border: 0; background: transparent; flex: 1; min-width: 0; padding: 11px 0; color: var(--text); outline: none; }
+.mu-choose { max-height: 50vh; overflow-y: auto; margin-bottom: 14px; }
+.mu-choose .mu-h { margin: 6px 0 8px; }
+.mu-choose .mu-list + .mu-h, .mu-choose p + .mu-h { margin-top: 18px; }
+.mu-choose .mu-list li { padding: 0; }
+.mu-choose .mu-list button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 6px; border-radius: 10px; text-align: left; background: none; border: 0; color: inherit; cursor: pointer; }
+.mu-choose .mu-list button:hover { background: var(--card-2); }
+.mu-choose .mu-list button.on { background: color-mix(in srgb, #e11d48 16%, transparent); }
+.mu-choose .mu-meta { flex: 1; min-width: 0; }
+.mu-manual { margin: 0 0 14px; }
+.mu-manual summary { cursor: pointer; font-weight: 600; margin-bottom: 10px; }

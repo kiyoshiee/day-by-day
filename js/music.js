@@ -110,20 +110,50 @@ export async function rate(d, rating) {
 }
 export async function pick(d, track) {
   const r = dayRec(d) || { date: d, plays: 0, tracks: [] };
-  await db.save('music', { ...r, pick: track }, `music:${d}`);
+  await db.save('music', { ...r, pick: track || null }, `music:${d}`);
+}
+// Wszystkie utwory danego dnia prosto z ListenBrainz (w zapisie dnia trzymamy tylko 8 najczęstszych)
+export async function dayTracks(d) {
+  if (!ready()) return [];
+  const start = Math.floor(new Date(`${d}T00:00:00`) / 1000), end = start + 86400;
+  const map = {};
+  let maxTs = end;
+  for (let i = 0; i < 5; i++) {
+    const ls = (await api(`/user/${user()}/listens`, { count: 1000, max_ts: maxTs }))?.payload?.listens || [];
+    let oldest = maxTs;
+    for (const l of ls) {
+      const uts = Number(l.listened_at); oldest = Math.min(oldest, uts);
+      if (uts < start || uts >= end) continue;
+      const m = l.track_metadata || {}, a = m.artist_name || '', t = m.track_name || '';
+      const e = (map[`${a}\u0000${t}`] ||= { a, t, n: 0, img: img(m), url: spUrl(m) }); e.n++;
+      if (!e.img) e.img = img(m); if (!e.url) e.url = spUrl(m);
+    }
+    if (ls.length < 1000 || oldest < start) break;
+    maxTs = oldest;
+  }
+  return Object.values(map).sort((x, y) => y.n - x.n);
+}
+// Utwory znane z innych dni (do wyszukania piosenki, której tego dnia nie ma w odsłuchach)
+export function knownTracks() {
+  const map = new Map();
+  for (const { data: r } of db.list('music')) for (const s of [...(r.tracks || []), r.pick, r.rnd].filter(Boolean)) {
+    const k = tkey(s); if (!map.has(k)) map.set(k, { a: s.a, t: s.t, img: s.img || '', url: s.url || '' });
+    else if (!map.get(k).img && s.img) map.get(k).img = s.img;
+  }
+  return [...map.values()];
 }
 
 export const starsHtml = (d, rating) => `<span class="mu-score" role="group" aria-label="${L('Ocena 1–10', 'Rating 1–10')}">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => `<button type="button" class="mu-sc${rating >= i ? ' on' : ''}${rating === i ? ' cur' : ''}" data-mrate="${i}" data-d="${d}" aria-label="${i}">${i}</button>`).join('')}</span>`;
 export const coverHtml = (s, size = 56) => `<span class="mu-cover" style="width:${size}px;height:${size}px">${s?.img ? `<img src="${esc(s.img)}" alt="" loading="lazy" onerror="this.remove()">` : icon('music', Math.round(size / 2.4))}</span>`;
 // Karta „Piosenka dnia” (używana na „Dziś” i w zakładce Muzyka)
-export function songCard(d, { link = false } = {}) {
+export function songCard(d, { link = false, choose = false } = {}) {
   const r = dayRec(d), s = songOf(r);
   const head = `<div class="row-between"><h3>${icon('music', 18)} ${L('Piosenka dnia', 'Song of the day')}</h3>${link ? `<a href="#/muzyka" class="muted small">${L('muzyka', 'music')}</a>` : ''}</div>`;
   if (!ready() && !r) return `<section class="card mu-day">${head}<p class="muted small">${L('Połącz ListenBrainz w zakładce Muzyka, a piosenka dnia uzupełni się sama.', 'Connect ListenBrainz in the Music tab and the song of the day fills itself in.')}</p></section>`;
-  if (!s) return `<section class="card mu-day">${head}<p class="muted small">${L('Jeszcze nic tego dnia nie słuchane.', 'Nothing played on this day yet.')}</p></section>`;
+  if (!s) return `<section class="card mu-day">${head}<p class="muted small">${L('Jeszcze nic tego dnia nie słuchane.', 'Nothing played on this day yet.')}${choose ? ` <button class="link-btn small" data-action="song-choose">${L('wybierz piosenkę', 'pick a song')}</button>` : ''}</p></section>`;
   const q = rateOf(r); // losowa piosenka z tego dnia – do oceny
   return `<section class="card mu-day">${head}<div class="mu-song">${coverHtml(s)}<div class="mu-meta"><b>${esc(s.t)}</b><span class="muted small">${esc(s.a)}</span></div>${spotifyHtml(s)}</div>
-    <p class="muted small mu-foot">${r.pick ? L('wybrana przez Ciebie', 'picked by you') : L('najczęściej słuchana tego dnia', 'most played that day')}${s.n && r.plays ? ` – ${L(`${s.n} z ${r.plays} ${plural(r.plays, 'odsłuchu', 'odsłuchań', 'odsłuchań')}`, `${s.n} of ${r.plays} ${r.plays === 1 ? 'play' : 'plays'}`)}` : ''}</p>${q ? `<div class="mu-rate"><h4 class="mu-h">${L('Oceń piosenkę z tego dnia', 'Rate a song from this day')}</h4><div class="mu-song">${coverHtml(q, 44)}<div class="mu-meta"><b>${esc(q.t)}</b><span class="muted small">${esc(q.a)}${q.n ? ` · ${q.n}×` : ''}</span>${starsHtml(d, r?.rating || 0)}</div>${spotifyHtml(q)}</div></div>` : ''}</section>`;
+    <p class="muted small mu-foot">${r.pick ? L('wybrana przez Ciebie', 'picked by you') : L('najczęściej słuchana tego dnia', 'most played that day')}${s.n && r.plays ? ` – ${L(`${s.n} z ${r.plays} ${plural(r.plays, 'odsłuchu', 'odsłuchań', 'odsłuchań')}`, `${s.n} of ${r.plays} ${r.plays === 1 ? 'play' : 'plays'}`)}` : ''}${choose ? ` · <button class="link-btn small" data-action="song-choose">${L('zmień', 'change')}</button>` : ''}</p>${q ? `<div class="mu-rate"><h4 class="mu-h">${L('Oceń piosenkę z tego dnia', 'Rate a song from this day')}</h4><div class="mu-song">${coverHtml(q, 44)}<div class="mu-meta"><b>${esc(q.t)}</b><span class="muted small">${esc(q.a)}${q.n ? ` · ${q.n}×` : ''}</span>${starsHtml(d, r?.rating || 0)}</div>${spotifyHtml(q)}</div></div>` : ''}</section>`;
 }
 // Obsługa kliknięć gwiazdek (wspólna dla widoków)
 export function bindRating(el, after) {
