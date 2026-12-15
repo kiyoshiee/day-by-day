@@ -44,7 +44,7 @@ export function runPanel() {
   while (all.some((r) => r.date >= w && r.date <= addDays(w, 6))) { streak++; w = addDays(w, -7); }
   const avg4 = [1, 2, 3, 4].map((i) => kmIn(all, addDays(ws, -7 * i), addDays(ws, -7 * i + 6)));
   const goal = Number(c.goalKm) || 0;
-  const delta = lastSame > 0 ? Math.round(((thisKm - lastSame) / lastSame) * 100) : null;
+  const delta = lastSame > 0 && thisKm > 0 ? Math.round(((thisKm - lastSame) / lastSame) * 100) : null; // bez biegu w tym tygodniu nie straszymy „−100%”
   const race = c.race?.date ? c.race : null;
   const days = race ? Math.round((parseISO(race.date) - parseISO(t)) / 864e5) : null;
   const pred = predictions(all);
