@@ -1,16 +1,18 @@
 // Widok „Notatki”: szybkie myśli i dłuższe notatki. Etykiety = #słowa w tekście (jak w Zadaniach),
 // przypinanie, szukanie, proste formatowanie (**pogrubienie**, *kursywa*, # nagłówek, - lista, - [ ] do zrobienia),
-// autozapis podczas pisania, zamiana notatki w zadanie albo pozycje na liście zakupów.
+// autozapis, zamiana w zadanie albo zakupy. Wygląd: lista po lewej, otwarta notatka jak kartka z zeszytu po prawej
+// (na telefonie: lista albo kartka – ?n=<id> | new).
 // Rekord: note:<id> → { title, body, pinned, created, updated }
 
 import * as db from '../db.js';
 import { pageTitle } from '../model.js';
-import { icon, openModal, closeModal, toast, confirmBox, deletedToast, emptyState } from '../ui.js';
+import { icon, toast, confirmBox, deletedToast } from '../ui.js';
 import { today, esc, dm } from '../util.js';
 import { L } from '../i18n.js';
 
 // --- etykiety i formatowanie ---
 const TAG_RE = /(^|\s)#([\p{L}\p{N}_-]{1,30})/gu;
+const TAGS_ONLY = /^(#[\p{L}\p{N}_-]{1,30}\s*)+$/u;
 export const noteTags = (n) => [...new Set([...`${n.title || ''}\n${n.body || ''}`.matchAll(TAG_RE)].map((m) => m[2].toLowerCase()))];
 const noteTitle = (n) => (n.title || '').trim() || (n.body || '').trim().split('\n')[0].replace(/^[#\-*\s[\]x]+/i, '').slice(0, 80) || L('Bez tytułu', 'Untitled');
 
@@ -30,6 +32,7 @@ export function renderBody(body = "", maxLines = Infinity, skip = 0) {
     const ln = lines[i], t = ln.trim();
     const cb = /^[-*]\s\[( |x)\]\s?(.*)$/i.exec(t), li = /^[-*•]\s+(.*)$/.exec(t), h = /^#{1,3}\s+(.*)$/.exec(t);
     if (!t) { close(); continue; }
+    if (TAGS_ONLY.test(t)) continue; // linia z samymi etykietami – widać je jako plakietki
     shown++;
     if (cb) { if (list !== 'ul class="nt-checks"') { close(); out.push('<ul class="nt-checks">'); list = 'ul class="nt-checks"'; } out.push(`<li class="${cb[1] !== ' ' ? 'on' : ''}"><button type="button" class="nt-cb" data-line="${i}" aria-label="${L('Odhacz', 'Tick')}">${cb[1] !== ' ' ? icon('check', 12) : ''}</button><span>${inline(cb[2])}</span></li>`); continue; }
     if (li) { if (list !== 'ul') { close(); out.push('<ul>'); list = 'ul'; } out.push(`<li>${inline(li[1])}</li>`); continue; }
@@ -41,38 +44,7 @@ export function renderBody(body = "", maxLines = Infinity, skip = 0) {
 }
 const toggleLine = (body, i) => body.split('\n').map((l, j) => (j !== i ? l : l.replace(/\[( |x)\]/i, (_, c) => (c === ' ' ? '[x]' : '[ ]')))).join('\n');
 
-const notes = () => db.list('note').filter((r) => (r.data.title || r.data.body || '').trim());
-const sortNotes = (a, b) => (b.data.updated || '').localeCompare(a.data.updated || '');
-
-function card(r) {
-  const n = r.data, tags = noteTags(n);
-  return `<article class="nt-card${n.pinned ? ' pinned' : ''}" data-open="${r.id}" tabindex="0">
-    <div class="nt-head"><h3>${esc(noteTitle(n))}</h3>${n.pinned ? `<span class="nt-pin" title="${L('Przypięta', 'Pinned')}">${icon('pin', 14)}</span>` : ''}</div>
-    <div class="nt-body">${renderBody(n.body || '', 8, (n.title || '').trim() ? 0 : 1)}</div>
-    <div class="nt-foot">${tags.map((t) => `<span class="nt-tag">#${esc(t)}</span>`).join('')}<small>${dm((n.updated || n.created || today()).slice(0, 10))}</small></div>
-  </article>`;
-}
-
-export function render(p = {}) {
-  const q = (p.q || '').trim().toLowerCase(), tag = (p.tag || '').toLowerCase();
-  const all = notes().sort(sortNotes);
-  const tagCount = {}; for (const r of all) for (const t of noteTags(r.data)) tagCount[t] = (tagCount[t] || 0) + 1;
-  const list = all.filter((r) => (!tag || noteTags(r.data).includes(tag)) && (!q || `${r.data.title || ''}\n${r.data.body || ''}`.toLowerCase().includes(q)));
-  const pinned = list.filter((r) => r.data.pinned), rest = list.filter((r) => !r.data.pinned);
-  const tags = Object.entries(tagCount).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  const href = (t) => `#/notatki${t ? `?tag=${encodeURIComponent(t)}` : ''}`;
-  return `<header class="page-head"><div><p class="eyebrow">${L('Głowa', 'Mind')}</p><h1>${esc(pageTitle('notatki', L('Notatki', 'Notes')))}</h1></div>
-      <button class="btn" data-new>${icon('plus', 18)}<span>${L('Nowa notatka', 'New note')}</span></button></header>
-    <form class="nt-quick" data-quick><input name="t" placeholder="${L('Złap myśl… (Enter zapisuje, #etykieta)', 'Catch a thought… (Enter saves, #tag)')}" autocomplete="off" aria-label="${L('Szybka notatka', 'Quick note')}"></form>
-    ${all.length ? `<div class="nt-tools"><label class="nt-search">${icon('search', 16)}<input type="search" name="q" value="${esc(p.q || '')}" placeholder="${L('Szukaj w notatkach', 'Search notes')}" aria-label="${L('Szukaj', 'Search')}"></label>
-      ${tags.length ? `<div class="nt-tags"><a href="${href('')}" class="${tag ? '' : 'on'}">${L('Wszystkie', 'All')} <small>${all.length}</small></a>${tags.map(([t, c]) => `<a href="${href(t)}" class="${t === tag ? 'on' : ''}">#${esc(t)} <small>${c}</small></a>`).join('')}</div>` : ''}</div>` : ''}
-    ${!all.length ? emptyState(L('Brak notatek. Wpisz myśl w polu wyżej albo dodaj ją z dowolnej strony przyciskiem „Dodaj”.', 'No notes yet. Type a thought above or add one from any page with “Add”.'))
-      : !list.length ? `<p class="muted">${L('Nic nie pasuje.', 'Nothing matches.')}</p>`
-      : `${pinned.length ? `<p class="nt-sec">${L('Przypięte', 'Pinned')}</p><div class="nt-grid">${pinned.map(card).join('')}</div>` : ''}
-        ${rest.length ? `${pinned.length ? `<p class="nt-sec">${L('Pozostałe', 'Others')}</p>` : ''}<div class="nt-grid">${rest.map(card).join('')}</div>` : ''}`}`;
-}
-
-// --- edytor (okno) z autozapisem ---
+// --- pasek formatowania ---
 const TOOLS = [['b', 'B', L('Pogrubienie', 'Bold')], ['i', 'I', L('Kursywa', 'Italic')], ['h', 'H', L('Nagłówek', 'Heading')], ['ul', '•', L('Lista', 'List')], ['cb', '☐', L('Do zrobienia', 'To-do')]];
 function applyTool(ta, k) {
   const { selectionStart: s, selectionEnd: e, value: v } = ta;
@@ -88,88 +60,143 @@ function applyTool(ta, k) {
   ta.focus(); ta.dispatchEvent(new Event('input'));
 }
 
-export function openNote(id = null, init = {}) {
-  let rid = id, data = id ? { ...db.get(id).data } : { title: '', body: '', pinned: false, created: new Date().toISOString(), ...init };
-  let timer = null;
-  const save = async () => {
-    clearTimeout(timer); timer = null;
-    if (!rid && !(data.title || '').trim() && !(data.body || '').trim()) return;
-    data.updated = new Date().toISOString();
-    const r = await db.save('note', data, rid || undefined); rid ||= r?.id || r;
-    m.querySelector('.nt-saved').textContent = L('Zapisano', 'Saved');
-  };
-  const m = openModal(`<div class="nt-editor">
-      <input class="nt-title" name="title" value="${esc(data.title || '')}" placeholder="${L('Tytuł (opcjonalnie)', 'Title (optional)')}" autocomplete="off">
-      <div class="nt-bar">${TOOLS.map(([k, l, t]) => `<button type="button" class="nt-tool" data-tool="${k}" title="${t}" aria-label="${t}">${l}</button>`).join('')}<small class="nt-saved muted"></small></div>
-      <textarea class="nt-text" name="body" rows="12" placeholder="${L('Pisz… #etykieta dodaje etykietę', 'Write… #tag adds a tag')}">${esc(data.body || '')}</textarea>
-      <div class="nt-actions">
-        <button type="button" class="btn ghost sm${data.pinned ? ' on' : ''}" data-pin>${icon('pin', 16)}<span>${data.pinned ? L('Odepnij', 'Unpin') : L('Przypnij', 'Pin')}</span></button>
-        <button type="button" class="btn ghost sm" data-to="task">${icon('tasks', 16)}<span>${L('Na zadanie', 'To task')}</span></button>
-        <button type="button" class="btn ghost sm" data-to="shop">${icon('cart', 16)}<span>${L('Na zakupy', 'To shopping')}</span></button>
-        <span class="grow"></span>
-        <button type="button" class="icon-btn danger" data-del aria-label="${L('Usuń notatkę', 'Delete note')}" title="${L('Usuń', 'Delete')}">${icon('trash', 18)}</button>
-      </div></div>`, { wide: true });
-  const ta = m.querySelector('.nt-text'), ti = m.querySelector('.nt-title');
-  if (!id) setTimeout(() => (init.body ? ta : ti).focus(), 30);
-  const changed = () => { data.title = ti.value; data.body = ta.value; m.querySelector('.nt-saved').textContent = ''; clearTimeout(timer); timer = setTimeout(save, 600); };
-  ti.addEventListener('input', changed); ta.addEventListener('input', changed);
-  // Enter na liście kontynuuje listę
-  ta.addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter' || e.shiftKey) return;
-    const s = ta.selectionStart, ls = ta.value.lastIndexOf('\n', s - 1) + 1, line = ta.value.slice(ls, s);
-    const mm = /^(- \[[ x]\] |- )(.*)$/i.exec(line);
-    if (!mm) return;
-    e.preventDefault();
-    if (!mm[2].trim()) { ta.setRangeText('', ls, s, 'end'); } else ta.setRangeText('\n' + mm[1].replace(/\[x\]/i, '[ ]'), s, ta.selectionEnd, 'end');
-    ta.dispatchEvent(new Event('input'));
-  });
-  m.addEventListener('click', async (e) => {
-    const t = e.target.closest('button'); if (!t) return;
-    if (t.dataset.tool) { applyTool(ta, t.dataset.tool); return; }
-    if (t.hasAttribute('data-pin')) { data.pinned = !data.pinned; t.classList.toggle('on', data.pinned); t.querySelector('span').textContent = data.pinned ? L('Odepnij', 'Unpin') : L('Przypnij', 'Pin'); await save(); return; }
-    if (t.hasAttribute('data-del')) {
-      if (!rid) { closeModal(); return; }
-      if (!confirmBox(L('Usunąć tę notatkę?', 'Delete this note?'))) return;
-      clearTimeout(timer); await db.remove(rid); closeModal(); deletedToast(); return;
-    }
-    if (t.dataset.to) await convert(t.dataset.to);
-  });
-  async function convert(to) {
-    const plain = (s) => s.replace(/\*\*(.+?)\*\*/g, '$1').replace(/\*([^*]+)\*/g, '$1').replace(TAG_RE, '$1').replace(/\s+/g, ' ').replace(/\s([:,.;!?])/g, '$1').trim();
-    const raw = (data.body || '').split('\n').map((l) => l.trim()).filter(Boolean);
-    const title = plain(data.title || ''), lines = raw.map((l) => plain(l.replace(/^([-*•]\s(\[[ x]\]\s)?|#{1,3}\s)/i, ''))).filter(Boolean);
-    if (!title && !lines.length) return;
-    if (to === 'task') {
-      const { parseQuick } = await import('./tasks.js');
-      const q = parseQuick(title || lines[0]);
-      const rest = (title ? raw : raw.slice(1)).join('\n');
-      await db.save('task', { title: q.title || title || lines[0], due: q.due || null, done: false, prio: q.prio, list: q.list || noteTags(data)[0] || null, note: rest, created: today() });
-      toast(L('Przeniesiono do Zadań', 'Moved to Tasks'));
-    } else {
-      const { addItems } = await import('./shopping.js');
-      // jeśli jest lista – bierzemy tylko jej nieodhaczone punkty; inaczej każdą linię (bez nagłówków „…:”)
-      const listed = raw.filter((l) => /^[-*•]\s/.test(l));
-      const src = listed.length ? listed.filter((l) => !/^[-*]\s\[x\]/i.test(l)) : raw.filter((l) => !/^#{1,3}\s|:$/.test(l));
-      const items = (src.length ? src.map((l) => plain(l.replace(/^[-*•]\s(\[[ x]\]\s)?/i, ''))) : [title]).filter(Boolean);
-      if (!items.length) { toast(L('Nie ma czego dodać', 'Nothing to add')); return; }
-      await addItems(items);
-      toast(L(`Dodano do zakupów: ${items.length}`, `Added to shopping: ${items.length}`));
-    }
-    clearTimeout(timer);
-    if (rid) await db.remove(rid);
-    closeModal();
-  }
-  return m;
+const notes = () => db.list('note').filter((r) => (r.data.title || r.data.body || '').trim());
+const sortNotes = (a, b) => (b.data.pinned ? 1 : 0) - (a.data.pinned ? 1 : 0) || (b.data.updated || '').localeCompare(a.data.updated || '');
+const wide = () => window.matchMedia('(min-width: 820px)').matches;
+const preview = (n) => { const ls = (n.body || '').split('\n').map((l) => l.replace(/^([-*•]\s(\[[ x]\]\s)?|#{1,3}\s)/i, '').replace(/\*+/g, '').trim()).filter((l) => l && !TAGS_ONLY.test(l)); return ((n.title || '').trim() ? ls[0] : ls[1]) || ''; };
+// kolor etykiety stały dla nazwy (pastelowe „karteczki”)
+const TAG_COL = ['#7cb7ff', '#f59ac0', '#6fd6b0', '#f5c26b', '#b79cff', '#ff9f80'];
+const tagCol = (t) => { let h = 0; for (const c of t) h = (h * 31 + c.charCodeAt(0)) >>> 0; return TAG_COL[h % TAG_COL.length]; };
+const pill = (t) => `<span class="nb-pill" style="--tc:${tagCol(t)}">${esc(t)}</span>`;
+const fmtFull = (iso) => { const d = new Date(iso); return `${d.toLocaleDateString(document.documentElement.lang === 'pl' ? 'pl-PL' : 'en-GB', { day: 'numeric', month: wide() ? 'long' : 'short', year: 'numeric' })} · ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const link = (p, extra = {}) => { const u = new URLSearchParams(); for (const [k, v] of Object.entries({ tag: p.tag, q: p.q, ...extra })) if (v) u.set(k, v); return `#/notatki${u.toString() ? '?' + u : ''}`; };
+
+function row(r, on, p) {
+  const n = r.data, tags = noteTags(n);
+  return `<a class="nb-row${on ? ' on' : ''}" href="${link(p, { n: r.id })}" data-id="${r.id}">
+    <span class="nb-row-t">${n.pinned ? `<span class="nb-pin">${icon('pin', 13)}</span>` : ''}<b>${esc(noteTitle(n))}</b></span>
+    <span class="nb-row-p">${esc(preview(n)) || '&nbsp;'}</span>
+    <span class="nb-row-m">${tags.slice(0, 3).map(pill).join('')}<small>${dm((n.updated || n.created || new Date().toISOString()).slice(0, 10))}</small></span>
+  </a>`;
 }
 
-let onClose = null;
+// Kartka z zeszytu: data, tytuł, etykiety, treść (podgląd z ptaszkami albo pisanie)
+function pageHtml(rid, n, editing) {
+  const tags = noteTags(n), empty = !(n.title || '').trim() && !(n.body || '').trim();
+  return `<div class="nb-paper${editing ? ' editing' : ''}">
+    <div class="nb-top"><small>${n.updated || n.created ? fmtFull(n.updated || n.created) : L('Nowa kartka', 'New page')}</small>
+      <span class="nb-acts">
+        <button type="button" class="nb-ic${n.pinned ? ' on' : ''}" data-pin title="${n.pinned ? L('Odepnij', 'Unpin') : L('Przypnij', 'Pin')}" aria-label="${n.pinned ? L('Odepnij', 'Unpin') : L('Przypnij', 'Pin')}">${icon('pin', 16)}</button>
+        <button type="button" class="nb-ic" data-to="task" title="${L('Na zadanie', 'To task')}" aria-label="${L('Na zadanie', 'To task')}" ${empty ? 'disabled' : ''}>${icon('tasks', 16)}</button>
+        <button type="button" class="nb-ic" data-to="shop" title="${L('Na zakupy', 'To shopping')}" aria-label="${L('Na zakupy', 'To shopping')}" ${empty ? 'disabled' : ''}>${icon('cart', 16)}</button>
+        <button type="button" class="nb-ic" data-del title="${L('Usuń', 'Delete')}" aria-label="${L('Usuń notatkę', 'Delete note')}" ${rid ? '' : 'disabled'}>${icon('trash', 16)}</button>
+      </span></div>
+    <textarea class="nb-title" name="title" rows="1" placeholder="${L('Tytuł', 'Title')}" autocomplete="off">${esc(n.title || '')}</textarea>
+    <div class="nb-tags">${tags.map(pill).join('')}<button type="button" class="nb-addtag" data-addtag>+ ${L('etykieta', 'tag')}</button><input class="nb-tagin" hidden placeholder="${L('etykieta + Enter', 'tag + Enter')}" autocomplete="off"></div>
+    ${editing ? `<div class="nb-bar">${TOOLS.map(([k, l, t]) => `<button type="button" class="nt-tool" data-tool="${k}" title="${t}" aria-label="${t}">${l}</button>`).join('')}<button type="button" class="nb-done" data-view>${L('Gotowe', 'Done')}</button></div>
+      <textarea class="nb-text" name="body" placeholder="${L('Pisz… (#etykieta, - lista, - [ ] do zrobienia)', 'Write… (#tag, - list, - [ ] to-do)')}">${esc(n.body || '')}</textarea>`
+      : `<div class="nb-view" data-edit title="${L('Kliknij, żeby pisać', 'Click to write')}">${(n.body || '').trim() ? renderBody(n.body) : `<p class="muted">${L('Kliknij, żeby pisać…', 'Click to write…')}</p>`}</div>`}
+  </div>`;
+}
+
+export function render(p = {}) {
+  const q = (p.q || '').trim().toLowerCase(), tag = (p.tag || '').toLowerCase();
+  const all = notes().sort(sortNotes);
+  const tagCount = {}; for (const r of all) for (const t of noteTags(r.data)) tagCount[t] = (tagCount[t] || 0) + 1;
+  const list = all.filter((r) => (!tag || noteTags(r.data).includes(tag)) && (!q || `${r.data.title || ''}\n${r.data.body || ''}`.toLowerCase().includes(q)));
+  const tags = Object.entries(tagCount).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const selId = p.n === 'new' ? 'new' : (p.n && db.get(p.n) ? p.n : (wide() ? list[0]?.id || 'new' : null));
+  const open = !!p.n;
+  return `<header class="page-head"><div><p class="eyebrow">${L('Głowa', 'Mind')}</p><h1>${esc(pageTitle('notatki', L('Notatki', 'Notes')))}</h1><p class="muted nb-sub">${L('Pomysły, listy i wszystko, co chcesz zachować.', 'Ideas, lists and anything you want to keep.')}</p></div>
+      <a class="btn" href="${link(p, { n: 'new' })}">${icon('plus', 18)}<span>${L('Nowa notatka', 'New note')}</span></a></header>
+    <form class="nt-quick" data-quick><span>${icon('edit', 16)}</span><input name="t" placeholder="${L('Złap myśl – dopracujesz później', 'Catch a thought – edit it later')}" autocomplete="off" aria-label="${L('Szybka notatka', 'Quick note')}"></form>
+    <div class="nb${open ? ' has-open' : ''}">
+      <aside class="nb-list">
+        <label class="nt-search">${icon('search', 16)}<input type="search" name="q" value="${esc(p.q || '')}" placeholder="${L('Szukaj w notatkach', 'Search notes')}" aria-label="${L('Szukaj', 'Search')}"></label>
+        ${tags.length ? `<div class="nb-filter"><a href="${link({ q: p.q })}" class="${tag ? '' : 'on'}">${L('Wszystkie', 'All')}</a>${tags.map(([t, c]) => `<a href="${link({ q: p.q }, { tag: t })}" class="${t === tag ? 'on' : ''}" style="--tc:${tagCol(t)}">${esc(t)} <small>${c}</small></a>`).join('')}</div>` : ''}
+        <div class="nb-rows">${!all.length ? `<p class="muted nb-none">${L('Pusto. Wpisz myśl w polu wyżej albo zacznij nową notatkę.', 'Empty. Type a thought above or start a new note.')}</p>`
+          : !list.length ? `<p class="muted nb-none">${L('Nic nie pasuje.', 'Nothing matches.')}</p>` : list.map((r) => row(r, r.id === selId, p)).join('')}</div>
+      </aside>
+      <section class="nb-page">${open ? `<a class="nb-back" href="${link(p)}">${icon('left', 16)} ${L('Wszystkie notatki', 'All notes')}</a>` : ''}<div class="nb-paper-wrap" data-page="${selId || ''}"></div></section>
+    </div>`;
+}
+
+let onLeave = null;
 export function mount(el, p, ctx) {
   const rerender = () => ctx.rerender();
-  // po zamknięciu edytora odśwież listę (jeden nasłuch, tylko na tej stronie)
-  if (onClose) document.removeEventListener('dpd:modalclose', onClose);
-  onClose = () => { if (location.hash.startsWith('#/notatki')) rerender(); else { document.removeEventListener('dpd:modalclose', onClose); onClose = null; } };
-  document.addEventListener('dpd:modalclose', onClose);
-  el.querySelector('[data-new]')?.addEventListener('click', () => openNote(null, { body: p.tag ? `#${p.tag} ` : '' }));
+  // --- kartka ---
+  const wrap = el.querySelector('.nb-paper-wrap'), selId = wrap?.dataset.page;
+  if (wrap && selId) {
+    let rid = selId === 'new' ? null : selId;
+    const data = rid ? { ...db.get(rid).data } : { title: '', body: p.tag ? `#${p.tag} ` : '', pinned: false, created: '' };
+    let editing = !rid || !(data.body || '').trim(), timer = null;
+    const saved = () => { const r = el.querySelector(`.nb-row[data-id="${rid}"]`); if (r) { r.querySelector('.nb-row-t b').textContent = noteTitle(data); r.querySelector('.nb-row-p').innerHTML = esc(preview(data)) || '&nbsp;'; } };
+    const save = () => {
+      clearTimeout(timer); timer = null;
+      if (!rid && !(data.title || '').trim() && !(data.body || '').trim()) return;
+      if (!data.created) data.created = new Date().toISOString();
+      data.updated = new Date().toISOString();
+      const first = !rid;
+      const rec = db.save('note', { ...data }, rid || undefined); // zapis do pamięci jest natychmiastowy
+      return rec.then((r) => { if (first) { rid = r.id; history.replaceState(history.state, '', link(p, { n: rid })); } saved(); });
+    };
+    const flush = () => { if (timer) save(); };
+    if (onLeave) window.removeEventListener('hashchange', onLeave);
+    onLeave = () => { flush(); window.removeEventListener('hashchange', onLeave); onLeave = null; };
+    window.addEventListener('hashchange', onLeave);
+    el.addEventListener('pointerdown', (e) => { if (e.target.closest('.nb-row, .nb-back, .nb-filter a, .btn')) flush(); }, true);
+    const paint = (focus) => {
+      wrap.innerHTML = pageHtml(rid, data, editing);
+      const ti = wrap.querySelector('.nb-title'), ta = wrap.querySelector('.nb-text');
+      const growT = () => { ti.style.height = 'auto'; ti.style.height = ti.scrollHeight + 'px'; };
+      requestAnimationFrame(growT);
+      const changed = () => { data.title = ti.value.replace(/\n/g, ' '); if (ta) data.body = ta.value; clearTimeout(timer); timer = setTimeout(save, 600); if (ta) grow(ta); growT(); };
+      ti.addEventListener('input', changed); ti.addEventListener('blur', flush);
+      ti.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (!editing) { editing = true; paint('end'); } else ta?.focus(); } });
+      if (ta) {
+        grow(ta);
+        ta.addEventListener('input', changed); ta.addEventListener('blur', flush);
+        ta.addEventListener('keydown', (e) => {
+          if (e.key !== 'Enter' || e.shiftKey) return;
+          const s = ta.selectionStart, ls = ta.value.lastIndexOf('\n', s - 1) + 1, mm = /^(- \[[ x]\] |- )(.*)$/i.exec(ta.value.slice(ls, s));
+          if (!mm) return;
+          e.preventDefault();
+          if (!mm[2].trim()) ta.setRangeText('', ls, s, 'end'); else ta.setRangeText('\n' + mm[1].replace(/\[x\]/i, '[ ]'), s, ta.selectionEnd, 'end');
+          ta.dispatchEvent(new Event('input'));
+        });
+        if (focus === 'end') { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
+      }
+      if (focus === 'title') ti.focus();
+    };
+    const grow = (ta) => { ta.style.height = 'auto'; ta.style.height = Math.max(ta.scrollHeight, 336) + 'px'; };
+    paint(!rid && (p.n === 'new') ? (data.body ? 'end' : 'title') : null);
+    wrap.addEventListener('click', async (e) => {
+      const cb = e.target.closest('.nt-cb');
+      if (cb) { data.body = toggleLine(data.body || '', Number(cb.dataset.line)); await save(); paint(); return; }
+      if (e.target.closest('a')) return;
+      const t = e.target.closest('button, [data-edit]'); if (!t) return;
+      if (t.dataset.tool) { applyTool(wrap.querySelector('.nb-text'), t.dataset.tool); return; }
+      if (t.hasAttribute('data-edit')) { editing = true; paint('end'); return; }
+      if (t.hasAttribute('data-view')) { flush(); editing = false; paint(); return; }
+      if (t.hasAttribute('data-pin')) { data.pinned = !data.pinned; await save(); if (rid) rerender(); else paint(); return; }
+      if (t.hasAttribute('data-addtag')) { t.hidden = true; const i = wrap.querySelector('.nb-tagin'); i.hidden = false; i.focus(); return; }
+      if (t.hasAttribute('data-del')) {
+        if (!rid || !confirmBox(L('Usunąć tę notatkę?', 'Delete this note?'))) return;
+        clearTimeout(timer); await db.remove(rid); deletedToast(); location.hash = link(p); return;
+      }
+      if (t.dataset.to) { flush(); if (await convert(data, t.dataset.to)) { clearTimeout(timer); if (rid) await db.remove(rid); location.hash = link(p); } }
+    });
+    wrap.addEventListener('keydown', async (e) => {
+      const i = e.target.closest('.nb-tagin'); if (!i) return;
+      if (e.key === 'Escape') { paint(); return; }
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      const t = i.value.trim().replace(/^#/, '').replace(/\s+/g, '-');
+      if (t && !noteTags(data).includes(t.toLowerCase())) { data.body = `${(data.body || '').replace(/\s+$/, '')}${(data.body || '').trim() ? (/(^|\s)#[^\s#]+$/.test((data.body || '').trim()) ? ' ' : '\n') : ''}#${t}`; await save(); }
+      paint();
+    });
+  }
+  // --- szybka myśl ---
   const qf = el.querySelector('[data-quick]');
   qf?.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -179,18 +206,36 @@ export function mount(el, p, ctx) {
     toast(L('Zapisano notatkę', 'Note saved')); rerender();
     setTimeout(() => document.querySelector('[data-quick] input')?.focus(), 50);
   });
+  // --- szukanie ---
   const sIn = el.querySelector('.nt-search input');
   let st = null;
   sIn?.addEventListener('input', () => {
     clearTimeout(st);
-    st = setTimeout(() => { const u = new URLSearchParams(); if (sIn.value.trim()) u.set('q', sIn.value.trim()); if (p.tag) u.set('tag', p.tag); history.replaceState(history.state, '', `#/notatki${u.toString() ? '?' + u : ''}`); p.q = sIn.value; rerender(); setTimeout(() => { const i = document.querySelector('.nt-search input'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 0); }, 250);
+    st = setTimeout(() => { history.replaceState(history.state, '', link({ tag: p.tag, q: sIn.value.trim() }, p.n ? { n: p.n } : {})); p.q = sIn.value.trim(); rerender(); setTimeout(() => { const i = document.querySelector('.nt-search input'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 0); }, 250);
   });
-  el.addEventListener('click', async (e) => {
-    const cb = e.target.closest('.nt-cb');
-    const c = e.target.closest('[data-open]');
-    if (cb && c) { e.stopPropagation(); const r = db.get(c.dataset.open); await db.save('note', { ...r.data, body: toggleLine(r.data.body || '', Number(cb.dataset.line)), updated: new Date().toISOString() }, r.id); rerender(); return; }
-    if (e.target.closest('a')) return;
-    if (c) openNote(c.dataset.open);
-  });
-  el.addEventListener('keydown', (e) => { const c = e.target.closest?.('[data-open]'); if (c && e.key === 'Enter') openNote(c.dataset.open); });
+}
+
+// Zamiana notatki w zadanie / pozycje zakupów. Zwraca true, gdy coś dodano (notatka wtedy znika).
+async function convert(data, to) {
+  const plain = (s) => s.replace(/\*\*(.+?)\*\*/g, '$1').replace(/\*([^*]+)\*/g, '$1').replace(TAG_RE, '$1').replace(/\s+/g, ' ').replace(/\s([:,.;!?])/g, '$1').trim();
+  const raw = (data.body || '').split('\n').map((l) => l.trim()).filter(Boolean);
+  const title = plain(data.title || ''), lines = raw.map((l) => plain(l.replace(/^([-*•]\s(\[[ x]\]\s)?|#{1,3}\s)/i, ''))).filter(Boolean);
+  if (!title && !lines.length) return false;
+  if (to === 'task') {
+    const { parseQuick } = await import('./tasks.js');
+    const q = parseQuick(title || lines[0]);
+    const rest = (title ? raw : raw.slice(1)).join('\n');
+    await db.save('task', { title: q.title || title || lines[0], due: q.due || null, done: false, prio: q.prio, list: q.list || noteTags(data)[0] || null, note: rest, created: today() });
+    toast(L('Przeniesiono do Zadań', 'Moved to Tasks'));
+    return true;
+  }
+  const { addItems } = await import('./shopping.js');
+  // jeśli jest lista – tylko jej nieodhaczone punkty; inaczej każda linia (bez nagłówków „…:”)
+  const listed = raw.filter((l) => /^[-*•]\s/.test(l));
+  const src = listed.length ? listed.filter((l) => !/^[-*]\s\[x\]/i.test(l)) : raw.filter((l) => !/^#{1,3}\s|:$/.test(l));
+  const items = (src.length ? src.map((l) => plain(l.replace(/^[-*•]\s(\[[ x]\]\s)?/i, ''))) : [title]).filter(Boolean);
+  if (!items.length) { toast(L('Nie ma czego dodać', 'Nothing to add')); return false; }
+  await addItems(items);
+  toast(L(`Dodano do zakupów: ${items.length}`, `Added to shopping: ${items.length}`));
+  return true;
 }
