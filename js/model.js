@@ -334,3 +334,24 @@ export { parseISO, dowMon };
 
 // Dni tygodnia (pon–nd) zawierającego datę, tylko do „dziś”.
 export const weekOf = (date) => { const s = weekStart(date); const t = today(); return [...Array(7)].map((_, i) => addDays(s, i)).filter((x) => x <= t); };
+
+// Jedno zdanie pod tytułem strony – po co ona jest. Wyłączane w Ustawieniach (settings.pageSubs === false);
+// żeby usunąć na stałe: skasować PAGE_SUBS i wywołanie addPageSub w app.js.
+export const PAGE_SUBS = {
+  get kalendarz() { return L('Co masz zaplanowane – wydarzenia i zadania w jednym miejscu.', 'What’s planned – events and tasks in one place.'); },
+  get zadania() { return L('Rzeczy do zrobienia, z terminem albo bez.', 'Things to do, with or without a due date.'); },
+  get zakupy() { return L('Lista na najbliższe zakupy.', 'The list for your next shop.'); },
+  get notatki() { return L('Myśli, listy i notatki – do znalezienia w sekundę.', 'Thoughts, lists and notes – found in a second.'); },
+  get nawyki() { return L('Codzienne odhaczanie i jak idzie w miesiącu i roku.', 'Daily ticks and how the month and year are going.'); },
+  get cele() { return L('Plan na rok: postęp tydzień po tygodniu.', 'The year plan: progress week by week.'); },
+  get aktywnosci() { return L('Ruch ze Stravy i wpisany ręcznie – kilometry, tempo, rekordy.', 'Movement from Strava and logged by hand – distance, pace, records.'); },
+  get jezyk() { return L('Codzienna nauka i słówka.', 'Daily study and words.'); },
+  get magia() { return L('Ćwiczenia z kartami i biblioteka sztuczek.', 'Card practice and your trick library.'); },
+  get kuchnia() { return L('Co gotujesz, przepisy i plan posiłków.', 'What you cook, recipes and meal plans.'); },
+  get finanse() { return L('Na co idą pieniądze i ile zostało do końca miesiąca.', 'Where the money goes and what’s left this month.'); },
+  get ludzie() { return L('Urodziny bliskich i kiedy ostatnio się odezwałeś.', 'Birthdays and when you were last in touch.'); },
+  get muzyka() { return L('Czego słuchasz – piosenka dnia i statystyki.', 'What you listen to – song of the day and stats.'); },
+  get sekunda() { return L('Jedno zdjęcie z każdego dnia.', 'One photo from every day.'); },
+  get podroze() { return L('Gdzie już byłeś – mapa i statystyki.', 'Where you’ve been – map and stats.'); },
+  get geo() { return L('Wyjścia i znalezione skrytki.', 'Outings and caches found.'); },
+};

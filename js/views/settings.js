@@ -58,12 +58,24 @@ function modulesCard() {
   return `<section class="card"><div class="card-head"><h3>${icon('grid', 18)} ${L('Zakładki i moduły', 'Tabs and modules')}</h3></div>
     <p class="muted small">${L('Puste = nazwa domyślna. Wyłączony moduł znika, dane zostają.', 'Empty = default name. A module you turn off is hidden; its data stays.')}</p>
     <ul class="habit-edit-list tabs-edit">${order.map((k, i) => { const gi = M.navGroupOf(k), gHead = i === 0 || M.navGroupOf(order[i - 1]) !== gi ? `<li class="tabs-group">${esc(M.NAV_GROUPS()[gi].label)}</li>` : ""; const m = M.MODULES[k]; const off = k === 'aktywnosci' ? ['bieganie', 'rower', 'aktywnosci', 'cialo'].every((x) => s.modules[x] === false) : m && s.modules[k] === false; return `${gHead}<li class="${off ? 'off' : ''}">
-      <span class="he-name"><span class="tn-row">${M.customName(k, s) ? `<button type="button" class="icon-btn sm tn-reset" data-action="tab-name-reset" data-key="${k}" title="${esc(L(`Przywróć domyślną nazwę: ${M.TABS[k]}`, `Restore the default name: ${M.TABS[k]}`))}" aria-label="${esc(L('Przywróć domyślną nazwę', 'Restore the default name'))}">↺</button>` : ''}<input class="name-input" data-action="tab-name" data-key="${k}" value="${esc(M.customName(k, s))}" placeholder="${esc(M.TABS[k])}" aria-label="${esc(M.TABS[k])}" maxlength="24"></span><small class="muted">${esc(desc[k] || (m ? m.desc : ''))}</small></span>
+      <span class="he-name"><span class="tn-row">${M.customName(k, s) ? `<button type="button" class="icon-btn sm tn-reset" data-action="tab-name-reset" data-key="${k}" title="${esc(L(`Przywróć domyślną nazwę: ${M.TABS[k]}`, `Restore the default name: ${M.TABS[k]}`))}" aria-label="${esc(L('Przywróć domyślną nazwę', 'Restore the default name'))}">↺</button>` : ''}<input class="name-input" data-action="tab-name" data-key="${k}" value="${esc(M.customName(k, s))}" placeholder="${esc(M.TABS[k])}" aria-label="${esc(M.TABS[k])}" maxlength="24"></span><small class="muted">${esc(desc[k] || (m ? m.desc : ''))}${lastEntry(k)}</small></span>
       <span class="he-actions">
         <button class="icon-btn sm" data-action="tab-up" data-i="${i}" ${i === 0 || M.navGroupOf(order[i - 1]) !== gi ? 'disabled' : ''} aria-label="${L('W górę', 'Up')}">▲</button>
         <button class="icon-btn sm" data-action="tab-down" data-i="${i}" ${i === order.length - 1 || M.navGroupOf(order[i + 1]) !== gi ? 'disabled' : ''} aria-label="${L('W dół', 'Down')}">▼</button>
         ${m ? `<label class="switch" title="${L('Włączony', 'On')}"><input type="checkbox" data-action="module" data-key="${k}" ${off ? '' : 'checked'} aria-label="${esc(`${L('Włączony', 'On')}: ${M.tabName(k, s)}`)}"><span></span></label>` : '<span class="switch-ph"></span>'}
       </span></li>`; }).join('')}</ul></section>`;
+}
+
+// „Ostatni wpis: …” przy module – widać, czego się nie używa (najnowsza zmiana w rekordach tego modułu)
+const MOD_KINDS = { bieganie: ['run'], rower: ['ride'], aktywnosci: ['act'], cialo: ['body'], magia: ['magic', 'trick'], kuchnia: ['meal', 'recipe'], zadania: ['task'], zakupy: ['shop'], notatki: ['note'], ludzie: ['person'], kalendarz: ['event'], jezyk: ['lang', 'word'], geo: ['geo', 'cache'], podroze: ['place', 'country'], finanse: ['tx', 'sub', 'asset'], muzyka: ['music'], sekunda: ['frame'] };
+let lastCache = null;
+function lastEntry(k) {
+  if (!MOD_KINDS[k]) return '';
+  if (!lastCache) { lastCache = {}; for (const r of db.allRecords()) { if (r.deleted) continue; const kind = r.kind || r.id.split(':')[0]; const u = r.updated_at ? new Date(r.updated_at) : null, at = u && !Number.isNaN(u.getTime()) ? u.toISOString().slice(0, 10) : r.date || ''; if (at && (!lastCache[kind] || at > lastCache[kind])) lastCache[kind] = at; } setTimeout(() => { lastCache = null; }, 2000); }
+  const at = MOD_KINDS[k].map((x) => lastCache[x]).filter(Boolean).sort().pop();
+  if (!at) return ` · <span class="le none">${L('brak wpisów', 'no entries')}</span>`;
+  const d = Math.max(0, Math.round((new Date(today()) - new Date(at)) / 864e5));
+  return ` · <span class="le${d > 60 ? ' old' : ''}">${L('ostatni wpis', 'last entry')}: ${d === 0 ? L('dziś', 'today') : d === 1 ? L('wczoraj', 'yesterday') : L(`${d} dni temu`, `${d} days ago`)}</span>`;
 }
 
 function habitsCard() {
@@ -206,6 +218,7 @@ export function render() {
         ${settingsHistoryHtml()}
       </section>
       <section class="card"><h3>${icon('settings', 18)} ${L('Wygląd i język', 'Appearance and language')}</h3>
+<label class="inline small page-subs-opt"><input type="checkbox" data-action="page-subs" ${s.pageSubs === false ? '' : 'checked'}> ${L('Krótkie zdanie pod tytułem strony (po co ona jest)', 'A short line under the page title (what it is for)')}</label>
 <div class="opt-row"><span>${L('Motyw', 'Theme')}</span>${pills('theme', { auto: L('Jak system', 'System'), light: L('Jasny', 'Light'), dark: L('Ciemny', 'Dark') }, s.theme, { toggleable: false })}</div>        <div class="opt-row"><span>${L('Język', 'Language')}</span>${langPills(s.lang || 'en')}</div>        <div class="opt-row"><span>${L('Menu w telefonie', 'Phone menu')}</span>${pills('nav', { bottom: L('Pasek na dole', 'Bottom bar'), drawer: L('Wysuwane z boku', 'Side drawer') }, navMode(), { toggleable: false })}</div>
       </section>
       <section class="card strava-tile"><h3><span class="strava-mark">S</span> Strava</h3>
@@ -394,6 +407,7 @@ export function mount(el, p, ctx) {
       setupReminderSync(reminder.on || reminder.tasks);
       ctx.rerender(); return;
     }
+    if (t.dataset.action === 'page-subs') { await db.saveSettings({ ...M.settings(), pageSubs: t.checked }); toast(t.checked ? L('Zdania pod tytułami włączone', 'Page lines on') : L('Zdania pod tytułami wyłączone', 'Page lines off')); return; }
     if (t.dataset.action === 'auto-backup') {
       try { localStorage.setItem('dpd.autoBackup', t.checked ? '1' : '0'); } catch { /* brak */ }
       toast(t.checked ? L('Kopia będzie zapisywana co tydzień', 'A backup will be saved weekly') : L('Wyłączono', 'Turned off')); return;

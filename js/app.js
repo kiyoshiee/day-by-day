@@ -190,6 +190,11 @@ function rememberSubtab(cur) {
   } catch { /* brak localStorage */ }
 }
 
+function addPageSub(el, k) {
+  const txt = settings().pageSubs !== false && M.PAGE_SUBS[k];
+  const h = txt && el.querySelector(':scope > .page-head h1');
+  if (h && !h.parentElement.querySelector('.page-sub')) h.insertAdjacentHTML('afterend', `<p class="page-sub">${esc(txt)}</p>`);
+}
 function render() {
   current = parseHash();
   rememberSubtab(current);
@@ -213,6 +218,7 @@ function render() {
       : view.render(current.params);
   } catch (e) { ok = false; failed(e); }
   old.replaceWith(el);
+  addPageSub(el, SPORT_ROUTES.includes(current.route) ? 'aktywnosci' : current.route);
   // mount tylko po udanym render – inaczej szukałby elementów, których nie ma
   if (!off && ok) { try { view.mount?.(el, current.params, { rerender: render, go }); } catch (e) { failed(e); } }
   hydrateImages(el);

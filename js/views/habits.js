@@ -105,6 +105,7 @@ function monthView(m) {
     <div class="card kpi"><small>${L('Najdłuższa seria', 'Longest streak')}</small><strong>${streakTop?.best || 0} <span class="unit-s">${plural(streakTop?.best || 0, 'dzień', 'dni', 'dni', ['day', 'days'])}</span></strong><span class="muted small">${streakTop?.best ? esc(streakTop.h.name) : ''}</span></div>
     <div class="card kpi"><small>${L('Pełne dni (100%)', 'Full days (100%)')}</small><strong>${dayPcts.filter((p) => p === 1).length}</strong><span class="muted small">${L(`z ${past.length}`, `of ${past.length}`)}</span></div>
   </div>
+  ${habitAddForm()}
   <section class="panel-dark">
     <div class="mgrid-wrap"><table class="mgrid"><thead><tr><th class="hn"></th>${head}<th class="pc">%</th></tr></thead><tbody>${rows}${sumRow}</tbody></table></div>
     <div class="dark-chart">${lineChart({ series: [{ values: dayPcts.map((p) => (p === null ? null : Math.round(p * 100))), color: '#7c6cf2', area: true }], labels, height: 130, yMax: 100, yFmt: (v) => v + '%', labelEvery: 7 })}</div>
@@ -304,6 +305,17 @@ function historyView(sel) {
   </section>`;
 }
 
+// Dodawanie w miejscu: nazwa + Enter = codzienny nawyk do odhaczania (więcej opcji w Ustawieniach → Nawyki)
+const habitAddForm = () => `<form class="habit-add" data-habit-add><input name="name" autocomplete="off" enterkeyhint="done" placeholder="${L('Nowy nawyk… (Enter)', 'New habit… (Enter)')}" aria-label="${L('Nowy nawyk', 'New habit')}"><button class="btn sm">${icon('plus', 16)} ${L('Dodaj', 'Add')}</button><small class="muted">${L('codzienny, do odhaczania · typ, cel i kolor zmienisz w <a href="#/ustawienia">Ustawieniach</a>', 'daily, tick-off · type, goal and colour in <a href="#/ustawienia">Settings</a>')}</small></form>`;
+async function addHabit(name, ctx) {
+  const s = M.settings();
+  if (s.habits.some((h) => h.active && h.name.toLowerCase() === name.toLowerCase())) { toast(L('Taki nawyk już jest', 'That habit already exists')); return; }
+  const id = name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + Date.now().toString(36).slice(-4);
+  await db.saveSettings({ ...s, habits: [...s.habits, { id, name, type: 'check', color: M.PALETTE[s.habits.length % M.PALETTE.length], active: true, created: today() }] });
+  toast(L(`Dodano: ${name}`, `Added: ${name}`)); ctx.rerender();
+  document.querySelector('#view [data-habit-add] input')?.focus();
+}
+
 export function render(p) {
   const view = ['rok', 'historia', 'wnioski'].includes(p.v) ? p.v : 'miesiac';
   const m = /^\d{4}-(0[1-9]|1[0-2])$/.test(p.m || '') ? p.m : today().slice(0, 7);
@@ -316,6 +328,7 @@ export function render(p) {
 const scrollMem = {};
 export function mount(el, p, ctx) {
   if (p.v === "wnioski") bindInsights(el, ctx);
+  el.querySelector("[data-habit-add]")?.addEventListener("submit", (e) => { e.preventDefault(); const v = e.target.name.value.trim(); if (v) addHabit(v, ctx); });
   const wrap = el.querySelector('.mgrid-wrap');
   if (wrap) {
     const key = p.m || 'now';
