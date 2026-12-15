@@ -403,7 +403,7 @@ async function importTracks(src, onProgress, isCancelled) {
     try {
       const rec = db.get(id), kind = rec.kind;
       const pts = await parseTrack(e.name, await e.read());
-      const { be, poly } = analyze(pts, kind, SPORTS[kind].distances.map(([d]) => d));
+      const { be, poly } = analyze(pts, kind, SPORTS[kind].distances.map(([d]) => d), rec.data.km);
       if (Object.keys(be).length) withBe++;
       if (poly) withMap++;
       batch.push({ kind, id, data: { ...rec.data, be, poly, trk: TRK_VER } });
