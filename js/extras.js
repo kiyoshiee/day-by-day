@@ -171,11 +171,33 @@ export async function setupReminderSync(on) {
 }
 
 // ---------- Automatyczna kopia zapasowa (na tym urządzeniu) ----------
-export function autoBackupCheck() {
+// Z wybranym folderem (Chrome/Edge na komputerze) kopia zapisuje się tam bez pobierania;
+// bez folderu – jak dotąd trafia do „Pobranych”.
+export async function autoBackupCheck() {
   try {
     if (localStorage.getItem('dpd.autoBackup') !== '1' || !db.allRecords().length) return;
     const last = localStorage.getItem('dpd.lastExport');
     if (last && (parseISO(today()) - parseISO(last)) / 864e5 < 7) return;
+    const BD = await import('./backupdir.js');
+    const dir = await BD.getDir();
+    if (dir) {
+      const name = `day-by-day-${today()}.json`;
+      const save = async (ask) => {
+        if (await BD.permission(dir, ask) !== 'granted') return false;
+        await BD.writeBackup(dir, name, db.exportJSON());
+        localStorage.setItem('dpd.lastExport', today());
+        toast(L(`Zapisano kopię w folderze „${dir.name}”`, `Backup saved to the “${dir.name}” folder`), 3500);
+        return true;
+      };
+      if (await save(false)) return;
+      // przeglądarka wymaga kliknięcia, żeby znów pozwolić na zapis w folderze
+      const t = toast(L('Czas na cotygodniową kopię zapasową.', 'Time for the weekly backup.'), 20000);
+      const b = document.createElement('button');
+      b.className = 'toast-btn'; b.type = 'button'; b.textContent = L('Zapisz w folderze', 'Save to folder');
+      b.onclick = async () => { b.disabled = true; try { if (!(await save(true))) toast(L('Brak zgody na zapis w folderze', 'No permission to write to the folder')); } catch { toast(L('Nie udało się zapisać kopii', 'Could not save the backup')); } t.remove(); };
+      t.append(' ', b);
+      return;
+    }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([db.exportJSON()], { type: 'application/json' }));
     a.download = `day-by-day-${today()}.json`; a.click();

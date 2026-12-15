@@ -7,7 +7,7 @@ import * as db from '../db.js';
 import { pageTitle } from '../model.js';
 import { barChart } from '../charts.js';
 import { icon, openModal, closeModal, formData, savedToast, deletedToast, emptyState, pickYear, yearChips } from '../ui.js';
-import { today, fmtDate, esc, num, sum, fmtDuration, parseDuration, fmtMinutes, MONTHS_SHORT } from '../util.js';
+import { today, fmtDate, esc, num, sum, fmtDuration, parseDuration, fmtMinutes, MONTHS_SHORT, MONTHS } from '../util.js';
 import { L, plural, locale } from '../i18n.js';
 import { stravaImportModal } from './sport.js';
 import { stravaBadge } from '../imports.js';
@@ -90,7 +90,7 @@ export function render(p) {
     <div class="card"><h3>${yp.sel === 'all' ? L('Godziny rocznie', 'Hours per year') : L('Godziny miesięcznie', 'Hours per month')}${sel ? ` · ${esc(info(sel).label)}` : ''}</h3>${barChart({ values: perMonth, labels: months.map((m) => (m.length === 4 ? m : MONTHS_SHORT[Number(m.slice(5)) - 1])), color: sel ? info(sel).color : '#0891b2', height: 150, highlightLast: isCur || yp.sel === 'all' })}</div>
     <div class="card"><h3>${L('Dyscypliny', 'Sports')}</h3><ul class="hbars">${bySport.map((s) => `<li><span>${s.emoji} ${esc(s.label)}</span><span class="hbar"><span style="width:${Math.max(2, (s.min / maxMin) * 100)}%;background:${s.color}"></span></span><b>${fmtMinutes(s.min)}</b></li>`).join('')}</ul></div>
   </div>` : ''}
-  <section class="card">${list.length ? `<ul class="session-list">${list.slice(0, 150).map((a) => { const i = infoA(a); return `<li><button data-action="open" data-id="${a.id}">
+  <section class="card">${list.length ? `<ul class="session-list">${list.slice(0, 150).map((a, k, arr) => { const i = infoA(a); const m = a.date.slice(0, 7); const g = k === 0 || arr[k - 1].date.slice(0, 7) !== m ? arr.filter((x) => x.date.startsWith(m)) : null; return `${g ? `<li class="run-month"><span>${MONTHS[Number(m.slice(5)) - 1]}${m.slice(0, 4) !== t.slice(0, 4) ? ` ${m.slice(0, 4)}` : ''}</span><small>${fmtMinutes(sum(g.map((x) => Number(x.sec) || 0)) / 60)} · ${g.length}</small></li>` : ''}<li><button data-action="open" data-id="${a.id}">
       <span class="run-date">${Number(a.date.slice(8))}<small>${MONTHS_SHORT[Number(a.date.slice(5, 7)) - 1]}${a.date.slice(0, 4) !== t.slice(0, 4) ? ` ’${a.date.slice(2, 4)}` : ''}</small></span>
       <span class="act-emoji" style="--c:${i.color}">${i.emoji}</span>
       <span class="run-main"><span><b>${esc(i.label)}</b>${a.sec ? ` · ${fmtDuration(a.sec)}` : ''}${a.km ? ` · ${Number(a.km).toLocaleString(locale(), { maximumFractionDigits: 1 })} km` : ''}</span><small class="muted">${esc([a.name, a.note].filter(Boolean).join(' · ').slice(0, 140))}</small></span></button></li>`; }).join('')}</ul>`

@@ -165,9 +165,10 @@ export function render() {
       ${aboutCard()}
       ${syncCard()}
       <section class="card"><h3>${icon('download', 18)} ${L('Kopia zapasowa', 'Backup')}</h3>
-        <p class="muted small">${L('Plik JSON ze wszystkimi wpisami (bez zdjęć).', 'A JSON file with all entries (no photos).')}</p>
+        <p class="muted small">${L('Po zalogowaniu wpisy są w chmurze. Kopia to dodatkowy plik JSON ze wszystkimi wpisami (bez zdjęć) – na wypadek awarii.', 'When signed in, entries live in the cloud. A backup is an extra JSON file with all entries (no photos), just in case.')}</p>
         ${backupInfo()}
-        <label class="inline small auto-bk"><input type="checkbox" data-action="auto-backup" ${(() => { try { return localStorage.getItem('dpd.autoBackup') === '1' ? 'checked' : ''; } catch { return ''; } })()}> ${L('Automatycznie pobieraj kopię co tydzień na tym urządzeniu', 'Automatically download a backup every week on this device')}</label>
+        <label class="inline small auto-bk"><input type="checkbox" data-action="auto-backup" ${(() => { try { return localStorage.getItem('dpd.autoBackup') === '1' ? 'checked' : ''; } catch { return ''; } })()}> ${L('Automatycznie zapisuj kopię co tydzień na tym urządzeniu', 'Automatically save a backup every week on this device')}</label>
+        <div class="bk-dir" data-bkdir hidden></div>
         <div class="form-actions left"><button class="btn ghost sm" data-action="export">${icon('download', 16)} ${L('Pobierz', 'Download')}</button>
         <label class="btn ghost sm" tabindex="0" role="button" data-filebtn>${icon('upload', 16)} ${L('Wczytaj', 'Restore')}<input type="file" accept=".json,application/json" hidden data-action="import"></label></div>
         ${settingsHistoryHtml()}
@@ -246,6 +247,26 @@ export function mount(el, p, ctx) {
   el.addEventListener('keydown', (e) => {
     const fb = e.target.closest?.('[data-filebtn]');
     if (fb && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); fb.querySelector('input[type=file]')?.click(); }
+  });
+  // Folder na kopie (tylko Chrome/Edge na komputerze)
+  const bk = el.querySelector('[data-bkdir]');
+  const drawBk = async () => {
+    const BD = await import('../backupdir.js');
+    if (!bk || !BD.supported()) return;
+    const dir = await BD.getDir();
+    bk.hidden = false;
+    bk.innerHTML = dir
+      ? `<span class="small">${icon('book', 14)} ${L('Folder na kopie', 'Backup folder')}: <b>${esc(dir.name)}</b></span><span class="bk-acts"><button type="button" class="btn ghost sm" data-bk="pick">${L('Zmień', 'Change')}</button><button type="button" class="btn ghost sm" data-bk="forget">${L('Bez folderu', 'No folder')}</button></span>`
+      : `<span class="muted small">${L('Bez folderu kopia trafia do „Pobranych”.', 'Without a folder the backup goes to Downloads.')}</span><span class="bk-acts"><button type="button" class="btn ghost sm" data-bk="pick">${L('Wybierz folder', 'Choose folder')}</button></span>`;
+  };
+  drawBk();
+  bk?.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-bk]'); if (!b) return;
+    const BD = await import('../backupdir.js');
+    if (b.dataset.bk === 'pick') {
+      try { const h = await BD.pickDir(); savedToast(L(`Kopie będą zapisywane w „${h.name}”`, `Backups will be saved to “${h.name}”`)); } catch (err) { if (err?.name !== 'AbortError') toast(L('Nie udało się wybrać folderu', 'Could not choose the folder')); }
+    } else { await BD.forgetDir(); toast(L('Kopie będą trafiać do „Pobranych”', 'Backups will go to Downloads')); }
+    drawBk();
   });
   el.addEventListener('click', async (e) => {
     const navPill = e.target.closest('[data-pill="nav"]');
@@ -342,7 +363,7 @@ export function mount(el, p, ctx) {
     }
     if (t.dataset.action === 'auto-backup') {
       try { localStorage.setItem('dpd.autoBackup', t.checked ? '1' : '0'); } catch { /* brak */ }
-      toast(t.checked ? L('Kopia będzie pobierana co tydzień', 'A backup will download weekly') : L('Wyłączono', 'Turned off')); return;
+      toast(t.checked ? L('Kopia będzie zapisywana co tydzień', 'A backup will be saved weekly') : L('Wyłączono', 'Turned off')); return;
     }
     if (t.dataset.action === 'tab-name') {
       const s = M.settings();

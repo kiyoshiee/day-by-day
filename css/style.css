@@ -2293,3 +2293,34 @@ h1, h2, h3 { overflow-wrap: break-word; }
 .meal-zoom { position: absolute; top: 8px; right: 8px; display: inline-flex; align-items: center; gap: 4px; padding: 5px 7px; border-radius: 10px; background: rgba(0, 0, 0, .55); color: #fff; backdrop-filter: blur(4px); opacity: .85; transition: opacity .15s, background .15s; pointer-events: none; }
 .meal-zoom small { font-size: 11px; font-weight: 700; }
 .meal-img[data-zoom]:hover .meal-zoom { opacity: 1; background: rgba(0, 0, 0, .75); }
+/* Kopia zapasowa: folder + przycisk w komunikacie */
+.bk-dir { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 10px 0 4px; padding: 10px 12px; border-radius: 12px; background: var(--card-2); }
+.bk-dir .bk-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.bk-dir b { overflow-wrap: anywhere; }
+.toast-btn { margin-left: 8px; padding: 4px 10px; border-radius: 99px; border: 0; font: inherit; font-weight: 700; background: var(--accent); color: #fff; cursor: pointer; pointer-events: auto; }
+/* Lista treningów (bieg/rower): miesiące, statystyki, pasek dystansu, rekordy */
+.run-list li.run-month, .session-list li.run-month { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 16px 4px 6px; border-bottom: 1px solid var(--line); font: 800 13px var(--font); text-transform: uppercase; letter-spacing: .04em; color: var(--text); }
+.run-list li.run-month:first-child, .session-list li.run-month:first-child { padding-top: 2px; }
+.run-list li.run-month small, .session-list li.run-month small { font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--muted); }
+.run-list li button { padding: 12px 4px; align-items: flex-start; }
+.run-list .run-date { color: var(--c, var(--text)); padding-top: 2px; }
+.run-main { gap: 4px; }
+.run-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.run-title { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.run-pr { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: color-mix(in srgb, #f59e0b 22%, transparent); color: #f59e0b; flex: none; }
+.run-link { margin-left: auto; flex: none; display: inline-flex; }
+.run-stats { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--muted); }
+.run-stats b { color: var(--text); font-size: 14px; }
+.run-speed.fast { color: #22c55e; font-weight: 700; }
+.run-speed.slow { color: #f59e0b; }
+.run-bar { display: block; height: 4px; border-radius: 99px; background: var(--track); overflow: hidden; margin: 2px 0 1px; }
+.run-bar i { display: block; height: 100%; border-radius: inherit; background: var(--c, var(--accent)); opacity: .85; }
+/* Kuchnia: kwadratowe kadry – zdjęcia pionowe i poziome wyglądają w siatce tak samo (przycięte do środka) */
+.view-kuchnia .meal-img { aspect-ratio: 1 / 1; }
+/* Kalendarz: wydarzenie na kilka dni – data od, pionowa kreska, data do */
+.ev-time.multi { white-space: normal; }
+.ev-range { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; line-height: 1.2; }
+.ev-range > span { white-space: nowrap; }
+.ev-range small { display: inline; margin-left: 5px; font-weight: 500; opacity: .7; }
+.ev-range i { display: block; width: 2px; min-height: 14px; margin-left: 10px; border-radius: 2px; background: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+.ev.g .ev-range i { background: color-mix(in srgb, #4285f4 60%, var(--line)); }

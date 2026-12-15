@@ -172,7 +172,8 @@ const hidden = () => new Set(M.settings().calendar?.hidden || []);
 const endOf = (e) => (e.endDate && e.endDate > e.date ? e.endDate : e.date);
 const onDay = (e, d) => e.date <= d && d <= endOf(e);
 const multi = (e) => endOf(e) > e.date;
-const span = (e) => { const a = e.date, b = endOf(e); const s = (d) => `${Number(d.slice(8))} ${MONTHS_SHORT[Number(d.slice(5, 7)) - 1]}`; return a.slice(0, 7) === b.slice(0, 7) ? `${Number(a.slice(8))}–${s(b)}` : `${s(a)} – ${s(b)}`; };
+// Zakres w kolumnie czasu: data początku, pionowa kreska, data końca (godziny, jeśli są)
+const spanV = (e) => { const s = (d) => `${Number(d.slice(8))} ${MONTHS_SHORT[Number(d.slice(5, 7)) - 1]}`; return `<span class="ev-range"><span>${s(e.date)}${e.time ? `<small>${e.time}</small>` : ""}</span><i aria-hidden="true"></i><span>${s(endOf(e))}${e.end ? `<small>${e.end}</small>` : ""}</span></span>`; };
 const evSort = (a, b) => (a.date + (a.allDay ? '' : a.time || '99')).localeCompare(b.date + (b.allDay ? '' : b.time || '99'));
 
 export function render(p) {
@@ -195,7 +196,7 @@ export function render(p) {
         <span class="cal-links"><button class="btn sm" data-action="connect">${icon('calendar', 16)} ${expired ? L('Połącz ponownie', 'Reconnect') : L('Połącz', 'Connect')}</button><button class="link-btn small" data-action="setup">${L('ustawienia', 'settings')}</button></span>`;
 
   const item = (e) => `<li class="ev${e.gid ? ' g' : ''}${e.kind === 'birthday' ? ' bday' : ''}"><button data-action="open" data-id="${esc(e.id || '')}" data-gid="${esc(e.gid || '')}">
-      <span class="ev-time${multi(e) ? ' multi' : ''}">${multi(e) ? span(e) : e.allDay || !e.time ? (e.kind === 'birthday' ? '🎂' : L('cały dzień', 'all day')) : `${e.time}${e.end ? `<small>${e.end}</small>` : ''}`}</span>
+      <span class="ev-time${multi(e) ? ' multi' : ''}">${multi(e) ? spanV(e) : e.allDay || !e.time ? (e.kind === 'birthday' ? '🎂' : L('cały dzień', 'all day')) : `${e.time}${e.end ? `<small>${e.end}</small>` : ''}`}</span>
       <span class="ev-main"><b>${esc(e.title)}</b>${e.location ? `<small class="muted">📍 ${esc(e.location)}</small>` : ''}</span></button></li>`;
   const taskItem = (r) => `<li class="ev task"><a href="#/zadania"><span class="ev-time">✓</span><span class="ev-main">${esc(r.data.title)}</span></a></li>`;
 
