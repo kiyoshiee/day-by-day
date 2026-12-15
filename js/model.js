@@ -21,6 +21,7 @@ export const MODULES = {
   zadania: mod('Zadania', 'Tasks', 'lista zadań z terminami', 'to-do list with due dates'),
   zakupy: mod('Zakupy', 'Shopping', 'lista zakupów, dyktowanie, składniki z przepisów', 'shopping list, dictation, ingredients from recipes'),
   notatki: mod('Notatki', 'Notes', 'szybkie myśli i notatki, etykiety, przypinanie, szukanie', 'quick thoughts and notes, tags, pinning, search'),
+  ludzie: mod('Ludzie', 'People', 'urodziny, ostatni kontakt, pomysły na prezent', 'birthdays, last contact, gift ideas'),
   kalendarz: mod('Kalendarz', 'Calendar', 'wydarzenia, połączenie z Kalendarzem Google albo pliki .ics', 'events, Google Calendar connection or .ics files'),
   jezyk: mod('Język', 'Language', 'Anki i nauka każdego dnia, słówka, powtórki, słówko dnia', 'daily Anki and study log, word bank, reviews, word of the day'),
   geo: mod('Geocaching', 'Geocaching', 'wyjścia, znalezione skrytki, ulubione (FP), zdjęcia, kamienie milowe', 'outings, finds, favourites (FP), photos, milestones'),
@@ -127,6 +128,7 @@ export const TABS = {
   get zadania() { return L('Zadania', 'Tasks'); }, get kalendarz() { return L('Kalendarz', 'Calendar'); }, get zakupy() { return L('Zakupy', 'Shopping'); }, get notatki() { return L('Notatki', 'Notes'); }, get jezyk() { return L('Język', 'Language'); }, get geo() { return 'Geocaching'; },
   get podroze() { return L('Podróże', 'Travel'); },
   get finanse() { return L('Finanse', 'Finances'); },
+  get ludzie() { return L('Ludzie', 'People'); },
   get muzyka() { return L('Muzyka', 'Music'); },
   get sekunda() { return L('Migawki', 'Snapshots'); },
 };
@@ -157,7 +159,7 @@ export const tabOrder = (s = settings()) => {
 export const NAV_GROUPS = () => [
   { id: 'day', label: L('Na co dzień', 'Everyday'), keys: ['dzis', 'kalendarz', 'zadania', 'zakupy', 'notatki'] },
   { id: 'me', label: L('Rozwój i ruch', 'Growth & movement'), keys: ['cele', 'nawyki', 'aktywnosci', 'bieganie', 'rower', 'cialo', 'jezyk', 'magia'] },
-  { id: 'life', label: L('Dom i życie', 'Home & life'), keys: ['kuchnia', 'finanse', 'muzyka'] },
+  { id: 'life', label: L('Dom i życie', 'Home & life'), keys: ['kuchnia', 'finanse', 'ludzie', 'muzyka'] },
   { id: 'world', label: L('Świat i wspomnienia', 'World & memories'), keys: ['sekunda', 'podroze', 'geo'] },
 ];
 export const navGroupOf = (k) => { const g = NAV_GROUPS(); const i = g.findIndex((x) => x.keys.includes(k)); return i < 0 ? g.length - 1 : i; };

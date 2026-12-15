@@ -2722,3 +2722,17 @@ h3 .link-btn { margin-left: 8px; font-weight: 600; }
 .fin-left .fl-bar { flex-basis: 100%; height: 8px; border-radius: 99px; background: var(--card-2); overflow: hidden; }
 .fin-left .fl-bar i { display: block; height: 100%; background: #22c55e; border-radius: 99px; }
 .fin-left .fl-bar i.warn { background: #f59e0b; } .fin-left .fl-bar i.over { background: var(--accent); }
+/* Ludzie */
+.pp-top { margin-bottom: 18px; }
+.pp-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.pp-row { display: flex; align-items: center; gap: 8px; border-radius: 12px; }
+.pp-row:hover { background: var(--card-2); }
+.pp-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 8px; background: none; border: 0; color: var(--text); text-align: left; cursor: pointer; font: inherit; }
+.pp-av { flex: none; width: 38px; height: 38px; border-radius: 99px; display: grid; place-items: center; font: 800 13px var(--display); background: color-mix(in srgb, var(--c) 22%, transparent); color: var(--c); }
+.pp-txt { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pp-txt b { font-size: 14.5px; }
+.pp-txt small { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+.pp-row.due .pp-txt small { color: #f59e0b; }
+.pp-touch { flex: none; margin-right: 6px; }
+.pp-search { max-width: 200px; }
+@media (max-width: 690px) { .pp-touch { padding: 0 8px; } }

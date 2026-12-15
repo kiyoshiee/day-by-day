@@ -27,6 +27,7 @@ import * as settingsView from './views/settings.js';
 import * as adminView from './views/admin.js';
 import * as goalsView from './views/goals.js';
 import * as notesView from './views/notes.js';
+import * as peopleView from './views/people.js';
 import { isOwner, refreshOwner } from './owner.js';
 // Link „zresetuj hasło” z e-maila wraca z #...type=recovery – po zalogowaniu pokażemy okno nowego hasła
 let RECOVERY = /type=recovery/.test(location.hash);
@@ -50,6 +51,7 @@ const ROUTES = {
   geo: { label: 'Geocaching', icon: 'geo', view: geo },
   podroze: { label: 'Podróże', icon: 'globe', view: travel },
   finanse: { label: 'Finanse', icon: 'wallet', view: finance },
+  ludzie: { label: 'Ludzie', icon: 'users', view: peopleView },
   muzyka: { label: 'Muzyka', icon: 'music', view: music },
   sekunda: { label: 'Migawki', icon: 'film', view: second },
   rok: { label: 'Twój rok', icon: 'star', view: yearView }, // poza menu: z „Dziś”, Nawyki → Rok, Finanse → Rok

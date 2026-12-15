@@ -11,6 +11,7 @@ import { vacationBanner } from '../vacation.js';
 import { weatherChip, weatherOn, syncWeather, weatherOf } from '../weather.js';
 import * as MU from '../music.js';
 import { subsDueHtml } from '../subs.js';
+import { birthdaysHtml } from './people.js';
 import { wrapCard } from './year.js';
 import { stravaPending, stravaUntil, shortDay } from '../imports.js';
 import { planCard, bindPlan } from '../plan.js';
@@ -171,7 +172,7 @@ export function render(params) {
       <span class="day-nav-add">${quickAddButton()}</span>
     </div>
   </header>
-  ${reminderBanner(d)}${subsDueHtml(d)}${vacationBanner(d)}
+  ${reminderBanner(d)}${subsDueHtml(d)}${birthdaysHtml(d)}${vacationBanner(d)}
   ${planCard(d)}
   <div class="grid-3" id="today-top">${topCards(d)}</div>
   ${wrapCard(d)}${weekSummaryHtml(d)}${goalsHtml()}
