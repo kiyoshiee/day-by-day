@@ -34,8 +34,10 @@ function habitRate(h, all, idx) {
   // licznik: także zrobione w czasie urlopu (bonus), ale wynik najwyżej 100%
   const done = all.filter((d) => M.started(h, d, idx) && M.isDone(h, M.habitValue(h, d, idx))).length;
   if (!h.perWeek) return { done, rate: dates.length ? Math.min(1, done / dates.length) : 0 };
-  const weeks = Math.max(1, dates.length / 7);
-  return { done, rate: Math.min(1, done / (h.perWeek * weeks)) };
+  // mianownik: cel obowiązujący w danym tygodniu (zmiana celu nie psuje starszych tygodni), proporcjonalnie do dni w okresie
+  const wk = {}; for (const d of dates) { const w = addDays(d, -dowMon(parseISO(d))); wk[w] = (wk[w] || 0) + 1; }
+  const target = Object.entries(wk).reduce((s, [w, n]) => s + (M.perWeekAt(h, w) * n) / 7, 0) || h.perWeek;
+  return { done, rate: Math.min(1, done / target) };
 }
 
 function monthView(m) {

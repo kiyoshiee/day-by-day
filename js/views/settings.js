@@ -4,7 +4,7 @@
 import * as db from '../db.js';
 import * as M from '../model.js';
 import { icon, openModal, closeModal, formData, toast, savedToast, deletedToast, pills, bindPills } from '../ui.js';
-import { esc, num, today } from '../util.js';
+import { esc, num, today, weekStart } from '../util.js';
 import { L, getLang, APP_NAME, plural, locale } from '../i18n.js';
 import { SUPABASE_URL } from '../config.js';
 import { isOwner } from '../owner.js';
@@ -53,7 +53,7 @@ const TAB_DESC = () => ({ dzis: L('podsumowanie dnia, szybkie odhaczanie', 'day 
 function modulesCard() {
   const s = M.settings();
   // Bieganie i Rower to podzakładki „Aktywności” – w ustawieniach jedna pozycja, przełącznik działa na wszystkie trzy
-  const order = M.groupedTabOrder(s).filter((k) => k !== 'bieganie' && k !== 'rower' && k !== 'cialo');
+  const order = M.groupedTabOrder(s).filter((k) => k !== 'bieganie' && k !== 'rower' && k !== 'cialo' && (k !== 'cele' || s.plan));
   const desc = { ...TAB_DESC(), aktywnosci: L('bieganie, rower, inne sporty i waga, wspólny import ze Stravy', 'running, cycling, other sports and weight, one Strava import') };
   return `<section class="card"><div class="card-head"><h3>${icon('grid', 18)} ${L('Zakładki i moduły', 'Tabs and modules')}</h3></div>
     <p class="muted small">${L('Puste = nazwa domyślna. Wyłączony moduł znika, dane zostają.', 'Empty = default name. A module you turn off is hidden; its data stays.')}</p>
@@ -225,7 +225,8 @@ function habitForm(i, ctx) {
           goal: num(d.goal), perWeek: d.freq === 'weekly' ? Math.max(1, Math.min(7, Math.round(num(d.perWeek) || 3))) : null, source: d.type === 'auto' ? d.source : undefined };
         if (!habit.id) habit.id = d.name.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + Date.now().toString(36).slice(-4);
         const habits = [...s.habits];
-        if (i === null) { habit.created = today(); habits.push(habit); } else habits[i] = habit;
+        // zmiana „X razy w tygodniu”: stary cel zostaje dla minionych tygodni, nowy obowiązuje od bieżącego
+        if (i === null) { habit.created = today(); habits.push(habit); } else habits[i] = h.perWeek && habit.perWeek ? { ...M.withPerWeek(h, habit.perWeek, weekStart(today())), ...habit, perWeekHist: M.withPerWeek(h, habit.perWeek, weekStart(today())).perWeekHist } : habit;
         await db.saveSettings({ ...s, habits });
         closeModal(); ctx.rerender(); savedToast();
       };
@@ -289,7 +290,7 @@ export function mount(el, p, ctx) {
       const k = t.dataset.key;
       await db.saveSettings({ ...s, habits: M.retitleModuleHabits(s, k, (s.names?.[k] || '').trim()), names: { ...(s.names || {}), [k]: '' } }); savedToast(L(`Przywrócono nazwę „${M.TABS[k]}”`, `Restored “${M.TABS[k]}”`)); ctx.rerender();
     } else if (a === 'tab-up' || a === 'tab-down') {
-      const order = M.groupedTabOrder(s).filter((k) => k !== 'bieganie' && k !== 'rower' && k !== 'cialo'); const j = a === 'tab-up' ? i - 1 : i + 1;
+      const order = M.groupedTabOrder(s).filter((k) => k !== 'bieganie' && k !== 'rower' && k !== 'cialo' && (k !== 'cele' || s.plan)); const j = a === 'tab-up' ? i - 1 : i + 1;
       [order[i], order[j]] = [order[j], order[i]];
       order.splice(order.indexOf('aktywnosci') + 1, 0, 'bieganie', 'rower', 'cialo'); // podzakładki trzymamy przy „Aktywnościach”
       await db.saveSettings({ ...s, order }); ctx.rerender();

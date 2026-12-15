@@ -121,7 +121,7 @@ export const moduleOn = (key, s = settings()) => !key || s.modules[key] !== fals
 
 // Zakładki: domyślne nazwy (można je zmienić w ustawieniach) i kolejność.
 export const TABS = {
-  get dzis() { return L('Dziś', 'Today'); }, get nawyki() { return L('Nawyki', 'Habits'); }, get bieganie() { return L('Bieganie', 'Running'); },
+  get dzis() { return L('Dziś', 'Today'); }, get nawyki() { return L('Nawyki', 'Habits'); }, get cele() { return L('Cele', 'Goals'); }, get bieganie() { return L('Bieganie', 'Running'); },
   get rower() { return L('Rower', 'Cycling'); }, get aktywnosci() { return L('Aktywności', 'Activities'); }, get magia() { return L('Magia', 'Magic'); }, get kuchnia() { return L('Kuchnia', 'Kitchen'); },
   get zadania() { return L('Zadania', 'Tasks'); }, get kalendarz() { return L('Kalendarz', 'Calendar'); }, get zakupy() { return L('Zakupy', 'Shopping'); }, get jezyk() { return L('Język', 'Language'); }, get geo() { return 'Geocaching'; },
   get podroze() { return L('Podróże', 'Travel'); },
@@ -155,7 +155,7 @@ export const tabOrder = (s = settings()) => {
 // Kategorie menu (stałe). W obrębie kategorii obowiązuje kolejność z Ustawień; zakładka spoza listy trafia do ostatniej.
 export const NAV_GROUPS = () => [
   { id: 'day', label: L('Na co dzień', 'Everyday'), keys: ['dzis', 'kalendarz', 'zadania', 'zakupy'] },
-  { id: 'me', label: L('Rozwój i ruch', 'Growth & movement'), keys: ['nawyki', 'aktywnosci', 'bieganie', 'rower', 'cialo', 'jezyk', 'magia'] },
+  { id: 'me', label: L('Rozwój i ruch', 'Growth & movement'), keys: ['cele', 'nawyki', 'aktywnosci', 'bieganie', 'rower', 'cialo', 'jezyk', 'magia'] },
   { id: 'life', label: L('Dom i życie', 'Home & life'), keys: ['kuchnia', 'finanse', 'muzyka'] },
   { id: 'world', label: L('Świat i wspomnienia', 'World & memories'), keys: ['sekunda', 'podroze', 'geo'] },
 ];
@@ -250,12 +250,27 @@ let vacMemo = { raw: 0, v: [] }; // isOff woła się tysiące razy (rok × nawyk
 export const vacations = () => { const raw = db.get('settings'); if (raw !== vacMemo.raw) vacMemo = { raw, v: (settings().vacations || []).filter((v) => v.from && v.to) }; return vacMemo.v; };
 export const isOff = (d, vs = vacations()) => vs.some((v) => v.from && v.to && d >= v.from && d <= v.to);
 export const counts = (h, d, idx) => started(h, d, idx) && !isOff(d);
+// Cel X razy w tygodniu obowiązujący w danym tygodniu: zmiana celu nie przelicza wstecz starych tygodni.
+// h.perWeekHist = [{ from: 'YYYY-MM-DD' (poniedziałek), n }] rosnąco; brak = zawsze h.perWeek.
+export const perWeekAt = (h, ws) => {
+  const hist = h.perWeekHist;
+  if (!hist?.length) return h.perWeek;
+  let n = hist[0].n;
+  for (const e of hist) if (e.from <= ws) n = e.n;
+  return n;
+};
+// Zapis nowego celu tygodniowego: dotychczasowy zostaje dla wcześniejszych tygodni, nowy obowiązuje od `from`
+export const withPerWeek = (h, n, from) => {
+  if (!h.perWeek || !n || h.perWeek === n) return { ...h, perWeek: n };
+  const hist = (h.perWeekHist?.length ? h.perWeekHist : [{ from: '0000-01-01', n: h.perWeek }]).filter((e) => e.from < from);
+  return { ...h, perWeek: n, perWeekHist: [...hist, { from, n }] };
+};
 // Cel tygodniowy pomniejszony o dni urlopu w tym tygodniu (null = cały tydzień wolny)
 export function weekTarget(h, ws) {
   const off = [0, 1, 2, 3, 4, 5, 6].filter((i) => isOff(addDays(ws, i))).length;
   if (off >= 7) return null;
-  const n = Math.min(h.perWeek, 7);
-  return off ? Math.max(1, Math.round((n * (7 - off)) / 7)) : n;
+  const n = Math.min(perWeekAt(h, ws), 7);
+  return off ?Math.max(1, Math.round((n * (7 - off)) / 7)) : n;
 }
 
 // Dzienny wynik: tylko nawyki codzienne, które już wtedy istniały.

@@ -1,0 +1,78 @@
+// Widok „Cele”: przegląd planu roku – cykl 12 tygodni, widżety celów, plan tygodni, historia przeglądów.
+// Odhaczanie jest na „Dziś”; tu tylko patrzymy, jak idzie.
+
+import * as db from '../db.js';
+import { barChart } from '../charts.js';
+import { icon, emptyState } from '../ui.js';
+import { today, addDays, weekStart, parseISO, esc, dm } from '../util.js';
+import { L } from '../i18n.js';
+import { plan, weekIdx, weekStats, review, streak } from '../plan.js';
+
+const C = { wake: '#f5a524', move: '#22c55e', magic: '#e879f9', invest: '#38bdf8' };
+const toMin = (t) => { if (!t) return null; const [h, m] = t.split(':').map(Number); return h * 60 + (m || 0); };
+const hm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(Math.round(m % 60)).padStart(2, '0')}`;
+const bar = (v, max, color) => `<span class="gl-bar"><span style="width:${Math.min(100, (v / Math.max(1, max)) * 100).toFixed(1)}%;background:${color}"></span></span>`;
+
+export function render() {
+  const p = plan();
+  if (!p) return `<header class="page-head"><div><p class="eyebrow">${L('Plan', 'Plan')}</p><h1>${L('Cele', 'Goals')}</h1></div></header>${emptyState(L('Nie ma jeszcze planu.', 'No plan yet.'))}`;
+  const t = today(), wi = Math.min(weekIdx(p, t), (p.weeks || 12) - 1), started = t >= p.start;
+  const weeks = [...Array(p.weeks || 12)].map((_, i) => addDays(p.start, i * 7));
+  const curW = weekStart(t);
+  // --- poranek: ostatnie 14 dni ---
+  const days14 = [...Array(14)].map((_, i) => addDays(t, i - 13));
+  const wakes = days14.map((d) => ({ d, w: db.get(`plan:${d}`)?.data?.wake || null }));
+  const goal = toMin(p.wake), withW = wakes.filter((x) => x.w);
+  const avg = withW.length ? withW.reduce((s, x) => s + toMin(x.w), 0) / withW.length : null;
+  const onTime = withW.filter((x) => toMin(x.w) <= goal + 15).length;
+  const wakeHtml = `<div class="gl-wake">${wakes.map((x) => `<span class="${x.w ? (toMin(x.w) <= goal + 15 ? 'ok' : 'late') : 'none'}" title="${dm(x.d)}"><b>${x.w || '–'}</b><small>${parseISO(x.d).getDate()}</small></span>`).join('')}</div>
+    <p class="muted small">${withW.length ? L(`Średnio ${hm(avg)} · o czasie ${onTime} z ${withW.length} · cel ${p.wake}`, `Average ${hm(avg)} · on time ${onTime} of ${withW.length} · goal ${p.wake}`) : L(`Cel ${p.wake}. Kliknij „Wstałem” na karcie w Dziś.`, `Goal ${p.wake}. Tap “I'm up” on Today.`)}</p>`;
+  // --- ruch ---
+  const stats = weeks.map((ws) => weekStats(p, ws));
+  const longest = Math.max(0, ...db.list('run').filter((r) => r.data.date >= (p.warmupFrom || p.start)).map((r) => Number(r.data.km) || 0));
+  const fullN = db.list('act').filter((r) => r.data.plan === 'full').length;
+  const moveHtml = `<div class="gl-kv"><span>${L('Najdłuższy bieg w planie', 'Longest run in the plan')}</span><b>${longest.toLocaleString('pl', { maximumFractionDigits: 1 })} / 21,1 km</b></div>${bar(longest, 21.1, C.move)}
+    <div class="gl-kv"><span>${L('Wyzwanie „całe ciało”', 'Full-body challenge')}</span><b>${L(`dzień ${Math.min(fullN, 28)} / 28`, `day ${Math.min(fullN, 28)} / 28`)}</b></div>${bar(fullN, 28, C.move)}
+    <h4>${L('Długi bieg: plan i wykonanie', 'Long run: plan vs done')}</h4>
+    <div class="gl-weeks">${weeks.map((ws, i) => { const s = stats[i], g = p.weeksPlan?.[i]?.long || 0; return `<span class="${ws === curW ? 'cur' : ''}${ws > t ? ' fut' : ''}" title="${L(`Tydzień ${i + 1}: ${s.long} z ${g} km`, `Week ${i + 1}: ${s.long} of ${g} km`)}"><i style="height:${Math.min(100, (s.long / 21.1) * 100)}%"></i><em style="bottom:${(g / 21.1) * 100}%"></em><small>${i + 1}</small></span>`; }).join('')}</div>`;
+  // --- magia ---
+  const tricks = db.list('trick'), by = (k) => tricks.filter((x) => x.data.status === k).length;
+  const magicHtml = `${barChart({ values: stats.map((s) => s.magic), labels: weeks.map((_, i) => String(i + 1)), color: C.magic, height: 140, tips: stats.map((s, i) => L(`Tydzień ${i + 1}: ${s.magic} z ${s.magicGoal} min`, `Week ${i + 1}: ${s.magic} of ${s.magicGoal} min`)) })}
+    <p class="muted small">${L(`Cel: ${p.magicWeek || 210} min w tygodniu (min. ${p.magicMin || 10} min dziennie, przy macie).`, `Goal: ${p.magicWeek || 210} min a week (at least ${p.magicMin || 10} min a day, at the mat).`)}</p>
+    <div class="gl-chips"><a href="#/magia?s=want">${L('chcę', 'want')} <b>${by('want')}</b></a><a href="#/magia?s=learning">${L('uczę się', 'learning')} <b>${by('learning')}</b></a><a href="#/magia?s=mastered">${L('opanowane', 'mastered')} <b>${by('mastered')}</b></a><a href="#/magia?s=performing">${L('pokazuję', 'performing')} <b>${by('performing')}</b></a></div>
+    <p class="gl-focus"><small>${L('W tym tygodniu', 'This week')}</small>${esc((started ? p.weeksPlan?.[wi] : p.warmup)?.magic || '')}</p>`;
+  // --- inwestowanie ---
+  const doneMap = {}; for (const r of db.list('plan')) for (const id of r.data.invest || []) doneMap[id] = r.data.date;
+  const inv = p.invest || [], invDone = inv.filter((x) => doneMap[x.id]).length;
+  const investHtml = `<div class="gl-kv"><span>${L('Lista nauki', 'Learning list')}</span><b>${invDone} / ${inv.length}</b></div>${bar(invDone, inv.length, C.invest)}
+    <ul class="gl-inv">${inv.map((x) => `<li class="${doneMap[x.id] ? 'done' : ''}${x.w === wi + 1 && started ? ' cur' : ''}"><span>${doneMap[x.id] ? '✓' : '○'}</span>${esc(x.t)}<small>${doneMap[x.id] ? dm(doneMap[x.id]) : L(`tydz. ${x.w}`, `wk ${x.w}`)}</small></li>`).join('')}</ul>`;
+  // --- plan tygodni ---
+  const weeksHtml = `<ol class="gl-plan">${weeks.map((ws, i) => {
+    const w = p.weeksPlan?.[i] || {}, s = stats[i], past = addDays(ws, 6) < t, cur = ws === curW, rv = review(ws);
+    return `<li class="${cur ? 'cur' : ''}${past ? ' past' : ''}"><div class="gl-plan-h"><b>${L(`Tydzień ${i + 1}`, `Week ${i + 1}`)}</b><small>${dm(ws)} – ${dm(addDays(ws, 6))}</small></div>
+      <p>${esc(w.magic || '')}</p>
+      <small class="muted">${L(`długi bieg ${w.long || '–'} km · siła ${(w.strength || []).length}×`, `long run ${w.long || '–'} km · strength ${(w.strength || []).length}×`)}</small>
+      ${past || cur ? `<small class="gl-done">${L(`zrobione: pobudka ${s.wake}/${s.days} · bieg ${s.runs}/3 · siła ${s.strength}/${s.strengthGoal} · magia ${s.magic} min`, `done: wake ${s.wake}/${s.days} · run ${s.runs}/3 · strength ${s.strength}/${s.strengthGoal} · magic ${s.magic} min`)}${rv?.done ? ' · ✓ ' + L('przegląd', 'review') : ''}</small>` : ''}</li>`;
+  }).join('')}</ol>`;
+  // --- przeglądy ---
+  const revs = db.list('planrev').map((r) => r.data).filter((r) => r.done).sort((a, b) => b.week.localeCompare(a.week));
+  const revHtml = revs.length ? `<ul class="gl-revs">${revs.map((r) => `<li><b>${dm(r.week)} – ${dm(addDays(r.week, 6))}</b>${r.win ? `<p>🏆 ${esc(r.win)}</p>` : ''}${r.moved ? `<p><small>${L('Poszło', 'Moved')}</small>${esc(r.moved)}</p>` : ''}${r.notMoved ? `<p><small>${L('Nie poszło', 'Didn’t')}</small>${esc(r.notMoved)}</p>` : ''}${r.top?.length ? `<p><small>${L('Priorytety na kolejny tydzień', 'Priorities for next week')}</small>${r.top.map((x, i) => `${r.topDone?.[i] ? '✓' : '○'} ${esc(x)}`).join('<br>')}</p>` : ''}</li>`).join('')}</ul>`
+    : `<p class="muted small">${L('Pierwszy przegląd pojawi się na karcie w Dziś w niedzielę.', 'The first review shows up on the Today card on Sunday.')}</p>`;
+  const st = streak(p, t);
+  const cyc = started ? Math.min(1, (Math.floor((parseISO(t) - parseISO(p.start)) / 864e5) + 1) / ((p.weeks || 12) * 7)) : 0;
+  return `<header class="page-head"><div><p class="eyebrow">${esc(p.title || 'Plan')}</p><h1>${L('Cele', 'Goals')}</h1></div>${st ? `<span class="pc-streak">🔥 ${st}</span>` : ''}</header>
+    <p class="page-intro muted">${started ? L(`${p.cycle || 'C1'} · tydzień ${wi + 1} z ${p.weeks || 12}. Odhaczasz na Dziś – tu widać, jak idzie.`, `${p.cycle || 'C1'} · week ${wi + 1} of ${p.weeks || 12}. Check things off on Today – here you see how it’s going.`) : L(`Start ${dm(p.start)}. Rozgrzewka od ${dm(p.warmupFrom || p.start)}.`, `Starts ${dm(p.start)}. Warm-up from ${dm(p.warmupFrom || p.start)}.`)}</p>
+    <div class="gl-cycle">${bar(cyc, 1, 'linear-gradient(90deg,#f5a524,#e879f9,#38bdf8)')}<small>${Math.round(cyc * 100)}% ${L('cyklu', 'of the cycle')}</small></div>
+    <div class="grid-2 gl-grid">
+      <section class="card gl-card" style="--c:${C.wake}"><h3>${icon('today', 18)} ${L('Poranek i praca', 'Morning and work')}</h3>${wakeHtml}</section>
+      <section class="card gl-card" style="--c:${C.move}"><h3>${icon('run', 18)} ${L('Bieganie i siła', 'Running and strength')}</h3>${moveHtml}</section>
+      <section class="card gl-card" style="--c:${C.magic}"><h3>${icon('magic', 18)} ${L('Magia na serio', 'Serious magic')}</h3>${magicHtml}</section>
+      <section class="card gl-card" style="--c:${C.invest}"><h3>${icon('wallet', 18)} ${L('Nauka inwestowania', 'Learning to invest')}</h3>${investHtml}</section>
+    </div>
+    <div class="grid-2 gl-grid">
+      <section class="card"><h3>${L('Plan tygodni', 'Week by week')}</h3>${weeksHtml}</section>
+      <section class="card"><h3>${L('Przeglądy tygodnia', 'Weekly reviews')}</h3>${revHtml}</section>
+    </div>`;
+}
+
+export function mount() {}

@@ -24,6 +24,7 @@ import * as finance from './views/finance.js';
 import * as yearView from './views/year.js';
 import * as settingsView from './views/settings.js';
 import * as adminView from './views/admin.js';
+import * as goalsView from './views/goals.js';
 import { isOwner, refreshOwner } from './owner.js';
 // Link „zresetuj hasło” z e-maila wraca z #...type=recovery – po zalogowaniu pokażemy okno nowego hasła
 let RECOVERY = /type=recovery/.test(location.hash);
@@ -31,6 +32,7 @@ let RECOVERY = /type=recovery/.test(location.hash);
 const ROUTES = {
   dzis: { label: 'Dziś', icon: 'today', view: today },
   nawyki: { label: 'Nawyki', icon: 'grid', view: habits },
+  cele: { label: 'Cele', icon: 'star', view: goalsView }, // tylko gdy jest plan roku (settings.plan)
   // Bieganie, Rower i Inne to podzakładki jednej zakładki „Aktywności” (w menu jedna pozycja)
   bieganie: { label: 'Bieganie', icon: 'run', view: sportHub },
   rower: { label: 'Rower', icon: 'bike', view: sportHub },
@@ -58,6 +60,7 @@ const enabledRoutes = () => {
   return [...groupedTabOrder(s), 'ustawienia', ...(isOwner() ? ['admin'] : [])].filter((k) => {
     if (k === 'bieganie' || k === 'rower' || k === 'cialo') return false; // są podzakładkami „Aktywności”
     if (k === 'aktywnosci') return enabledSports(s).length > 0;
+    if (k === 'cele') return !!s.plan;
     return ROUTES[k] && (!MODULES[k] || s.modules[k] !== false);
   });
 };

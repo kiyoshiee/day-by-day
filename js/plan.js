@@ -61,6 +61,59 @@ function ring(pct, color, label, sub) {
 const step = (key, done, color, title, sub, ctrl) => `<li class="pc-step${done ? ' done' : ''}" data-step="${key}" style="--c:${color}">
   <span class="pc-dot">${done ? icon('check', 14) : ''}</span><span class="pc-txt"><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</span><span class="pc-ctrl">${ctrl}</span></li>`;
 
+// --- przegląd tygodnia (niedziela; zaległy – do środy) ---
+export const review = (ws) => db.get(`planrev:${ws}`)?.data || null;
+const saveReview = (ws, patch) => db.save('planrev', { ...(review(ws) || {}), ...patch, week: ws }, `planrev:${ws}`);
+
+// Liczby tygodnia z danych – podstawa przeglądu i strony Cele
+export function weekStats(p, ws) {
+  const wi = weekIdx(p, ws), wp = weekPlan(p, wi);
+  const last = [...Array(7)].map((_, i) => addDays(ws, i)).filter((x) => x <= today());
+  const runs = runsWeek(ws), inv = p.invest || [], invD = investDone();
+  const invWeek = inv.filter((x) => x.w === wi + 1);
+  return {
+    wake: last.filter((x) => wakeOk(p, x)).length, days: last.length,
+    runs: runs.length, long: Math.max(0, ...runs.map((r) => Number(r.data.km) || 0)), longGoal: wp.long || null,
+    strength: strengthWeek(ws).length, strengthGoal: (wp.strength || []).length,
+    magic: magicWeek(ws), magicGoal: p.magicWeek || 210,
+    invest: inv.filter((x) => invD[x.id] && inWeek(ws)(invD[x.id])).length, investGoal: invWeek.length,
+    call: callDone(ws)?.data.call || null,
+  };
+}
+const fmtKm = (v) => (v ? v.toLocaleString('pl', { maximumFractionDigits: 1 }) : '0');
+const statsLine = (s) => [
+  L(`pobudka o czasie ${s.wake}/${s.days}`, `on-time wake-ups ${s.wake}/${s.days}`),
+  L(`bieg ${s.runs}/3${s.longGoal ? ` (długi ${fmtKm(s.long)}/${s.longGoal} km)` : ''}`, `runs ${s.runs}/3${s.longGoal ? ` (long ${fmtKm(s.long)}/${s.longGoal} km)` : ''}`),
+  s.strengthGoal ? L(`siła ${s.strength}/${s.strengthGoal}`, `strength ${s.strength}/${s.strengthGoal}`) : '',
+  L(`magia ${s.magic}/${s.magicGoal} min`, `magic ${s.magic}/${s.magicGoal} min`),
+  s.investGoal ? L(`inwestowanie ${s.invest}/${s.investGoal}`, `investing ${s.invest}/${s.investGoal}`) : '',
+  s.call ? L(`telefon: ${s.call} ✓`, `call: ${s.call} ✓`) : L('telefon –', 'call –'),
+].filter(Boolean);
+
+function reviewHtml(p, rws, late) {
+  const s = weekStats(p, rws), nwi = weekIdx(p, addDays(rws, 7)), nwp = weekPlan(p, nwi);
+  const nextInv = (p.invest || []).filter((x) => x.w === nwi + 1).map((x) => x.t);
+  const sugg = [nwp.magic ? L(`Magia: ${nwp.magic}`, `Magic: ${nwp.magic}`) : '', nwp.long ? L(`Długi bieg ${nwp.long} km`, `Long run ${nwp.long} km`) : '', nextInv[0] || ''].filter(Boolean);
+  const r = review(rws) || {};
+  return `<form class="pc-review" data-review="${rws}">
+    <p class="eyebrow">${late ? L('Zaległy przegląd tygodnia', 'Overdue weekly review') : L('Niedziela · przegląd tygodnia (10 min)', 'Sunday · weekly review (10 min)')}</p>
+    <ul class="pc-stats">${statsLine(s).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+    <label>${L('Co poszło do przodu?', 'What moved forward?')}<textarea name="moved" rows="2">${esc(r.moved || '')}</textarea></label>
+    <label>${L('Co nie poszło – i dlaczego?', 'What didn’t – and why?')}<textarea name="notMoved" rows="2">${esc(r.notMoved || '')}</textarea></label>
+    <label>${L('Zwycięstwo tygodnia', 'Win of the week')}<input name="win" value="${esc(r.win || '')}" placeholder="${L('jedna rzecz, z której jesteś zadowolony', 'one thing you’re glad about')}"></label>
+    <label>${L('3 najważniejsze rzeczy na przyszły tydzień', 'Top 3 for next week')}</label>
+    <div class="pc-top-in">${[0, 1, 2].map((i) => `<input name="t${i + 1}" value="${esc(r.top?.[i] || '')}" placeholder="${esc(sugg[i] || '')}">`).join('')}</div>
+    <div class="pc-rev-foot"><small class="muted">${L('Puste pole = podpowiedź z planu.', 'Empty = the hint from the plan.')}</small><button class="btn sm">${L('Zapisz przegląd', 'Save review')}</button></div>
+  </form>`;
+}
+
+// Priorytety bieżącego tygodnia = „3 najważniejsze” z przeglądu poprzedniego tygodnia
+function topHtml(ws) {
+  const pws = addDays(ws, -7), r = review(pws);
+  if (!r?.top?.length) return '';
+  return `<div class="pc-top"><p class="eyebrow">${L('Priorytety tygodnia', 'This week’s priorities')}</p><ul>${r.top.map((x, i) => `<li><button class="tick sm${r.topDone?.[i] ? ' on' : ''}" data-plan="top" data-ws="${pws}" data-i="${i}" aria-label="${esc(x)}">${icon('check', 14)}</button><span class="${r.topDone?.[i] ? 'done' : ''}">${esc(x)}</span></li>`).join('')}</ul></div>`;
+}
+
 export function planCard(d) {
   const p = plan();
   if (!p || !p.start) return '';
@@ -121,11 +174,19 @@ export function planCard(d) {
       cd ? `<button class="link-btn small muted" data-plan="call-undo">${L('cofnij', 'undo')}</button>` : `<button class="btn ghost sm" data-plan="call" data-who="${esc(who)}">${L('Zrobione', 'Done')}</button>`));
   }
   const doneAll = dayDone(p, d);
+  // przegląd: w niedzielę za bieżący tydzień; pon–śr – zaległy za poprzedni (jeśli plan już wtedy trwał)
+  const pws = addDays(ws, -7);
+  let revBlock = '';
+  if (dow === 6 && !review(ws)?.done) revBlock = reviewHtml(p, ws, false);
+  else if (dow <= 2 && !review(pws)?.done && addDays(pws, 6) >= firstDay) revBlock = reviewHtml(p, pws, true);
+  else if (dow === 6 && review(ws)?.done) revBlock = `<p class="pc-rev-done">${L('Przegląd tygodnia zapisany ✓', 'Weekly review saved ✓')} <button class="link-btn small muted" data-plan="rev-edit" data-ws="${ws}">${L('edytuj', 'edit')}</button></p>`;
   return `<section class="card plan-card${doneAll ? ' all-done' : ''}" id="plan-card">
     <div class="pc-head"><div><p class="eyebrow">${esc(p.title || 'Plan')}${off ? ` · ${L('urlop', 'break')}` : ''}</p><h3>${head}</h3></div>
       <div class="pc-head-r">${st ? `<span class="pc-streak" title="${L('Dni z rzędu: pobudka o czasie i magia', 'Days in a row: on-time wake-up and magic')}">🔥 ${st}</span>` : ''}
       <button class="chip pc-weak${weak ? ' on' : ''}" data-plan="weak" title="${L('Wersje minimum kroków na dziś', 'Minimum versions of today’s steps')}">${L('Słaby dzień', 'Low-energy day')}</button></div></div>
+    ${revBlock}
     ${rings}
+    ${topHtml(ws)}
     <ul class="pc-steps">${steps.join('')}</ul>
     ${doneAll ? `<p class="pc-yay">${L('Dzień zaliczony. Tak się buduje rok.', 'Day done. This is how a year gets built.')}</p>` : ''}
   </section>`;
@@ -139,6 +200,19 @@ export function bindPlan(el, d, after) {
     const t = e.target;
     if (t.dataset.plan === 'wake-set' && t.value) { await saveDay(d, { wake: t.value }); redraw(); }
   });
+  // Przegląd tygodnia: zapis formularza na karcie
+  el.addEventListener('submit', async (e) => {
+    const f = e.target.closest('form[data-review]');
+    if (!f) return;
+    e.preventDefault(); e.stopPropagation();
+    const g = (n) => f.elements.namedItem(n)?.value.trim() || '';
+    const gt = (n) => { const i = f.elements.namedItem(n); return (i?.value.trim() || i?.placeholder || '').trim(); }; // puste = podpowiedź z planu
+    const top = [gt('t1'), gt('t2'), gt('t3')].filter(Boolean);
+    if (!top.length) { toast(L('Wpisz choć jedną rzecz na przyszły tydzień', 'Add at least one thing for next week')); return; }
+    await saveReview(f.dataset.review, { moved: g('moved'), notMoved: g('notMoved'), win: g('win'), top, topDone: [], done: true, at: today() });
+    toast(L('Przegląd zapisany. Dobrego tygodnia!', 'Review saved. Have a good week!'));
+    redraw();
+  }, true);
   el.addEventListener('click', async (e) => {
     const t = e.target.closest('[data-plan]');
     if (!t || t.tagName === 'INPUT') return;
@@ -158,6 +232,8 @@ export function bindPlan(el, d, after) {
     else if (a === 'invest-undo') { const list = rec.invest || []; await saveDay(d, { invest: list.slice(0, -1) }); }
     else if (a === 'call') await saveDay(d, { call: t.dataset.who });
     else if (a === 'call-undo') await saveDay(d, { call: null });
+    else if (a === 'top') { const r = review(t.dataset.ws) || {}; const done = [...(r.topDone || [])]; const i = Number(t.dataset.i); done[i] = !done[i]; await saveReview(t.dataset.ws, { topDone: done }); }
+    else if (a === 'rev-edit') await saveReview(t.dataset.ws, { done: false });
     else return;
     const wasDone = el.querySelector('#plan-card')?.classList.contains('all-done');
     redraw();

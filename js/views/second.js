@@ -451,8 +451,8 @@ function dayDetails(d) {
   const weekly = M.activeHabits().filter((h) => h.perWeek && M.started(h, d, idx)).map((h) => {
     const n = ws.filter((x) => M.isDone(h, M.habitValue(h, x, idx))).length;
     const today_ = M.isDone(h, M.habitValue(h, d, idx));
-    const met = n >= h.perWeek;
-    return `<span class="dd-habit${met ? ' on' : ''}" style="--c:${h.color}" title="${L('w tym tygodniu', 'this week')}">${met ? '✓' : '○'} ${esc(h.name)} · ${Math.min(n, h.perWeek)}/${h.perWeek}${today_ ? ` <b>${L('(tego dnia)', '(that day)')}</b>` : ''}</span>`;
+    const pw = M.perWeekAt(h, ws[0]), met = n >= pw;
+    return `<span class="dd-habit${met ? ' on' : ''}" style="--c:${h.color}" title="${L('w tym tygodniu', 'this week')}">${met ? '✓' : '○'} ${esc(h.name)} · ${Math.min(n, pw)}/${pw}${today_ ? ` <b>${L('(tego dnia)', '(that day)')}</b>` : ''}</span>`;
   }).join('');
   // Geocaching: skrytki znalezione tego dnia (z importu historii), z linkami
   const finds = db.list('find').filter((r) => r.data.date === d).map((r) => r.data);
