@@ -25,6 +25,7 @@ import * as yearView from './views/year.js';
 import * as settingsView from './views/settings.js';
 import * as adminView from './views/admin.js';
 import * as goalsView from './views/goals.js';
+import * as notesView from './views/notes.js';
 import { isOwner, refreshOwner } from './owner.js';
 // Link „zresetuj hasło” z e-maila wraca z #...type=recovery – po zalogowaniu pokażemy okno nowego hasła
 let RECOVERY = /type=recovery/.test(location.hash);
@@ -41,6 +42,7 @@ const ROUTES = {
   magia: { label: 'Magia', icon: 'magic', view: magic },
   kuchnia: { label: 'Kuchnia', icon: 'cook', view: cooking },
   zadania: { label: 'Zadania', icon: 'tasks', view: tasks },
+  notatki: { label: 'Notatki', icon: 'note', view: notesView },
   kalendarz: { label: 'Kalendarz', icon: 'calendar', view: calendar },
   zakupy: { label: 'Zakupy', icon: 'cart', view: shopping },
   jezyk: { label: 'Język', icon: 'lang', view: language },

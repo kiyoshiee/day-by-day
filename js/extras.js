@@ -30,16 +30,29 @@ export const quickAddButton = () => `<button class="btn quick-add-btn" data-acti
 
 export function quickAddModal(ctx) {
   const items = QUICK().filter(([mod]) => M.moduleOn(mod));
+  const hasT = M.moduleOn('zadania'), hasN = M.moduleOn('notatki');
+  // Jedno pole, dwa rodzaje: zadanie (termin, #lista, !) albo notatka („złap myśl”). Ostatni wybór zapamiętany.
+  let kind = hasT && hasN ? (localStorage.getItem('dpd.qaKind') || 'task') : hasN ? 'note' : 'task';
+  const PH = { task: L('np. zadzwonić do mamy jutro !', 'e.g. call mum tomorrow !'), note: L('Złap myśl… #etykieta', 'Catch a thought… #tag') };
   openModal(`<div class="qa-modal"><h2>${L('Szybkie dodawanie', 'Quick add')}</h2>
-    <form class="quick-task" data-qt ${M.moduleOn('zadania') ? '' : 'hidden'}><p class="qa-lbl">${L('Zadanie', 'Task')}</p><div class="quick-task-row"><input name="t" placeholder="${L('np. zadzwonić do mamy jutro !', 'e.g. call mum tomorrow !')}" aria-label="${L('Nowe zadanie', 'New task')}" autocomplete="off"><button class="btn" aria-label="${L('Dodaj zadanie', 'Add task')}">${icon('plus', 18)}</button></div></form>
+    <form class="quick-task" data-qt ${hasT || hasN ? '' : 'hidden'}>${hasT && hasN ? `<div class="seg sm qa-kind">${[['task', L('Zadanie', 'Task')], ['note', L('Notatka', 'Note')]].map(([k, l]) => `<a href="#" data-kind="${k}" class="${kind === k ? 'on' : ''}">${l}</a>`).join('')}</div>` : `<p class="qa-lbl">${hasN ? L('Notatka', 'Note') : L('Zadanie', 'Task')}</p>`}<div class="quick-task-row"><input name="t" placeholder="${PH[kind]}" aria-label="${L('Szybki wpis', 'Quick entry')}" autocomplete="off"><button class="btn" aria-label="${L('Dodaj', 'Add')}">${icon('plus', 18)}</button></div></form>
     <p class="qa-lbl">${L('Nowy wpis', 'New entry')}</p>
     <div class="quick-grid">${items.filter(([, , , href]) => href !== 'task').map(([, ic, label, href]) => `<a class="quick-item" href="${href}" data-close><span class="qi-ic">${icon(ic, 20)}</span><span>${esc(label)}</span></a>`).join('')}</div></div>`, {
     onMount(m) {
-      const f = m.querySelector('[data-qt]');
+      const f = m.querySelector('[data-qt]'), inp = f.elements.namedItem('t');
+      f.querySelectorAll('[data-kind]').forEach((a) => a.addEventListener('click', (e) => {
+        e.preventDefault(); kind = a.dataset.kind; localStorage.setItem('dpd.qaKind', kind);
+        f.querySelectorAll('[data-kind]').forEach((x) => x.classList.toggle('on', x === a)); inp.placeholder = PH[kind]; inp.focus();
+      }));
       f.onsubmit = async (e) => {
         e.preventDefault();
-        const text = f.elements.namedItem('t').value.trim();
+        const text = inp.value.trim();
         if (!text) return;
+        if (kind === 'note') {
+          const now = new Date().toISOString();
+          await db.save('note', { title: '', body: text, pinned: false, created: now, updated: now });
+          closeModal(); ctx.rerender(); toast(L('Zapisano notatkę', 'Note saved')); return;
+        }
         const { parseQuick } = await import('./views/tasks.js');
         const q = parseQuick(text);
         await db.save('task', { title: q.title || text, due: q.due || null, done: false, prio: q.prio, list: q.list || null, created: today() });
