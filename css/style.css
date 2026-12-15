@@ -2707,3 +2707,18 @@ h3 .link-btn { margin-left: 8px; font-weight: 600; }
 .src-name .ic { color: var(--muted); }
 .src-when { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
 .src-when.old { color: #f59e0b; } .src-when.bad { color: var(--accent); }
+/* Stałe opłaty: odhaczanie */
+.subs-list li { display: flex; align-items: center; gap: 8px; }
+.subs-list li > button[data-action="sub-edit"] { flex: 1; min-width: 0; }
+.subs-list li > .tick, .subs-list li > .tick-sp { flex: none; width: 26px; }
+.subs-list li.paid .sl-main b { color: var(--muted); }
+/* Finanse: zostało w tym miesiącu */
+.fin-left { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 28px; margin-bottom: 14px; }
+.fin-left .fl-main small { display: block; color: var(--muted); font-size: 12.5px; margin-bottom: 2px; }
+.fin-left .fl-main b { font: 800 34px var(--display); line-height: 1.1; }
+.fin-left .fl-main b.neg { color: var(--accent); }
+.fin-left .fl-day b { font: 800 22px var(--display); }
+.fin-left .fl-day small, .fin-left .fl-note { color: var(--muted); font-size: 12.5px; }
+.fin-left .fl-bar { flex-basis: 100%; height: 8px; border-radius: 99px; background: var(--card-2); overflow: hidden; }
+.fin-left .fl-bar i { display: block; height: 100%; background: #22c55e; border-radius: 99px; }
+.fin-left .fl-bar i.warn { background: #f59e0b; } .fin-left .fl-bar i.over { background: var(--accent); }

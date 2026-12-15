@@ -28,6 +28,14 @@ export function nextDue(s, from = today()) {
 }
 export const subs = () => db.list('sub').map((r) => ({ id: r.id, ...r.data, amount: Number(r.data.amount) || 0 })).filter((s) => s.name);
 export const monthly = (s) => s.amount * (PER_MONTH[s.cycle] || 1);
+// Odhaczanie: „zapłacone” dotyczy najbliższego terminu; gdy termin minie, następny jest znowu do zapłacenia
+export const isPaid = (s, due = nextDue(s)) => !!due && s.paidFor === due;
+// Ile stałych opłat zostało do zapłacenia od dziś do końca miesiąca (bez odhaczonych)
+export function unpaidToMonthEnd(t = today()) {
+  const end = `${t.slice(0, 7)}-31`; let total = 0;
+  for (const s of subs().filter((x) => !x.paused)) { let d = nextDue(s, t); const anchor = s.day || Number(String(s.next).slice(8)); let first = true; while (d && d <= end) { if (!(first && isPaid(s, d))) total += s.amount; first = false; d = step(d, s.cycle || 'm', anchor); } }
+  return total;
+}
 const daysTo = (d) => Math.round((parseISO(d) - parseISO(today())) / 864e5);
 const whenLabel = (n) => (n === 0 ? L('dziś', 'today') : n === 1 ? L('jutro', 'tomorrow') : L(`za ${n} ${plural(n, 'dzień', 'dni', 'dni')}`, `in ${n} days`));
 
@@ -91,9 +99,9 @@ export function subsCard() {
   const sug = suggestions();
   return `<section class="card subs-card"><div class="row-between"><h3>${icon('repeat', 18)} ${L('Subskrypcje i stałe opłaty', 'Subscriptions and fixed bills')}</h3><button class="btn ghost sm" data-action="sub-new">${icon('plus', 16)} ${L('Dodaj', 'Add')}</button></div>
     ${list.length ? `<div class="subs-sum"><div><small>${L('Miesięcznie', 'Per month')}</small><b>${money(pm)}</b></div><div><small>${L('Rocznie', 'Per year')}</small><b>${money(pm * 12)}</b></div><div><small>${L('W ciągu 7 dni', 'Next 7 days')}</small><b>${soon.length ? money(sum(soon.map((s) => s.amount))) : '–'}</b></div></div>
-    <ul class="subs-list">${list.map((s) => { const n = s.due ? daysTo(s.due) : null; return `<li class="${s.paused ? 'paused' : ''}"><button data-action="sub-edit" data-id="${s.id}">
-      <span class="sl-main"><b>${esc(s.name)}</b><small class="muted">${esc(CYCLES()[s.cycle] || '')}${s.paused ? ` · ${L('wstrzymana', 'paused')}` : s.due ? ` · ${L('następna', 'next')} ${fmtDate(s.due, false)}` : ''}</small></span>
-      ${(() => { const lc = !s.paused && lastCharge(s); return lc ? `<span class="sl-chg" title="${L(`Ostatnie obciążenie ${fmtDate(lc.date, false)}`, `Last charge ${fmtDate(lc.date, false)}`)}">${L("ostatnio", "last")} ${money(lc.amount, lc.amount % 1 ? 2 : 0)}</span>` : ""; })()}${!s.paused && n !== null && n <= 7 ? `<span class="sl-soon">${whenLabel(n)}</span>` : ''}<b class="sl-amt">${money(s.amount, s.amount % 1 ? 2 : 0)}</b></button></li>`; }).join('')}</ul>`
+    <ul class="subs-list">${list.map((s) => { const n = s.due ? daysTo(s.due) : null, paid = isPaid(s); return `<li class="${s.paused ? 'paused' : ''}${paid ? ' paid' : ''}">${s.paused || !s.due ? '<span class=	ick-sp></span>' : `<button class="tick sm${paid ? ' on' : ''}" data-action="sub-paid" data-id="${s.id}" title="${paid ? L('Zapłacone – kliknij, żeby cofnąć', 'Paid – click to undo') : L(`Oznacz jako zapłacone (${fmtDate(s.due, false)})`, `Mark as paid (${fmtDate(s.due, false)})`)}">${icon('check', 13)}</button>`}<button data-action="sub-edit" data-id="${s.id}">
+      <span class="sl-main"><b>${esc(s.name)}</b><small class="muted">${esc(CYCLES()[s.cycle] || '')}${s.paused ? ` · ${L('wstrzymana', 'paused')}` : s.due ? (paid ? ` · ✓ ${L('zapłacone', 'paid')} (${fmtDate(s.due, false)})` : ` · ${L('następna', 'next')} ${fmtDate(s.due, false)}`) : ''}</small></span>
+      ${(() => { const lc = !s.paused && lastCharge(s); return lc ? `<span class="sl-chg" title="${L(`Ostatnie obciążenie ${fmtDate(lc.date, false)}`, `Last charge ${fmtDate(lc.date, false)}`)}">${L("ostatnio", "last")} ${money(lc.amount, lc.amount % 1 ? 2 : 0)}</span>` : ""; })()}${!s.paused && !paid && n !== null && n <= 7 ? `<span class="sl-soon">${whenLabel(n)}</span>` : ''}<b class="sl-amt">${money(s.amount, s.amount % 1 ? 2 : 0)}</b></button></li>`; }).join('')}</ul>`
     : `<p class="muted small">${L('Netflix, Spotify, siłownia, telefon, ubezpieczenie… Wpisz je raz – zobaczysz, ile kosztują miesięcznie i rocznie, i co odnowi się w najbliższych dniach.', 'Netflix, Spotify, gym, phone, insurance… Add them once – you’ll see what they cost per month and per year, and what renews in the coming days.')}</p>`}
     ${sug.length ? `<p class="small subs-sug-lbl">${sug.some((x) => x.auto) ? L('Wyglądają na stałe płatności (z Twoich transakcji) – dodać?', 'These look like recurring payments (from your transactions) – add them?') : L('Z Twoich transakcji w kategorii Subskrypcje:', 'From your transactions in Subscriptions:')}</p><div class="chips subs-sug">${sug.map((x) => `<span class="sub-sug"><button class="chip sm" data-action="sub-new" data-name="${esc(x.name)}" data-amount="${x.amount}" data-date="${x.date}" title="${x.auto ? L(`${x.n}× co miesiąc, ostatnio ${fmtDate(x.date, false)}`, `${x.n}× monthly, last ${fmtDate(x.date, false)}`) : ''}">+ ${esc(x.name)} <b>${money(x.amount, x.amount % 1 ? 2 : 0)}</b>${x.changed !== null && x.changed !== undefined ? ` <small class="sub-chg">${L('było', 'was')} ${money(x.changed, x.changed % 1 ? 2 : 0)}</small>` : ''}</button>${x.auto ? `<button class="sub-x" data-action="sub-ignore" data-key="${esc(x.key)}" title="${L('To nie jest stała płatność', 'Not a recurring payment')}" aria-label="${L('Ukryj', 'Hide')}">×</button>` : ''}</span>`).join('')}</div>` : ''}
   </section>`;
@@ -131,14 +139,15 @@ export function subForm(s = {}, ctx) {
 // Ekran Dziś: co odnawia się dziś / jutro / pojutrze
 export function subsDueHtml(d = today()) {
   if (d !== today() || !M.moduleOn('finanse')) return '';
-  const due = subs().filter((s) => !s.paused).map((s) => ({ ...s, due: nextDue(s) })).filter((s) => s.due && daysTo(s.due) <= 2).sort((a, b) => a.due.localeCompare(b.due));
+  const due = subs().filter((s) => !s.paused).map((s) => ({ ...s, due: nextDue(s) })).filter((s) => s.due && daysTo(s.due) <= 2 && !isPaid(s, s.due)).sort((a, b) => a.due.localeCompare(b.due));
   if (!due.length) return '';
   return `<a class="subs-due" href="#/finanse?tab=przeglad&sub=1">${icon('repeat', 16)}<span>${due.map((s) => `<b>${esc(s.name)}</b> ${money(s.amount, s.amount % 1 ? 2 : 0)} · ${whenLabel(daysTo(s.due))}`).join('<span class="sep">·</span>')}</span></a>`;
 }
 
 export function bindSubs(el, ctx) {
   el.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-action="sub-new"],[data-action="sub-edit"],[data-action="sub-ignore"]'); if (!t) return;
+    const t = e.target.closest('[data-action="sub-new"],[data-action="sub-edit"],[data-action="sub-ignore"],[data-action="sub-paid"]'); if (!t) return;
+    if (t.dataset.action === 'sub-paid') { const r = db.get(t.dataset.id); if (!r) return; const s = { ...r.data }, due = nextDue(s); db.save('sub', { ...r.data, paidFor: isPaid(s, due) ? null : due }, r.id).then(() => { ctx.rerender(); if (!isPaid(s, due)) toast(L('Zapłacone ✓', 'Paid ✓')); }); return; }
     if (t.dataset.action === 'sub-ignore') { db.saveSettings({ ...M.settings(), subsIgnore: [...new Set([...(M.settings().subsIgnore || []), t.dataset.key])] }).then(() => ctx.rerender()); return; }
     if (t.dataset.action === 'sub-edit') { const r = db.get(t.dataset.id); if (r) subForm({ id: r.id, ...r.data }, ctx); return; }
     subForm(t.dataset.name ? { name: t.dataset.name, amount: Number(t.dataset.amount) || '', last: t.dataset.date } : {}, ctx);
