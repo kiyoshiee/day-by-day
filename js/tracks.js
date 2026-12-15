@@ -3,7 +3,7 @@
 //   be: { '1': 262, '5': 1420, … } – najszybszy odcinek danego dystansu (s) w trakcie treningu,
 //   poly: uproszczona trasa (zakodowana jak w Google Maps, ok. 1–2 KB), trk: wersja obliczeń.
 
-export const TRK_VER = 2; // 2: czas w ruchu (bez postojów), odcinki nie dłuższe niż trening
+export const TRK_VER = 3; // 2: czas w ruchu; 3: dziury w zapisie (rozładowany telefon) się nie liczą
 
 // ---------- rozpakowywanie ----------
 const gunzip = async (buf) => new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
@@ -146,27 +146,24 @@ const R = 6371008.8, rad = Math.PI / 180;
 const hav = (a, b) => { const dLat = (b.lat - a.lat) * rad, dLon = (b.lon - a.lon) * rad; const x = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
 
 // Dystans i CZAS W RUCHU narastająco (postoje – wolniej niż minV m/s – nie liczą się do czasu, jak „czas ruchu” w Stravie).
-// Dystans z urządzenia (jeśli jest), inaczej z GPS; skoki GPS szybsze niż maxV (m/s) pomijamy.
+// Dziury w zapisie (np. rozładowany telefon: prosta linia do miejsca końca) i skoki GPS – krok dłuższy niż 400 m
+// trwający ponad 30 s albo szybszy niż maxV m/s – nie dodają ani dystansu, ani czasu, więc żaden odcinek nie „przeskoczy” przez dziurę.
 function cumulative(pts, maxV, minV) {
   const ok = pts.filter((p) => Number.isFinite(p.t)).sort((a, b) => a.t - b.t);
   const useDev = ok.filter((p) => p.d != null).length > ok.length * 0.8;
   const t = [], c = [];
   let acc = 0, mov = 0, prev = null;
   for (const p of ok) {
-    let dd;
-    if (useDev) { if (p.d == null) continue; dd = prev ? Math.max(0, p.d - acc) : 0; if (prev) acc = Math.max(acc, p.d); else acc = p.d; }
-    else {
-      if (p.lat == null || p.lon == null) continue;
-      dd = prev ? hav(prev, p) : 0;
-    }
+    if (useDev ? p.d == null : p.lat == null || p.lon == null) continue;
     if (prev) {
       const dt = p.t - prev.t;
       if (dt <= 0) continue;
-      const v = dd / dt;
-      if (!useDev) { if (v > maxV) { prev = p; continue; } acc += dd; }
+      const dd = useDev ? Math.max(0, p.d - prev.d) : hav(prev, p), v = dd / dt;
+      prev = p;
+      if ((dd > 400 && dt > 30) || v > maxV) continue; // dziura w zapisie albo skok GPS – pomijamy
+      acc += dd;
       if (v >= minV) mov += dt; // w ruchu
-    }
-    prev = p;
+    } else prev = p;
     if (t.length && mov === t[t.length - 1]) { c[c.length - 1] = acc; continue; }
     t.push(mov); c.push(acc);
   }
@@ -226,7 +223,7 @@ export function decodePoly(s) {
 
 // Wynik dla jednego treningu: { be, poly } (puste, gdy plik nic nie zawiera)
 export function analyze(pts, kind, distancesKm, totalKm) {
-  const { t, c } = cumulative(pts, kind === 'run' ? 12 : 30, kind === 'run' ? 1 : 1.5);
+  const { t, c } = cumulative(pts, kind === 'run' ? 8 : 25, kind === 'run' ? 1 : 1.5);
   const be = {};
   for (const km of distancesKm) { if (totalKm && km > totalKm * 1.05) continue; const s = bestFor(t, c, km * 1000); if (s) be[String(km)] = s; }
   const geo = pts.filter((p) => p.lat != null && p.lon != null && Math.abs(p.lat) > 0.0001);

@@ -60,7 +60,8 @@ const plausible = (cfg, r) => (cfg.speed === 'pace' ? pace(r) >= 150 && pace(r) 
 
 // Rekordy: ogólne (najdłuższy, najszybszy, przewyższenie, czas, najlepszy tydzień i miesiąc) i najlepsze czasy na dystansach.
 // value = liczba, unit = jednostka (mniejsza, obok), ic = ikona kafelka.
-function records(cfg, all) {
+function records(cfg, all0) {
+  const all = all0.filter((r) => !r.noRec); // „pomiń w rekordach” (np. błąd GPS)
   const out = [], dist = [];
   const run = cfg.kind === 'run';
   const longest = [...all].sort((a, b) => b.km - a.km)[0];
@@ -262,6 +263,7 @@ export function makeSport(cfg) {
       <label>${cfg.kind === 'run' ? L('Jak się biegło?', 'How did it feel?') : L('Jak się jechało?', 'How did it feel?')}</label>${pills('feel', FEEL, r.feel)}
       <label>${L('Link do Stravy', 'Strava link')}<input name="link" type="url" value="${esc(r.link || '')}" placeholder="https://www.strava.com/activities/…"></label>
       <label>${L('Notatka', 'Note')}<textarea name="note" rows="2" placeholder="${L('Samopoczucie, trasa, pogoda…', 'How it felt, route, weather…')}">${esc(r.note || '')}</textarea></label>
+      <label class="norec-row"><input type="checkbox" name="noRec"${r.noRec ? ' checked' : ''}> ${L('Pomiń w rekordach (np. błąd GPS, zapomniany stoper)', 'Leave out of records (e.g. GPS error, forgotten stopwatch)')}</label>
       <div class="form-actions">${isNew ? '' : `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button>`}<button class="btn">${L('Zapisz', 'Save')}</button></div>
     </form>`, {
       onMount(m) {
@@ -275,7 +277,7 @@ export function makeSport(cfg) {
           const d = formData(f);
           const km = num(d.km), sec = parseDuration(d.sec);
           if (!km || !sec) { toast(L('Podaj dystans i czas', 'Enter distance and time')); return; }
-          await db.save(cfg.kind, { ...(r.id ? db.get(r.id).data : {}), date: d.date, time: d.time, km, sec, elev: num(d.elev), name: d.name.trim(), route: d.route.trim(), type: d.type, feel: d.feel ? Number(d.feel) : null, link: d.link.trim(), note: d.note.trim() }, r.id || null);
+          await db.save(cfg.kind, { ...(r.id ? db.get(r.id).data : {}), date: d.date, time: d.time, km, sec, elev: num(d.elev), name: d.name.trim(), route: d.route.trim(), type: d.type, feel: d.feel ? Number(d.feel) : null, link: d.link.trim(), note: d.note.trim(), noRec: f.noRec.checked || undefined }, r.id || null);
           closeModal(); ctx.rerender(); savedToast();
         };
         m.querySelector('[data-del]')?.addEventListener('click', async () => { if (confirm(L('Usunąć ten trening?', 'Delete this workout?'))) { await db.remove(r.id); closeModal(); ctx.rerender(); deletedToast(); } });

@@ -2370,3 +2370,6 @@ a.card.yr-wrap-card { display: flex; flex-direction: column; align-items: flex-s
 .trk-prog .bar { flex: 1 1 160px; height: 6px; border-radius: 99px; background: var(--track); overflow: hidden; }
 .trk-prog .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
 .trk-result:not(:empty) { margin-top: 10px; }
+/* Trening: pomiń w rekordach */
+.form label.norec-row { display: flex; flex-direction: row; align-items: center; gap: 10px; font-weight: 500; cursor: pointer; }
+.form label.norec-row input { width: 18px; height: 18px; flex: none; margin: 0; }
