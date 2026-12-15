@@ -152,6 +152,16 @@ export const tabOrder = (s = settings()) => {
   }
   return o;
 };
+// Kategorie menu (stałe). W obrębie kategorii obowiązuje kolejność z Ustawień; zakładka spoza listy trafia do ostatniej.
+export const NAV_GROUPS = () => [
+  { id: 'day', label: L('Na co dzień', 'Everyday'), keys: ['dzis', 'kalendarz', 'zadania', 'zakupy'] },
+  { id: 'me', label: L('Rozwój i ruch', 'Growth & movement'), keys: ['nawyki', 'aktywnosci', 'bieganie', 'rower', 'cialo', 'jezyk', 'magia'] },
+  { id: 'life', label: L('Dom i życie', 'Home & life'), keys: ['kuchnia', 'finanse', 'muzyka'] },
+  { id: 'world', label: L('Świat i wspomnienia', 'World & memories'), keys: ['sekunda', 'podroze', 'geo'] },
+];
+export const navGroupOf = (k) => { const g = NAV_GROUPS(); const i = g.findIndex((x) => x.keys.includes(k)); return i < 0 ? g.length - 1 : i; };
+// Kolejność zakładek pogrupowana kategoriami (sortowanie stabilne – w kategorii zostaje kolejność użytkownika)
+export const groupedTabOrder = (s = settings()) => tabOrder(s).map((k, i) => [k, i]).sort((a, b) => navGroupOf(a[0]) - navGroupOf(b[0]) || a[1] - b[1]).map(([k]) => k);
 export const activeHabits = () => { const s = settings(); return s.habits.filter((h) => h.active && moduleOn(habitModule(h), s)); };
 
 // Indeksy modułów po dacie (budowane raz na render).

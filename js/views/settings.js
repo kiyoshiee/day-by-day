@@ -53,15 +53,15 @@ const TAB_DESC = () => ({ dzis: L('podsumowanie dnia, szybkie odhaczanie', 'day 
 function modulesCard() {
   const s = M.settings();
   // Bieganie i Rower to podzakładki „Aktywności” – w ustawieniach jedna pozycja, przełącznik działa na wszystkie trzy
-  const order = M.tabOrder(s).filter((k) => k !== 'bieganie' && k !== 'rower' && k !== 'cialo');
+  const order = M.groupedTabOrder(s).filter((k) => k !== 'bieganie' && k !== 'rower' && k !== 'cialo');
   const desc = { ...TAB_DESC(), aktywnosci: L('bieganie, rower, inne sporty i waga, wspólny import ze Stravy', 'running, cycling, other sports and weight, one Strava import') };
   return `<section class="card"><div class="card-head"><h3>${icon('grid', 18)} ${L('Zakładki i moduły', 'Tabs and modules')}</h3></div>
     <p class="muted small">${L('Puste = nazwa domyślna. Wyłączony moduł znika, dane zostają.', 'Empty = default name. A module you turn off is hidden; its data stays.')}</p>
-    <ul class="habit-edit-list tabs-edit">${order.map((k, i) => { const m = M.MODULES[k]; const off = k === 'aktywnosci' ? ['bieganie', 'rower', 'aktywnosci', 'cialo'].every((x) => s.modules[x] === false) : m && s.modules[k] === false; return `<li class="${off ? 'off' : ''}">
+    <ul class="habit-edit-list tabs-edit">${order.map((k, i) => { const gi = M.navGroupOf(k), gHead = i === 0 || M.navGroupOf(order[i - 1]) !== gi ? `<li class="tabs-group">${esc(M.NAV_GROUPS()[gi].label)}</li>` : ""; const m = M.MODULES[k]; const off = k === 'aktywnosci' ? ['bieganie', 'rower', 'aktywnosci', 'cialo'].every((x) => s.modules[x] === false) : m && s.modules[k] === false; return `${gHead}<li class="${off ? 'off' : ''}">
       <span class="he-name"><span class="tn-row">${M.customName(k, s) ? `<button type="button" class="icon-btn sm tn-reset" data-action="tab-name-reset" data-key="${k}" title="${esc(L(`Przywróć domyślną nazwę: ${M.TABS[k]}`, `Restore the default name: ${M.TABS[k]}`))}" aria-label="${esc(L('Przywróć domyślną nazwę', 'Restore the default name'))}">↺</button>` : ''}<input class="name-input" data-action="tab-name" data-key="${k}" value="${esc(M.customName(k, s))}" placeholder="${esc(M.TABS[k])}" aria-label="${esc(M.TABS[k])}" maxlength="24"></span><small class="muted">${esc(desc[k] || (m ? m.desc : ''))}</small></span>
       <span class="he-actions">
-        <button class="icon-btn sm" data-action="tab-up" data-i="${i}" ${i === 0 ? 'disabled' : ''} aria-label="${L('W górę', 'Up')}">▲</button>
-        <button class="icon-btn sm" data-action="tab-down" data-i="${i}" ${i === order.length - 1 ? 'disabled' : ''} aria-label="${L('W dół', 'Down')}">▼</button>
+        <button class="icon-btn sm" data-action="tab-up" data-i="${i}" ${i === 0 || M.navGroupOf(order[i - 1]) !== gi ? 'disabled' : ''} aria-label="${L('W górę', 'Up')}">▲</button>
+        <button class="icon-btn sm" data-action="tab-down" data-i="${i}" ${i === order.length - 1 || M.navGroupOf(order[i + 1]) !== gi ? 'disabled' : ''} aria-label="${L('W dół', 'Down')}">▼</button>
         ${m ? `<label class="switch" title="${L('Włączony', 'On')}"><input type="checkbox" data-action="module" data-key="${k}" ${off ? '' : 'checked'} aria-label="${esc(`${L('Włączony', 'On')}: ${M.tabName(k, s)}`)}"><span></span></label>` : '<span class="switch-ph"></span>'}
       </span></li>`; }).join('')}</ul></section>`;
 }
@@ -289,7 +289,7 @@ export function mount(el, p, ctx) {
       const k = t.dataset.key;
       await db.saveSettings({ ...s, habits: M.retitleModuleHabits(s, k, (s.names?.[k] || '').trim()), names: { ...(s.names || {}), [k]: '' } }); savedToast(L(`Przywrócono nazwę „${M.TABS[k]}”`, `Restored “${M.TABS[k]}”`)); ctx.rerender();
     } else if (a === 'tab-up' || a === 'tab-down') {
-      const order = M.tabOrder(s).filter((k) => k !== 'bieganie' && k !== 'rower' && k !== 'cialo'); const j = a === 'tab-up' ? i - 1 : i + 1;
+      const order = M.groupedTabOrder(s).filter((k) => k !== 'bieganie' && k !== 'rower' && k !== 'cialo'); const j = a === 'tab-up' ? i - 1 : i + 1;
       [order[i], order[j]] = [order[j], order[i]];
       order.splice(order.indexOf('aktywnosci') + 1, 0, 'bieganie', 'rower', 'cialo'); // podzakładki trzymamy przy „Aktywnościach”
       await db.saveSettings({ ...s, order }); ctx.rerender();

@@ -5,7 +5,7 @@ import { icon, closeModal, hydrateImages } from './ui.js';
 import { esc } from './util.js';
 import './datepicker.js';
 import { L, setLang } from './i18n.js';
-import { settings, MODULES, tabName, tabOrder } from './model.js';
+import { settings, MODULES, tabName, groupedTabOrder, navGroupOf, NAV_GROUPS } from './model.js';
 import * as today from './views/today.js';
 import * as habits from './views/habits.js';
 import * as sportHub from './views/sporthub.js';
@@ -55,7 +55,7 @@ const ROUTES = {
 // Kolejność i nazwy zakładek ustawia się w Ustawieniach; Ustawienia zawsze na końcu, a za nimi Admin (tylko właściciel, nie da się go wyłączyć).
 const enabledRoutes = () => {
   const s = settings();
-  return [...tabOrder(s), 'ustawienia', ...(isOwner() ? ['admin'] : [])].filter((k) => {
+  return [...groupedTabOrder(s), 'ustawienia', ...(isOwner() ? ['admin'] : [])].filter((k) => {
     if (k === 'bieganie' || k === 'rower' || k === 'cialo') return false; // są podzakładkami „Aktywności”
     if (k === 'aktywnosci') return enabledSports(s).length > 0;
     return ROUTES[k] && (!MODULES[k] || s.modules[k] !== false);
@@ -113,14 +113,26 @@ function renderNav() {
   const side = document.getElementById('side-nav');
   const cur = (k) => (navActive(k) ? ' aria-current="page"' : '');
   side.setAttribute('aria-label', L('Menu główne', 'Main menu'));
-  side.innerHTML = routes.map((k) =>
-    `<a href="${navHref(k)}" class="nav-item${navActive(k) ? ' active' : ''}"${cur(k)}>${icon(ROUTES[k].icon)}<span>${esc(label(k))}</span></a>`).join('');
+  // Menu w kategoriach: mały nagłówek przed pierwszą zakładką każdej kategorii; Ustawienia i Admin osobno na dole
+  const groups = NAV_GROUPS(); let lastG = -1;
+  side.innerHTML = routes.map((k) => {
+    const sys = k === 'ustawienia' || k === 'admin', g = sys ? groups.length : navGroupOf(k);
+    const head = g !== lastG ? (sys ? '<div class="nav-sep" role="separator"></div>' : `<div class="nav-group">${esc(groups[g].label)}</div>`) : '';
+    lastG = g;
+    return `${head}<a href="${navHref(k)}" class="nav-item${navActive(k) ? ' active' : ''}"${cur(k)}>${icon(ROUTES[k].icon, 18)}<span>${esc(label(k))}</span></a>`;
+  }).join('');
   // Telefon: wszystkie zakładki w jednym pasku, przewijanym w bok (bez "Więcej").
   const bottom = document.getElementById('bottom-nav');
   bottom.setAttribute('aria-label', L('Zakładki', 'Tabs'));
   const keepScroll = bottom.scrollLeft;
-  bottom.innerHTML = routes.map((k) =>
-    `<a href="${navHref(k)}" class="tab${navActive(k) ? ' active' : ''}"${cur(k)}>${icon(ROUTES[k].icon, 22)}<span>${esc(label(k))}</span></a>`).join('');
+  // Pasek na dole: ta sama kolejność co w menu, cienka kreska między kategoriami
+  let lastB = -1;
+  bottom.innerHTML = routes.map((k) => {
+    const g = k === 'ustawienia' || k === 'admin' ? groups.length : navGroupOf(k);
+    const sep = lastB >= 0 && g !== lastB ? '<span class="tab-sep" aria-hidden="true"></span>' : '';
+    lastB = g;
+    return `${sep}<a href="${navHref(k)}" class="tab${navActive(k) ? ' active' : ''}"${cur(k)}>${icon(ROUTES[k].icon, 22)}<span>${esc(label(k))}</span></a>`;
+  }).join('');
   bottom.scrollLeft = keepScroll;
   // aktywna zakładka zawsze widoczna (np. po wejściu z innego miejsca)
   const act = bottom.querySelector('.tab.active');
