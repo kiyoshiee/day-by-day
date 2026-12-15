@@ -251,3 +251,16 @@ export function bindPlan(el, d, after) {
     if (!wasDone && p && dayDone(p, d)) toast(L('🔥 Dzień zaliczony!', '🔥 Day done!'));
   });
 }
+
+// Trening siłowy z „Dziś” (nawyk Workout): ten sam zapis co przycisk w planie – kolejny z tygodniowej sekwencji
+export const strengthOn = (d) => strengthAll().find((r) => r.data.date === d) || null;
+export async function toggleStrength(d) {
+  const had = strengthOn(d);
+  if (had) { await db.remove(had.id); return false; }
+  const p = M.settings().plan || {}, ws = weekStart(d);
+  let k = 'full';
+  try { k = nextStrength(weekPlan(p, weekIdx(p, ws)), ws) || 'full'; } catch { /* bez planu */ }
+  const n = fullDayNext();
+  await db.save('act', { date: d, time: '', sport: k === 'full' ? L(`Siła · całe ciało (dzień ${n})`, `Strength · full body (day ${n})`) : L('Siła · nogi', 'Strength · legs'), sec: 0, km: null, name: '', note: '', plan: k, planDay: k === 'full' ? n : null });
+  return true;
+}

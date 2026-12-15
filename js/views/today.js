@@ -14,7 +14,7 @@ import { subsDueHtml } from '../subs.js';
 import { birthdaysHtml } from './people.js';
 import { wrapCard } from './year.js';
 import { stravaPending, stravaUntil, shortDay } from '../imports.js';
-import { planCard, bindPlan } from '../plan.js';
+import { planCard, bindPlan, strengthOn, toggleStrength } from '../plan.js';
 
 const MOODS = ['😣', '🙁', '😐', '🙂', '😄'];
 const WB_LABEL = () => ({ mood: L('ciężko|słabo|tak sobie|dobrze|świetnie', 'rough|low|okay|good|great').split('|'), energy: L('brak sił|niska|średnia|dobra|pełna', 'drained|low|medium|good|full').split('|') });
@@ -23,7 +23,7 @@ const dec = (v) => (isPL() ? String(v).replace('.', ',') : String(v)); // przeci
 const goalText = (h) => {
   if (h.type === 'number') return h.goal ? L(`cel: ${dec(h.goal)} ${h.unit || ''}`, `goal: ${dec(h.goal)} ${h.unit || ''}`) : (h.unit || '');
   if (h.type === 'limit') return `limit: ${dec(h.goal ?? '–')} ${h.unit || ''}${h.unit === 'min' && h.goal >= 60 ? ` (${fmtHM(h.goal)})` : ''}`;
-  if (h.type === 'auto') return h.perWeek ? L(`${h.perWeek}× w tygodniu`, `${h.perWeek}× a week`) : L('z modułu', 'from module');
+  if (h.type === 'auto') return h.perWeek ? L(`${h.perWeek}× w tygodniu`, `${h.perWeek}× a week`) : '';
   return h.perWeek ? L(`${h.perWeek}× w tygodniu`, `${h.perWeek}× a week`) : '';
 };
 const fmtHM = (min) => (min >= 60 ? `${Math.floor(min / 60)}h${min % 60 ? pad(min % 60) : ''}` : `${min} min`);
@@ -41,14 +41,19 @@ function habitControl(h, v, d) {
     if (h.source === 'lang') { const on = !!db.get(`lang:${d}`)?.data?.anki; return `${v && !on ? `<span class="auto-val">${esc(M.displayValue(h, v))}</span>` : ''}<button class="tick${on ? ' on' : ''}" data-action="lang-anki" data-id="${h.id}" title="${L('Anki zrobione', 'Anki done')}" aria-label="${esc(h.name)}">${icon('check', 18)}</button>`; }
     // pozostałe moduły: formularz otwiera się tu, na „Dziś”, dla wybranego dnia (geocaching – w swojej zakładce)
     const inPlace = ['magic', 'meal', 'run', 'ride', 'act'].includes(h.source);
-    // Bieg / rower: jedno kliknięcie = „był trening”; szczegóły (km, czas) uzupełni import ze Stravy
+    // Jeden kwadrat jak przy zwykłym odhaczaniu: puste = jeszcze nie, pełne z ✓ = zrobione; wartość (min, km) obok
+    if (h.source === 'gym') { const on = !!strengthOn(d); return `<button class="tick${on ? ' on' : ''}" data-action="gym" data-id="${h.id}" title="${on ? esc(strengthOn(d).data.sport) : L('Trening siłowy zrobiony – liczy się też w planie', 'Strength workout done – counts in the plan too')}" aria-label="${esc(h.name)}">${icon('check', 18)}</button>`; }
     if (h.source === 'run' || h.source === 'ride') {
       const recs = db.list(h.source).filter((r) => r.data.date === d), real = recs.some((r) => !r.data.quick);
-      return `${real ? `<span class="auto-val">${esc(M.displayValue(h, v))}</span>` : ''}<button class="icon-btn sm" data-action="mod-add" data-src="${h.source}" title="${L('Dodaj ze szczegółami', 'Add with details')}" aria-label="${L('Dodaj', 'Add')}: ${esc(h.name)}">${icon('plus', 16)}</button><button class="tick${recs.length ? ' on' : ''}" data-action="quick-done" data-src="${h.source}" data-id="${h.id}"${real ? ' disabled' : ''} title="${real ? L('Trening zapisany', 'Workout saved') : L('Był trening – szczegóły uzupełni import ze Stravy', 'Done – details come with the next Strava import')}" aria-label="${esc(h.name)}">${icon('check', 18)}</button>`;
+      return `${real ? `<span class="auto-val">${esc(M.displayValue(h, v))}</span>` : ''}<button class="tick${recs.length ? ' on' : ''}" data-action="quick-done" data-src="${h.source}" data-id="${h.id}"${real ? ' disabled' : ''} title="${real ? L('Trening zapisany', 'Workout saved') : L('Był trening – szczegóły uzupełni import ze Stravy', 'Done – details come with the next Strava import')}" aria-label="${esc(h.name)}">${icon('check', 18)}</button>`;
     }
-    return `<span class="auto-val">${v ? esc(M.displayValue(h, v)) : '—'}</span>${inPlace ? `<button class="icon-btn sm" data-action="mod-add" data-src="${h.source}" title="${L('Dodaj', 'Add')}" aria-label="${L('Dodaj', 'Add')}: ${esc(h.name)}">${icon('plus', 16)}</button>` : `<a class="icon-btn sm" href="#/${route}?add=1&d=${d}" title="${L('Dodaj', 'Add')}" aria-label="${L('Dodaj', 'Add')}: ${esc(h.name)}">${icon('plus', 16)}</a>`}`;
+    const tip = v ? L('Dodaj jeszcze', 'Add more') : L('Dodaj', 'Add');
+    const sq = `${v ? icon('check', 18) : icon('plus', 16)}`;
+    return `${v ? `<span class="auto-val">${esc(M.displayValue(h, v))}</span>` : ''}${inPlace
+      ? `<button class="tick add${v ? ' on' : ''}" data-action="mod-add" data-src="${h.source}" title="${tip}" aria-label="${tip}: ${esc(h.name)}">${sq}</button>`
+      : `<a class="tick add${v ? ' on' : ''}" href="#/${route}?add=1&d=${d}" title="${tip}" aria-label="${tip}: ${esc(h.name)}">${sq}</a>`}`;
   }
-  return `<span class="hnum"><input class="hinput" data-habit="${h.id}" inputmode="${h.unit === 'min' && h.type === 'limit' ? 'numeric' : 'decimal'}" value="${esc(inputValue(h, v))}" placeholder="0" aria-label="${esc(h.name)}">${h.unit ? `<small class="unit">${esc(h.unit)}</small>` : ''}</span>`;
+  return `<span class="hnum"><input class="hinput" data-habit="${h.id}" inputmode="${h.unit === 'min' && h.type === 'limit' ? 'numeric' : 'decimal'}" value="${esc(inputValue(h, v))}" placeholder="0" aria-label="${esc(h.name)}">${h.unit ? `<small class="unit">${esc(h.unit)}</small>` : ''}</span>`.replace('class="hnum"', `class="hnum" style="--uw:${Math.max(2, (h.unit || '').length)}ch"`);
 }
 
 function topCards(d) {
@@ -236,6 +241,7 @@ export function mount(el, params, ctx) {
     if (!t) return;
     if (t.dataset.action === 'quick-add') { quickAddModal(ctx); return; }
     if (t.dataset.action === 'mod-add') { openModuleForm(t.dataset.src, d, ctx); return; }
+    if (t.dataset.action === 'gym') { const on = await toggleStrength(d); if (on) toast(L('Zapisane – liczy się też w planie', 'Saved – counts in the plan too')); ctx.rerender(); return; }
     if (t.dataset.action === 'quick-done') {
       const src = t.dataset.src, quick = db.list(src).filter((r) => r.data.date === d && r.data.quick);
       if (quick.length) for (const r of quick) await db.remove(r.id);

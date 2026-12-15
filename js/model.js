@@ -30,7 +30,7 @@ export const MODULES = {
   muzyka: mod('Muzyka', 'Music', 'ze Spotify przez ListenBrainz: piosenka dnia z oceną, mapa słuchania, statystyki', 'from Spotify via ListenBrainz: song of the day with ratings, listening map, stats'),
   sekunda: mod('Migawki', 'Snapshots', 'zdjęcie z każdego dnia, „ten dzień w historii”, import z filmu', 'a photo for every day, “this day in history”, import from a video'),
 };
-const SOURCE_MODULE = { run: 'bieganie', ride: 'rower', act: 'aktywnosci', magic: 'magia', meal: 'kuchnia', lang: 'jezyk', geo: 'geo' };
+const SOURCE_MODULE = { run: 'bieganie', ride: 'rower', act: 'aktywnosci', gym: 'aktywnosci', magic: 'magia', meal: 'kuchnia', lang: 'jezyk', geo: 'geo' };
 export const habitModule = (h) => h.module || (h.type === 'auto' ? SOURCE_MODULE[h.source] : null);
 
 // Domyślne nazwy nawyków w obu językach – jeśli nazwa nie była zmieniana, wyświetla się w bieżącym języku.
@@ -73,7 +73,7 @@ export const DEFAULT_SETTINGS = {
 export const SOURCES = {
   get run() { return L('Bieganie (z modułu)', 'Running (from module)'); }, get ride() { return L('Rower (z modułu)', 'Cycling (from module)'); },
   get magic() { return L('Magia (z sesji)', 'Magic (from sessions)'); }, get meal() { return L('Gotowanie (z kuchni)', 'Cooking (from kitchen)'); },
-  get lang() { return L('Język (z dziennika nauki)', 'Language (from study log)'); }, get act() { return L('Aktywności (minuty)', 'Activities (minutes)'); }, get geo() { return L('Geocaching (znalezione)', 'Geocaching (finds)'); },
+  get lang() { return L('Język (z dziennika nauki)', 'Language (from study log)'); }, get act() { return L('Aktywności (minuty)', 'Activities (minutes)'); }, get gym() { return L('Trening siłowy (z planu)', 'Strength workout (from plan)'); }, get geo() { return L('Geocaching (znalezione)', 'Geocaching (finds)'); },
 };
 export const TYPES = {
   get check() { return L('Ptaszek', 'Checkbox'); }, get number() { return L('Liczba z celem', 'Number with goal'); },
@@ -182,6 +182,7 @@ export function buildIndex() {
     // dzień nauki: minuty, a gdy ich brak – 1 za Anki albo dowolną zaznaczoną aktywność (np. import z Loop)
     lang: byDate('lang', (d) => Number(d.minutes) || (d.anki || d.acts?.length ? 0.0001 : 0)), // 0.0001 = zrobione, bez doliczania minut
     act: byDate('act', (d) => (Number(d.sec) || 0) / 60 || 1),
+    gym: byDate('act', (d) => (d.plan ? 1 : 0)),
     geo: geoByDate(),
   };
 }
@@ -315,6 +316,7 @@ export function displayValue(habit, v) {
   if (habit.type === 'auto') {
     if ((habit.source === 'run' || habit.source === 'ride') && Number(v) < 0.01) return '✓'; // zaznaczone na „Dziś”, czeka na Stravę
     if (habit.source === 'run' || habit.source === 'ride') return `${Number(v).toLocaleString(locale(), { maximumFractionDigits: 1 })} km`;
+    if (habit.source === 'gym') return '✓';
     if (habit.source === 'magic' || habit.source === 'act') return `${Math.round(v)} min`;
     if (habit.source === 'meal') return `${v} ${plural(Number(v), 'danie', 'dania', 'dań', ['dish', 'dishes'])}`;
     if (habit.source === 'lang') return v >= 2 ? `${Math.round(v)} min` : '✓';
