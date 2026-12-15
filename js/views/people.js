@@ -48,25 +48,23 @@ export function render(p) {
   const q = (p.q || '').toLowerCase();
   const shown = q ? list.filter((r) => r.x.name.toLowerCase().includes(q)) : list;
   const upcoming = list.filter((r) => r.inD !== null && r.inD <= 60).sort((a, b) => a.inD - b.inD);
-  const contact = list.filter((r) => r.due).sort((a, b) => (b.since ?? 9999) - (a.since ?? 9999));
+  const gifted = list.filter((r) => (r.x.gifts || []).some((g) => !g.done)).sort((a, b) => (a.inD ?? 999) - (b.inD ?? 999));
   const sorted = [...shown].sort((a, b) => a.x.name.localeCompare(b.x.name, 'pl'));
   const head = `<header class="page-head"><div><p class="eyebrow">${L('Bliscy', 'Close ones')}</p><h1>${esc(M.pageTitle('ludzie', L('Ludzie', 'People')))}</h1></div>
     <div class="head-actions"><button class="btn" data-action="new">${icon('plus', 18)} ${L('Dodaj osobę', 'Add person')}</button></div></header>`;
-  if (!list.length) return `${head}<div class="card">${emptyState(L('Dodaj bliskich: urodziny z odliczaniem, kiedy ostatnio się odzywałeś i pomysły na prezent – w jednym miejscu.', 'Add the people close to you: birthday countdowns, when you were last in touch and gift ideas – in one place.'))}</div>`;
+  if (!list.length) return `${head}<div class="card">${emptyState(L('Dodaj bliskich: urodziny z odliczaniem i pomysły na prezent – w jednym miejscu.', 'Add the people close to you: birthday countdowns and gift ideas – in one place.'))}</div>`;
   const row = (r) => `<li class="pp-row${r.due ? ' due' : ''}"><button class="pp-main" data-action="edit" data-id="${r.x.id}">
       <span class="pp-av" style="--c:${colorOf(r.x.name)}">${esc(initials(r.x.name))}</span>
       <span class="pp-txt"><b>${esc(r.x.name)}</b><small>${[
         r.nb ? `🎂 ${fmtDate(r.nb, false)}${r.inD <= 60 ? ` · ${daysTxt(r.inD)}` : ''}${r.age ? ` · ${L(`kończy ${r.age}`, `turns ${r.age}`)}` : ''}` : '',
-        r.since !== null ? `${L('kontakt', 'contact')}: ${agoTxt(r.since)}` : r.x.every ? L('brak kontaktu', 'no contact yet') : '',
         (r.x.gifts || []).filter((g) => !g.done).length ? `🎁 ${(r.x.gifts || []).filter((g) => !g.done).length}` : '',
-      ].filter(Boolean).join(' · ')}</small></span></button>
-    <button class="btn ghost sm pp-touch" data-action="touch" data-id="${r.x.id}" title="${L('Zapisz kontakt z dzisiaj (telefon, spotkanie, wiadomość)', 'Log contact today (call, meeting, message)')}">${icon('check', 14)} ${L('Kontakt', 'Contact')}</button></li>`;
+      ].filter(Boolean).join(' · ')}</small></span></button></li>`;
   return `${head}
   <div class="grid-2 pp-top">
     <section class="card"><h3>🎂 ${L('Najbliższe urodziny', 'Upcoming birthdays')}</h3>
       ${upcoming.length ? `<ul class="pp-list">${upcoming.slice(0, 6).map(row).join('')}</ul>` : `<p class="muted small">${L('Nikt w ciągu 60 dni.', 'Nobody in the next 60 days.')}</p>`}</section>
-    <section class="card"><h3>${icon('users', 18)} ${L('Pora się odezwać', 'Time to get in touch')}</h3>
-      ${contact.length ? `<ul class="pp-list">${contact.map(row).join('')}</ul>` : `<p class="muted small">${L('Wszystko w normie. Ustaw „co ile dni” przy osobie, a przypomni się tutaj.', 'All good. Set “every how many days” on a person and they’ll show up here.')}</p>`}</section>
+    <section class="card"><h3>🎁 ${L('Pomysły na prezent', 'Gift ideas')}</h3>
+      ${gifted.length ? `<ul class="pp-gifts">${gifted.map((r) => `<li><button data-action="edit" data-id="${r.x.id}"><b>${esc(r.x.name)}</b><span>${r.x.gifts.filter((g) => !g.done).map((g) => esc(g.t)).join(' · ')}</span></button></li>`).join('')}</ul>` : `<p class="muted small">${L('Wpisz pomysł przy osobie – przyda się przed urodzinami.', 'Add an idea to a person – handy before birthdays.')}</p>`}</section>
   </div>
   <section class="card"><div class="row-between"><h3>${L('Wszyscy', 'Everyone')} <span class="muted">${list.length}</span></h3>
     ${list.length > 8 ? `<input class="pp-search" type="search" data-q value="${esc(p.q || '')}" placeholder="${L('Szukaj…', 'Search…')}">` : ''}</div>
@@ -77,11 +75,9 @@ function form(x = {}, ctx) {
   const by = x.bday || '', y = hasYear(by) ? by.slice(0, 4) : '';
   const gifts = x.gifts || [];
   openModal(`<h2>${x.id ? esc(x.name) : L('Nowa osoba', 'New person')}</h2><form class="form">
-    <label>${L('Imię / nazwa', 'Name')}<input name="name" required value="${esc(x.name || '')}" placeholder="${L('np. Mama, Kamil', 'e.g. Mum, Sam')}"></label>
+    <label>${L('Imię / nazwa', 'Name')}<input name="name" required value="${esc(x.name || '')}" placeholder="${L('np. Mama, Zbyszko', 'e.g. Mum, Uncle Bob')}"></label>
     <div class="row2"><label>${L('Urodziny (dzień i miesiąc)', 'Birthday (day and month)')}<input type="date" name="bd" value="${by ? `${y || '2000'}-${by.slice(-5)}` : ''}"></label>
       <label>${L('Rok urodzenia (opcjonalnie)', 'Birth year (optional)')}<input name="by" inputmode="numeric" value="${esc(y)}" placeholder="${L('np. 1965', 'e.g. 1965')}"></label></div>
-    <div class="row2"><label>${L('Odzywać się co ile dni', 'Get in touch every … days')}<input name="every" inputmode="numeric" value="${x.every || ''}" placeholder="${L('np. 7, 30 (puste = bez)', 'e.g. 7, 30 (empty = none)')}"></label>
-      <label>${L('Ostatni kontakt', 'Last contact')}<input type="date" name="last" value="${x.last || ''}" max="${today()}"></label></div>
     <label>${L('Pomysły na prezent (jeden w linii)', 'Gift ideas (one per line)')}<textarea name="gifts" rows="3" placeholder="${L('np. książka o gotowaniu', 'e.g. a cookbook')}">${esc(gifts.filter((g) => !g.done).map((g) => g.t).join('\n'))}</textarea></label>
     ${gifts.some((g) => g.done) ? `<p class="muted small">${L('Już dane', 'Already given')}: ${esc(gifts.filter((g) => g.done).map((g) => g.t).join(', '))}</p>` : ''}
     <label>${L('Notatka', 'Note')}<input name="note" value="${esc(x.note || '')}" placeholder="${L('np. rozmiar, ulubione rzeczy', 'e.g. size, favourite things')}"></label>
@@ -94,7 +90,7 @@ function form(x = {}, ctx) {
         const bday = d.bd ? (yr ? `${yr}-${d.bd.slice(5)}` : `--${d.bd.slice(5)}`) : '';
         const lines = d.gifts.split('\n').map((s) => s.trim()).filter(Boolean);
         const giftsNew = [...lines.map((t) => ({ t, done: false })), ...gifts.filter((g) => g.done)];
-        await db.save('person', { ...(x.id ? db.get(x.id)?.data : {}), name: d.name.trim(), bday, every: num(d.every) || null, last: d.last || null, gifts: giftsNew, note: d.note.trim() }, x.id || null);
+        await db.save('person', { ...(x.id ? db.get(x.id)?.data : {}), name: d.name.trim(), bday, gifts: giftsNew, note: d.note.trim() }, x.id || null);
         closeModal(); ctx.rerender(); savedToast();
       };
       m.querySelector('[data-del]')?.addEventListener('click', async () => { if (confirm(L('Usunąć tę osobę?', 'Delete this person?'))) { await db.remove(x.id); closeModal(); ctx.rerender(); deletedToast(); } });

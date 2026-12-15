@@ -104,6 +104,14 @@ export function shopLists() {
 }
 const listOf = (r) => r.data.list || MAIN;
 let curList = MAIN;
+// Licznik w menu: rzeczy do kupienia na ostatnio otwartej liście (inne listy, np. „kiedyś” – planszówki, nie zawyżają)
+export function shopCount() {
+  const ids = shopLists().map((x) => x.id);
+  let id = null; try { id = localStorage.getItem(LAST); } catch { /* brak */ }
+  if (!ids.includes(id)) id = MAIN;
+  const n = db.list('shop').filter((r) => !r.data.done && listOf(r) === id).length;
+  return { n, name: shopLists().find((x) => x.id === id)?.name || '' };
+}
 function pickList(p) {
   const ids = shopLists().map((x) => x.id);
   let id = p.l || (() => { try { return localStorage.getItem(LAST); } catch { return null; } })() || MAIN;

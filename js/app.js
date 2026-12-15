@@ -126,8 +126,8 @@ function navCounts() {
     const late = open.filter((x) => x.data.due < t).length;
     if (open.length) out[M.moduleOn('kalendarz') ? 'kalendarz' : 'zadania'] = { n: open.length, warn: late > 0, tip: L(`Zadania na dziś: ${open.length - late}, zaległe: ${late}`, `Tasks today: ${open.length - late}, overdue: ${late}`) };
   }
-  const shop = db.list('shop').filter((x) => !x.data.done).length;
-  if (shop) out.zakupy = { n: shop, tip: L(`Do kupienia: ${shop}`, `To buy: ${shop}`) };
+  const sc = shopping.shopCount(), shop = sc.n;
+  if (shop) out.zakupy = { n: shop, tip: L(`${sc.name}: do kupienia ${shop}`, `${sc.name}: ${shop} to buy`) };
   return out;
 }
 function updateNavCounts() {

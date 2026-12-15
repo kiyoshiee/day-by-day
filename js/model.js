@@ -21,7 +21,7 @@ export const MODULES = {
   zadania: mod('Zadania', 'Tasks', 'lista zadań z terminami', 'to-do list with due dates'),
   zakupy: mod('Zakupy', 'Shopping', 'lista zakupów, dyktowanie, składniki z przepisów', 'shopping list, dictation, ingredients from recipes'),
   notatki: mod('Notatki', 'Notes', 'szybkie myśli i notatki, etykiety, przypinanie, szukanie', 'quick thoughts and notes, tags, pinning, search'),
-  ludzie: mod('Ludzie', 'People', 'urodziny, ostatni kontakt, pomysły na prezent', 'birthdays, last contact, gift ideas'),
+  ludzie: mod('Ludzie', 'People', 'urodziny i pomysły na prezent', 'birthdays and gift ideas'),
   kalendarz: mod('Kalendarz', 'Calendar', 'wydarzenia, połączenie z Kalendarzem Google albo pliki .ics', 'events, Google Calendar connection or .ics files'),
   jezyk: mod('Język', 'Language', 'Anki i nauka każdego dnia, słówka, powtórki, słówko dnia', 'daily Anki and study log, word bank, reviews, word of the day'),
   geo: mod('Geocaching', 'Geocaching', 'wyjścia, znalezione skrytki, ulubione (FP), zdjęcia, kamienie milowe', 'outings, finds, favourites (FP), photos, milestones'),
@@ -159,8 +159,8 @@ export const tabOrder = (s = settings()) => {
 export const NAV_GROUPS = () => [
   { id: 'day', label: L('Na co dzień', 'Everyday'), keys: ['dzis', 'kalendarz', 'zadania', 'zakupy', 'notatki'] },
   { id: 'me', label: L('Rozwój i ruch', 'Growth & movement'), keys: ['cele', 'nawyki', 'aktywnosci', 'bieganie', 'rower', 'cialo', 'jezyk', 'magia'] },
-  { id: 'life', label: L('Dom i życie', 'Home & life'), keys: ['kuchnia', 'finanse', 'ludzie', 'muzyka'] },
-  { id: 'world', label: L('Świat i wspomnienia', 'World & memories'), keys: ['sekunda', 'podroze', 'geo'] },
+  { id: 'life', label: L('Dom i życie', 'Home & life'), keys: ['kuchnia', 'finanse', 'muzyka'] },
+  { id: 'world', label: L('Świat i wspomnienia', 'World & memories'), keys: ['sekunda', 'podroze', 'geo', 'ludzie'] },
 ];
 export const navGroupOf = (k) => { const g = NAV_GROUPS(); const i = g.findIndex((x) => x.keys.includes(k)); return i < 0 ? g.length - 1 : i; };
 // Kolejność zakładek pogrupowana kategoriami (sortowanie stabilne – w kategorii zostaje kolejność użytkownika)
@@ -349,7 +349,7 @@ export const PAGE_SUBS = {
   get magia() { return L('Ćwiczenia z kartami i biblioteka sztuczek.', 'Card practice and your trick library.'); },
   get kuchnia() { return L('Co gotujesz, przepisy i plan posiłków.', 'What you cook, recipes and meal plans.'); },
   get finanse() { return L('Na co idą pieniądze i ile zostało do końca miesiąca.', 'Where the money goes and what’s left this month.'); },
-  get ludzie() { return L('Urodziny bliskich i kiedy ostatnio się odezwałeś.', 'Birthdays and when you were last in touch.'); },
+  get ludzie() { return L('Urodziny bliskich i pomysły na prezent.', 'Birthdays and gift ideas.'); },
   get muzyka() { return L('Czego słuchasz – piosenka dnia i statystyki.', 'What you listen to – song of the day and stats.'); },
   get sekunda() { return L('Jedno zdjęcie z każdego dnia.', 'One photo from every day.'); },
   get podroze() { return L('Gdzie już byłeś – mapa i statystyki.', 'Where you’ve been – map and stats.'); },

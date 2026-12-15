@@ -131,7 +131,7 @@ export function render(p = {}) {
   const tags = Object.entries(tagCount).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const selId = p.n === 'new' ? 'new' : (p.n && db.get(p.n) ? p.n : (wide() ? list[0]?.id || 'new' : null));
   const open = !!p.n;
-  return `<header class="page-head"><div><p class="eyebrow">${L('Głowa', 'Mind')}</p><h1>${esc(pageTitle('notatki', L('Notatki', 'Notes')))}</h1><p class="muted nb-sub">${L('Pomysły, listy i wszystko, co chcesz zachować.', 'Ideas, lists and anything you want to keep.')}</p></div></header>
+  return `<header class="page-head"><div><p class="eyebrow">${L('Głowa', 'Mind')}</p><h1>${esc(pageTitle('notatki', L('Notatki', 'Notes')))}</h1></div></header>
     <form class="nt-quick" data-quick><span>${icon('edit', 16)}</span><input name="t" placeholder="${L('Złap myśl – dopracujesz później', 'Catch a thought – edit it later')}" autocomplete="off" aria-label="${L('Szybka notatka', 'Quick note')}"></form>
     <div class="nb${open ? ' has-open' : ''}">
       <aside class="nb-list card">

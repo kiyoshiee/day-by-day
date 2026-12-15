@@ -2744,3 +2744,15 @@ h3 .link-btn { margin-left: 8px; font-weight: 600; }
 .page-sub { margin: 4px 0 0; color: var(--muted); font-size: 14px; max-width: 60ch; }
 .page-subs-opt { margin-bottom: 10px; display: flex; gap: 8px; align-items: center; }
 .he-name .le.old { color: #f59e0b; } .he-name .le.none { opacity: .7; }
+.rp-rname { margin: 8px 0 0; font-weight: 700; font-size: 15px; }
+.rp-race .rp-big { margin-top: 6px; }
+.rp-preds .far b { font-size: 19px; }
+/* podpowiedź na słupkach serii */
+.rp-weeks span { position: relative; cursor: default; }
+.rp-weeks span[data-tip]:hover::after, .rp-weeks span[data-tip]:focus-visible::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); white-space: nowrap; background: var(--text); color: var(--bg); font: 600 11.5px var(--font); padding: 5px 8px; border-radius: 8px; z-index: 5; pointer-events: none; }
+.rp-weeks span:first-child[data-tip]:hover::after { left: 0; transform: none; }
+.rp-weeks span:last-child[data-tip]:hover::after, .rp-weeks span:nth-last-child(2)[data-tip]:hover::after { left: auto; right: 0; transform: none; }
+.pp-gifts { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.pp-gifts button { width: 100%; display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; background: none; border: 0; color: var(--text); text-align: left; cursor: pointer; font: inherit; }
+.pp-gifts button:hover { background: var(--card-2); }
+.pp-gifts span { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }

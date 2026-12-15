@@ -14,7 +14,7 @@ import { L, plural, isPL } from '../i18n.js';
 import { GROUPS, OUT, catInfo, catSelect, syncCatPick, isSpecial, isPayback, forcedCat, canon } from '../fincats.js';
 import { markImported, importBadge } from '../imports.js';
 import * as FI from '../finimport.js';
-import { subsCard, bindSubs, unpaidToMonthEnd } from '../subs.js';
+import { subsCard, bindSubs } from '../subs.js';
 import { shortName } from '../stats.js';
 
 const KINDS = () => ({ etf: 'ETF', stock: L('Akcje', 'Stocks'), bond: L('Obligacje', 'Bonds'), deposit: L('Lokata / konto oszcz.', 'Savings'), crypto: L('Krypto', 'Crypto'), ppk: L('IKE / IKZE / PPK', 'Retirement'), other: L('Inne', 'Other') });
@@ -121,25 +121,6 @@ function yearTab(p) {
 }
 
 // ---------- Przegląd miesiąca ----------
-// „Zostało w tym miesiącu”: limit = suma budżetów, a bez nich przychody (w tym miesiącu albo średnia z 3 poprzednich);
-// minus wydatki do dziś i nieodhaczone stałe opłaty do końca miesiąca; podzielone na pozostałe dni (z dzisiejszym)
-function leftCard(all, m, out, inc, budgets, daysIn, dayNow) {
-  const bsum = sum(Object.values(budgets).map(Number).filter((v) => v > 0));
-  const prevInc = [1, 2, 3].map((i) => sum(all.filter((x) => monthKey(x.date) === shiftMonth(m, -i) && real(x) && x.type === 'in').map((x) => x.amount)));
-  const avgInc = prevInc.filter((v) => v > 0).length ? sum(prevInc) / prevInc.filter((v) => v > 0).length : 0;
-  const limit = bsum || inc || avgInc;
-  if (!limit) return '';
-  const src = bsum ? L('z sumy budżetów', 'from your budgets') : inc ? L('z tegomiesięcznych przychodów', "from this month's income") : L('ze średnich przychodów (3 mies.)', 'from average income (3 months)');
-  const bills = unpaidToMonthEnd(), left = limit - out - bills, daysLeft = daysIn - dayNow + 1;
-  const pct = Math.min(100, ((out + bills) / limit) * 100);
-  return `<section class="card fin-left">
-    <div class="fl-main"><small>${L('Zostało w tym miesiącu', 'Left this month')}</small><b class="${left < 0 ? 'neg' : ''}">${left < 0 ? '−' : ''}${money(Math.abs(left))}</b></div>
-    ${left > 0 ? `<div class="fl-day"><small>${L('na dzień', 'per day')}</small><br><b>${money(left / daysLeft)}</b> <small>· ${daysLeft} ${plural(daysLeft, 'dzień', 'dni', 'dni', ['day', 'days'])}</small></div>` : ''}
-    <div class="fl-bar"><i class="${pct >= 100 ? 'over' : pct > (dayNow / daysIn) * 100 + 5 ? 'warn' : ''}" style="width:${pct.toFixed(0)}%"></i></div>
-    <span class="fl-note">${src}: ${money(limit)} · ${L('wydane', 'spent')} ${money(out)}${bills ? ` · ${L('stałe opłaty do zapłacenia', 'bills still to pay')} ${money(bills)}` : ''}</span>
-  </section>`;
-}
-
 function overviewTab(p) {
   const t = today();
   const m = /^\d{4}-\d{2}$/.test(p.m || '') ? p.m : t.slice(0, 7);
@@ -191,7 +172,6 @@ function overviewTab(p) {
   const wdAvg = wd.map((v, i) => (wdN[i] ? Math.round(v / wdN[i]) : 0)), wdTop = wdAvg.indexOf(Math.max(...wdAvg));
   const delta = pOut ? Math.round(((out - pOut) / pOut) * 100) : null;
   return `<div class="toolbar fin-month"><a class="icon-btn" href="#/finanse?tab=przeglad&m=${shiftMonth(m, -1)}" aria-label="${L('Poprzedni miesiąc', 'Previous month')}">${icon('left')}</a><h2 class="month-title">${monthLabel(m)}</h2><a class="icon-btn${m >= t.slice(0, 7) ? ' disabled' : ''}" href="#/finanse?tab=przeglad&m=${shiftMonth(m, 1)}" aria-label="${L('Następny miesiąc', 'Next month')}">${icon('right')}</a>${todayBtn('#/finanse?tab=przeglad', m === today().slice(0, 7))}</div>
-  ${isCur ? leftCard(all, m, out, inc, budgets, daysIn, dayNow) : ''}
   <div class="grid-4 kpis">
     <div class="card kpi"><small>${L('Przychody', 'Income')}</small><strong>${money(inc)}</strong><span class="muted small">${(() => { const n = cur.filter((x) => x.type === 'in').length; return L(`${n} ${plural(n, 'wpływ', 'wpływy', 'wpływów')}`, `${n} ${n === 1 ? 'entry' : 'entries'}`); })()}</span></div>
     <div class="card kpi"><small>${L('Wydatki', 'Expenses')}</small><strong>${money(out)}</strong><span class="muted small">${delta === null ? '&nbsp;' : `<span class="${delta > 0 ? 'late' : 'ok-txt'}">${delta > 0 ? '▲' : '▼'} ${Math.abs(delta)}%</span> ${L('vs poprzedni miesiąc', 'vs last month')}`}</span></div>
