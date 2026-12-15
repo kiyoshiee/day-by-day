@@ -362,7 +362,7 @@ function editModal(r, ctx) {
       <label>${L('Nazwa', 'Name')}<input name="name" value="${esc(r.data.name)}" placeholder="${L('np. mleko', 'e.g. milk')}" required></label></div>
     <div class="chips shop-emojis shop-emopick" hidden><button type="button" class="chip shop-emoauto${own ? '' : ' on'}" data-emo="">${L('Auto', 'Auto')} <span data-auto>${auto}</span></button>${pickEmojis().map((e) => `<button type="button" class="chip${e === own ? ' on' : ''}" data-emo="${e}">${e}</button>`).join('')}</div>
     <input type="hidden" name="emoji" value="${esc(own)}">
-    <label>${L('Notatka', 'Note')}<input name="note" value="${esc(r.data.note || '')}" placeholder="${L('np. link do sklepu, rozmiar, kolor', 'e.g. shop link, size, colour')}" autocomplete="off"></label>
+    <label>${L('Notatka', 'Note')}<textarea name="note" rows="1" class="shop-note" placeholder="${L('np. link do sklepu, rozmiar, kolor', 'e.g. shop link, size, colour')}">${esc(r.data.note || '')}</textarea></label>
     <label>${L('Ilość', 'Quantity')}<input name="qty" type="number" min="1" max="99" inputmode="numeric" value="${r.data.qty || 1}"></label>
     ${lists.length > 1 ? `<label>${L('Lista', 'List')}<select name="list">${lists.map((x) => `<option value="${esc(x.id)}"${x.id === cur ? ' selected' : ''}>${esc(x.emoji)} ${esc(x.name)}</option>`).join('')}</select></label>` : ''}
     ${r.data.from ? `<p class="muted small">${L('Z przepisu', 'From recipe')}: ${esc(r.data.from)}</p>` : ''}
@@ -370,6 +370,8 @@ function editModal(r, ctx) {
     <div class="form-actions"><button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button><button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {
     onMount(m) {
       const f = m.querySelector('form');
+      // notatka rośnie w dół razem z treścią zamiast przewijać się w bok
+      const nt = f.elements.namedItem('note'); const grow = () => { nt.style.height = 'auto'; nt.style.height = nt.scrollHeight + 2 + 'px'; }; nt.addEventListener('input', grow); requestAnimationFrame(grow); setTimeout(grow, 350); // po animacji okna szerokość jest już ostateczna
       // emoji: przycisk obok nazwy rozwija siatkę; wybór zamyka ją i podmienia ikonkę
       const btn = m.querySelector('[data-emotoggle]'), pick = m.querySelector('.shop-emopick');
       btn.onclick = () => { pick.hidden = !pick.hidden; btn.setAttribute('aria-expanded', String(!pick.hidden)); };

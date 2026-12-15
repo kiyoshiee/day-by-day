@@ -2766,3 +2766,4 @@ h3 .link-btn { margin-left: 8px; font-weight: 600; }
 .goals-opt > summary h3::after { content: '▾'; margin-left: auto; color: var(--muted); }
 .goals-opt[open] > summary h3::after { content: '▴'; }
 .goals-opt[open] > summary { margin-bottom: 10px; }
+.shop-note { resize: none; overflow: hidden; min-height: 42px; line-height: 1.45; overflow-wrap: anywhere; }
