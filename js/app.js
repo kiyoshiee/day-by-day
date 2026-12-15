@@ -2,10 +2,11 @@
 
 import * as db from './db.js';
 import { icon, closeModal, hydrateImages } from './ui.js';
-import { esc } from './util.js';
+import { esc, today as todayISO } from './util.js';
 import './datepicker.js';
 import { L, setLang } from './i18n.js';
 import { settings, MODULES, tabName, groupedTabOrder, navGroupOf, NAV_GROUPS } from './model.js';
+import * as M from './model.js';
 import * as today from './views/today.js';
 import * as habits from './views/habits.js';
 import * as sportHub from './views/sporthub.js';
@@ -115,6 +116,27 @@ function syncBadge() {
 export const navMode = () => { try { return localStorage.getItem('dpd.nav') === 'drawer' ? 'drawer' : 'bottom'; } catch { return 'bottom'; } };
 const setDrawer = (open) => document.body.classList.toggle('drawer-open', open);
 
+// Liczniki przy pozycjach menu: Kalendarz – zadania na dziś i zaległe (czerwone, gdy są zaległe), Zakupy – rzeczy do kupienia
+function navCounts() {
+  const t = todayISO(), out = {};
+  if (M.moduleOn('zadania')) {
+    const open = db.list('task').filter((x) => !x.data.done && x.data.due && x.data.due <= t);
+    const late = open.filter((x) => x.data.due < t).length;
+    if (open.length) out[M.moduleOn('kalendarz') ? 'kalendarz' : 'zadania'] = { n: open.length, warn: late > 0, tip: L(`Zadania na dziś: ${open.length - late}, zaległe: ${late}`, `Tasks today: ${open.length - late}, overdue: ${late}`) };
+  }
+  const shop = db.list('shop').filter((x) => !x.data.done).length;
+  if (shop) out.zakupy = { n: shop, tip: L(`Do kupienia: ${shop}`, `To buy: ${shop}`) };
+  return out;
+}
+function updateNavCounts() {
+  const c = navCounts();
+  document.querySelectorAll('[data-count]').forEach((b) => {
+    const x = c[b.dataset.count];
+    b.textContent = x ? (x.n > 99 ? '99+' : String(x.n)) : '';
+    b.hidden = !x; b.classList.toggle('warn', !!x?.warn); b.title = x?.tip || '';
+  });
+}
+
 function renderNav() {
   document.body.classList.toggle('nav-drawer', navMode() === 'drawer');
   const routes = enabledRoutes();
@@ -127,7 +149,7 @@ function renderNav() {
     const sys = k === 'ustawienia' || k === 'admin', g = sys ? groups.length : navGroupOf(k);
     const head = g !== lastG ? (sys ? '<div class="nav-sep" role="separator"></div>' : `<div class="nav-group">${esc(groups[g].label)}</div>`) : '';
     lastG = g;
-    return `${head}<a href="${navHref(k)}" class="nav-item${navActive(k) ? ' active' : ''}"${cur(k)}>${icon(ROUTES[k].icon, 18)}<span>${esc(label(k))}</span></a>`;
+    return `${head}<a href="${navHref(k)}" class="nav-item${navActive(k) ? ' active' : ''}"${cur(k)}>${icon(ROUTES[k].icon, 18)}<span>${esc(label(k))}</span><b class="nav-count" data-count="${k}" hidden></b></a>`;
   }).join('');
   // Telefon: wszystkie zakładki w jednym pasku, przewijanym w bok (bez "Więcej").
   const bottom = document.getElementById('bottom-nav');
@@ -139,7 +161,7 @@ function renderNav() {
     const g = k === 'ustawienia' || k === 'admin' ? groups.length : navGroupOf(k);
     const sep = lastB >= 0 && g !== lastB ? '<span class="tab-sep" aria-hidden="true"></span>' : '';
     lastB = g;
-    return `${sep}<a href="${navHref(k)}" class="tab${navActive(k) ? ' active' : ''}"${cur(k)}>${icon(ROUTES[k].icon, 22)}<span>${esc(label(k))}</span></a>`;
+    return `${sep}<a href="${navHref(k)}" class="tab${navActive(k) ? ' active' : ''}"${cur(k)}>${icon(ROUTES[k].icon, 22)}<span>${esc(label(k))}</span><b class="nav-count" data-count="${k}" hidden></b></a>`;
   }).join('');
   bottom.scrollLeft = keepScroll;
   // aktywna zakładka zawsze widoczna (np. po wejściu z innego miejsca)
@@ -148,6 +170,7 @@ function renderNav() {
     bottom.scrollTo({ left: act.offsetLeft - bottom.clientWidth / 2 + act.offsetWidth / 2, behavior: 'smooth' });
   }
   document.querySelectorAll('.sync-slot').forEach((el) => (el.innerHTML = syncBadge()));
+  updateNavCounts();
 }
 
 // Zapamiętana podzakładka: wejście z menu (sam #/kuchnia) otwiera tę, która była ostatnio (np. Przepisy, Biblioteka).
@@ -223,7 +246,7 @@ async function start() {
   db.onChange((src) => {
     if (src === 'remote') rerenderSafely();
     else if (src === 'auth') { render(); refreshOwner().then((ch) => ch && render()); db.setUserLang(document.documentElement.lang); if (db.sync.recovery || RECOVERY) { RECOVERY = false; db.sync.recovery = false; settingsView.newPassModal(); } }
-    else document.querySelectorAll('.sync-slot').forEach((el) => (el.innerHTML = syncBadge()));
+    else { document.querySelectorAll('.sync-slot').forEach((el) => (el.innerHTML = syncBadge())); updateNavCounts(); }
   });
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
   setTimeout(() => db.setUserLang(document.documentElement.lang), 4000); // język konta dla maili (po wczytaniu ustawień)

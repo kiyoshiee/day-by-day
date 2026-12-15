@@ -158,12 +158,44 @@ function backupInfo() {
 // „RRRR-MM-DD” jako data lokalna (new Date('RRRR-MM-DD') to północ UTC – w Ameryce pokazałoby dzień wcześniej)
 const fmtDateShort = (d) => new Date(/^\d{4}-\d{2}-\d{2}$/.test(d) ? `${d}T12:00` : d).toLocaleDateString(document.documentElement.lang === 'pl' ? 'pl-PL' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
+// Źródła danych w jednym miejscu: skąd przychodzą dane i kiedy ostatnio – żeby było widać, co się zestarzało
+function sourcesCard() {
+  const s = M.settings(), lsg = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+  const ago = (ts) => {
+    if (!ts) return null; const ms = typeof ts === 'number' ? ts : new Date(/^\d{4}-\d{2}-\d{2}$/.test(ts) ? `${ts}T12:00` : ts).getTime();
+    if (!Number.isFinite(ms)) return null; const d = Math.max(0, Math.floor((Date.now() - ms) / 864e5));
+    return { d, txt: d === 0 ? L('dziś', 'today') : d === 1 ? L('wczoraj', 'yesterday') : L(`${d} dni temu`, `${d} days ago`) };
+  };
+  let gcal = null; try { gcal = JSON.parse(lsg('dpd.gcal.cache') || 'null')?.at || null; } catch { /* brak */ }
+  const sy = db.sync;
+  const rows = [
+    { name: L('Synchronizacja', 'Sync'), icon: 'link', href: '#/ustawienia', on: !!sy.user,
+      txt: sy.mode === 'local' ? L('tylko na tym urządzeniu', 'this device only') : !sy.user ? L('niezalogowany', 'signed out') : sy.status === 'error' ? L('błąd', 'error') : sy.status === 'offline' ? L('brak internetu', 'offline') : L('działa', 'working'),
+      state: sy.user ? (sy.status === 'error' ? 'bad' : 'ok') : 'none' },
+    { name: 'Strava', mod: 'bieganie', icon: 'run', href: '#/bieganie', a: ago(s.imports?.strava), max: 30 },
+    { name: 'Google Calendar', mod: 'kalendarz', icon: 'calendar', href: '#/kalendarz', a: ago(gcal), max: 7, off: !['1', 'server'].includes(lsg('dpd.gcal.on')) },
+    { name: 'ListenBrainz', mod: 'muzyka', icon: 'music', href: '#/muzyka', a: ago(s.musicCfg?.syncedAt), max: 7, off: !s.musicCfg?.user },
+    { name: L('Bank (wyciąg)', 'Bank (statement)'), mod: 'finanse', icon: 'wallet', href: '#/finanse', a: ago(s.imports?.bank), max: 35 },
+    { name: 'Geocaching', mod: 'geo', icon: 'geo', href: '#/geo', a: ago(s.imports?.geo), max: 60 },
+    { name: L('Kopia zapasowa', 'Backup'), icon: 'download', href: '#/ustawienia', a: ago(lsg('dpd.lastExport')), max: 30 },
+  ].filter((r) => !r.mod || M.moduleOn(r.mod)).map((r) => {
+    if (r.state) return r;
+    if (r.off) return { ...r, state: 'none', txt: L('niepołączone', 'not connected') };
+    if (!r.a) return { ...r, state: 'none', txt: L('jeszcze nie było', 'never yet') };
+    return { ...r, state: r.a.d > r.max ? 'old' : 'ok', txt: r.a.txt };
+  });
+  return `<section class="card sources"><h3>${icon('upload', 18)} ${L('Źródła danych', 'Data sources')}</h3>
+    <ul class="src-list">${rows.map((r) => `<li><a href="${r.href}"><span class="src-dot ${r.state}"></span><span class="src-name">${icon(r.icon, 15)} ${esc(r.name)}</span><span class="src-when ${r.state}">${esc(r.txt)}</span></a></li>`).join('')}</ul>
+    <p class="muted small">${L('Pomarańczowe = dawno nie było nowych danych.', 'Orange = no new data for a while.')}</p></section>`;
+}
+
 export function render() {
   const s = M.settings();
   return `<header class="page-head"><div><p class="eyebrow">${L('Konfiguracja', 'Configuration')}</p><h1>${L('Ustawienia', 'Settings')}</h1></div></header>
   <div class="settings-top">
       ${aboutCard()}
       ${syncCard()}
+      ${sourcesCard()}
       <section class="card"><h3>${icon('download', 18)} ${L('Kopia zapasowa', 'Backup')}</h3>
         <p class="muted small">${L('Po zalogowaniu wpisy są w chmurze. Kopia to dodatkowy plik JSON ze wszystkimi wpisami (bez zdjęć) – na wypadek awarii.', 'When signed in, entries live in the cloud. A backup is an extra JSON file with all entries (no photos), just in case.')}</p>
         ${backupInfo()}
