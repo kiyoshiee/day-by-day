@@ -10,10 +10,11 @@
 import * as db from '../db.js';
 import * as M from '../model.js';
 import { icon, todayBtn, openModal, closeModal, formData, toast, savedToast, deletedToast, emptyState } from '../ui.js';
-import { today, addDays, fmtDate, fmtDow, esc, itemTitle, cap, parseISO, pad, MONTHS, MONTHS_SHORT, DOW_SHORT } from '../util.js';
+import { today, addDays, fmtDate, fmtDow, esc, itemTitle, cap, parseISO, pad, weekStart, MONTHS, MONTHS_SHORT, DOW_SHORT } from '../util.js';
 import { L, locale, plural } from '../i18n.js';
 const fmtTime = (ts) => { const d = new Date(ts); const opt = { hour: '2-digit', minute: '2-digit' }; return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString(locale(), opt) : d.toLocaleString(locale(), { day: 'numeric', month: 'short', ...opt }); };
 import { GOOGLE_CLIENT_ID } from '../config.js';
+import * as tasksView from './tasks.js';
 
 const SCOPE = 'https://www.googleapis.com/auth/calendar.events';
 const API = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
@@ -178,12 +179,15 @@ const evSort = (a, b) => (a.date + (a.allDay ? '' : a.time || '99')).localeCompa
 
 export function render(p) {
   const t = today();
-  const view = p.v === 'month' ? 'month' : 'list';
+  const hasT = M.moduleOn('zadania');
+  const view = p.v === 'month' ? 'month' : p.v === 'tasks' && hasT ? 'tasks' : 'list';
   const local = db.list('event').map((r) => ({ id: r.id, ...r.data }));
   const hid = hidden();
   // Wydarzenia z Google + lokalne, które nie zostały jeszcze wysłane do Google (ukryte urodziny itp. pomijamy)
   const all = [...(gEvents || []), ...local.filter((e) => !e.gid || !gEvents)].filter((e) => !hid.has(e.gid)).sort(evSort);
-  const tasks = M.moduleOn('zadania') ? db.list('task').filter((r) => !r.data.done && r.data.due) : [];
+  // zadania z terminem: otwarte + zrobione (przekreślone w dniu terminu)
+  const allT = hasT ? db.list('task') : [], tasks = allT.filter((r) => r.data.due), openT = tasks.filter((r) => !r.data.done);
+  const late = openT.filter((r) => r.data.due < t).sort((a, b) => a.data.due.localeCompare(b.data.due));
   const hasClient = !!clientId();
   const expired = gError === 'auth';
 
@@ -200,12 +204,13 @@ export function render(p) {
   const item = (e, inList) => `<li class="ev${e.gid ? ' g' : ''}${e.kind === 'birthday' ? ' bday' : ''}"><button data-action="open" data-id="${esc(e.id || '')}" data-gid="${esc(e.gid || '')}">
       <span class="ev-time${multi(e) ? ' multi' : ''}">${multi(e) && inList === true ? `${nDays(e)} ${plural(nDays(e), 'dzień', 'dni', 'dni', ['day', 'days'])}${e.time ? `<small>${e.time}${e.end ? `–${e.end}` : ''}</small>` : ''}` : multi(e) ? spanV(e) : e.allDay || !e.time ? (e.kind === 'birthday' ? '🎂' : L('cały dzień', 'all day')) : `${e.time}${e.end ? `<small>${e.end}</small>` : ''}`}</span>
       <span class="ev-main"><b>${esc(e.title)}</b>${e.location ? `<small class="muted">📍 ${esc(e.location)}</small>` : ''}</span></button></li>`;
-  const taskItem = (r) => `<li class="ev task"><a href="#/zadania"><span class="ev-time">✓</span><span class="ev-main">${esc(r.data.title)}</span></a></li>`;
+  const taskItem = (r) => `<li class="ev task${r.data.done ? ' done' : ''}${r.data.prio ? ' prio' : ''}"><div class="ev-row"><span class="ev-tick"><button class="tick sm${r.data.done ? ' on' : ''}" data-action="task-done" data-id="${r.id}" aria-label="${r.data.done ? L('Odznacz', 'Untick') : L('Zrobione', 'Done')}">${icon('check', 14)}</button></span><button class="ev-main" data-action="task-edit" data-id="${r.id}"><b>${esc(r.data.title)}</b>${r.data.list ? `<small class="muted">#${esc(r.data.list)}</small>` : ''}</button></div></li>`;
 
   let body;
-  if (view === 'list') {
+  if (view === 'tasks') body = tasksView.render(p, { embedded: true });
+  else if (view === 'list') {
     const up = all.filter((e) => endOf(e) >= t).map((e) => (e.date < t ? { ...e, shown: t } : { ...e, shown: e.date }));
-    const days = [...new Set([...up.map((e) => e.shown), ...tasks.filter((r) => r.data.due >= t && r.data.due <= addDays(t, 30)).map((r) => r.data.due)])].sort().slice(0, 45);
+    const days = [...new Set([...up.map((e) => e.shown), ...openT.filter((r) => r.data.due >= t && r.data.due <= addDays(t, 30)).map((r) => r.data.due)])].sort().slice(0, 45);
     const dayLabel = (d) => (d === t ? L('Dziś', 'Today') : d === addDays(t, 1) ? L('Jutro', 'Tomorrow') : cap(fmtDow(d)));
     const dm_ = (d) => `<b>${Number(d.slice(8))}</b><small>${esc(MONTHS_SHORT[Number(d.slice(5, 7)) - 1])}</small>`;
     body = days.length ? days.map((d) => {
@@ -217,6 +222,9 @@ export function render(p) {
       <ul class="ev-list">${up.filter((e) => e.shown === d).map((e) => item(e, true)).join('')}${tasks.filter((r) => r.data.due === d).map(taskItem).join('')}</ul></div></section>`;
     }).join('')
       : emptyState(L('Nic zaplanowanego na najbliższe tygodnie.', 'Nothing planned for the coming weeks.'));
+    // zaległe zadania na górze listy (inaczej znikałyby z oczu, bo lista zaczyna się od dziś)
+    if (late.length) body = `<section class="ev-day is-late"><div class="ev-date"><b>!</b><small>${L('zaległe', 'overdue')}</small></div>
+      <div class="ev-col"><h3>${L('Zaległe zadania', 'Overdue tasks')}</h3><ul class="ev-list">${late.map((r) => taskItem(r).replace('</b>', `</b><small class="warn-line">${esc(fmtDate(r.data.due))}</small>`)).join('')}</ul></div></section>${body}`;
   } else {
     const m = /^\d{4}-(0[1-9]|1[0-2])$/.test(p.m || '') ? p.m : t.slice(0, 7);
     const first = `${m}-01`, start = addDays(first, -((parseISO(first).getDay() + 6) % 7));
@@ -225,19 +233,25 @@ export function render(p) {
     const sel = /^\d{4}-\d{2}-\d{2}$/.test(p.d || '') && addDays(p.d, 0) === p.d ? p.d : (t.startsWith(m) ? t : first);
     body = `<div class="toolbar cal-nav"><a class="icon-btn" href="#/kalendarz?v=month&m=${prevM}" aria-label="${L('Poprzedni miesiąc', 'Previous month')}">${icon('left')}</a><h2 class="month-title">${cap(MONTHS[Number(m.slice(5)) - 1])} ${m.slice(0, 4)}</h2><a class="icon-btn" href="#/kalendarz?v=month&m=${nextM}" aria-label="${L('Następny miesiąc', 'Next month')}">${icon('right')}</a>${todayBtn('#/kalendarz?v=month', m === t.slice(0, 7))}</div>
       <div class="cal-grid">${DOW_SHORT.map((w) => `<span class="cal-h">${w}</span>`).join('')}${cells.map((d) => {
-        const evs = all.filter((e) => onDay(e, d)), tk = tasks.filter((r) => r.data.due === d);
+        const evs = all.filter((e) => onDay(e, d)), tk = openT.filter((r) => r.data.due === d);
         return `<a class="cal-cell${d.startsWith(m) ? '' : ' out'}${d === t ? ' today' : ''}${d === sel ? ' sel' : ''}" href="#/kalendarz?v=month&m=${m}&d=${d}"><span class="cal-n">${Number(d.slice(8))}</span>${evs.slice(0, 3).map((e) => `<span class="cal-ev${e.gid ? ' g' : ''}${multi(e) ? ` multi${e.date === d ? ' first' : ''}${endOf(e) === d ? ' last' : ''}` : ''}">${e.kind === 'birthday' ? '🎂 ' : ''}${esc(e.title)}</span>`).join('')}${evs.length > 3 ? `<span class="cal-more">+${evs.length - 3}</span>` : ''}${tk.length ? '<i class="cal-dot"></i>' : ''}</a>`;
       }).join('')}</div>
       <section class="ev-day sel-day"><div class="ev-col"><h3>${cap(fmtDow(sel))} <span class="muted">${fmtDate(sel)}</span> <button class="link-btn small" data-action="add-on" data-date="${sel}">+ ${L('dodaj', 'add')}</button></h3>
         <ul class="ev-list">${all.filter((e) => onDay(e, sel)).map(item).join('')}${tasks.filter((r) => r.data.due === sel).map(taskItem).join('')}</ul>${!all.some((e) => onDay(e, sel)) && !tasks.some((r) => r.data.due === sel) ? `<p class="muted small">${L('Nic tego dnia.', 'Nothing on this day.')}</p>` : ''}</div></section>`;
   }
 
-  return `<header class="page-head"><div><p class="eyebrow">${L('Plan', 'Plan')}</p><h1>${esc(M.pageTitle('kalendarz', L('Kalendarz', 'Calendar')))}</h1></div>
-    <div class="head-actions"><button class="btn" data-action="add">${icon('plus', 18)} ${L('Dodaj wydarzenie', 'Add event')}</button></div></header>
-  <div class="seg block"><a href="#/kalendarz?v=list" class="${view === 'list' ? 'on' : ''}">${L('Lista', 'List')}</a><a href="#/kalendarz?v=month" class="${view === 'month' ? 'on' : ''}">${L('Miesiąc', 'Month')}</a></div>
-  <div class="cal-status">${status}</div>
-  <div class="card cal-body">${body}</div>
-  <button class="fab" data-action="add" aria-label="${L('Dodaj wydarzenie', 'Add event')}">${icon('plus', 22)}<span>${L('Wydarzenie', 'Event')}</span></button>`;
+  // pasek postępu zadań w tym tygodniu (termin w tym tygodniu albo zrobione w tym tygodniu)
+  const ws = weekStart(t), we = addDays(ws, 6);
+  const wkT = allT.filter((r) => (r.data.due && r.data.due >= ws && r.data.due <= we) || (r.data.done && r.data.doneAt >= ws && r.data.doneAt <= we));
+  const wkDone = wkT.filter((r) => r.data.done).length;
+  const weekBar = hasT && view !== 'tasks' && wkT.length ? `<a class="plan-week" href="#/kalendarz?v=tasks"><span>${L('Zadania w tym tygodniu', 'Tasks this week')}</span><span class="plan-week-bar"><i style="width:${Math.round((wkDone / wkT.length) * 100)}%"></i></span><b>${wkDone}/${wkT.length}</b>${late.length ? `<small class="warn-line">${L(`zaległe: ${late.length}`, `overdue: ${late.length}`)}</small>` : ''}</a>` : '';
+  const openCount = allT.filter((r) => !r.data.done).length;
+  return `<header class="page-head"><div><p class="eyebrow">${hasT ? L('Wydarzenia i zadania', 'Events and tasks') : L('Plan', 'Plan')}</p><h1>${esc(M.pageTitle('kalendarz', L('Kalendarz', 'Calendar')))}</h1></div>
+    <div class="head-actions">${hasT ? `<button class="btn ghost" data-action="add-task">${icon('plus', 18)} ${L('Zadanie', 'Task')}</button>` : ''}<button class="btn" data-action="add">${icon('plus', 18)} ${L('Wydarzenie', 'Event')}</button></div></header>
+  <div class="seg block"><a href="#/kalendarz?v=list" class="${view === 'list' ? 'on' : ''}">${L('Lista', 'List')}</a><a href="#/kalendarz?v=month" class="${view === 'month' ? 'on' : ''}">${L('Miesiąc', 'Month')}</a>${hasT ? `<a href="#/kalendarz?v=tasks" class="${view === 'tasks' ? 'on' : ''}">${L('Zadania', 'Tasks')}${openCount ? ` <small>${openCount}</small>` : ''}</a>` : ''}</div>
+  ${view === 'tasks' ? body : `${weekBar}<div class="cal-status">${status}</div>
+  <div class="card cal-body">${body}</div>`}
+  <button class="fab" data-action="${hasT ? 'add-choose' : 'add'}" aria-label="${L('Dodaj', 'Add')}">${icon('plus', 22)}<span>${hasT ? L('Dodaj', 'Add') : L('Wydarzenie', 'Event')}</span></button>`;
 }
 
 // ---------- Wybór godziny: pełne godziny + :15/:30/:45 (natywne pole wstawia bieżące minuty, np. 14:26) ----------
@@ -365,7 +379,20 @@ function setupModal(ctx) {
   });
 }
 
+// „+” (telefon) i „+ dodaj” przy dniu: wydarzenie czy zadanie?
+function addChooser(date, ctx) {
+  openModal(`<h2>${L('Dodaj', 'Add')}${date ? ` <span class="muted">· ${esc(fmtDate(date))}</span>` : ''}</h2>
+    <div class="add-choose"><button class="quick-item" data-c="event">${icon('calendar', 22)}<span>${L('Wydarzenie', 'Event')}</span><small class="muted">${L('spotkanie, wyjazd, urodziny', 'meeting, trip, birthday')}</small></button>
+    <button class="quick-item" data-c="task">${icon('tasks', 22)}<span>${L('Zadanie', 'Task')}</span><small class="muted">${L('coś do zrobienia', 'something to do')}</small></button></div>`, {
+    onMount(m) {
+      m.querySelector('[data-c="event"]').onclick = () => eventForm(date ? { date } : {}, ctx);
+      m.querySelector('[data-c="task"]').onclick = () => tasksView.newTaskModal(date || '', ctx);
+    },
+  });
+}
+
 export function mount(el, p, ctx) {
+  if (p.v === 'tasks' && M.moduleOn('zadania')) tasksView.mount(el, p, ctx);
   if (clientId() && !connected()) loadGis().catch(() => {}); // okienko Google ma się otworzyć od razu po „Połącz”
   if (p.add) { history.replaceState(null, '', '#/kalendarz'); eventForm({ date: /^\d{4}-\d{2}-\d{2}$/.test(p.d || '') ? p.d : today() }, ctx); }
   if (connected() && (!fresh || Date.now() - gAt > 5 * 60e3)) fetchGoogle(ctx); // po 5 min od ostatniego pobrania – świeże wydarzenia
@@ -383,7 +410,14 @@ export function mount(el, p, ctx) {
     if (!t) return;
     const a = t.dataset.action;
     if (a === 'add') eventForm({}, ctx);
+    else if (a === 'add-task') tasksView.newTaskModal(p.v === 'month' && /^\d{4}-\d{2}-\d{2}$/.test(p.d || '') ? p.d : '', ctx);
+    else if (a === 'add-on' && M.moduleOn('zadania')) addChooser(t.dataset.date, ctx);
     else if (a === 'add-on') eventForm({ date: t.dataset.date }, ctx);
+    else if (a === 'add-choose') addChooser(p.v === 'month' && /^\d{4}-\d{2}-\d{2}$/.test(p.d || '') ? p.d : '', ctx);
+    else if (a === 'pick-event') eventForm(t.dataset.date ? { date: t.dataset.date } : {}, ctx);
+    else if (a === 'pick-task') tasksView.newTaskModal(t.dataset.date || '', ctx);
+    else if (a === 'task-done' && p.v !== 'tasks') { const r = db.get(t.dataset.id); if (r) { const done = !r.data.done; db.save('task', { ...r.data, done, doneAt: done ? today() : null }, r.id).then(() => { if (done) toast(L('Zrobione ✓', 'Done ✓')); ctx.rerender(); }); } }
+    else if (a === 'task-edit') { const r = db.get(t.dataset.id); if (r) tasksView.editModal(r, ctx); }
     else if (a === 'setup') setupModal(ctx);
     else if (a === 'connect') { if (ls.get('dpd.gcal.hint') || connected() || wasOn()) connect(ctx); else connectHelp(ctx); }
     else if (a === 'refresh') fetchGoogle(ctx);

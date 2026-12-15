@@ -2569,3 +2569,18 @@ a.card.yr-wrap-card { display: flex; flex-direction: column; align-items: flex-s
 .nd-b { display: inline-grid; place-items: center; }
 .nd-chk { width: 14px; height: 14px; border: 1.8px solid currentColor; border-radius: 4px; position: relative; }
 .nd-chk::after { content: ''; position: absolute; left: 3.5px; top: 0.5px; width: 3.5px; height: 7px; border: solid currentColor; border-width: 0 1.8px 1.8px 0; transform: rotate(45deg); }
+/* Kalendarz + zadania */
+.ev.task .ev-row { cursor: default; padding: 6px 10px; }
+.ev-tick { width: 96px; flex: none; display: flex; align-items: center; }
+.ev.task .ev-row .ev-main { background: none; border: 0; padding: 4px 0; text-align: left; color: var(--text); cursor: pointer; font: inherit; }
+.ev.task.done .ev-main b { text-decoration: line-through; color: var(--muted); font-weight: 500; }
+.ev.task.prio .ev-main b::after { content: ' !'; color: var(--accent); }
+.ev-day.is-late .ev-date b { color: #f59e0b; }
+.plan-week { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 14px 0 4px; padding: 12px 16px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); color: var(--text); text-decoration: none; font-size: 14px; }
+.plan-week-bar { flex: 1; min-width: 120px; height: 8px; border-radius: 99px; background: var(--card-2); overflow: hidden; }
+.plan-week-bar i { display: block; height: 100%; background: #16a34a; border-radius: 99px; }
+.seg a small { opacity: .6; font-weight: 600; margin-left: 2px; }
+.add-choose { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
+.add-choose .quick-item { flex-direction: column; gap: 6px; padding: 20px 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--card-2); color: var(--text); cursor: pointer; font: inherit; font-weight: 700; }
+.add-choose .quick-item small { font-weight: 400; font-size: 12px; }
+@media (max-width: 820px) { .ev-tick { width: auto; } }

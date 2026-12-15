@@ -53,7 +53,7 @@ const TAB_DESC = () => ({ dzis: L('podsumowanie dnia, szybkie odhaczanie', 'day 
 function modulesCard() {
   const s = M.settings();
   // Bieganie i Rower to podzakładki „Aktywności” – w ustawieniach jedna pozycja, przełącznik działa na wszystkie trzy
-  const order = M.groupedTabOrder(s).filter((k) => k !== 'bieganie' && k !== 'rower' && k !== 'cialo' && (k !== 'cele' || s.plan));
+  const order = M.groupedTabOrder(s).filter((k) => k !== 'bieganie' && k !== 'rower' && k !== 'cialo' && (k !== 'cele' || s.plan) && (k !== 'zadania' || s.modules.kalendarz === false));
   const desc = { ...TAB_DESC(), aktywnosci: L('bieganie, rower, inne sporty i waga, wspólny import ze Stravy', 'running, cycling, other sports and weight, one Strava import') };
   return `<section class="card"><div class="card-head"><h3>${icon('grid', 18)} ${L('Zakładki i moduły', 'Tabs and modules')}</h3></div>
     <p class="muted small">${L('Puste = nazwa domyślna. Wyłączony moduł znika, dane zostają.', 'Empty = default name. A module you turn off is hidden; its data stays.')}</p>
@@ -290,7 +290,7 @@ export function mount(el, p, ctx) {
       const k = t.dataset.key;
       await db.saveSettings({ ...s, habits: M.retitleModuleHabits(s, k, (s.names?.[k] || '').trim()), names: { ...(s.names || {}), [k]: '' } }); savedToast(L(`Przywrócono nazwę „${M.TABS[k]}”`, `Restored “${M.TABS[k]}”`)); ctx.rerender();
     } else if (a === 'tab-up' || a === 'tab-down') {
-      const order = M.groupedTabOrder(s).filter((k) => k !== 'bieganie' && k !== 'rower' && k !== 'cialo' && (k !== 'cele' || s.plan)); const j = a === 'tab-up' ? i - 1 : i + 1;
+      const order = M.groupedTabOrder(s).filter((k) => k !== 'bieganie' && k !== 'rower' && k !== 'cialo' && (k !== 'cele' || s.plan) && (k !== 'zadania' || s.modules.kalendarz === false)); const j = a === 'tab-up' ? i - 1 : i + 1;
       [order[i], order[j]] = [order[j], order[i]];
       order.splice(order.indexOf('aktywnosci') + 1, 0, 'bieganie', 'rower', 'cialo'); // podzakładki trzymamy przy „Aktywnościach”
       await db.saveSettings({ ...s, order }); ctx.rerender();

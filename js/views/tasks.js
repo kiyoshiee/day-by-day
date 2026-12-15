@@ -56,7 +56,9 @@ function item(t, d) {
   </li>`;
 }
 
-export function render(p) {
+// embedded: widok „Zadania” wewnątrz strony Plan (Kalendarz) – bez własnego nagłówka, linki list prowadzą do #/kalendarz?v=tasks
+export function render(p, { embedded = false } = {}) {
+  const base = embedded ? "#/kalendarz?v=tasks" : "#/zadania", lhref = (l) => (l ? `${base}${embedded ? "&" : "?"}l=${encodeURIComponent(l)}` : base);
   const d = today();
   const all = db.list('task');
   const lists = [...new Set(all.map((t) => t.data.list).filter(Boolean))].sort();
@@ -90,11 +92,11 @@ export function render(p) {
   }).join('');
 
   const listChips = lists.length ? `<div class="chips">
-    <a class="chip${!lf ? ' on' : ''}" href="#/zadania">${L('Wszystkie', 'All')} <b>${all.filter((t) => !t.data.done).length}</b></a>
-    ${lists.map((l) => `<a class="chip${lf === l ? ' on' : ''}" href="#/zadania?l=${encodeURIComponent(l)}" style="--c:${listColor(l)}"><span class="dot"></span>#${esc(l)} <b>${all.filter((t) => !t.data.done && t.data.list === l).length}</b></a>`).join('')}
+    <a class="chip${!lf ? ' on' : ''}" href="${lhref('')}">${L('Wszystkie', 'All')} <b>${all.filter((t) => !t.data.done).length}</b></a>
+    ${lists.map((l) => `<a class="chip${lf === l ? ' on' : ''}" href="${lhref(l)}" style="--c:${listColor(l)}"><span class="dot"></span>#${esc(l)} <b>${all.filter((t) => !t.data.done && t.data.list === l).length}</b></a>`).join('')}
   </div>` : '';
 
-  return `<header class="page-head"><div><p class="eyebrow">${L('Plan', 'Plan')}</p><h1>${esc(pageTitle('zadania', L('Zadania', 'Tasks')))}</h1></div></header>
+  return `${embedded ? '' : `<header class="page-head"><div><p class="eyebrow">${L('Plan', 'Plan')}</p><h1>${esc(pageTitle('zadania', L('Zadania', 'Tasks')))}</h1></div></header>`}
   <div class="card week-strip">${strip}</div>
   <div class="grid-2 tasks-layout">
     <div class="stack">
@@ -125,7 +127,27 @@ export function render(p) {
   </div>`;
 }
 
-function editModal(t, ctx) {
+// Nowe zadanie z kalendarza (termin podpowiedziany wybranym dniem; „jutro”, „#lista”, „!” działają jak zawsze)
+export function newTaskModal(due, ctx) {
+  openModal(`<h2>${L('Nowe zadanie', 'New task')}</h2><form class="form" data-form="new">
+    <label>${L('Co trzeba zrobić?', 'What needs doing?')}<textarea name="title" rows="1" class="grow" placeholder="${L('np. zadzwonić do mamy #dom !', 'e.g. call mum #home !')}" required></textarea></label>
+    <label>${L('Termin', 'Due date')}<input type="date" name="due" value="${due || ''}"></label>
+    <small class="muted">${L('<b>#lista</b> – lista · <b>!</b> – ważne · słowo <b>jutro</b>/<b>pt</b> zmienia termin', '<b>#list</b> – list · <b>!</b> – important · <b>tomorrow</b>/<b>fri</b> changes the date')}</small>
+    <div class="form-actions"><button class="btn">${icon('plus', 16)} ${L('Dodaj zadanie', 'Add task')}</button></div></form>`, {
+    onMount(m) {
+      bindGrow(m);
+      m.querySelector('form').onsubmit = async (e) => {
+        e.preventDefault();
+        const f = formData(e.target), q = parseQuick(f.title || '');
+        if (!q.title) { toast(L('Wpisz treść zadania', 'Enter the task')); return; }
+        await db.save('task', { title: q.title, due: q.due || f.due || null, done: false, prio: q.prio, list: q.list || null, created: today() });
+        closeModal(); ctx.rerender(); toast(L('Dodano zadanie', 'Task added'));
+      };
+    },
+  });
+}
+
+export function editModal(t, ctx) {
   const x = t.data;
   const lists = [...new Set(db.list('task').map((r) => r.data.list).filter(Boolean))];
   openModal(`<h2>${itemTitle(x.title, L('Edytuj zadanie', 'Edit task'))}</h2><form class="form" data-form="edit">

@@ -63,6 +63,7 @@ const enabledRoutes = () => {
     if (k === 'bieganie' || k === 'rower' || k === 'cialo') return false; // są podzakładkami „Aktywności”
     if (k === 'aktywnosci') return enabledSports(s).length > 0;
     if (k === 'cele') return !!s.plan;
+    if (k === 'zadania') return s.modules.kalendarz === false && s.modules.zadania !== false; // zadania są widokiem w Kalendarzu
     return ROUTES[k] && (!MODULES[k] || s.modules[k] !== false);
   });
 };
@@ -79,6 +80,8 @@ let pendingRerender = false;
 function parseHash() {
   const h = location.hash.replace(/^#\/?/, '');
   const [r0, qs] = h.split('?'); const route = ALIAS[r0] || r0;
+  // stare linki do Zadań prowadzą do widoku „Zadania” w Kalendarzu
+  if (r0 === 'zadania' && settings().modules.kalendarz !== false) { const ps = new URLSearchParams(qs || ''); ps.set('v', 'tasks'); history.replaceState(history.state, '', `#/kalendarz?${ps}`); return { route: 'kalendarz', params: Object.fromEntries(ps) }; }
   return { route: ROUTES[route] ? route : 'dzis', params: Object.fromEntries(new URLSearchParams(qs || '')) };
 }
 

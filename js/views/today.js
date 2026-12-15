@@ -192,7 +192,7 @@ export function render(params) {
         <div class="grat-block"><div class="wb-head"><span>${icon('heart', 15)} ${L('Wdzięczność', 'Grateful for')}</span></div><input class="grat-input" data-action="gratitude" value="${esc(day.gratitude || '')}" placeholder="${L('Jedna dobra rzecz z tego dnia', 'One good thing from the day')}" aria-label="${L('Wdzięczność', 'Grateful for')}"></div>
       </section>
       ${M.moduleOn('zadania') ? `<section class="card">
-        <div class="row-between"><h3>${icon('tasks', 18)} ${L('Zadania', 'Tasks')}</h3><a href="#/zadania" class="muted small">${L('wszystkie', 'all')}</a></div>
+        <div class="row-between"><h3>${icon('tasks', 18)} ${L('Zadania', 'Tasks')}</h3><a href="#/kalendarz?v=tasks" class="muted small">${L('wszystkie', 'all')}</a></div>
         <div id="today-tasks">${tasksHtml(d)}</div>
       </section>` : ''}
       ${M.moduleOn('muzyka') ? MU.songCard(d, { link: true }) : ''}
