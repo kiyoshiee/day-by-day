@@ -155,9 +155,10 @@ function extrasCard() {
 function goalsCard() {
   const goals = M.settings().goals || {};
   const defs = Object.entries(GOALS()).filter(([, g]) => M.moduleOn(g.mod));
-  return `<section class="card"><h3>${icon('trophy', 18)} ${L(`Cele na ${today().slice(0, 4)}`, `Goals for ${today().slice(0, 4)}`)}</h3>
+  const any = Object.values(goals).some((v) => Number(v) > 0);
+  return `<details class="card goals-opt"${any ? ' open' : ''}><summary><h3>${icon('trophy', 18)} ${L(`Cele roczne na ${today().slice(0, 4)}`, `Yearly goals for ${today().slice(0, 4)}`)} <span class="muted small">${L('opcjonalnie', 'optional')}</span></h3></summary>
     <p class="muted small">${L('Wszystkie opcjonalne; postęp widać na stronie „Dziś”.', 'All optional; progress shows on “Today”.')}</p>
-    <div class="goal-inputs">${defs.map(([k, g]) => `<label>${esc(g.label)}<input inputmode="decimal" data-goal="${k}" value="${esc(goals[k] ?? '')}" placeholder="–"></label>`).join('')}</div></section>`;
+    <div class="goal-inputs">${defs.map(([k, g]) => `<label>${esc(g.label)}<input inputmode="decimal" data-goal="${k}" value="${esc(goals[k] ?? '')}" placeholder="–"></label>`).join('')}</div></details>`;
 }
 
 function backupInfo() {
@@ -227,6 +228,7 @@ export function render() {
       </section>
       ${appCard()}
       ${extrasCard()}
+      ${goalsCard()}
 
   </div>
   <div class="grid-2 settings">

@@ -2760,3 +2760,9 @@ h3 .link-btn { margin-left: 8px; font-weight: 600; }
 .tick.add { color: color-mix(in srgb, var(--c, var(--text)) 70%, var(--muted)); text-decoration: none; }
 .tick.add.on { color: #fff; }
 #view .hnum .hinput { height: 36px; border-radius: 11px; }
+.goals-opt > summary { list-style: none; cursor: pointer; }
+.goals-opt > summary::-webkit-details-marker { display: none; }
+.goals-opt > summary h3 { margin: 0; }
+.goals-opt > summary h3::after { content: '▾'; margin-left: auto; color: var(--muted); }
+.goals-opt[open] > summary h3::after { content: '▴'; }
+.goals-opt[open] > summary { margin-bottom: 10px; }

@@ -6,7 +6,7 @@ import { donut } from '../charts.js';
 import { icon, toast, todayBtn } from '../ui.js';
 import { today, addDays, fmtDate, fmtDow, cap, esc, num, parseMinutes, weekStart, DOW_SHORT, parseISO, pad } from '../util.js';
 import { L, isPL } from '../i18n.js';
-import { quickAddButton, quickAddModal, weekSummaryHtml, reminderBanner } from '../extras.js';
+import { quickAddButton, quickAddModal, weekSummaryHtml, goalsHtml, reminderBanner } from '../extras.js';
 import { vacationBanner } from '../vacation.js';
 import { weatherChip, weatherOn, syncWeather, weatherOf } from '../weather.js';
 import * as MU from '../music.js';
@@ -182,7 +182,7 @@ export function render(params) {
   ${reminderBanner(d)}${subsDueHtml(d)}${birthdaysHtml(d)}${vacationBanner(d)}
   ${planCard(d)}
   <div class="grid-3" id="today-top">${topCards(d)}</div>
-  ${wrapCard(d)}${weekSummaryHtml(d)}
+  ${wrapCard(d)}${weekSummaryHtml(d)}${goalsHtml()}
   <div class="grid-2 today-main">
     <section class="card">
       <div class="row-between"><h3>${icon('grid', 18)} ${L('Nawyki', 'Habits')}</h3><a href="#/ustawienia" class="muted small">${L('edytuj listę', 'edit list')}</a></div>
