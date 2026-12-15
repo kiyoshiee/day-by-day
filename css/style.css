@@ -2373,3 +2373,21 @@ a.card.yr-wrap-card { display: flex; flex-direction: column; align-items: flex-s
 /* Trening: pomiń w rekordach */
 .form label.norec-row { display: flex; flex-direction: row; align-items: center; gap: 10px; font-weight: 500; cursor: pointer; }
 .form label.norec-row input { width: 18px; height: 18px; flex: none; margin: 0; }
+/* Aktywności – spokojniej: płaskie kafelki rekordów, wartość z jednostką w jednej linii, najlepsze czasy jako lista */
+.recs .rec { background: var(--card); border-color: var(--line); padding: 14px 16px; }
+.recs .rec small { min-height: 0; }
+.recs .rec strong { font-size: 24px; white-space: nowrap; overflow-wrap: normal; }
+.recs .rec .rec-u { font-size: 13px; }
+.rec-ic { width: 28px; height: 28px; border-radius: 9px; margin-bottom: 4px; }
+.rec-ic svg { width: 15px; height: 15px; }
+.recs { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+@media (max-width: 560px) { .recs .rec strong { font-size: 22px; } }
+.dist-list { list-style: none; margin: 0; padding: 4px 0; }
+.dist-list li + li { border-top: 1px solid var(--line); }
+.dist-list button { display: grid; grid-template-columns: 112px auto 1fr; align-items: center; gap: 6px 14px; width: 100%; padding: 12px 16px; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.dist-list button:hover { background: var(--card-2); }
+.dist-list .rec-dist { margin: 0; justify-self: start; white-space: nowrap; }
+.dist-list b { font: 800 18px var(--display); white-space: nowrap; }
+.dist-list b sup { color: var(--accent); font-size: 12px; }
+.dist-list small { font-size: 12.5px; text-align: right; }
+@media (max-width: 560px) { .dist-list button { grid-template-columns: auto 1fr; } .dist-list small { grid-column: 1 / -1; text-align: left; } .dist-list b { justify-self: end; } }
