@@ -6,7 +6,7 @@ import { donut } from '../charts.js';
 import { icon, toast, todayBtn } from '../ui.js';
 import { today, addDays, fmtDate, fmtDow, cap, esc, num, parseMinutes, weekStart, DOW_SHORT, parseISO, pad } from '../util.js';
 import { L, isPL } from '../i18n.js';
-import { quickAddButton, quickAddModal, weekSummaryHtml, goalsHtml, reminderBanner } from '../extras.js';
+import { quickAddButton, quickAddModal, weekSummaryHtml, reminderBanner } from '../extras.js';
 import { vacationBanner } from '../vacation.js';
 import { weatherChip, weatherOn, syncWeather, weatherOf } from '../weather.js';
 import * as MU from '../music.js';
@@ -53,7 +53,7 @@ function habitControl(h, v, d) {
       ? `<button class="tick add${v ? ' on' : ''}" data-action="mod-add" data-src="${h.source}" title="${tip}" aria-label="${tip}: ${esc(h.name)}">${sq}</button>`
       : `<a class="tick add${v ? ' on' : ''}" href="#/${route}?add=1&d=${d}" title="${tip}" aria-label="${tip}: ${esc(h.name)}">${sq}</a>`}`;
   }
-  return `<span class="hnum"><input class="hinput" data-habit="${h.id}" inputmode="${h.unit === 'min' && h.type === 'limit' ? 'numeric' : 'decimal'}" value="${esc(inputValue(h, v))}" placeholder="0" aria-label="${esc(h.name)}">${h.unit ? `<small class="unit">${esc(h.unit)}</small>` : ''}</span>`.replace('class="hnum"', `class="hnum" style="--uw:${Math.max(2, (h.unit || '').length)}ch"`);
+  return `<span class="hnum"><input class="hinput" data-habit="${h.id}" inputmode="${h.unit === 'min' && h.type === 'limit' ? 'numeric' : 'decimal'}" value="${esc(inputValue(h, v))}" placeholder="0" aria-label="${esc(h.name)}">${h.unit ? `<small class="unit">${esc(h.unit)}</small>` : ''}</span>`;
 }
 
 function topCards(d) {
@@ -118,6 +118,7 @@ const weekGoal = (h, d) => M.weekTarget(h, weekStart(d)) || Math.min(7, h.perWee
 // Dopisek przy biegu/rowerze/aktywnościach, gdy ten dzień jest po ostatnim imporcie ze Stravy
 const stravaNote = (h, d) => (h.type === 'auto' && stravaPending(h.source, d) ? ` <span class="strava-wait" title="${L('Treningi z tego dnia pojawią się po następnym imporcie ze Stravy', 'Workouts from this day will appear after the next Strava import')}">· ${L('Strava do', 'Strava until')} ${shortDay(stravaUntil())}</span>` : '');
 function habitSub(h, d, idx) {
+  if (!M.started(h, d, idx)) return L(`liczy się od ${fmtDate(M.habitStart(h, idx), false)}`, `counts from ${fmtDate(M.habitStart(h, idx), false)}`);
   if (!h.perWeek) return esc(goalText(h)) + stravaNote(h, d);
   const n = weekDone(h, d, idx), goal = weekGoal(h, d);
   return `<span class="wk-prog">${[...Array(goal)].map((_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>${L(`${n} z ${goal} w tym tygodniu`, `${n} of ${goal} this week`)}${n >= goal ? ' ✓' : ''}${stravaNote(h, d)}`;
@@ -131,6 +132,7 @@ function habitRow(h, d, idx) {
     </div>`;
 }
 function groupHead(key, label, list, d, idx) {
+  list = list.filter((h) => M.started(h, d, idx)); // nawyk, który jeszcze się nie zaczął, nie zaniża licznika
   const done = key === 'week' ? list.filter((h) => weekDone(h, d, idx) >= weekGoal(h, d)).length : list.filter((h) => M.isDone(h, M.habitValue(h, d, idx))).length;
   return `<div class="hgroup-head" data-ghead="${key}"><span>${label}</span><b>${done}/${list.length}</b></div>`;
 }
@@ -180,7 +182,7 @@ export function render(params) {
   ${reminderBanner(d)}${subsDueHtml(d)}${birthdaysHtml(d)}${vacationBanner(d)}
   ${planCard(d)}
   <div class="grid-3" id="today-top">${topCards(d)}</div>
-  ${wrapCard(d)}${weekSummaryHtml(d)}${goalsHtml()}
+  ${wrapCard(d)}${weekSummaryHtml(d)}
   <div class="grid-2 today-main">
     <section class="card">
       <div class="row-between"><h3>${icon('grid', 18)} ${L('Nawyki', 'Habits')}</h3><a href="#/ustawienia" class="muted small">${L('edytuj listę', 'edit list')}</a></div>

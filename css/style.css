@@ -2759,6 +2759,4 @@ h3 .link-btn { margin-left: 8px; font-weight: 600; }
 /* Nawyki na Dziś – jeden wygląd: kwadrat 36 px (odhacz / dodaj) albo pole tej samej wysokości z jednostką w środku */
 .tick.add { color: color-mix(in srgb, var(--c, var(--text)) 70%, var(--muted)); text-decoration: none; }
 .tick.add.on { color: #fff; }
-.hnum { position: relative; flex-direction: row; align-items: center; gap: 0; }
-#view .hnum .hinput { width: 104px !important; height: 36px; padding: 0 calc(var(--uw, 3ch) + 16px) 0 10px !important; border-radius: 11px; border-width: 2px; }
-.hnum .unit { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); padding: 0; pointer-events: none; color: var(--muted); font-size: 11.5px; }
+#view .hnum .hinput { height: 36px; border-radius: 11px; }

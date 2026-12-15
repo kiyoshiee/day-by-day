@@ -227,7 +227,7 @@ export function render() {
       </section>
       ${appCard()}
       ${extrasCard()}
-      ${goalsCard()}
+
   </div>
   <div class="grid-2 settings">
     ${modulesCard()}
