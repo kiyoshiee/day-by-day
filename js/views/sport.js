@@ -182,7 +182,7 @@ function yearStats(cfg, items) {
 
 export function makeSport(cfg) {
   function render(p = {}) {
-    const all = db.list(cfg.kind).map((r) => ({ id: r.id, ...r.data, km: Number(r.data.km) || 0, sec: Number(r.data.sec) || 0, elev: Number(r.data.elev) || 0 }))
+    const all = db.list(cfg.kind).filter((r) => !r.data.quick).map((r) => ({ id: r.id, ...r.data, km: Number(r.data.km) || 0, sec: Number(r.data.sec) || 0, elev: Number(r.data.elev) || 0 }))
       .sort((a, b) => (b.date + (b.time || '')).localeCompare(a.date + (a.time || '')));
     const t = today();
     const { years, sel, inSel } = pickYear(p, all.map((r) => r.date));
@@ -366,7 +366,10 @@ export function importStravaCSV(text) {
     });
     counts[cls.kind]++;
   }
-  return { items, counts, files };
+  // odhaczenia z „Dziś” (bez szczegółów) z dni, które przyszły ze Stravy – do usunięcia
+  const got = new Set(items.map((x) => `${x.kind}|${x.data.date}`));
+  const drop = ['run', 'ride'].flatMap((k) => db.list(k).filter((r) => r.data.quick && got.has(`${k}|${r.data.date}`)).map((r) => r.id));
+  return { items, counts, files, drop };
 }
 
 // Trasy z całego eksportu (rozpakowany folder albo ZIP): najlepsze odcinki + uproszczona mapka.
@@ -386,8 +389,9 @@ async function importTracks(src, onProgress, isCancelled) {
     csvText = await csv.text();
     entries = list.map((f) => ({ name: f.webkitRelativePath || f.name, read: async () => new Uint8Array(await f.arrayBuffer()) }));
   }
-  const { items, counts, files } = importStravaCSV(csvText);
+  const { items, counts, files, drop } = importStravaCSV(csvText);
   await db.saveMany(items);
+  for (const id of drop) await db.remove(id);
   await markImported('strava');
   const jobs = [];
   for (const e of entries) {
@@ -467,8 +471,9 @@ export function stravaImportModal(ctx) {
       m.querySelector('[data-csv]').onchange = async (e) => {
         const file = e.target.files[0]; if (!file) return;
         try {
-          const { items, counts } = importStravaCSV(await file.text());
+          const { items, counts, drop } = importStravaCSV(await file.text());
           await db.saveMany(items);
+          for (const id of drop) await db.remove(id);
           await markImported('strava');
           m.querySelector('.import-result').innerHTML = L(
             `<b>Zaimportowano: ${counts.run} ${plural(counts.run, 'bieg', 'biegi', 'biegów')}, ${counts.ride} ${plural(counts.ride, 'jazdę', 'jazdy', 'jazd')} rowerem i ${counts.act} ${plural(counts.act, 'inną aktywność', 'inne aktywności', 'innych aktywności')}.</b>${counts.skipped ? ` <span class="muted">(pominięto ${counts.skipped} bez daty)</span>` : ''}`,

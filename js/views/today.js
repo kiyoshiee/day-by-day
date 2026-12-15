@@ -39,6 +39,11 @@ function habitControl(h, v, d) {
     if (h.source === 'lang') { const on = !!db.get(`lang:${d}`)?.data?.anki; return `${v && !on ? `<span class="auto-val">${esc(M.displayValue(h, v))}</span>` : ''}<button class="tick${on ? ' on' : ''}" data-action="lang-anki" data-id="${h.id}" title="${L('Anki zrobione', 'Anki done')}" aria-label="${esc(h.name)}">${icon('check', 18)}</button>`; }
     // pozostałe moduły: formularz otwiera się tu, na „Dziś”, dla wybranego dnia (geocaching – w swojej zakładce)
     const inPlace = ['magic', 'meal', 'run', 'ride', 'act'].includes(h.source);
+    // Bieg / rower: jedno kliknięcie = „był trening”; szczegóły (km, czas) uzupełni import ze Stravy
+    if (h.source === 'run' || h.source === 'ride') {
+      const recs = db.list(h.source).filter((r) => r.data.date === d), real = recs.some((r) => !r.data.quick);
+      return `${real ? `<span class="auto-val">${esc(M.displayValue(h, v))}</span>` : ''}<button class="icon-btn sm" data-action="mod-add" data-src="${h.source}" title="${L('Dodaj ze szczegółami', 'Add with details')}" aria-label="${L('Dodaj', 'Add')}: ${esc(h.name)}">${icon('plus', 16)}</button><button class="tick${recs.length ? ' on' : ''}" data-action="quick-done" data-src="${h.source}" data-id="${h.id}"${real ? ' disabled' : ''} title="${real ? L('Trening zapisany', 'Workout saved') : L('Był trening – szczegóły uzupełni import ze Stravy', 'Done – details come with the next Strava import')}" aria-label="${esc(h.name)}">${icon('check', 18)}</button>`;
+    }
     return `<span class="auto-val">${v ? esc(M.displayValue(h, v)) : '—'}</span>${inPlace ? `<button class="icon-btn sm" data-action="mod-add" data-src="${h.source}" title="${L('Dodaj', 'Add')}" aria-label="${L('Dodaj', 'Add')}: ${esc(h.name)}">${icon('plus', 16)}</button>` : `<a class="icon-btn sm" href="#/${route}?add=1&d=${d}" title="${L('Dodaj', 'Add')}" aria-label="${L('Dodaj', 'Add')}: ${esc(h.name)}">${icon('plus', 16)}</a>`}`;
   }
   return `<span class="hnum"><input class="hinput" data-habit="${h.id}" inputmode="${h.unit === 'min' && h.type === 'limit' ? 'numeric' : 'decimal'}" value="${esc(inputValue(h, v))}" placeholder="0" aria-label="${esc(h.name)}">${h.unit ? `<small class="unit">${esc(h.unit)}</small>` : ''}</span>`;
@@ -225,6 +230,12 @@ export function mount(el, params, ctx) {
     if (!t) return;
     if (t.dataset.action === 'quick-add') { quickAddModal(ctx); return; }
     if (t.dataset.action === 'mod-add') { openModuleForm(t.dataset.src, d, ctx); return; }
+    if (t.dataset.action === 'quick-done') {
+      const src = t.dataset.src, quick = db.list(src).filter((r) => r.data.date === d && r.data.quick);
+      if (quick.length) for (const r of quick) await db.remove(r.id);
+      else await db.save(src, { date: d, km: 0, sec: 0, quick: true });
+      t.classList.toggle('on', !quick.length); refreshRow(t.dataset.id); refreshTop(); return;
+    }
     if (t.dataset.action === 'lang-anki') {
       const cur = db.get(`lang:${d}`)?.data || { date: d, anki: false, minutes: null, acts: [], note: '' };
       await db.save('lang', { ...cur, date: d, anki: !cur.anki }, `lang:${d}`);

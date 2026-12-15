@@ -295,6 +295,7 @@ export function displayValue(habit, v) {
   if (v === null || v === undefined || v === '') return '';
   if (habit.type === 'check') return v ? '✓' : '';
   if (habit.type === 'auto') {
+    if ((habit.source === 'run' || habit.source === 'ride') && Number(v) < 0.01) return '✓'; // zaznaczone na „Dziś”, czeka na Stravę
     if (habit.source === 'run' || habit.source === 'ride') return `${Number(v).toLocaleString(locale(), { maximumFractionDigits: 1 })} km`;
     if (habit.source === 'magic' || habit.source === 'act') return `${Math.round(v)} min`;
     if (habit.source === 'meal') return `${v} ${plural(Number(v), 'danie', 'dania', 'dań', ['dish', 'dishes'])}`;
