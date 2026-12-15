@@ -48,6 +48,7 @@ export function render(p) {
   const r = byDate[d];
   const syncedAt = MU.cfg().syncedAt;
   return `${head}
+  <div class="toolbar mu-daynav"><a class="icon-btn" href="#/muzyka?d=${addDays(d, -1)}" aria-label="${L('Poprzedni dzień', 'Previous day')}">${icon('left')}</a><span class="mu-dpick"><b>${d === t ? L('Dziś', 'Today') : fmtDate(d)}</b><label class="icon-btn date-pick" aria-label="${L('Wybierz dzień', 'Pick a day')}">${icon('calendar', 18)}<input type="date" value="${d}" max="${t}" data-mu-date></label></span><a class="icon-btn${d >= t ? ' disabled' : ''}" href="#/muzyka?d=${addDays(d, 1)}" aria-label="${L('Następny dzień', 'Next day')}">${icon('right')}</a>${todayBtn('#/muzyka', d === t)}</div>
   <div class="grid-4 kpis">
     <div class="card kpi"><small>${L('Dziś', 'Today')}</small><strong>${(byDate[t]?.plays || 0).toLocaleString(locale())}</strong><span class="muted small">${plural(byDate[t]?.plays || 0, 'odsłuch', 'odsłuchy', 'odsłuchań', ['play', 'plays'])}</span></div>
     <div class="card kpi"><small>${L('Ten tydzień', 'This week')}</small><strong>${sumFrom(weekStart(t)).toLocaleString(locale())}</strong><span class="muted small">${plural(sumFrom(weekStart(t)), 'odsłuch', 'odsłuchy', 'odsłuchań', ['play', 'plays'])}</span></div>
@@ -56,7 +57,6 @@ export function render(p) {
   </div>
   <div class="grid-2 mu-top">
     <div class="stack">
-      <div class="mu-daynav"><a class="icon-btn" href="#/muzyka?d=${addDays(d, -1)}" aria-label="${L('Poprzedni dzień', 'Previous day')}">${icon('left')}</a><span class="mu-dpick"><b>${d === t ? L('Dziś', 'Today') : fmtDate(d)}</b><label class="icon-btn date-pick" aria-label="${L('Wybierz dzień', 'Pick a day')}">${icon('calendar', 18)}<input type="date" value="${d}" max="${t}" data-mu-date></label></span><a class="icon-btn${d >= t ? ' disabled' : ''}" href="#/muzyka?d=${addDays(d, 1)}" aria-label="${L('Następny dzień', 'Next day')}">${icon('right')}</a>${todayBtn('#/muzyka', d === t)}</div>
       ${MU.songCard(d, { choose: true })}
       ${r?.tracks?.length > 1 ? `<details class="card mu-played"><summary><h3>${L('Tego dnia słuchane', 'Played that day')} <span class="muted">${r.tracks.length}</span></h3></summary><ul class="mu-list">${r.tracks.map((s, i) => `<li>${MU.coverHtml(s, 38)}<span class="mu-meta"><b>${esc(s.t)}</b><small class="muted">${esc(s.a)}</small></span>${MU.spotifyHtml(s)}<small class="mu-cnt">${s.n}×</small><button class="btn ghost sm" data-pick="${i}">${L('Piosenka dnia', 'Song of the day')}</button></li>`).join('')}</ul></details>` : ''}
     </div>

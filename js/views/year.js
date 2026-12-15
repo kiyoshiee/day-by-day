@@ -3,7 +3,7 @@
 // Nie ma jej w menu: wchodzi się z karty na „Dziś” (15 grudnia – 15 stycznia), z Nawyki → Rok i z Finanse → Rok.
 import * as M from '../model.js';
 import { yearHeatmap, barChart } from '../charts.js';
-import { icon, toast, emptyState } from '../ui.js';
+import { icon, toast, emptyState, todayBtn } from '../ui.js';
 import { today, esc, fmtNum, fmtMinutes, fmtDate, MONTHS, MONTHS_SHORT, DOW_FULL, cap } from '../util.js';
 import { L, plural, isPL } from '../i18n.js';
 import { money } from '../stats.js';
@@ -71,7 +71,7 @@ export function render(p) {
   const tiles = slides(S).slice(1);
   return `<header class="page-head"><div><p class="eyebrow">${L('Podsumowanie', 'Summary')}</p><h1>${L(`Twój ${y}`, `Your ${y}`)}</h1></div>
     <div class="head-actions"><button class="btn" data-action="story">${icon('film', 18)} ${L('Opowieść', 'Story')}</button></div></header>
-  <div class="toolbar"><a class="icon-btn${i > 0 ? '' : ' disabled'}" href="#/rok?y=${years[i - 1] || y}" aria-label="${L('Poprzedni rok', 'Previous year')}" title="${L('Poprzedni rok', 'Previous year')}">${icon('left')}</a><h2 class="month-title">${y}</h2><a class="icon-btn${i < years.length - 1 ? '' : ' disabled'}" href="#/rok?y=${years[i + 1] || y}" aria-label="${L('Następny rok', 'Next year')}" title="${L('Następny rok', 'Next year')}">${icon('right')}</a></div>
+  <div class="toolbar"><a class="icon-btn${i > 0 ? '' : ' disabled'}" href="#/rok?y=${years[i - 1] || y}" aria-label="${L('Poprzedni rok', 'Previous year')}" title="${L('Poprzedni rok', 'Previous year')}">${icon('left')}</a><h2 class="month-title">${y}</h2><a class="icon-btn${i < years.length - 1 ? '' : ' disabled'}" href="#/rok?y=${years[i + 1] || y}" aria-label="${L('Następny rok', 'Next year')}" title="${L('Następny rok', 'Next year')}">${icon('right')}</a>${todayBtn('#/rok', y === Number(today().slice(0, 4)))}</div>
   <section class="panel-dark yr-heat"><div class="heat-head"><h3>${L('Każdy dzień roku', 'Every day of the year')}</h3></div>
     <div class="heat-wrap">${yearHeatmap(y, (d) => { const x = S.days[d]; return x && x.score > 0 ? Math.max(0.08, x.score) : 0; }, { color: '#7c6cf2', onClickAttr: 'goto-day', titleFn: (d) => tip(S.days[d]) || fmtDate(d) })}</div>
     <p class="heat-legend" style="--hc:#7c6cf2">${L('mniej', 'less')} <i style="opacity:.3"></i><i style="opacity:.55"></i><i style="opacity:.8"></i><i></i> ${L('więcej', 'more')} · ${L('aktywne dni', 'active days')}: <b>${S.activeDays}</b>${S.perfect ? ` · ${L('pełne', 'full')}: <b>${S.perfect}</b>` : ''}</p>

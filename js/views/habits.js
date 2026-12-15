@@ -3,7 +3,7 @@
 import * as db from '../db.js';
 import * as M from '../model.js';
 import { lineChart, barChart, yearHeatmap, progressBar } from '../charts.js';
-import { icon, emptyState, toast } from '../ui.js';
+import { icon, emptyState, toast, todayBtn } from '../ui.js';
 import { today, iso, addDays, daysInMonth, daysInYear,parseISO, dowMon, MONTHS, MONTHS_SHORT, DOW_SHORT, esc, cap, fmtNum, sum, fmtMinutes, fmtDate, dm } from '../util.js';
 import { L, plural } from '../i18n.js';
 import { GOALS } from '../extras.js';
@@ -97,6 +97,7 @@ function monthView(m) {
     <a class="icon-btn" href="#/nawyki?v=miesiac&m=${shiftMonth(m, -1)}" aria-label="${L('Poprzedni miesiąc', 'Previous month')}">${icon('left')}</a>
     <h2 class="month-title">${cap(MONTHS[mo - 1])} <span class="muted">${y}</span></h2>
     <a class="icon-btn" href="#/nawyki?v=miesiac&m=${shiftMonth(m, 1)}" aria-label="${L('Następny miesiąc', 'Next month')}">${icon('right')}</a>
+    ${todayBtn('#/nawyki?v=miesiac', m === today().slice(0, 7))}
   </div>
   <div class="grid-4 kpis">
     <div class="card kpi"><small>${L('Średnio dziennie', 'Daily average')}</small><strong>${Math.round(avg * 100)}%</strong>${progressBar(avg)}</div>
@@ -140,6 +141,7 @@ function yearView(y, sel) {
     <a class="icon-btn" href="#/nawyki?v=rok&y=${y - 1}${h ? '&h=' + encodeURIComponent(h.id) : ''}" aria-label="${L('Poprzedni rok', 'Previous year')}">${icon('left')}</a>
     <h2 class="month-title">${y}</h2>
     <a class="icon-btn" href="#/nawyki?v=rok&y=${y + 1}${h ? '&h=' + encodeURIComponent(h.id) : ''}" aria-label="${L('Następny rok', 'Next year')}">${icon('right')}</a>
+    ${todayBtn(`#/nawyki?v=rok${h ? '&h=' + encodeURIComponent(h.id) : ''}`, y === new Date().getFullYear())}
     <a class="btn ghost sm yr-link" href="#/rok?y=${y}">✨ ${L(`Twój ${y}`, `Your ${y}`)}</a>
   </div>
   <div class="chips">

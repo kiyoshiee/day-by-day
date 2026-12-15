@@ -6,6 +6,7 @@ import { barChart } from '../charts.js';
 import { icon, emptyState } from '../ui.js';
 import { today, addDays, weekStart, parseISO, esc, dm } from '../util.js';
 import { L } from '../i18n.js';
+import * as M from '../model.js';
 import { plan, weekIdx, weekStats, review, streak } from '../plan.js';
 
 const C = { wake: '#f5a524', move: '#22c55e', magic: '#e879f9', invest: '#38bdf8' };
@@ -47,12 +48,33 @@ export function render() {
   const investHtml = `<div class="gl-kv"><span>${L('Lista nauki', 'Learning list')}</span><b>${invDone} / ${inv.length}</b></div>${bar(invDone, inv.length, C.invest)}
     <ul class="gl-inv">${inv.map((x) => `<li class="${doneMap[x.id] ? 'done' : ''}${x.w === wi + 1 && started ? ' cur' : ''}"><span>${doneMap[x.id] ? '✓' : '○'}</span>${esc(x.t)}<small>${doneMap[x.id] ? dm(doneMap[x.id]) : L(`tydz. ${x.w}`, `wk ${x.w}`)}</small></li>`).join('')}</ul>`;
   // --- plan tygodni ---
+  // plan tygodni: numer + daty po lewej, temat magii jako tytuł, „plakietki” z planem ruchu i nauki,
+  // a w minionych/bieżącym tygodniu cztery małe paski wykonania (kolory jak w kartach wyżej)
+  const vac = M.settings().vacations || [];
+  const sName = (k) => (k === 'full' ? L('całe ciało', 'full body') : L('nogi', 'legs'));
+  const meter = (v, max, c, lbl) => `<span class="gl-m" style="--c:${c}" title="${esc(lbl)}"><em>${esc(lbl.split(' ')[0].replace(':', ''))} <b>${v}/${max}</b></em><span><i style="width:${Math.min(100, (v / Math.max(1, max)) * 100).toFixed(0)}%"></i></span></span>`;
   const weeksHtml = `<ol class="gl-plan">${weeks.map((ws, i) => {
     const w = p.weeksPlan?.[i] || {}, s = stats[i], past = addDays(ws, 6) < t, cur = ws === curW, rv = review(ws);
-    return `<li class="${cur ? 'cur' : ''}${past ? ' past' : ''}"><div class="gl-plan-h"><b>${L(`Tydzień ${i + 1}`, `Week ${i + 1}`)}</b><small>${dm(ws)} – ${dm(addDays(ws, 6))}</small></div>
-      <p>${esc(w.magic || '')}</p>
-      <small class="muted">${L(`długi bieg ${w.long || '–'} km · siła ${(w.strength || []).length}×`, `long run ${w.long || '–'} km · strength ${(w.strength || []).length}×`)}</small>
-      ${past || cur ? `<small class="gl-done">${L(`zrobione: pobudka ${s.wake}/${s.days} · bieg ${s.runs}/3 · siła ${s.strength}/${s.strengthGoal} · magia ${s.magic} min`, `done: wake ${s.wake}/${s.days} · run ${s.runs}/3 · strength ${s.strength}/${s.strengthGoal} · magic ${s.magic} min`)}${rv?.done ? ' · ✓ ' + L('przegląd', 'review') : ''}</small>` : ''}</li>`;
+    const inv = (p.invest || []).filter((x) => x.w === i + 1);
+    const brk = vac.some((v) => v.from <= addDays(ws, 6) && (v.to || v.from) >= ws);
+    const str = (w.strength || []).map(sName);
+    return `<li class="${cur ? 'cur' : ''}${past ? ' past' : ''}">
+      <div class="gl-wk"><b>${i + 1}</b><small>${dm(ws)}<br>${dm(addDays(ws, 6))}</small></div>
+      <div class="gl-wbody">
+        <p class="gl-wtitle">${esc(w.magic || '')}</p>
+        <div class="gl-chips2">
+          ${w.long ? `<span style="--c:${C.move}">${icon('run', 13)} ${L(`długi ${w.long} km`, `long ${w.long} km`)}</span>` : ''}
+          ${str.length ? `<span style="--c:${C.move}">💪 ${esc(str.join(' + '))}</span>` : ''}
+          ${inv.length ? `<span style="--c:${C.invest}" title="${esc(inv.map((x) => x.t).join('\n'))}">${icon('wallet', 13)} ${esc(inv.length === 1 ? inv[0].t : L(`${inv[0].t.split(' · ')[0]} · ${inv.length} pozycji`, `${inv[0].t.split(' · ')[0]} · ${inv.length} items`))}</span>` : ''}
+          ${brk ? `<span style="--c:#94a3b8">🎿 ${L('wyjazd – lżej', 'trip – lighter')}</span>` : ''}
+        </div>
+        ${past || cur ? `<div class="gl-meters">
+          ${meter(s.wake, s.days, C.wake, L(`Pobudka ${s.wake}/${s.days}`, `Wake ${s.wake}/${s.days}`))}
+          ${meter(s.runs + s.strength, 3 + s.strengthGoal, C.move, L(`Ruch (bieg ${s.runs}/3, siła ${s.strength}/${s.strengthGoal})`, `Move (run ${s.runs}/3, strength ${s.strength}/${s.strengthGoal})`))}
+          ${meter(s.magic, s.magicGoal, C.magic, L(`Magia ${s.magic}/${s.magicGoal} min`, `Magic ${s.magic}/${s.magicGoal} min`))}
+          ${meter(s.invest, s.investGoal || 1, C.invest, L(`Inwestowanie ${s.invest}/${s.investGoal}`, `Investing ${s.invest}/${s.investGoal}`))}
+          ${rv?.done ? `<small class="gl-rv">✓ ${L('przegląd', 'review')}</small>` : ''}</div>` : ''}
+      </div></li>`;
   }).join('')}</ol>`;
   // --- przeglądy ---
   const revs = db.list('planrev').map((r) => r.data).filter((r) => r.done).sort((a, b) => b.week.localeCompare(a.week));

@@ -8,7 +8,7 @@
 import * as db from '../db.js';
 import * as M from '../model.js';
 import { barChart, lineChart, progressBar } from '../charts.js';
-import { icon, openModal, closeModal, toast, savedToast, deletedToast, pills, bindPills, emptyState } from '../ui.js';
+import { icon, openModal, closeModal, toast, savedToast, deletedToast, pills, bindPills, emptyState, todayBtn } from '../ui.js';
 import { today, esc, itemTitle, num, sum, fmtNum, fmtDate, fmtDow, cap, MONTHS, MONTHS_SHORT, DOW_SHORT, dm } from '../util.js';
 import { L, plural, isPL } from '../i18n.js';
 import { GROUPS, OUT, catInfo, catSelect, syncCatPick, isSpecial, isPayback, forcedCat, canon } from '../fincats.js';
@@ -75,7 +75,7 @@ function yearTab(p) {
   const t = today(), all = txs().map(net);
   const years = [...new Set(all.map((x) => x.date.slice(0, 4)))].sort();
   const y = /^\d{4}$/.test(p.y || '') ? p.y : t.slice(0, 4);
-  const nav = `<div class="toolbar fin-month"><a class="icon-btn${years.length && y <= years[0] ? ' disabled' : ''}" href="#/finanse?tab=rok&y=${Number(y) - 1}" aria-label="${L('Poprzedni rok', 'Previous year')}">${icon('left')}</a><h2 class="month-title">${y}</h2><a class="icon-btn${y >= t.slice(0, 4) ? ' disabled' : ''}" href="#/finanse?tab=rok&y=${Number(y) + 1}" aria-label="${L('Następny rok', 'Next year')}">${icon('right')}</a><a class="btn ghost sm yr-link" href="#/rok?y=${y}">✨ ${L(`Twój ${y}`, `Your ${y}`)}</a></div>`;
+  const nav = `<div class="toolbar fin-month"><a class="icon-btn${years.length && y <= years[0] ? ' disabled' : ''}" href="#/finanse?tab=rok&y=${Number(y) - 1}" aria-label="${L('Poprzedni rok', 'Previous year')}">${icon('left')}</a><h2 class="month-title">${y}</h2><a class="icon-btn${y >= t.slice(0, 4) ? ' disabled' : ''}" href="#/finanse?tab=rok&y=${Number(y) + 1}" aria-label="${L('Następny rok', 'Next year')}">${icon('right')}</a>${todayBtn('#/finanse?tab=rok', y === today().slice(0, 4))}<a class="btn ghost sm yr-link" href="#/rok?y=${y}">✨ ${L(`Twój ${y}`, `Your ${y}`)}</a></div>`;
   const yr = all.filter((x) => x.date.startsWith(y) && real(x));
   if (!yr.length) return `${nav}<div class="card">${emptyState(L('Brak transakcji w tym roku.', 'No transactions this year.'))}</div>`;
   const outs = yr.filter((x) => x.type === 'out'), ins = yr.filter((x) => x.type === 'in');
@@ -171,7 +171,7 @@ function overviewTab(p) {
   for (const x of all) if (m3.includes(monthKey(x.date)) && x.type === 'out' && real(x) && x.date <= t) { const [y, mo, dd] = x.date.split('-').map(Number); wd[(new Date(y, mo - 1, dd).getDay() + 6) % 7] += x.amount; }
   const wdAvg = wd.map((v, i) => (wdN[i] ? Math.round(v / wdN[i]) : 0)), wdTop = wdAvg.indexOf(Math.max(...wdAvg));
   const delta = pOut ? Math.round(((out - pOut) / pOut) * 100) : null;
-  return `<div class="toolbar fin-month"><a class="icon-btn" href="#/finanse?tab=przeglad&m=${shiftMonth(m, -1)}" aria-label="${L('Poprzedni miesiąc', 'Previous month')}">${icon('left')}</a><h2 class="month-title">${monthLabel(m)}</h2><a class="icon-btn${m >= t.slice(0, 7) ? ' disabled' : ''}" href="#/finanse?tab=przeglad&m=${shiftMonth(m, 1)}" aria-label="${L('Następny miesiąc', 'Next month')}">${icon('right')}</a></div>
+  return `<div class="toolbar fin-month"><a class="icon-btn" href="#/finanse?tab=przeglad&m=${shiftMonth(m, -1)}" aria-label="${L('Poprzedni miesiąc', 'Previous month')}">${icon('left')}</a><h2 class="month-title">${monthLabel(m)}</h2><a class="icon-btn${m >= t.slice(0, 7) ? ' disabled' : ''}" href="#/finanse?tab=przeglad&m=${shiftMonth(m, 1)}" aria-label="${L('Następny miesiąc', 'Next month')}">${icon('right')}</a>${todayBtn('#/finanse?tab=przeglad', m === today().slice(0, 7))}</div>
   <div class="grid-4 kpis">
     <div class="card kpi"><small>${L('Przychody', 'Income')}</small><strong>${money(inc)}</strong><span class="muted small">${(() => { const n = cur.filter((x) => x.type === 'in').length; return L(`${n} ${plural(n, 'wpływ', 'wpływy', 'wpływów')}`, `${n} ${n === 1 ? 'entry' : 'entries'}`); })()}</span></div>
     <div class="card kpi"><small>${L('Wydatki', 'Expenses')}</small><strong>${money(out)}</strong><span class="muted small">${delta === null ? '&nbsp;' : `<span class="${delta > 0 ? 'late' : 'ok-txt'}">${delta > 0 ? '▲' : '▼'} ${Math.abs(delta)}%</span> ${L('vs poprzedni miesiąc', 'vs last month')}`}</span></div>

@@ -88,6 +88,7 @@ function yearTab(y) {
       <a class="icon-btn" href="#/migawki?tab=rok&y=${y - 1}" aria-label="${L('Poprzedni rok', 'Previous year')}" title="${L('Poprzedni rok', 'Previous year')}">${icon('left')}</a>
       <h2 class="month-title">${y} <span class="muted small">${nFrames(frames.length)}</span></h2>
       <a class="icon-btn${y >= new Date().getFullYear() ? ' disabled' : ''}" href="#/migawki?tab=rok&y=${y + 1}" aria-label="${L('Następny rok', 'Next year')}" title="${L('Następny rok', 'Next year')}">${icon('right')}</a>
+      ${todayBtn('#/migawki?tab=rok', y === new Date().getFullYear())}
     </div>
     ${frames.length ? `<p class="muted small">${L(`Kadry można poprawić w zakładce <a href="#/migawki?tab=import&y=${y}">Import filmu</a> po wczytaniu tego samego filmu.`, `Shots can be fixed in <a href="#/migawki?tab=import&y=${y}">Video import</a> after loading the same video.`)}</p>` : ''}
     ${frames.length ? byMonth.map((fs, i) => fs.length ? `<h3 class="section-title">${cap(MONTHS[i])}</h3><div class="thumbs">${fs.map((f) => `<button class="thumb" data-action="zoom" data-date="${f.date}" aria-label="${fmtDate(f.date)}"><img data-blob="${esc(f.data.path)}" alt=""><span>${Number(f.date.slice(8))}</span></button>`).join('')}</div>` : '').join('')

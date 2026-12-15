@@ -206,7 +206,7 @@ export function render(p) {
       <span class="ev-main"><b>${esc(e.title)}</b>${e.location ? `<small class="muted">📍 ${esc(e.location)}</small>` : ''}</span></button></li>`;
   const taskItem = (r) => `<li class="ev task${r.data.done ? ' done' : ''}${r.data.prio ? ' prio' : ''}"><div class="ev-row"><span class="ev-tick"><button class="tick sm${r.data.done ? ' on' : ''}" data-action="task-done" data-id="${r.id}" aria-label="${r.data.done ? L('Odznacz', 'Untick') : L('Zrobione', 'Done')}">${icon('check', 14)}</button></span><button class="ev-main" data-action="task-edit" data-id="${r.id}"><b>${esc(r.data.title)}</b>${r.data.list ? `<small class="muted">#${esc(r.data.list)}</small>` : ''}</button></div></li>`;
 
-  let body;
+  let body, nav = ''; // nav: ‹ miesiąc › Dziś – zawsze zaraz pod zakładkami (jak na innych stronach)
   if (view === 'tasks') body = tasksView.render(p, { embedded: true });
   else if (view === 'list') {
     const up = all.filter((e) => endOf(e) >= t).map((e) => (e.date < t ? { ...e, shown: t } : { ...e, shown: e.date }));
@@ -231,7 +231,8 @@ export function render(p) {
     const prevM = addDays(first, -1).slice(0, 7), nextM = addDays(first, 32).slice(0, 7);
     const cells = [...Array(42)].map((_, i) => addDays(start, i));
     const sel = /^\d{4}-\d{2}-\d{2}$/.test(p.d || '') && addDays(p.d, 0) === p.d ? p.d : (t.startsWith(m) ? t : first);
-    body = `<div class="toolbar cal-nav"><a class="icon-btn" href="#/kalendarz?v=month&m=${prevM}" aria-label="${L('Poprzedni miesiąc', 'Previous month')}">${icon('left')}</a><h2 class="month-title">${cap(MONTHS[Number(m.slice(5)) - 1])} ${m.slice(0, 4)}</h2><a class="icon-btn" href="#/kalendarz?v=month&m=${nextM}" aria-label="${L('Następny miesiąc', 'Next month')}">${icon('right')}</a>${todayBtn('#/kalendarz?v=month', m === t.slice(0, 7))}</div>
+    nav = `<div class="toolbar cal-nav"><a class="icon-btn" href="#/kalendarz?v=month&m=${prevM}" aria-label="${L('Poprzedni miesiąc', 'Previous month')}">${icon('left')}</a><h2 class="month-title">${cap(MONTHS[Number(m.slice(5)) - 1])} ${m.slice(0, 4)}</h2><a class="icon-btn" href="#/kalendarz?v=month&m=${nextM}" aria-label="${L('Następny miesiąc', 'Next month')}">${icon('right')}</a>${todayBtn('#/kalendarz?v=month', m === t.slice(0, 7))}</div>`;
+    body = `
       <div class="cal-grid">${DOW_SHORT.map((w) => `<span class="cal-h">${w}</span>`).join('')}${cells.map((d) => {
         const evs = all.filter((e) => onDay(e, d)), tk = openT.filter((r) => r.data.due === d);
         return `<a class="cal-cell${d.startsWith(m) ? '' : ' out'}${d === t ? ' today' : ''}${d === sel ? ' sel' : ''}" href="#/kalendarz?v=month&m=${m}&d=${d}"><span class="cal-n">${Number(d.slice(8))}</span>${evs.slice(0, 3).map((e) => `<span class="cal-ev${e.gid ? ' g' : ''}${multi(e) ? ` multi${e.date === d ? ' first' : ''}${endOf(e) === d ? ' last' : ''}` : ''}">${e.kind === 'birthday' ? '🎂 ' : ''}${esc(e.title)}</span>`).join('')}${evs.length > 3 ? `<span class="cal-more">+${evs.length - 3}</span>` : ''}${tk.length ? '<i class="cal-dot"></i>' : ''}</a>`;
@@ -249,7 +250,7 @@ export function render(p) {
   return `<header class="page-head"><div><p class="eyebrow">${hasT ? L('Wydarzenia i zadania', 'Events and tasks') : L('Plan', 'Plan')}</p><h1>${esc(M.pageTitle('kalendarz', L('Kalendarz', 'Calendar')))}</h1></div>
     <div class="head-actions">${hasT ? `<button class="btn ghost" data-action="add-task">${icon('plus', 18)} ${L('Zadanie', 'Task')}</button>` : ''}<button class="btn" data-action="add">${icon('plus', 18)} ${L('Wydarzenie', 'Event')}</button></div></header>
   <div class="seg block"><a href="#/kalendarz?v=list" class="${view === 'list' ? 'on' : ''}">${L('Lista', 'List')}</a><a href="#/kalendarz?v=month" class="${view === 'month' ? 'on' : ''}">${L('Miesiąc', 'Month')}</a>${hasT ? `<a href="#/kalendarz?v=tasks" class="${view === 'tasks' ? 'on' : ''}">${L('Zadania', 'Tasks')}${openCount ? ` <small>${openCount}</small>` : ''}</a>` : ''}</div>
-  ${view === 'tasks' ? body : `${weekBar}<div class="cal-status">${status}</div>
+  ${nav}${view === 'tasks' ? body : `${weekBar}<div class="cal-status">${status}</div>
   <div class="card cal-body">${body}</div>`}
   <button class="fab" data-action="${hasT ? 'add-choose' : 'add'}" aria-label="${L('Dodaj', 'Add')}">${icon('plus', 22)}<span>${hasT ? L('Dodaj', 'Add') : L('Wydarzenie', 'Event')}</span></button>`;
 }
