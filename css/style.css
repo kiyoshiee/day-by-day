@@ -2647,3 +2647,11 @@ a.card.yr-wrap-card { display: flex; flex-direction: column; align-items: flex-s
   .view-dzis .toolbar.day-nav { justify-content: center; }
   .view-dzis .day-nav-add { margin-left: 0; }
 }
+.gl-plan, .gl-inv { grid-template-columns: minmax(0, 1fr); overflow-x: hidden; }
+/* Dziś: nawigacja obok daty (jedyny wyjątek – data jest tytułem strony) */
+@media (min-width: 821px) { .view-dzis .page-head { justify-content: flex-start; align-items: flex-end; } }
+@media (min-width: 821px) { .view-dzis .page-head .day-nav { flex: 1; padding-bottom: 6px; } }
+@media (max-width: 690px) {
+  .view-dzis .page-head .day-nav { flex: none; padding-bottom: 0; justify-content: center; }
+}
+@media (max-width: 820px) { .view-dzis .day-nav-add { margin-left: 0; } .view-dzis .page-head .day-nav { justify-content: center; } }

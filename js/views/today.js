@@ -163,14 +163,14 @@ export function render(params) {
       <p class="eyebrow">${isToday ? L('Dziś · ', 'Today · ') : ''}${cap(fmtDow(d))}${weatherChip(d)}</p>
       <h1>${fmtDate(d, parseISO(d).getFullYear() !== new Date().getFullYear())}</h1>
     </div>
-  </header>
-  <div class="toolbar day-nav">
+    <div class="date-nav day-nav">
       <a class="icon-btn" href="#/dzis?d=${addDays(d, -1)}" aria-label="${L('Poprzedni dzień', 'Previous day')}">${icon('left')}</a>
       <label class="icon-btn date-pick" aria-label="${L('Wybierz datę', 'Pick a date')}">${icon('calendar', 18)}<input type="date" value="${d}" data-action="pick-date"></label>
       <a class="icon-btn${d >= today() ? ' disabled' : ''}" href="#/dzis?d=${addDays(d, 1)}" aria-label="${L('Następny dzień', 'Next day')}">${icon('right')}</a>
       ${todayBtn(`#/dzis?d=${today()}`, isToday)}
       <span class="day-nav-add">${quickAddButton()}</span>
     </div>
+  </header>
   ${reminderBanner(d)}${subsDueHtml(d)}${vacationBanner(d)}
   ${planCard(d)}
   <div class="grid-3" id="today-top">${topCards(d)}</div>
