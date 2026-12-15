@@ -11,7 +11,7 @@ import * as db from '../db.js';
 import * as M from '../model.js';
 import { icon, todayBtn, openModal, closeModal, formData, toast, savedToast, deletedToast, emptyState } from '../ui.js';
 import { today, addDays, fmtDate, fmtDow, esc, itemTitle, cap, parseISO, pad, MONTHS, MONTHS_SHORT, DOW_SHORT } from '../util.js';
-import { L, locale } from '../i18n.js';
+import { L, locale, plural } from '../i18n.js';
 const fmtTime = (ts) => { const d = new Date(ts); const opt = { hour: '2-digit', minute: '2-digit' }; return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString(locale(), opt) : d.toLocaleString(locale(), { day: 'numeric', month: 'short', ...opt }); };
 import { GOOGLE_CLIENT_ID } from '../config.js';
 
@@ -195,8 +195,10 @@ export function render(p) {
       : `<span class="small ${expired ? 'warn-line' : 'muted'}">${expired ? L('Połączenie z Google wygasło (trzyma się ok. godzinę).', 'The Google connection expired (it lasts about an hour).') : gError ? `${L('Nie udało się połączyć', 'Could not connect')} (${esc(gError)})` : L('Kalendarz Google nie jest połączony.', 'Google Calendar is not connected.')}</span>
         <span class="cal-links"><button class="btn sm" data-action="connect">${icon('calendar', 16)} ${expired ? L('Połącz ponownie', 'Reconnect') : L('Połącz', 'Connect')}</button><button class="link-btn small" data-action="setup">${L('ustawienia', 'settings')}</button></span>`;
 
-  const item = (e) => `<li class="ev${e.gid ? ' g' : ''}${e.kind === 'birthday' ? ' bday' : ''}"><button data-action="open" data-id="${esc(e.id || '')}" data-gid="${esc(e.gid || '')}">
-      <span class="ev-time${multi(e) ? ' multi' : ''}">${multi(e) ? spanV(e) : e.allDay || !e.time ? (e.kind === 'birthday' ? '🎂' : L('cały dzień', 'all day')) : `${e.time}${e.end ? `<small>${e.end}</small>` : ''}`}</span>
+  // inList: w liście zakres dni jest już w lewej kolumnie, więc przy wydarzeniu tylko liczba dni (i godziny)
+  const nDays = (e) => Math.round((parseISO(endOf(e)) - parseISO(e.date)) / 864e5) + 1;
+  const item = (e, inList) => `<li class="ev${e.gid ? ' g' : ''}${e.kind === 'birthday' ? ' bday' : ''}"><button data-action="open" data-id="${esc(e.id || '')}" data-gid="${esc(e.gid || '')}">
+      <span class="ev-time${multi(e) ? ' multi' : ''}">${multi(e) && inList === true ? `${nDays(e)} ${plural(nDays(e), 'dzień', 'dni', 'dni', ['day', 'days'])}${e.time ? `<small>${e.time}${e.end ? `–${e.end}` : ''}</small>` : ''}` : multi(e) ? spanV(e) : e.allDay || !e.time ? (e.kind === 'birthday' ? '🎂' : L('cały dzień', 'all day')) : `${e.time}${e.end ? `<small>${e.end}</small>` : ''}`}</span>
       <span class="ev-main"><b>${esc(e.title)}</b>${e.location ? `<small class="muted">📍 ${esc(e.location)}</small>` : ''}</span></button></li>`;
   const taskItem = (r) => `<li class="ev task"><a href="#/zadania"><span class="ev-time">✓</span><span class="ev-main">${esc(r.data.title)}</span></a></li>`;
 
@@ -204,9 +206,16 @@ export function render(p) {
   if (view === 'list') {
     const up = all.filter((e) => endOf(e) >= t).map((e) => (e.date < t ? { ...e, shown: t } : { ...e, shown: e.date }));
     const days = [...new Set([...up.map((e) => e.shown), ...tasks.filter((r) => r.data.due >= t && r.data.due <= addDays(t, 30)).map((r) => r.data.due)])].sort().slice(0, 45);
-    body = days.length ? days.map((d) => `<section class="ev-day${d === t ? ' is-today' : ''}"><div class="ev-date"><b>${Number(d.slice(8))}</b><small>${esc(MONTHS_SHORT[Number(d.slice(5, 7)) - 1])}</small></div>
-      <div class="ev-col"><h3>${d === t ? L('Dziś', 'Today') : d === addDays(t, 1) ? L('Jutro', 'Tomorrow') : cap(fmtDow(d))}</h3>
-      <ul class="ev-list">${up.filter((e) => e.shown === d).map(item).join('')}${tasks.filter((r) => r.data.due === d).map(taskItem).join('')}</ul></div></section>`).join('')
+    const dayLabel = (d) => (d === t ? L('Dziś', 'Today') : d === addDays(t, 1) ? L('Jutro', 'Tomorrow') : cap(fmtDow(d)));
+    const dm_ = (d) => `<b>${Number(d.slice(8))}</b><small>${esc(MONTHS_SHORT[Number(d.slice(5, 7)) - 1])}</small>`;
+    body = days.length ? days.map((d) => {
+      // wydarzenie na kilka dni zaczynające się tego dnia: w lewej kolumnie od – kreska – do
+      const ends = up.filter((e) => e.shown === d && multi(e)).map(endOf).sort();
+      const to = ends[ends.length - 1];
+      return `<section class="ev-day${d === t ? ' is-today' : ''}${to ? ' is-range' : ''}"><div class="ev-date">${dm_(d)}${to ? `<i class="ev-date-line" aria-hidden="true"></i>${dm_(to)}` : ''}</div>
+      <div class="ev-col"><h3>${dayLabel(d)}${to ? ` <span class="muted">– ${fmtDow(to)}</span>` : ''}</h3>
+      <ul class="ev-list">${up.filter((e) => e.shown === d).map((e) => item(e, true)).join('')}${tasks.filter((r) => r.data.due === d).map(taskItem).join('')}</ul></div></section>`;
+    }).join('')
       : emptyState(L('Nic zaplanowanego na najbliższe tygodnie.', 'Nothing planned for the coming weeks.'));
   } else {
     const m = /^\d{4}-(0[1-9]|1[0-2])$/.test(p.m || '') ? p.m : t.slice(0, 7);

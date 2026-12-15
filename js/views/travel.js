@@ -394,8 +394,10 @@ export function render(p) {
 }
 
 // ---------- Okna ----------
-async function searchCities(q) {
+async function searchCities(q, near) {
   const u = new URLSearchParams({ q, format: 'jsonv2', addressdetails: '1', limit: '6', featureType: 'settlement', 'accept-language': isPL() ? 'pl' : 'en' });
+  // near: szukamy tylko w okolicy (ok. 50 km) – przy przepinaniu pinezki
+  if (near) { u.set('viewbox', [near.lon - 0.7, near.lat + 0.45, near.lon + 0.7, near.lat - 0.45].join(',')); u.set('bounded', '1'); }
   const r = await fetch(`https://nominatim.openstreetmap.org/search?${u}`);
   if (!r.ok) throw new Error(String(r.status));
   return (await r.json()).map((x) => ({
@@ -466,8 +468,12 @@ function placeModal(id, ctx) {
     caches.length ? tag('🧭', `<b>${caches.length}</b> ${plural(caches.length, 'skrytka', 'skrytki', 'skrytek', ['cache', 'caches'])}`, 'geo') : '',
     home && !isHome ? tag('📏', `<b>${fmtNum(km(home, p), 0)} km</b> ${L('od domu', 'from home')}`) : '',
   ].filter(Boolean).join('');
-  const m = openModal(`<h2>${flag(p.cc)} ${esc(p.name)}</h2>
+  const m = openModal(`<h2 class="tv-ptitle">${flag(p.cc)} ${esc(p.name)}<button type="button" class="icon-btn sm" data-rename title="${L('Zmień miasto', 'Change city')}" aria-label="${L('Zmień miasto', 'Change city')}">${icon('edit', 16)}</button></h2>
     <p class="muted small tv-sub">${esc([regionName(p.region), cName(p.cc)].filter(Boolean).join(', '))}</p>
+    <form class="form tv-rename" data-rnform hidden>
+      <label>${L('Właściwe miasto', 'Correct city')}<input name="q" placeholder="${L('nazwa miejscowości w okolicy', 'name of a nearby town')}" autocomplete="off" required></label>
+      <div class="form-actions left"><button class="btn ghost sm">${icon('map', 16)} ${L('Szukaj', 'Search')}</button></div>
+      <div data-rnres></div></form>
     <div class="tv-tags">${tags}</div>
     ${p.note ? `<p class="tv-fun tv-pnote">${esc(p.note)}</p>` : ''}
     ${visits.length ? `<details class="tv-cities" open><summary>${L('Dni pobytu tutaj', 'On the days you were here')} <span class="muted small">(${visits.length})</span></summary><div class="tv-days" data-days>${dayTimeline(visits, caches, 1)}</div>${visits.length > 1 ? `<button class="btn ghost sm" data-alldays>${L(`Pokaż wszystkie dni (${visits.length})`, `Show all days (${visits.length})`)}</button>` : ''}</details>` : ''}
@@ -488,11 +494,41 @@ function placeModal(id, ctx) {
   m.addEventListener('click', (e) => { const img = e.target.closest('[data-zoomimg]'); if (!img || !img.src) return; const o = document.createElement('div'); o.className = 'tv-zoomimg'; o.innerHTML = `<img src="${img.src}" alt="">`; const close = () => { o.remove(); document.removeEventListener('keydown', key, true); }; const key = (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); close(); } }; o.onclick = close; document.addEventListener('keydown', key, true); document.body.appendChild(o); });
   m.querySelector('[data-alldays]')?.addEventListener('click', (e) => { m.querySelector('[data-days]').innerHTML = dayTimeline(visits, caches, Infinity); e.target.remove(); hydrateImages(m); });
   const save = async (patch) => { await db.save('place', { ...p, visits, ...patch }, id); };
+  // Przepięcie pinezki na inne miasto (np. import skrytek przypisał złą miejscowość)
+  const rnf = m.querySelector('[data-rnform]');
+  m.querySelector('[data-rename]').onclick = () => { rnf.hidden = !rnf.hidden; if (!rnf.hidden) rnf.q.focus(); };
+  rnf.onsubmit = async (e) => {
+    e.preventDefault();
+    const q = rnf.q.value.trim(), res = rnf.querySelector('[data-rnres]'); if (!q) return;
+    res.innerHTML = `<p class="muted small">${L('Wyszukiwanie…', 'Searching…')}</p>`;
+    let list;
+    try { list = await searchCities(q, p); if (!list.length) list = await searchCities(q); }
+    catch { res.innerHTML = `<p class="small late">${L('Wyszukiwarka nie odpowiada (brak internetu?).', 'Search is not responding (offline?).')}</p>`; return; }
+    res.innerHTML = list.length ? `<ul class="tv-list tv-results">${list.map((x, i) => `<li><button type="button" data-i="${i}"><span class="tv-flag">${flag(x.cc)}</span><span class="tv-main"><b>${esc(x.name)}</b><small class="muted">${esc([x.region, x.country].filter(Boolean).join(', '))} · ${fmtNum(km(x, p), 0)} km</small></span></button></li>`).join('')}</ul>`
+      : `<p class="muted small">${L('Nic nie znaleziono.', 'Nothing found.')}</p>`;
+    res.onclick = async (ev) => {
+      const b = ev.target.closest('[data-i]'); if (!b) return;
+      const c = list[Number(b.dataset.i)];
+      if (p.src === 'geo') { // zapamiętujemy poprawkę, żeby ponowny import skrytek jej nie cofnął
+        const rn = { ...renames() }, to = { n: c.name, cc: c.cc, r: c.region };
+        for (const k of Object.keys(rn)) if (rnKey(rn[k].n, rn[k].cc) === rnKey(p.name, p.cc)) rn[k] = to;
+        rn[rnKey(p.name, p.cc)] = to;
+        await db.saveSettings({ ...M.settings(), travel: { ...cfg(), rename: rn } });
+      }
+      const other = places().find((x) => x.id !== id && x.cc === c.cc && (x.name.toLowerCase() === c.name.toLowerCase() || km(x, c) < 3));
+      if (other) { // to miasto już jest – łączymy pobyty i notatki
+        await db.save('place', { ...db.get(other.id).data, visits: [...new Set([...other.visits, ...visits])].sort(), note: [other.note, p.note].filter(Boolean).join('\n') }, other.id);
+        await db.remove(id);
+      } else await save({ name: c.name, cc: c.cc, region: c.region, lat: c.lat, lon: c.lon });
+      toast(L(`Przepięto na: ${c.name}`, `Moved to: ${c.name}`));
+      closeModal(); ctx.rerender();
+    };
+  };
   m.querySelector('[data-add]').onclick = async () => { const v = m.querySelector('[name=date]').value; if (!v) return; await save({ visits: [...new Set([...visits, v])].sort() }); placeModal(id, ctx); ctx.rerender(); };
   m.querySelectorAll('[data-rm]').forEach((b) => { b.onclick = async () => { if (!confirm(L('Usunąć ten pobyt?', 'Delete this stay?'))) return; await save({ visits: visits.filter((_, i) => i !== Number(b.dataset.rm)) }); placeModal(id, ctx); ctx.rerender(); }; });
   m.querySelector('[data-del]').onclick = async () => { if (!confirm(L(`Usunąć „${p.name}”?`, `Delete “${p.name}”?`))) return; await db.remove(id); closeModal(); ctx.rerender(); deletedToast(); };
   m.querySelector('[data-home]').onclick = async () => { await db.saveSettings({ ...M.settings(), travel: { ...cfg(), home: { name: p.name, lat: p.lat, lon: p.lon, cc: p.cc } } }); toast(L(`Dom: ${p.name}`, `Home: ${p.name}`)); closeModal(); ctx.rerender(); };
-  m.querySelector('form').onsubmit = async (e) => { e.preventDefault(); await save({ note: e.target.note.value.trim() }); closeModal(); ctx.rerender(); savedToast(); };
+  m.querySelector('.tv-edit form').onsubmit = async (e) => { e.preventDefault(); await save({ note: e.target.note.value.trim() }); closeModal(); ctx.rerender(); savedToast(); };
 }
 
 function countryModal(cc, ctx) {
@@ -694,9 +730,14 @@ function assignFinds(list = rgList()) {
       const near = named.filter((x) => !cc || x.cc === cc).map((x) => ({ x, d: km({ lat: (x.b[0] + x.b[1]) / 2, lon: (x.b[2] + x.b[3]) / 2 }, f) })).sort((p, q) => p.d - q.d)[0];
       if (near && near.d < 20) a = near.x;
     }
+    // ręczna poprawka miasta (ołówek w karcie miasta) – działa też po ponownym imporcie
+    const fx = a && !a.none && a.n && renames()[rnKey(a.n, a.cc)];
+    if (fx) a = { ...a, n: fx.n, cc: fx.cc, r: fx.r };
     return { f, a };
   });
 }
+const rnKey = (n, cc) => `${String(n).toLowerCase()}|${cc}`;
+const renames = () => cfg().rename || {};
 async function applyGeoCities() {
   const byCity = {};
   for (const { f, a } of assignFinds()) {

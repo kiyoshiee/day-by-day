@@ -2324,3 +2324,21 @@ h1, h2, h3 { overflow-wrap: break-word; }
 .ev-range small { display: inline; margin-left: 5px; font-weight: 500; opacity: .7; }
 .ev-range i { display: block; width: 2px; min-height: 14px; margin-left: 10px; border-radius: 2px; background: color-mix(in srgb, var(--accent) 55%, var(--line)); }
 .ev.g .ev-range i { background: color-mix(in srgb, #4285f4 60%, var(--line)); }
+/* Kalendarz (lista): kilka dni – w kolumnie daty początek, pionowa kreska, koniec */
+.ev-date .ev-date-line { display: block; width: 2px; height: 18px; margin: 6px auto; border-radius: 2px; background: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+/* Podróże: ołówek przy nazwie miasta – przepięcie pinezki */
+.tv-ptitle { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tv-ptitle .icon-btn { color: var(--muted); }
+.tv-rename { margin: 4px 0 16px; padding: 12px; border-radius: 12px; background: var(--card-2); }
+.tv-rename [data-rnres]:not(:empty) { margin-top: 10px; }
+/* Odstępy: przypis pod kafelkami rekordów, karta podsumowania roku */
+.recs-note { margin: 14px 2px 0; line-height: 1.5; }
+a.card.yr-wrap-card { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; padding: 22px 24px; }
+.yr-wrap-card .ywc-txt { gap: 8px; }
+.yr-wrap-card b { line-height: 1.1; }
+.yr-wrap-card .ywc-txt > span { line-height: 1.5; }
+@media (max-width: 520px) { a.card.yr-wrap-card { padding: 20px; } }
+/* Odstępy: podpis/przypis bezpośrednio pod wykresem, legendą, przyciskami lub siatką kafelków */
+.chart-wrap + p, .chart-wrap + .muted, .heat-legend + p, .form-actions + p, .form + .link-btn,
+[class*="grid"] + p.muted, [class*="tiles"] + p.muted, .recs + p.muted { margin-top: 12px; }
+.form + .link-btn { display: inline-block; }
