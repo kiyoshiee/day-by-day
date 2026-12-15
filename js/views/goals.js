@@ -59,7 +59,7 @@ export function render() {
     const brk = vac.some((v) => v.from <= addDays(ws, 6) && (v.to || v.from) >= ws);
     const str = (w.strength || []).map(sName);
     return `<li class="${cur ? 'cur' : ''}${past ? ' past' : ''}">
-      <div class="gl-wk"><b>${i + 1}</b><small>${dm(ws)}<br>${dm(addDays(ws, 6))}</small></div>
+      <div class="gl-wk"><b>${i + 1}</b><small><span>${dm(ws)}</span><span>${dm(addDays(ws, 6))}</span></small></div>
       <div class="gl-wbody">
         <p class="gl-wtitle">${esc(w.magic || '')}</p>
         <div class="gl-chips2">

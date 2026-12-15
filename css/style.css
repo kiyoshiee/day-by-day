@@ -2622,3 +2622,28 @@ a.card.yr-wrap-card { display: flex; flex-direction: column; align-items: flex-s
 .gl-m > span { height: 4px; border-radius: 99px; background: var(--card-2); overflow: hidden; }
 .gl-plan li.cur .gl-m > span { background: var(--card); }
 .gl-m i { background: var(--c); }
+/* Cele: nic nie może rozepchnąć strony w bok */
+.gl-grid > *, .gl-plan, .gl-plan li, .gl-wbody { min-width: 0; }
+.gl-wtitle { overflow-wrap: anywhere; }
+.gl-chips2 span { white-space: normal; overflow-wrap: anywhere; }
+.gl-wk small { display: flex; flex-direction: column; }
+/* telefon: numer i daty w jednej linii nad treścią, mniej odstępów */
+@media (max-width: 690px) {
+  .gl-plan { padding-right: 4px; gap: 4px; }
+  .gl-plan li { flex-direction: column; gap: 6px; padding: 10px; }
+  .gl-wk { flex-direction: row; width: auto; gap: 8px; }
+  .gl-wk b { width: 24px; height: 24px; font-size: 12.5px; }
+  .gl-wk small { flex-direction: row; font-size: 11.5px; }
+  .gl-wk small span + span::before { content: '\00a0–\00a0'; }
+  .gl-wbody { gap: 6px; }
+  .gl-chips2 { gap: 4px; }
+  .gl-chips2 span { font-size: 11.5px; padding: 2px 8px; }
+  .gl-meters { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
+  .gl-m { min-width: 0; }
+}
+.toolbar.day-nav { margin: 0 0 18px; gap: 8px; }
+.day-nav-add { margin-left: auto; display: flex; }
+@media (max-width: 690px) {
+  .view-dzis .toolbar.day-nav { justify-content: center; }
+  .view-dzis .day-nav-add { margin-left: 0; }
+}
