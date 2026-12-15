@@ -13,6 +13,7 @@ import * as MU from '../music.js';
 import { subsDueHtml } from '../subs.js';
 import { wrapCard } from './year.js';
 import { stravaPending, stravaUntil, shortDay } from '../imports.js';
+import { planCard, bindPlan } from '../plan.js';
 
 const MOODS = ['😣', '🙁', '😐', '🙂', '😄'];
 const WB_LABEL = () => ({ mood: L('ciężko|słabo|tak sobie|dobrze|świetnie', 'rough|low|okay|good|great').split('|'), energy: L('brak sił|niska|średnia|dobra|pełna', 'drained|low|medium|good|full').split('|') });
@@ -171,6 +172,7 @@ export function render(params) {
     </div>
   </header>
   ${reminderBanner(d)}${subsDueHtml(d)}${vacationBanner(d)}
+  ${planCard(d)}
   <div class="grid-3" id="today-top">${topCards(d)}</div>
   ${wrapCard(d)}${weekSummaryHtml(d)}${goalsHtml()}
   <div class="grid-2 today-main">
@@ -224,6 +226,9 @@ export function mount(el, params, ctx) {
     const key = h.perWeek ? 'week' : 'day', head = el.querySelector(`[data-ghead="${key}"]`);
     if (head) head.outerHTML = groupHead(key, head.querySelector('span').textContent, habits.filter((x) => !!x.perWeek === !!h.perWeek), d, idx);
   };
+
+  // Plan roku: karta z krokami; po każdej zmianie odświeżamy górne karty i wiersze nawyków (magia, bieg)
+  bindPlan(el, d, () => { refreshTop(); habits.forEach((h) => refreshRow(h.id)); });
 
   el.addEventListener('click', async (e) => {
     const t = e.target.closest('[data-action]');
