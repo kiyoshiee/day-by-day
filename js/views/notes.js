@@ -1,8 +1,10 @@
-// Widok „Notatki”: szybkie myśli i dłuższe notatki. Etykiety = #słowa w tekście (jak w Zadaniach),
-// przypinanie, szukanie, proste formatowanie (**pogrubienie**, *kursywa*, # nagłówek, - lista, - [ ] do zrobienia),
-// autozapis, zamiana w zadanie albo zakupy. Wygląd: lista po lewej, otwarta notatka jak kartka z zeszytu po prawej
-// (na telefonie: lista albo kartka – ?n=<id> | new).
-// Rekord: note:<id> → { title, body, pinned, created, updated }
+// Widok „Notatki”: lista po lewej, otwarta notatka jak dokument (formatowanie na żywo, jak w edytorze tekstu).
+// Rekord: note:<id> → { title, html, body, tags, pinned, created, updated }
+//  - html: treść z formatowaniem (oczyszczona, tylko bezpieczne znaczniki)
+//  - body: ta sama treść jako zwykły tekst („- [ ] ”, „- ”, „# ”) – do szukania, podglądu, etykiet i zamiany w zadanie/zakupy
+//  - tags: etykiety dodane przyciskiem; do tego liczą się #słowa w tekście
+// Starsze notatki (tylko body w formacie z gwiazdkami) zamieniają się na html przy pierwszym otwarciu.
+// Na telefonie: lista albo dokument (?n=<id>|new).
 
 import * as db from '../db.js';
 import { pageTitle } from '../model.js';
@@ -10,92 +12,114 @@ import { icon, toast, confirmBox, deletedToast } from '../ui.js';
 import { today, esc, dm } from '../util.js';
 import { L } from '../i18n.js';
 
-// --- etykiety i formatowanie ---
+// --- etykiety ---
 const TAG_RE = /(^|\s)#([\p{L}\p{N}_-]{1,30})/gu;
 const TAGS_ONLY = /^(#[\p{L}\p{N}_-]{1,30}\s*)+$/u;
-export const noteTags = (n) => [...new Set([...`${n.title || ''}\n${n.body || ''}`.matchAll(TAG_RE)].map((m) => m[2].toLowerCase()))];
+export const noteTags = (n) => [...new Set([...(n.tags || []), ...[...`${n.title || ''}\n${n.body || ''}`.matchAll(TAG_RE)].map((m) => m[2])].map((t) => t.toLowerCase()))];
 const noteTitle = (n) => (n.title || '').trim() || (n.body || '').trim().split('\n')[0].replace(/^[#\-*\s[\]x]+/i, '').slice(0, 80) || L('Bez tytułu', 'Untitled');
+const TAG_COL = ['#7cb7ff', '#f59ac0', '#6fd6b0', '#f5c26b', '#b79cff', '#ff9f80'];
+const tagCol = (t) => { let h = 0; for (const c of t) h = (h * 31 + c.charCodeAt(0)) >>> 0; return TAG_COL[h % TAG_COL.length]; };
+const pill = (t, x = false) => `<span class="nb-pill" style="--tc:${tagCol(t)}">${esc(t)}${x ? `<button type="button" data-untag="${esc(t)}" aria-label="${L('Usuń etykietę', 'Remove tag')}">×</button>` : ''}</span>`;
 
-function inline(s) {
-  return esc(s)
-    .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
-    .replace(/(^|[^*])\*([^*\s][^*]*?)\*(?!\*)/g, '$1<i>$2</i>')
-    .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')
-    .replace(TAG_RE, '$1<span class="nt-tag">#$2</span>');
+// --- html: czyszczenie, tekst, stary format ---
+const OK = new Set(['P', 'H1', 'H2', 'H3', 'B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'UL', 'OL', 'LI', 'BR', 'A', 'DIV', 'BLOCKQUOTE']);
+export function clean(html) {
+  const src = new DOMParser().parseFromString(`<div>${html || ''}</div>`, 'text/html').body.firstChild;
+  const root = document.createElement('div');
+  const walk = (node, out) => {
+    for (const c of [...node.childNodes]) {
+      if (c.nodeType === 3) { out.appendChild(document.createTextNode(c.textContent)); continue; }
+      if (c.nodeType !== 1 || c.tagName === 'SCRIPT' || c.tagName === 'STYLE') continue;
+      if (!OK.has(c.tagName)) { walk(c, out); continue; }
+      const n = document.createElement(c.tagName === 'DIV' ? 'p' : c.tagName === 'STRONG' ? 'b' : c.tagName === 'EM' ? 'i' : c.tagName === 'STRIKE' ? 's' : c.tagName.toLowerCase());
+      if (c.tagName === 'A') { const h = c.getAttribute('href') || ''; if (/^https?:\/\//i.test(h)) { n.setAttribute('href', h); n.setAttribute('target', '_blank'); n.setAttribute('rel', 'noopener'); } }
+      if (c.tagName === 'UL' && c.classList.contains('chk')) n.className = 'chk';
+      if (c.tagName === 'LI' && c.hasAttribute('data-done')) n.setAttribute('data-done', '');
+      walk(c, n); out.appendChild(n);
+    }
+  };
+  walk(src, root);
+  return root.innerHTML;
 }
-// Tekst → HTML. Pola „- [ ]” dostają numer linii, żeby dało się je odhaczać na karcie.
-export function renderBody(body = "", maxLines = Infinity, skip = 0) {
-  const out = []; let list = null, shown = 0;
-  const close = () => { if (list) { out.push(`</${list}>`); list = null; } };
-  const lines = body.split('\n');
-  for (let i = skip; i < lines.length && shown < maxLines; i++) {
-    const ln = lines[i], t = ln.trim();
-    const cb = /^[-*]\s\[( |x)\]\s?(.*)$/i.exec(t), li = /^[-*•]\s+(.*)$/.exec(t), h = /^#{1,3}\s+(.*)$/.exec(t);
+// html → zwykły tekst (linie w umownym formacie)
+export function toText(html) {
+  const d = document.createElement('div'); d.innerHTML = html || '';
+  const lines = [], txt = (n) => n.textContent.replace(/\s+/g, ' ').trim();
+  const walk = (n) => {
+    for (const c of [...n.childNodes]) {
+      if (c.nodeType === 3) { if (c.textContent.trim()) lines.push(c.textContent.trim()); continue; }
+      if (c.nodeType !== 1) continue;
+      const t = c.tagName;
+      if (t === 'UL' || t === 'OL') { for (const li of c.children) lines.push((c.classList.contains('chk') ? (li.hasAttribute('data-done') ? '- [x] ' : '- [ ] ') : '- ') + txt(li)); }
+      else if (/^H[1-3]$/.test(t)) lines.push('# ' + txt(c));
+      else if (c.querySelector?.('ul,ol,p,h1,h2,h3,div')) walk(c);
+      else if (t !== 'BR') lines.push(txt(c));
+    }
+  };
+  walk(d);
+  return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+// stary format (gwiazdki, „- [ ]”) → html
+function mdToHtml(body = '') {
+  const inl = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*([^*\s][^*]*?)\*(?!\*)/g, '$1<i>$2</i>').replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1">$1</a>');
+  const out = []; let list = null;
+  const close = () => { if (list) { out.push('</ul>'); list = null; } };
+  for (const ln of body.split('\n')) {
+    const t = ln.trim(), cb = /^[-*]\s\[( |x)\]\s?(.*)$/i.exec(t), li = /^[-*•]\s+(.*)$/.exec(t), h = /^#{1,3}\s+(.*)$/.exec(t);
     if (!t) { close(); continue; }
-    if (TAGS_ONLY.test(t)) continue; // linia z samymi etykietami – widać je jako plakietki
-    shown++;
-    if (cb) { if (list !== 'ul class="nt-checks"') { close(); out.push('<ul class="nt-checks">'); list = 'ul class="nt-checks"'; } out.push(`<li class="${cb[1] !== ' ' ? 'on' : ''}"><button type="button" class="nt-cb" data-line="${i}" aria-label="${L('Odhacz', 'Tick')}">${cb[1] !== ' ' ? icon('check', 12) : ''}</button><span>${inline(cb[2])}</span></li>`); continue; }
-    if (li) { if (list !== 'ul') { close(); out.push('<ul>'); list = 'ul'; } out.push(`<li>${inline(li[1])}</li>`); continue; }
-    close();
-    out.push(h ? `<h4>${inline(h[1])}</h4>` : `<p>${inline(ln)}</p>`);
+    if (TAGS_ONLY.test(t)) continue; // same etykiety → plakietki (n.tags)
+    if (cb) { if (list !== 'chk') { close(); out.push('<ul class="chk">'); list = 'chk'; } out.push(`<li${cb[1] !== ' ' ? ' data-done' : ''}>${inl(cb[2])}</li>`); continue; }
+    if (li) { if (list !== 'ul') { close(); out.push('<ul>'); list = 'ul'; } out.push(`<li>${inl(li[1])}</li>`); continue; }
+    close(); out.push(h ? `<h2>${inl(h[1])}</h2>` : `<p>${inl(ln)}</p>`);
   }
   close();
-  return out.join('').replace(/<\/ul class="nt-checks">/g, '</ul>');
+  return clean(out.join(''));
 }
-const toggleLine = (body, i) => body.split('\n').map((l, j) => (j !== i ? l : l.replace(/\[( |x)\]/i, (_, c) => (c === ' ' ? '[x]' : '[ ]')))).join('\n');
+const htmlOf = (n) => (n.html != null ? clean(n.html) : mdToHtml(n.body || ''));
 
-// --- pasek formatowania ---
-const TOOLS = [['b', 'B', L('Pogrubienie', 'Bold')], ['i', 'I', L('Kursywa', 'Italic')], ['h', 'H', L('Nagłówek', 'Heading')], ['ul', '•', L('Lista', 'List')], ['cb', '☐', L('Do zrobienia', 'To-do')]];
-function applyTool(ta, k) {
-  const { selectionStart: s, selectionEnd: e, value: v } = ta;
-  if (k === 'b' || k === 'i') {
-    const m = k === 'b' ? '**' : '*', sel = v.slice(s, e) || L('tekst', 'text');
-    ta.setRangeText(`${m}${sel}${m}`, s, e, 'end'); ta.setSelectionRange(s + m.length, s + m.length + sel.length);
-  } else {
-    const pre = { h: '# ', ul: '- ', cb: '- [ ] ' }[k];
-    const ls = v.lastIndexOf('\n', s - 1) + 1, le = v.indexOf('\n', e) < 0 ? v.length : v.indexOf('\n', e);
-    const block = v.slice(ls, le).split('\n').map((l) => (l.startsWith(pre) ? l.slice(pre.length) : pre + l.replace(/^(#{1,3} |- \[[ x]\] |- )/i, ''))).join('\n');
-    ta.setRangeText(block, ls, le, 'end');
-  }
-  ta.focus(); ta.dispatchEvent(new Event('input'));
-}
-
-const notes = () => db.list('note').filter((r) => (r.data.title || r.data.body || '').trim());
+const notes = () => db.list('note').filter((r) => (r.data.title || r.data.body || '').trim() || (r.data.tags || []).length);
 const sortNotes = (a, b) => (b.data.pinned ? 1 : 0) - (a.data.pinned ? 1 : 0) || (b.data.updated || '').localeCompare(a.data.updated || '');
 const wide = () => window.matchMedia('(min-width: 820px)').matches;
 const preview = (n) => { const ls = (n.body || '').split('\n').map((l) => l.replace(/^([-*•]\s(\[[ x]\]\s)?|#{1,3}\s)/i, '').replace(/\*+/g, '').trim()).filter((l) => l && !TAGS_ONLY.test(l)); return ((n.title || '').trim() ? ls[0] : ls[1]) || ''; };
-// kolor etykiety stały dla nazwy (pastelowe „karteczki”)
-const TAG_COL = ['#7cb7ff', '#f59ac0', '#6fd6b0', '#f5c26b', '#b79cff', '#ff9f80'];
-const tagCol = (t) => { let h = 0; for (const c of t) h = (h * 31 + c.charCodeAt(0)) >>> 0; return TAG_COL[h % TAG_COL.length]; };
-const pill = (t) => `<span class="nb-pill" style="--tc:${tagCol(t)}">${esc(t)}</span>`;
-const fmtFull = (iso) => { const d = new Date(iso); return `${d.toLocaleDateString(document.documentElement.lang === 'pl' ? 'pl-PL' : 'en-GB', { day: 'numeric', month: wide() ? 'long' : 'short', year: 'numeric' })} · ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const fmtWhen = (iso) => { const d = new Date(iso); return `${dm(iso.slice(0, 10))} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const link = (p, extra = {}) => { const u = new URLSearchParams(); for (const [k, v] of Object.entries({ tag: p.tag, q: p.q, ...extra })) if (v) u.set(k, v); return `#/notatki${u.toString() ? '?' + u : ''}`; };
 
 function row(r, on, p) {
   const n = r.data, tags = noteTags(n);
   return `<a class="nb-row${on ? ' on' : ''}" href="${link(p, { n: r.id })}" data-id="${r.id}">
-    <span class="nb-row-t">${n.pinned ? `<span class="nb-pin">${icon('pin', 13)}</span>` : ''}<b>${esc(noteTitle(n))}</b></span>
+    <span class="nb-row-t">${n.pinned ? `<span class="nb-pin">${icon('pin', 13)}</span>` : ''}<b>${esc(noteTitle(n))}</b><small>${dm((n.updated || n.created || new Date().toISOString()).slice(0, 10))}</small></span>
     <span class="nb-row-p">${esc(preview(n)) || '&nbsp;'}</span>
-    <span class="nb-row-m">${tags.slice(0, 3).map(pill).join('')}<small>${dm((n.updated || n.created || new Date().toISOString()).slice(0, 10))}</small></span>
+    ${tags.length ? `<span class="nb-row-m">${tags.slice(0, 3).map((t) => pill(t)).join('')}</span>` : ''}
   </a>`;
 }
 
-// Kartka z zeszytu: data, tytuł, etykiety, treść (podgląd z ptaszkami albo pisanie)
-function pageHtml(rid, n, editing) {
-  const tags = noteTags(n), empty = !(n.title || '').trim() && !(n.body || '').trim();
-  return `<div class="nb-paper${editing ? ' editing' : ''}">
-    <div class="nb-top"><small>${n.updated || n.created ? fmtFull(n.updated || n.created) : L('Nowa kartka', 'New page')}</small>
-      <span class="nb-acts">
-        <button type="button" class="nb-ic${n.pinned ? ' on' : ''}" data-pin title="${n.pinned ? L('Odepnij', 'Unpin') : L('Przypnij', 'Pin')}" aria-label="${n.pinned ? L('Odepnij', 'Unpin') : L('Przypnij', 'Pin')}">${icon('pin', 16)}</button>
-        <button type="button" class="nb-ic" data-to="task" title="${L('Na zadanie', 'To task')}" aria-label="${L('Na zadanie', 'To task')}" ${empty ? 'disabled' : ''}>${icon('tasks', 16)}</button>
-        <button type="button" class="nb-ic" data-to="shop" title="${L('Na zakupy', 'To shopping')}" aria-label="${L('Na zakupy', 'To shopping')}" ${empty ? 'disabled' : ''}>${icon('cart', 16)}</button>
-        <button type="button" class="nb-ic" data-del title="${L('Usuń', 'Delete')}" aria-label="${L('Usuń notatkę', 'Delete note')}" ${rid ? '' : 'disabled'}>${icon('trash', 16)}</button>
-      </span></div>
-    <textarea class="nb-title" name="title" rows="1" placeholder="${L('Tytuł', 'Title')}" autocomplete="off">${esc(n.title || '')}</textarea>
-    <div class="nb-tags">${tags.map(pill).join('')}<button type="button" class="nb-addtag" data-addtag>+ ${L('etykieta', 'tag')}</button><input class="nb-tagin" hidden placeholder="${L('etykieta + Enter', 'tag + Enter')}" autocomplete="off"></div>
-    ${editing ? `<div class="nb-bar">${TOOLS.map(([k, l, t]) => `<button type="button" class="nt-tool" data-tool="${k}" title="${t}" aria-label="${t}">${l}</button>`).join('')}<button type="button" class="nb-done" data-view>${L('Gotowe', 'Done')}</button></div>
-      <textarea class="nb-text" name="body" placeholder="${L('Pisz… (#etykieta, - lista, - [ ] do zrobienia)', 'Write… (#tag, - list, - [ ] to-do)')}">${esc(n.body || '')}</textarea>`
-      : `<div class="nb-view" data-edit title="${L('Kliknij, żeby pisać', 'Click to write')}">${(n.body || '').trim() ? renderBody(n.body) : `<p class="muted">${L('Kliknij, żeby pisać…', 'Click to write…')}</p>`}</div>`}
+// --- pasek formatowania ---
+const TB = () => [
+  [['p', L('Tekst', 'Text'), 'Aa'], ['h1', L('Nagłówek', 'Heading'), 'H1'], ['h2', L('Podtytuł', 'Subheading'), 'H2']],
+  [['bold', L('Pogrubienie (Ctrl+B)', 'Bold (Ctrl+B)'), '<b>B</b>'], ['italic', L('Kursywa (Ctrl+I)', 'Italic (Ctrl+I)'), '<i>I</i>'], ['underline', L('Podkreślenie (Ctrl+U)', 'Underline (Ctrl+U)'), '<u>U</u>'], ['strikeThrough', L('Przekreślenie', 'Strikethrough'), '<s>S</s>']],
+  [['ul', L('Lista', 'List'), '•≡'], ['ol', L('Lista numerowana', 'Numbered list'), '1.'], ['chk', L('Lista do odhaczania', 'Checklist'), '<span class="nd-chk"></span>']],
+  [['link', L('Link', 'Link'), icon('link', 15)]],
+];
+function docHtml(rid, n) {
+  const empty = !(n.title || '').trim() && !(n.body || '').trim();
+  const ic = (attr, ico, t, dis = false, on = false) => `<button type="button" class="nd-ic${on ? ' on' : ''}" ${attr} title="${t}" aria-label="${t}" ${dis ? 'disabled' : ''}>${icon(ico, 16)}</button>`;
+  return `<div class="nd">
+    <div class="nd-bar">
+      ${TB().map((g) => `<span class="nd-grp">${g.map(([k, t, l]) => `<button type="button" class="nd-b" data-cmd="${k}" title="${t}" aria-label="${t}">${l}</button>`).join('')}</span>`).join('')}
+      <span class="nd-grp nd-right">
+        ${ic('data-pin', 'pin', n.pinned ? L('Odepnij', 'Unpin') : L('Przypnij', 'Pin'), false, n.pinned)}
+        ${ic('data-to="task"', 'tasks', L('Zrób z tego zadanie', 'Turn into a task'), empty)}
+        ${ic('data-to="shop"', 'cart', L('Dodaj do zakupów', 'Add to shopping'), empty)}
+        ${ic('data-del', 'trash', L('Usuń notatkę', 'Delete note'), !rid)}
+      </span>
+    </div>
+    <div class="nd-page">
+      <textarea class="nd-title" rows="1" placeholder="${L('Bez tytułu', 'Untitled')}" autocomplete="off">${esc(n.title || '')}</textarea>
+      <div class="nd-meta"><small class="muted nd-when">${n.updated ? L(`Zmieniono ${fmtWhen(n.updated)}`, `Edited ${fmtWhen(n.updated)}`) : L('Nowa notatka', 'New note')}</small>
+        ${noteTags(n).map((t) => pill(t, (n.tags || []).includes(t))).join('')}
+        <button type="button" class="nb-addtag" data-addtag>+ ${L('etykieta', 'tag')}</button><input class="nb-tagin" hidden placeholder="${L('etykieta + Enter', 'tag + Enter')}" autocomplete="off"></div>
+      <div class="nd-body" contenteditable="true" spellcheck="true" data-ph="${L('Zacznij pisać…', 'Start writing…')}">${htmlOf(n)}</div>
+    </div>
   </div>`;
 }
 
@@ -107,79 +131,122 @@ export function render(p = {}) {
   const tags = Object.entries(tagCount).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const selId = p.n === 'new' ? 'new' : (p.n && db.get(p.n) ? p.n : (wide() ? list[0]?.id || 'new' : null));
   const open = !!p.n;
-  return `<header class="page-head"><div><p class="eyebrow">${L('Głowa', 'Mind')}</p><h1>${esc(pageTitle('notatki', L('Notatki', 'Notes')))}</h1><p class="muted nb-sub">${L('Pomysły, listy i wszystko, co chcesz zachować.', 'Ideas, lists and anything you want to keep.')}</p></div>
-      <a class="btn" href="${link(p, { n: 'new' })}">${icon('plus', 18)}<span>${L('Nowa notatka', 'New note')}</span></a></header>
+  return `<header class="page-head"><div><p class="eyebrow">${L('Głowa', 'Mind')}</p><h1>${esc(pageTitle('notatki', L('Notatki', 'Notes')))}</h1><p class="muted nb-sub">${L('Pomysły, listy i wszystko, co chcesz zachować.', 'Ideas, lists and anything you want to keep.')}</p></div></header>
     <form class="nt-quick" data-quick><span>${icon('edit', 16)}</span><input name="t" placeholder="${L('Złap myśl – dopracujesz później', 'Catch a thought – edit it later')}" autocomplete="off" aria-label="${L('Szybka notatka', 'Quick note')}"></form>
     <div class="nb${open ? ' has-open' : ''}">
-      <aside class="nb-list">
-        <label class="nt-search">${icon('search', 16)}<input type="search" name="q" value="${esc(p.q || '')}" placeholder="${L('Szukaj w notatkach', 'Search notes')}" aria-label="${L('Szukaj', 'Search')}"></label>
+      <aside class="nb-list card">
+        <div class="nb-list-h"><h3>${L('Strony', 'Pages')} <small class="muted">${all.length || ''}</small></h3><a class="nd-new" href="${link(p, { n: 'new' })}" title="${L('Nowa notatka', 'New note')}" aria-label="${L('Nowa notatka', 'New note')}">${icon('plus', 18)}</a></div>
+        <label class="nt-search">${icon('search', 16)}<input type="search" name="q" value="${esc(p.q || '')}" placeholder="${L('Szukaj', 'Search')}" aria-label="${L('Szukaj w notatkach', 'Search notes')}"></label>
         ${tags.length ? `<div class="nb-filter"><a href="${link({ q: p.q })}" class="${tag ? '' : 'on'}">${L('Wszystkie', 'All')}</a>${tags.map(([t, c]) => `<a href="${link({ q: p.q }, { tag: t })}" class="${t === tag ? 'on' : ''}" style="--tc:${tagCol(t)}">${esc(t)} <small>${c}</small></a>`).join('')}</div>` : ''}
-        <div class="nb-rows">${!all.length ? `<p class="muted nb-none">${L('Pusto. Wpisz myśl w polu wyżej albo zacznij nową notatkę.', 'Empty. Type a thought above or start a new note.')}</p>`
+        <div class="nb-rows">${selId === 'new' ? `<a class="nb-row on" href="${link(p, { n: 'new' })}"><span class="nb-row-t"><b>${L('Nowa notatka', 'New note')}</b></span><span class="nb-row-p">&nbsp;</span></a>` : ''}${!all.length ? (selId === 'new' ? '' : `<p class="muted nb-none">${L('Pusto. Wpisz myśl w polu wyżej albo kliknij +.', 'Empty. Type a thought above or click +.')}</p>`)
           : !list.length ? `<p class="muted nb-none">${L('Nic nie pasuje.', 'Nothing matches.')}</p>` : list.map((r) => row(r, r.id === selId, p)).join('')}</div>
       </aside>
-      <section class="nb-page">${open ? `<a class="nb-back" href="${link(p)}">${icon('left', 16)} ${L('Wszystkie notatki', 'All notes')}</a>` : ''}<div class="nb-paper-wrap" data-page="${selId || ''}"></div></section>
+      <section class="nb-page">${open ? `<a class="nb-back" href="${link(p)}">${icon('left', 16)} ${L('Wszystkie notatki', 'All notes')}</a>` : ''}<div class="nb-doc" data-page="${selId || ''}"></div></section>
     </div>`;
 }
 
-let onLeave = null;
+let onLeave = null, onSel = null;
 export function mount(el, p, ctx) {
   const rerender = () => ctx.rerender();
-  // --- kartka ---
-  const wrap = el.querySelector('.nb-paper-wrap'), selId = wrap?.dataset.page;
+  const wrap = el.querySelector('.nb-doc'), selId = wrap?.dataset.page;
+  if (onSel) { document.removeEventListener('selectionchange', onSel); onSel = null; }
   if (wrap && selId) {
     let rid = selId === 'new' ? null : selId;
-    const data = rid ? { ...db.get(rid).data } : { title: '', body: p.tag ? `#${p.tag} ` : '', pinned: false, created: '' };
-    let editing = !rid || !(data.body || '').trim(), timer = null;
-    const saved = () => { const r = el.querySelector(`.nb-row[data-id="${rid}"]`); if (r) { r.querySelector('.nb-row-t b').textContent = noteTitle(data); r.querySelector('.nb-row-p').innerHTML = esc(preview(data)) || '&nbsp;'; } };
+    const data = rid ? { ...db.get(rid).data } : { title: '', html: '', body: '', tags: p.tag ? [p.tag] : [], pinned: false, created: '' };
+    if (data.html == null) { // stary format → html (zapisze się przy pierwszej zmianie); linie z samymi #etykietami → plakietki
+      const lineTags = (data.body || '').split('\n').filter((l) => TAGS_ONLY.test(l.trim())).flatMap((l) => [...l.matchAll(TAG_RE)].map((m) => m[2].toLowerCase()));
+      data.tags = [...new Set([...(data.tags || []), ...lineTags])];
+      data.html = htmlOf(data);
+    }
+    let timer = null;
+    const rowEl = () => el.querySelector(`.nb-row[data-id="${rid}"]`) || el.querySelector('.nb-row.on');
     const save = () => {
       clearTimeout(timer); timer = null;
       if (!rid && !(data.title || '').trim() && !(data.body || '').trim()) return;
       if (!data.created) data.created = new Date().toISOString();
       data.updated = new Date().toISOString();
       const first = !rid;
-      const rec = db.save('note', { ...data }, rid || undefined); // zapis do pamięci jest natychmiastowy
-      return rec.then((r) => { if (first) { rid = r.id; history.replaceState(history.state, '', link(p, { n: rid })); } saved(); });
+      return db.save('note', { ...data }, rid || undefined).then((r) => {
+        if (first) { rid = r.id; history.replaceState(history.state, '', link(p, { n: rid })); }
+        const re = rowEl(); if (re) { re.dataset.id = rid; re.querySelector('.nb-row-t b').textContent = noteTitle(data); re.querySelector('.nb-row-p').innerHTML = esc(preview(data)) || '&nbsp;'; }
+        const w = wrap.querySelector('.nd-when'); if (w) w.textContent = L(`Zapisano ${fmtWhen(data.updated)}`, `Saved ${fmtWhen(data.updated)}`);
+        wrap.querySelectorAll('[data-to]').forEach((b) => { b.disabled = !(data.title || '').trim() && !(data.body || '').trim(); });
+        wrap.querySelector('[data-del]').disabled = false;
+      });
     };
     const flush = () => { if (timer) save(); };
     if (onLeave) window.removeEventListener('hashchange', onLeave);
-    onLeave = () => { flush(); window.removeEventListener('hashchange', onLeave); onLeave = null; };
+    onLeave = () => { flush(); window.removeEventListener('hashchange', onLeave); onLeave = null; if (onSel) { document.removeEventListener('selectionchange', onSel); onSel = null; } };
     window.addEventListener('hashchange', onLeave);
-    el.addEventListener('pointerdown', (e) => { if (e.target.closest('.nb-row, .nb-back, .nb-filter a, .btn')) flush(); }, true);
-    const paint = (focus) => {
-      wrap.innerHTML = pageHtml(rid, data, editing);
-      const ti = wrap.querySelector('.nb-title'), ta = wrap.querySelector('.nb-text');
-      const growT = () => { ti.style.height = 'auto'; ti.style.height = ti.scrollHeight + 'px'; };
+    el.addEventListener('pointerdown', (e) => { if (e.target.closest('.nb-row, .nb-back, .nb-filter a, .nd-new')) flush(); }, true);
+
+    let ti, ed, lastRange = null;
+    const later = () => { clearTimeout(timer); timer = setTimeout(save, 600); };
+    const fromEditor = () => { data.html = clean(ed.innerHTML); data.body = toText(data.html); later(); };
+    const growT = () => { ti.style.height = 'auto'; ti.style.height = ti.scrollHeight + 'px'; };
+    const paintMeta = () => { const m = wrap.querySelector('.nd-meta'); m.querySelectorAll('.nb-pill').forEach((x) => x.remove()); m.querySelector('.nd-when').insertAdjacentHTML('afterend', noteTags(data).map((t) => pill(t, (data.tags || []).includes(t))).join('')); };
+    const paint = () => {
+      wrap.innerHTML = docHtml(rid, data);
+      ti = wrap.querySelector('.nd-title'); ed = wrap.querySelector('.nd-body');
       requestAnimationFrame(growT);
-      const changed = () => { data.title = ti.value.replace(/\n/g, ' '); if (ta) data.body = ta.value; clearTimeout(timer); timer = setTimeout(save, 600); if (ta) grow(ta); growT(); };
-      ti.addEventListener('input', changed); ti.addEventListener('blur', flush);
-      ti.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (!editing) { editing = true; paint('end'); } else ta?.focus(); } });
-      if (ta) {
-        grow(ta);
-        ta.addEventListener('input', changed); ta.addEventListener('blur', flush);
-        ta.addEventListener('keydown', (e) => {
-          if (e.key !== 'Enter' || e.shiftKey) return;
-          const s = ta.selectionStart, ls = ta.value.lastIndexOf('\n', s - 1) + 1, mm = /^(- \[[ x]\] |- )(.*)$/i.exec(ta.value.slice(ls, s));
-          if (!mm) return;
-          e.preventDefault();
-          if (!mm[2].trim()) ta.setRangeText('', ls, s, 'end'); else ta.setRangeText('\n' + mm[1].replace(/\[x\]/i, '[ ]'), s, ta.selectionEnd, 'end');
-          ta.dispatchEvent(new Event('input'));
-        });
-        if (focus === 'end') { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
-      }
-      if (focus === 'title') ti.focus();
+      ti.addEventListener('input', () => { data.title = ti.value.replace(/\n/g, ' '); growT(); later(); });
+      ti.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ed.focus(); } });
+      ti.addEventListener('blur', flush);
+      ed.addEventListener('focus', () => { try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch { /* brak */ } });
+      ed.addEventListener('input', fromEditor);
+      ed.addEventListener('blur', flush);
+      // nowa pozycja listy do odhaczania nie dziedziczy „zrobione”
+      ed.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') setTimeout(() => { const li = curLi(); if (li?.parentElement?.classList.contains('chk') && !li.textContent.trim()) li.removeAttribute('data-done'); }, 0);
+      });
+      // wklejanie: tylko bezpieczne formatowanie
+      ed.addEventListener('paste', (e) => {
+        const h = e.clipboardData?.getData('text/html'), t = e.clipboardData?.getData('text/plain');
+        e.preventDefault();
+        if (h) document.execCommand('insertHTML', false, clean(h)); else if (t) document.execCommand('insertText', false, t);
+      });
     };
-    const grow = (ta) => { ta.style.height = 'auto'; ta.style.height = Math.max(ta.scrollHeight, 336) + 'px'; };
-    paint(!rid && (p.n === 'new') ? (data.body ? 'end' : 'title') : null);
+    const curLi = () => { const s = getSelection(); let n = s.rangeCount ? s.getRangeAt(0).startContainer : null; while (n && n !== ed) { if (n.nodeName === 'LI') return n; n = n.parentNode; } return null; };
+    const curList = () => curLi()?.parentElement || null;
+    paint();
+    if (!rid && p.n === 'new') setTimeout(() => ti.focus(), 30);
+
+    // stan przycisków (pogrubienie itp.) zależnie od miejsca kursora
+    onSel = () => {
+      if (!ed?.isConnected || !ed.contains(getSelection().anchorNode)) return;
+      lastRange = getSelection().getRangeAt(0).cloneRange();
+      for (const c of ['bold', 'italic', 'underline', 'strikeThrough']) wrap.querySelector(`[data-cmd="${c}"]`)?.classList.toggle('on', document.queryCommandState(c));
+      const blk = String(document.queryCommandValue('formatBlock') || '').toLowerCase(), ul = curList();
+      for (const k of ['p', 'h1', 'h2']) wrap.querySelector(`[data-cmd="${k}"]`)?.classList.toggle('on', blk === k);
+      wrap.querySelector('[data-cmd="ul"]')?.classList.toggle('on', ul?.nodeName === 'UL' && !ul.classList.contains('chk'));
+      wrap.querySelector('[data-cmd="ol"]')?.classList.toggle('on', ul?.nodeName === 'OL');
+      wrap.querySelector('[data-cmd="chk"]')?.classList.toggle('on', !!ul?.classList.contains('chk'));
+    };
+    document.addEventListener('selectionchange', onSel);
+
+    // przyciski paska nie zabierają zaznaczenia z tekstu
+    wrap.addEventListener('mousedown', (e) => { if (e.target.closest('[data-cmd]')) e.preventDefault(); });
     wrap.addEventListener('click', async (e) => {
-      const cb = e.target.closest('.nt-cb');
-      if (cb) { data.body = toggleLine(data.body || '', Number(cb.dataset.line)); await save(); paint(); return; }
-      if (e.target.closest('a')) return;
-      const t = e.target.closest('button, [data-edit]'); if (!t) return;
-      if (t.dataset.tool) { applyTool(wrap.querySelector('.nb-text'), t.dataset.tool); return; }
-      if (t.hasAttribute('data-edit')) { editing = true; paint('end'); return; }
-      if (t.hasAttribute('data-view')) { flush(); editing = false; paint(); return; }
-      if (t.hasAttribute('data-pin')) { data.pinned = !data.pinned; await save(); if (rid) rerender(); else paint(); return; }
+      // odhaczanie: klik w kwadracik przed pozycją listy
+      const li = e.target.closest('.nd-body ul.chk > li');
+      if (li && e.clientX - li.getBoundingClientRect().left < 28) { e.preventDefault(); li.toggleAttribute('data-done'); fromEditor(); return; }
+      const a = e.target.closest('.nd-body a[href]');
+      if (a && (e.ctrlKey || e.metaKey)) { window.open(a.href, '_blank', 'noopener'); return; }
+      const t = e.target.closest('button'); if (!t) return;
+      const cmd = t.dataset.cmd;
+      if (cmd) {
+        if (!ed.contains(getSelection().anchorNode)) { ed.focus(); let r = lastRange && ed.contains(lastRange.startContainer) ? lastRange : null; if (!r) { r = document.createRange(); r.selectNodeContents(ed); r.collapse(false); } getSelection().removeAllRanges(); getSelection().addRange(r); }
+        if (cmd === 'p' || cmd === 'h1' || cmd === 'h2') document.execCommand('formatBlock', false, cmd === 'p' ? 'p' : cmd);
+        else if (cmd === 'ul') { const l = curList(); if (l?.classList.contains('chk')) l.classList.remove('chk'); else document.execCommand('insertUnorderedList'); }
+        else if (cmd === 'ol') document.execCommand('insertOrderedList');
+        else if (cmd === 'chk') { let l = curList(); if (l?.classList.contains('chk')) document.execCommand('insertUnorderedList'); else { if (!l || l.nodeName !== 'UL') { document.execCommand('insertUnorderedList'); l = curList(); } l?.classList.add('chk'); } }
+        else if (cmd === 'link') { const url = window.prompt(L('Adres linku (https://…)', 'Link address (https://…)'), 'https://'); if (url && /^https?:\/\/\S+/i.test(url)) { if (getSelection().isCollapsed) document.execCommand('insertHTML', false, `<a href="${esc(url)}">${esc(url)}</a>`); else document.execCommand('createLink', false, url); } }
+        else document.execCommand(cmd);
+        fromEditor(); onSel(); return;
+      }
+      if (t.hasAttribute('data-pin')) { data.pinned = !data.pinned; await save(); rerender(); return; }
       if (t.hasAttribute('data-addtag')) { t.hidden = true; const i = wrap.querySelector('.nb-tagin'); i.hidden = false; i.focus(); return; }
+      if (t.dataset.untag) { data.tags = (data.tags || []).filter((x) => x !== t.dataset.untag); paintMeta(); await save(); return; }
       if (t.hasAttribute('data-del')) {
         if (!rid || !confirmBox(L('Usunąć tę notatkę?', 'Delete this note?'))) return;
         clearTimeout(timer); await db.remove(rid); deletedToast(); location.hash = link(p); return;
@@ -188,13 +255,15 @@ export function mount(el, p, ctx) {
     });
     wrap.addEventListener('keydown', async (e) => {
       const i = e.target.closest('.nb-tagin'); if (!i) return;
-      if (e.key === 'Escape') { paint(); return; }
+      const close = () => { i.hidden = true; i.value = ''; wrap.querySelector('[data-addtag]').hidden = false; };
+      if (e.key === 'Escape') { close(); return; }
       if (e.key !== 'Enter') return;
       e.preventDefault();
-      const t = i.value.trim().replace(/^#/, '').replace(/\s+/g, '-');
-      if (t && !noteTags(data).includes(t.toLowerCase())) { data.body = `${(data.body || '').replace(/\s+$/, '')}${(data.body || '').trim() ? (/(^|\s)#[^\s#]+$/.test((data.body || '').trim()) ? ' ' : '\n') : ''}#${t}`; await save(); }
-      paint();
+      const t = i.value.trim().replace(/^#/, '').replace(/\s+/g, '-').toLowerCase();
+      if (t && !noteTags(data).includes(t)) { data.tags = [...(data.tags || []), t]; paintMeta(); await save(); }
+      close();
     });
+    wrap.addEventListener('focusout', (e) => { if (e.target.closest?.('.nb-tagin') && !e.target.hidden) { e.target.hidden = true; e.target.value = ''; wrap.querySelector('[data-addtag]').hidden = false; } });
   }
   // --- szybka myśl ---
   const qf = el.querySelector('[data-quick]');
@@ -202,7 +271,7 @@ export function mount(el, p, ctx) {
     e.preventDefault();
     const v = qf.t.value.trim(); if (!v) return;
     const now = new Date().toISOString();
-    await db.save('note', { title: '', body: p.tag && !noteTags({ body: v }).includes(p.tag) ? `${v} #${p.tag}` : v, pinned: false, created: now, updated: now });
+    await db.save('note', { title: '', html: `<p>${esc(v)}</p>`, body: v, tags: p.tag ? [p.tag] : [], pinned: false, created: now, updated: now });
     toast(L('Zapisano notatkę', 'Note saved')); rerender();
     setTimeout(() => document.querySelector('[data-quick] input')?.focus(), 50);
   });
