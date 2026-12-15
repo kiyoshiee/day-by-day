@@ -182,7 +182,7 @@ export function buildIndex() {
     // dzień nauki: minuty, a gdy ich brak – 1 za Anki albo dowolną zaznaczoną aktywność (np. import z Loop)
     lang: byDate('lang', (d) => Number(d.minutes) || (d.anki || d.acts?.length ? 0.0001 : 0)), // 0.0001 = zrobione, bez doliczania minut
     act: byDate('act', (d) => (Number(d.sec) || 0) / 60 || 1),
-    gym: byDate('act', (d) => (d.plan ? 1 : 0)),
+    gym: (() => { const m = {}; for (const r of db.list('act')) if (r.data.plan && r.data.date) m[r.data.date] = (m[r.data.date] || 0) + 1; return m; })(),
     geo: geoByDate(),
   };
 }
