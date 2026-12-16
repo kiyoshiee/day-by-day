@@ -28,7 +28,7 @@ export const MODULES = {
   podroze: mod('Podróże', 'Travel', 'miasta i kraje na mapie świata, statystyki, ciekawostki', 'cities and countries on a world map, stats, fun facts'),
   finanse: mod('Finanse', 'Finances', 'wydatki i przychody, kategorie, budżety, inwestycje', 'expenses and income, categories, budgets, investments'),
   muzyka: mod('Muzyka', 'Music', 'ze Spotify przez ListenBrainz: piosenka dnia z oceną, mapa słuchania, statystyki', 'from Spotify via ListenBrainz: song of the day with ratings, listening map, stats'),
-  sekunda: mod('Migawki', 'Snapshots', 'zdjęcie z każdego dnia, „ten dzień w historii”, import z filmu', 'a photo for every day, “this day in history”, import from a video'),
+  sekunda: mod('Wspominki', 'Memories', 'zdjęcie z każdego dnia, „tego dnia kiedyś”, podsumowanie roku, import z filmu', 'a photo for every day, “on this day”, year in review, import from a video'),
 };
 const SOURCE_MODULE = { run: 'bieganie', ride: 'rower', act: 'aktywnosci', gym: 'aktywnosci', magic: 'magia', meal: 'kuchnia', lang: 'jezyk', geo: 'geo' };
 export const habitModule = (h) => h.module || (h.type === 'auto' ? SOURCE_MODULE[h.source] : null);
@@ -130,10 +130,10 @@ export const TABS = {
   get finanse() { return L('Finanse', 'Finances'); },
   get ludzie() { return L('Ludzie', 'People'); },
   get muzyka() { return L('Muzyka', 'Music'); },
-  get sekunda() { return L('Migawki', 'Snapshots'); },
+  get sekunda() { return L('Wspominki', 'Memories'); },
 };
 // Dawne domyślne nazwy Migawek – zapisane w ustawieniach traktujemy jak „brak własnej nazwy”
-const DEFAULT_NAMES = { sekunda: ['daily snippets', 'snapshots', 'migawki', 'sekunda'] };
+const DEFAULT_NAMES = { sekunda: ['daily snippets', 'snapshots', 'migawki', 'sekunda', 'wspominki', 'memories'] };
 // Własna nazwa zakładki; pusta albo równa domyślnej (w którymkolwiek języku) = domyślna, zależna od języka
 export const customName = (k, s = settings()) => {
   const n = (s.names?.[k] || '').trim(), low = n.toLowerCase();
@@ -353,7 +353,7 @@ export const PAGE_SUBS = {
   get finanse() { return L('Na co idą pieniądze i ile zostało do końca miesiąca.', 'Where the money goes and what’s left this month.'); },
   get ludzie() { return L('Urodziny bliskich i pomysły na prezent.', 'Birthdays and gift ideas.'); },
   get muzyka() { return L('Czego słuchasz – piosenka dnia i statystyki.', 'What you listen to – song of the day and stats.'); },
-  get sekunda() { return L('Jedno zdjęcie z każdego dnia.', 'One photo from every day.'); },
+  get sekunda() { return L('Zdjęcia dni, tego dnia kiedyś i podsumowanie roku.', 'Daily photos, on this day and your year in review.'); },
   get podroze() { return L('Gdzie już byłeś – mapa i statystyki.', 'Where you’ve been – map and stats.'); },
   get geo() { return L('Wyjścia i znalezione skrytki.', 'Outings and caches found.'); },
 };

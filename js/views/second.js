@@ -9,6 +9,7 @@ import { icon, todayBtn, openModal, closeModal, toast, compressImage, hydrateIma
 import { today, iso, fmtDate, esc, daysInYear, MONTHS, MONTHS_GEN, cap, fmtNum, fmtMinutes, sum, pad } from '../util.js';
 import { L, plural, locale } from '../i18n.js';
 import * as MU from '../music.js';
+import * as yearView from './year.js';
 
 const nFrames = (n) => `${n} ${plural(n, 'klatka', 'klatki', 'klatek', ['frame', 'frames'])}`;
 const nFramesAcc = (n) => `${n} ${plural(n, 'klatkę', 'klatki', 'klatek', ['frame', 'frames'])}`;
@@ -138,12 +139,12 @@ function importTab(y) {
 }
 
 export function render(p) {
-  const tab = ['rok', 'import'].includes(p.tab) ? p.tab : 'dzien';
+  const tab = ['rok', 'import', 'podsumowanie'].includes(p.tab) ? p.tab : 'dzien';
   const md = /^\d{2}-\d{2}$/.test(p.d || '') ? p.d : today().slice(5);
   const y = Number(p.y) || yearsWithFrames()[0] || new Date().getFullYear();
-  return `<header class="page-head"><div><p class="eyebrow">${L('Zdjęcie dnia', 'A photo a day')}</p><h1>${esc(M.pageTitle('sekunda', L('Ten dzień w historii', 'This day in history')))}</h1></div></header>
-    <div class="seg block"><a href="#/migawki?d=${md}" class="${tab === 'dzien' ? 'on' : ''}">${L('Dzień', 'Day')}</a><a href="#/migawki?tab=rok&y=${y}" class="${tab === 'rok' ? 'on' : ''}">${L('Rok', 'Year')}</a><a href="#/migawki?tab=import" class="${tab === 'import' ? 'on' : ''}">${L('Import filmu', 'Video import')}</a></div>
-    ${tab === 'dzien' ? dayTab(md) : tab === 'rok' ? yearTab(y) : importTab(Number(p.y) || new Date().getFullYear() - 1)}`;
+  return `<header class="page-head"><div><p class="eyebrow">${L('Świat i wspomnienia', 'World &amp; memories')}</p><h1>${esc(M.pageTitle('sekunda', L('Wspominki', 'Memories')))}</h1></div>${tab === 'podsumowanie' ? `<div class="head-actions"><button class="btn" data-action="story">${icon('film', 18)} ${L('Opowieść', 'Story')}</button></div>` : ''}</header>
+    <div class="seg block"><a href="#/migawki?d=${md}" class="${tab === 'dzien' ? 'on' : ''}">${L('Tego dnia', 'On this day')}</a><a href="#/migawki?tab=rok&y=${y}" class="${tab === 'rok' ? 'on' : ''}">${L('Zdjęcia roku', 'Year of photos')}</a><a href="#/migawki?tab=podsumowanie" class="${tab === 'podsumowanie' ? 'on' : ''}">${L('Podsumowanie roku', 'Year in review')}</a><a href="#/migawki?tab=import" class="${tab === 'import' ? 'on' : ''}">${L('Import filmu', 'Video import')}</a></div>
+    ${tab === 'dzien' ? dayTab(md) : tab === 'rok' ? yearTab(y) : tab === 'podsumowanie' ? yearView.render(p, '#/migawki?tab=podsumowanie&').replace(/^\s*<header class="page-head">[\s\S]*?<\/header>/, '') : importTab(Number(p.y) || new Date().getFullYear() - 1)}`;
 }
 
 // ---------- Podgląd klatki (lightbox) ----------
@@ -421,6 +422,7 @@ function mountImport(el, ctx) {
 }
 
 export function mount(el, p, ctx) {
+  if (p.tab === 'podsumowanie') yearView.mount(el, p, ctx); // przyciski podsumowania (opowieść, dzień z mapy)
   ctxRef = ctx;
   mountImport(el, ctx);
   el.addEventListener('click', (e) => {

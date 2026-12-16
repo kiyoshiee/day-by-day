@@ -53,7 +53,7 @@ const ROUTES = {
   finanse: { label: 'Finanse', icon: 'wallet', view: finance },
   ludzie: { label: 'Ludzie', icon: 'users', view: peopleView },
   muzyka: { label: 'Muzyka', icon: 'music', view: music },
-  sekunda: { label: 'Migawki', icon: 'film', view: second },
+  sekunda: { label: 'Wspominki', icon: 'film', view: second },
   rok: { label: 'Twój rok', icon: 'star', view: yearView }, // poza menu: z „Dziś”, Nawyki → Rok, Finanse → Rok
   ustawienia: { label: 'Ustawienia', icon: 'settings', view: settingsView },
   admin: { label: 'Admin', icon: 'shield', view: adminView },

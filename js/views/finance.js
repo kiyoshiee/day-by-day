@@ -75,7 +75,7 @@ function yearTab(p) {
   const t = today(), all = txs().map(net);
   const years = [...new Set(all.map((x) => x.date.slice(0, 4)))].sort();
   const y = /^\d{4}$/.test(p.y || '') ? p.y : t.slice(0, 4);
-  const nav = `<div class="toolbar fin-month"><a class="icon-btn${years.length && y <= years[0] ? ' disabled' : ''}" href="#/finanse?tab=rok&y=${Number(y) - 1}" aria-label="${L('Poprzedni rok', 'Previous year')}">${icon('left')}</a><h2 class="month-title">${y}</h2><a class="icon-btn${y >= t.slice(0, 4) ? ' disabled' : ''}" href="#/finanse?tab=rok&y=${Number(y) + 1}" aria-label="${L('Następny rok', 'Next year')}">${icon('right')}</a>${todayBtn('#/finanse?tab=rok', y === today().slice(0, 4))}<a class="btn ghost sm yr-link" href="#/rok?y=${y}">✨ ${L(`Twój ${y}`, `Your ${y}`)}</a></div>`;
+  const nav = `<div class="toolbar fin-month"><a class="icon-btn${years.length && y <= years[0] ? ' disabled' : ''}" href="#/finanse?tab=rok&y=${Number(y) - 1}" aria-label="${L('Poprzedni rok', 'Previous year')}">${icon('left')}</a><h2 class="month-title">${y}</h2><a class="icon-btn${y >= t.slice(0, 4) ? ' disabled' : ''}" href="#/finanse?tab=rok&y=${Number(y) + 1}" aria-label="${L('Następny rok', 'Next year')}">${icon('right')}</a>${todayBtn('#/finanse?tab=rok', y === today().slice(0, 4))}<a class="btn ghost sm yr-link" href="#/migawki?tab=podsumowanie&y=${y}">✨ ${L(`Twój ${y}`, `Your ${y}`)}</a></div>`;
   const yr = all.filter((x) => x.date.startsWith(y) && real(x));
   if (!yr.length) return `${nav}<div class="card">${emptyState(L('Brak transakcji w tym roku.', 'No transactions this year.'))}</div>`;
   const outs = yr.filter((x) => x.type === 'out'), ins = yr.filter((x) => x.type === 'in');
