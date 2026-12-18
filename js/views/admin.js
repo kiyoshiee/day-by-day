@@ -18,7 +18,9 @@ const FREE_DB = 500 * 1048576; // baza (wpisy, ustawienia): 500 MB
 const GH = `https://github.com/${GITHUB_REPO}`;
 const SB_REF = (SUPABASE_URL.match(/https:\/\/([^.]+)\./) || [])[1];
 const SB = SB_REF ? `https://supabase.com/dashboard/project/${SB_REF}` : 'https://supabase.com/dashboard';
-const FILE = (p) => `${GH}/blob/main/${p}`;
+// Dokumentacja (HANDOFF, README, SQL, szablony maili, funkcje) leży w prywatnym repo `-notes`,
+// więc linki działają tylko dla zalogowanego właściciela.
+const FILE = (p) => `https://github.com/${GITHUB_REPO}-notes/blob/main/${p}`;
 // Adresy używane w FAQ i w linkach (jedno miejsce do poprawiania)
 const U = {
   repo: GH, actions: `${GH}/actions`, keepalive: `${GH}/actions/workflows/keepalive.yml`, pages: `${GH}/settings/pages`, commits: `${GH}/commits/main`,

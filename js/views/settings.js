@@ -18,7 +18,7 @@ function syncCard() {
   const h = `<h3>${icon('sync', 18)} ${L('Synchronizacja', 'Sync')}</h3>`;
   if (!db.hasRemoteConfig()) {
     return `<section class="card">${h}
-      <p>${L('Teraz dane są zapisane <b>tylko w tej przeglądarce</b>. Żeby mieć je na telefonie i komputerze naraz, podłącz darmowy projekt Supabase (instrukcja w <code>README.md</code>).', 'Your data is stored <b>only in this browser</b> right now. To use it on your phone and computer, connect a free Supabase project (see <code>README.md</code>).')}</p>
+      <p>${L('Teraz dane są zapisane <b>tylko w tej przeglądarce</b>. Żeby mieć je na telefonie i komputerze naraz, podłącz darmowy projekt Supabase.', 'Your data is stored <b>only in this browser</b> right now. To use it on your phone and computer, connect a free Supabase project.')}</p>
       <form class="form" data-form="sbcfg">
         <label>${L('Adres projektu (Project URL)', 'Project URL')}<input name="url" type="url" inputmode="url" placeholder="https://xxxx.supabase.co" required></label>
         <label>${L('Klucz anon / publishable', 'Anon / publishable key')}<input name="key" placeholder="sb_publishable_…" required></label>
