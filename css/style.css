@@ -762,7 +762,16 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 .time-sm { width: auto !important; padding: 4px 8px !important; font-size: 14px !important; }
 .reminder-banner { background: color-mix(in srgb, #f5a524 16%, var(--card)); border: 1px solid #f5a524; border-radius: 14px; padding: 10px 14px; font-size: 14px; }
 .auto-bk { margin-top: 10px; display: flex; gap: 8px; align-items: center; }
-.auto-bk-freq { width: auto; margin: 6px 0 0 26px; padding: 4px 8px; font-size: .85rem; }
+/* Karta „Kopia zapasowa”: nagłówek ze statusem, wiersze-opcje w szarych boksach, akcje, historia pod kreską */
+.bk-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.bk-head h3, .bk-head p { margin: 0; }
+.bk-card > .muted { margin: 8px 0 12px; }
+.bk-card .bk-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 0 0 8px; padding: 10px 12px; border-radius: 12px; background: var(--card-2); }
+.bk-card .bk-row > label, .bk-card .bk-row > span:first-child { margin: 0; display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.auto-bk-freq { width: auto; margin: 0; padding: 4px 8px; font-size: 13px; }
+.auto-bk-freq:disabled { opacity: .5; }
+.bk-card .bk-main { margin-top: 12px; }
+.bk-card .settings-hist { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 /* Kalendarz */
 .ev-day h3 { margin: 14px 0 6px; font: 800 15px var(--display); }
 .ev-day:first-child h3 { margin-top: 0; }

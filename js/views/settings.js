@@ -209,13 +209,13 @@ export function render() {
       ${aboutCard()}
       ${syncCard()}
       ${sourcesCard()}
-      <section class="card"><h3>${icon('download', 18)} ${L('Kopia zapasowa', 'Backup')}</h3>
+      <section class="card bk-card"><div class="bk-head"><h3>${icon('download', 18)} ${L('Kopia zapasowa', 'Backup')}</h3>${backupInfo()}</div>
         <p class="muted small">${L('Po zalogowaniu wpisy są w chmurze. Kopia to dodatkowy plik JSON ze wszystkimi wpisami (bez zdjęć) – na wypadek awarii.', 'When signed in, entries live in the cloud. A backup is an extra JSON file with all entries (no photos), just in case.')}</p>
-        ${backupInfo()}
-        <label class="inline small auto-bk"><input type="checkbox" data-action="auto-backup" ${(() => { try { return localStorage.getItem('dpd.autoBackup') === '1' ? 'checked' : ''; } catch { return ''; } })()}> ${L('Automatycznie zapisuj kopię na tym urządzeniu', 'Automatically save a backup on this device')}</label>
-        <select class="auto-bk-freq" data-action="auto-backup-freq" aria-label="${L('Jak często', 'How often')}">${(() => { let d = '7'; try { d = localStorage.getItem('dpd.autoBackupDays') === '1' ? '1' : '7'; } catch { /* brak */ } return `<option value="7" ${d === '7' ? 'selected' : ''}>${L('co tydzień', 'every week')}</option><option value="1" ${d === '1' ? 'selected' : ''}>${L('codziennie', 'every day')}</option>`; })()}</select>
-        <div class="bk-dir" data-bkdir hidden></div>
-        <div class="form-actions left"><button class="btn ghost sm" data-action="export">${icon('download', 16)} ${L('Pobierz', 'Download')}</button>
+        ${(() => { let on = false, d = '7'; try { on = localStorage.getItem('dpd.autoBackup') === '1'; d = localStorage.getItem('dpd.autoBackupDays') === '1' ? '1' : '7'; } catch { /* brak */ }
+          return `<div class="bk-row bk-auto"><label class="inline small"><input type="checkbox" data-action="auto-backup" ${on ? 'checked' : ''}> ${L('Automatyczna kopia na tym urządzeniu', 'Automatic backup on this device')}</label>
+          <select class="auto-bk-freq" data-action="auto-backup-freq" aria-label="${L('Jak często', 'How often')}" ${on ? '' : 'disabled'}><option value="7" ${d === '7' ? 'selected' : ''}>${L('co tydzień', 'every week')}</option><option value="1" ${d === '1' ? 'selected' : ''}>${L('codziennie', 'every day')}</option></select></div>`; })()}
+        <div class="bk-row bk-dir" data-bkdir hidden></div>
+        <div class="form-actions left bk-main"><button class="btn sm" data-action="export">${icon('download', 16)} ${L('Pobierz', 'Download')}</button>
         <label class="btn ghost sm" tabindex="0" role="button" data-filebtn>${icon('upload', 16)} ${L('Wczytaj', 'Restore')}<input type="file" accept=".json,application/json" hidden data-action="import"></label></div>
         ${settingsHistoryHtml()}
       </section>
@@ -432,6 +432,7 @@ export function mount(el, p, ctx) {
     if (t.dataset.action === 'page-subs') { await db.saveSettings({ ...M.settings(), pageSubs: t.checked }); toast(t.checked ? L('Zdania pod tytułami włączone', 'Page lines on') : L('Zdania pod tytułami wyłączone', 'Page lines off')); return; }
     if (t.dataset.action === 'auto-backup') {
       try { localStorage.setItem('dpd.autoBackup', t.checked ? '1' : '0'); } catch { /* brak */ }
+      const fq = el.querySelector('.auto-bk-freq'); if (fq) fq.disabled = !t.checked;
       const daily = (() => { try { return localStorage.getItem('dpd.autoBackupDays') === '1'; } catch { return false; } })();
       toast(t.checked ? (daily ? L('Kopia będzie zapisywana codziennie', 'A backup will be saved daily') : L('Kopia będzie zapisywana co tydzień', 'A backup will be saved weekly')) : L('Wyłączono', 'Turned off')); return;
     }
