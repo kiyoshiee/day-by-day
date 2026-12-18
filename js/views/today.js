@@ -179,7 +179,7 @@ export function render(params) {
   return `
   <header class="page-head">
     <div>
-      <p class="eyebrow">${isToday ? L('Dziś · ', 'Today · ') : ''}${cap(fmtDow(d))}${weatherChip(d)}</p>
+      <p class="eyebrow">${isToday ? L('Dziś · ', 'Today · ') + fmtDow(d) : cap(fmtDow(d))}${weatherChip(d)}</p>
       <h1>${fmtDate(d, parseISO(d).getFullYear() !== new Date().getFullYear())}</h1>
     </div>
     <div class="date-nav day-nav">
