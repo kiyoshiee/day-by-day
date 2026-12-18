@@ -1891,9 +1891,9 @@ form .catpick { display: flex; }
 .yr-wrap-card { position: relative; overflow: hidden; display: flex; align-items: center; gap: 16px; text-decoration: none; color: var(--panel-text); background: var(--panel); border-color: var(--panel-2); margin-bottom: 16px; }
 .yr-wrap-card .ywc-glow { position: absolute; right: -60px; top: -80px; width: 220px; height: 220px; border-radius: 50%; display: none; pointer-events: none; }
 .yr-wrap-card .ywc-txt { position: relative; flex: 1; display: flex; flex-direction: column; gap: 4px; }
-.yr-wrap-card small { font-size: 11px; font-weight: 600; color: #c4b5fd; }
+.yr-wrap-card small { font-size: 12px; font-weight: 500; color: var(--panel-muted); }
 .yr-wrap-card b { font: 600 24px var(--display); }
-.yr-wrap-card .ywc-txt > span { font-size: 14px; color: rgba(255,255,255,.75); }
+.yr-wrap-card .ywc-txt > span { font-size: 14px; color: var(--panel-muted); }
 .yr-wrap-card .btn { position: relative; flex: none; }
 .story { position: fixed; inset: 0; z-index: 100001; display: flex; flex-direction: column; color: #fff; user-select: none; cursor: pointer;
   background: radial-gradient(120% 80% at 80% 0%, color-mix(in srgb, var(--c) 55%, #000) 0%, #111113 65%); transition: background .4s; padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); }
