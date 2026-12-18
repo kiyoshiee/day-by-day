@@ -304,6 +304,9 @@ export function mount(el, p, ctx) {
     if (!bk || !BD.supported()) return;
     const dir = await BD.getDir();
     bk.hidden = false;
+    // Z folderem przycisk zapisuje do niego, więc zmieniamy jego nazwę
+    const ex = el.querySelector('[data-action="export"]');
+    if (ex?.lastChild?.nodeType === 3) ex.lastChild.textContent = ' ' + (dir ? L('Zapisz kopię', 'Save backup') : L('Pobierz', 'Download'));
     bk.innerHTML = dir
       ? `<span class="small">${icon('book', 14)} ${L('Folder na kopie', 'Backup folder')}: <b>${esc(dir.name)}</b></span><span class="bk-acts"><button type="button" class="btn ghost sm" data-bk="pick">${L('Zmień', 'Change')}</button><button type="button" class="btn ghost sm" data-bk="forget">${L('Bez folderu', 'No folder')}</button></span>`
       : `<span class="muted small">${L('Bez folderu kopia trafia do „Pobranych”.', 'Without a folder the backup goes to Downloads.')}</span><span class="bk-acts"><button type="button" class="btn ghost sm" data-bk="pick">${L('Wybierz folder', 'Choose folder')}</button></span>`;
@@ -375,6 +378,22 @@ export function mount(el, p, ctx) {
         toast(res.session ? L('Konto założone, zalogowano', 'Account created, signed in') : L('Sprawdź skrzynkę i potwierdź e-mail, potem się zaloguj', 'Check your inbox, confirm your email, then sign in'), 5000);
       } catch (err) { toast(authMsg(err), 6000); }
     } else if (a === 'export') {
+      // Z wybranym folderem kopia trafia do niego (z datą + day-by-day-latest.json); bez folderu albo bez zgody – do „Pobranych”
+      const BD = await import('../backupdir.js');
+      const dir = await BD.getDir();
+      if (dir) {
+        try {
+          if (await BD.permission(dir, true) === 'granted') {
+            const json = db.exportJSON();
+            await BD.writeBackup(dir, `day-by-day-${today()}.json`, json);
+            await BD.writeBackup(dir, 'day-by-day-latest.json', json);
+            try { localStorage.setItem('dpd.lastExport', today()); } catch { /* brak */ }
+            savedToast(L(`Zapisano kopię w folderze „${dir.name}”`, `Backup saved to the “${dir.name}” folder`));
+            ctx.rerender(); return;
+          }
+          toast(L('Brak zgody na zapis w folderze – kopia trafi do „Pobranych”', 'No permission for the folder – the backup goes to Downloads'));
+        } catch { toast(L('Nie udało się zapisać w folderze – kopia trafi do „Pobranych”', 'Could not write to the folder – the backup goes to Downloads')); }
+      }
       const blob = new Blob([db.exportJSON()], { type: 'application/json' });
       const aEl = document.createElement('a');
       aEl.href = URL.createObjectURL(blob); aEl.download = `day-by-day-${today()}.json`; aEl.click();
