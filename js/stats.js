@@ -51,13 +51,18 @@ export function brandOf(text) {
   const b = BRANDS.find(([re]) => re.test(f));
   return b ? b[1] : null;
 }
+// Techniczne dopiski z wyciągu (sposób płatności, numery telefonów/rachunków) – na liście tylko zaśmiecają;
+// pełny opis zostaje w podpowiedzi i w oknie transakcji
+const BANK_NOISE = /przelew|telefon od|na telefon|płatność (kartą|web|blik)|kod mobilny|blik|nr rach|rachunek|\d{6,}/i;
+const bankRest = (segs) => segs.filter((s) => !BANK_NOISE.test(s)).join(' · ');
+
 export function shortName(note, fromBank = true) {
   const segs = String(note || '').split(' · ').map((s) => s.trim()).filter(Boolean);
   if (!segs.length) return { name: '', rest: '' };
   if (!fromBank) return { name: segs[0], rest: segs.slice(1).join(' · ') };
   // znane marki wygrywają z nazwą spółki („JMP S.A. BIEDRONKA 123” → „Biedronka”)
   const brand = brandOf(segs[0]);
-  if (brand) return { name: brand, rest: segs.slice(1).join(' · ') };
+  if (brand) return { name: brand, rest: bankRest(segs.slice(1)) };
   const all = segs[0].split(/\s+/), words = [];
   for (const w of all) {
     if (STOP.test(w) || (/\d/.test(w) && w.replace(/\D/g, '').length >= 2 && words.length) || (LEGAL.test(w) && words.length)) break;
@@ -67,6 +72,6 @@ export function shortName(note, fromBank = true) {
   const shout = segs[0] === segs[0].toUpperCase() && /[A-ZĄĆĘŁŃÓŚŹŻ]{3}/.test(segs[0]);
   let name = words.join(' ').replace(/[,;:*/-]+$/, '');
   if (shout) name = name.split(' ').map((w) => (w.length <= 3 && !/^(sp|nr|ul|na|za|do|od|i|w|z)$/i.test(w) ? w : w.charAt(0) + w.slice(1).toLowerCase())).join(' ');
-  if (!name) return { name: segs[0], rest: segs.slice(1).join(' · ') };
-  return { name, rest: segs.slice(1).join(' · ') };
+  if (!name) return { name: segs[0], rest: bankRest(segs.slice(1)) };
+  return { name, rest: bankRest(segs.slice(1)) };
 }

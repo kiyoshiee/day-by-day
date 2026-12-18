@@ -10,6 +10,7 @@ import { SUPABASE_URL } from '../config.js';
 import { isOwner } from '../owner.js';
 import { rerender, navMode } from '../app.js';
 import { GOALS, setupReminderSync } from '../extras.js';
+import { lastDataDate } from '../imports.js';
 
 function syncCard() {
   const s = db.sync;
@@ -183,11 +184,11 @@ function sourcesCard() {
     { name: L('Synchronizacja', 'Sync'), icon: 'link', href: '#/ustawienia', on: !!sy.user,
       txt: sy.mode === 'local' ? L('tylko na tym urządzeniu', 'this device only') : !sy.user ? L('niezalogowany', 'signed out') : sy.status === 'error' ? L('błąd', 'error') : sy.status === 'offline' ? L('brak internetu', 'offline') : L('działa', 'working'),
       state: sy.user ? (sy.status === 'error' ? 'bad' : 'ok') : 'none' },
-    { name: 'Strava', mod: 'bieganie', icon: 'run', href: '#/bieganie', a: ago(s.imports?.strava), max: 30 },
+    { name: 'Strava', mod: 'bieganie', icon: 'run', href: '#/bieganie', a: ago(s.imports?.strava || lastDataDate('strava')), max: 30 },
     { name: 'Google Calendar', mod: 'kalendarz', icon: 'calendar', href: '#/kalendarz', a: ago(gcal), max: 7, off: !['1', 'server'].includes(lsg('dpd.gcal.on')) },
     { name: 'ListenBrainz', mod: 'muzyka', icon: 'music', href: '#/muzyka', a: ago(s.musicCfg?.syncedAt), max: 7, off: !s.musicCfg?.user },
-    { name: L('Bank (wyciąg)', 'Bank (statement)'), mod: 'finanse', icon: 'wallet', href: '#/finanse', a: ago(s.imports?.bank), max: 35 },
-    { name: 'Geocaching', mod: 'geo', icon: 'geo', href: '#/geo', a: ago(s.imports?.geo), max: 60 },
+    { name: L('Bank (wyciąg)', 'Bank (statement)'), mod: 'finanse', icon: 'wallet', href: '#/finanse', a: ago(s.imports?.bank || lastDataDate('bank')), max: 35 },
+    { name: 'Geocaching', mod: 'geo', icon: 'geo', href: '#/geo', a: ago(s.imports?.geo || lastDataDate('geo')), max: 60 },
     { name: L('Kopia zapasowa', 'Backup'), icon: 'download', href: '#/ustawienia', a: ago(lsg('dpd.lastExport')), max: 30 },
   ].filter((r) => !r.mod || M.moduleOn(r.mod)).map((r) => {
     if (r.state) return r;

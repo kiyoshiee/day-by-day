@@ -5,7 +5,7 @@ import * as M from '../model.js';
 import { donut } from '../charts.js';
 import { icon, toast, todayBtn } from '../ui.js';
 import { today, addDays, fmtDate, fmtDow, cap, esc, num, parseMinutes, weekStart, DOW_SHORT, parseISO, pad } from '../util.js';
-import { L, isPL } from '../i18n.js';
+import { L, isPL, plural } from '../i18n.js';
 import { quickAddButton, quickAddModal, weekSummaryHtml, goalsHtml, reminderBanner } from '../extras.js';
 import { vacationBanner } from '../vacation.js';
 import { weatherChip, weatherOn, syncWeather, weatherOf } from '../weather.js';
@@ -56,6 +56,17 @@ function habitControl(h, v, d) {
   return `<span class="hnum"><input class="hinput" data-habit="${h.id}" inputmode="${h.unit === 'min' && h.type === 'limit' ? 'numeric' : 'decimal'}" value="${esc(inputValue(h, v))}" placeholder="0" aria-label="${esc(h.name)}">${h.unit ? `<small class="unit">${esc(h.unit)}</small>` : ''}</span>`;
 }
 
+// Dwie najdłuższe trwające serie (codzienne nawyki) – żeby kafelek „Ten dzień” nie był samym kółkiem.
+// Nieodhaczony jeszcze dzień nie przerywa serii: liczymy do wczoraj.
+function streakChips(d, idx) {
+  const top = M.activeHabits().filter((h) => !h.perWeek).map((h) => {
+    const doneNow = M.isDone(h, M.habitValue(h, d, idx));
+    return { h, n: M.streaks(h, idx, addDays(d, -400), doneNow ? d : addDays(d, -1)).current };
+  }).filter((x) => x.n >= 3).sort((a, b) => b.n - a.n).slice(0, 2);
+  if (!top.length) return '';
+  return `<div class="streak-chips">${top.map(({ h, n }) => `<span class="streak-chip" style="--c:${h.color}" title="${L('Seria dni z rzędu', 'Days in a row')}"><i></i>${esc(h.name)} <b>${n} ${L(plural(n, 'dzień', 'dni', 'dni'), n === 1 ? 'day' : 'days')}</b></span>`).join('')}</div>`;
+}
+
 function topCards(d) {
   const idx = M.buildIndex();
   const sc = M.dayScore(d, idx);
@@ -71,7 +82,7 @@ function topCards(d) {
   return `
     <div class="card stat-card">
       ${sc.off && !sc.total ? donut(0, { size: 112, label: "🏖", sub: L("urlop", "break") }) : !sc.total ? donut(0, { size: 112, label: '–', sub: L('brak codziennych', 'no daily habits') }) : donut(sc.pct, { size: 112, label: `${Math.round(sc.pct * 100)}%`, sub: L(`${sc.done} z ${sc.total}`, `${sc.done} of ${sc.total}`) })}
-      <div><h3>${L('Ten dzień', 'This day')}</h3>${sc.done ? `<p class="muted">${sc.done === sc.total ? L('Wszystko odhaczone.', 'All done.') : L(`Jeszcze ${sc.total - sc.done} do pełnego dnia.`, `${sc.total - sc.done} more for a full day.`)}</p>` : ''}</div>
+      <div class="stat-txt"><h3>${L('Ten dzień', 'This day')}</h3>${sc.total ? `<p class="muted">${sc.done === sc.total ? L('Wszystko odhaczone.', 'All done.') : L(`Jeszcze ${sc.total - sc.done} do pełnego dnia.`, `${sc.total - sc.done} more for a full day.`)}</p>` : ''}${streakChips(d, idx)}</div>
     </div>
     <div class="card">
       <div class="row-between"><h3>${L('Tydzień', 'Week')}</h3><strong class="big-num">${Math.round(wk.pct * 100)}%</strong></div>

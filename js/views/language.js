@@ -175,7 +175,6 @@ export function render(p) {
         <div class="card-head"><h3>${L('Powtórka', 'Review')}</h3><button class="btn sm" data-action="review" ${due.length ? '' : 'disabled'}>${L('Zacznij', 'Start')} (${due.length})</button></div>
         <p class="muted small">${due.length ? L(`${due.length} ${plural(due.length, 'słówko czeka', 'słówka czekają', 'słówek czeka')} na powtórkę. Znane wracają coraz rzadziej (1, 2, 4, 8, 16 dni).`, `${due.length} ${due.length === 1 ? 'word is' : 'words are'} due. Known words come back less and less often (1, 2, 4, 8, 16 days).`) : L('Nic na dziś.', 'Nothing due today.')}</p>
       </section>
-    <div class="card"><h3>${L('Minuty tygodniowo', 'Minutes per week')}</h3>${barChart({ values: weekMin, labels: weeks.map((w) => dm(w)), color: '#e879f9', height: 150, highlightLast: true, labelEvery: 2 })}</div>
     </div>
     <div class="stack">
       <section class="panel-dark wod">
@@ -186,6 +185,7 @@ export function render(p) {
         : `<p class="wod-tr">${L('Słówko dnia pojawi się po dodaniu słówek.', 'The word of the day appears once you add words.')}</p>`}
       </section>
       ${memeSubs(c).length ? `<section class="card meme" data-meme><div class="card-head"><h3>${L('Losowy mem', 'Random meme')}</h3><button class="btn ghost sm" data-action="meme-next">${L('Losuj', 'Shuffle')}</button></div><div class="meme-body"><p class="muted small">${L('Ładuję…', 'Loading…')}</p></div></section>` : ''}
+      <div class="card"><h3>${L('Minuty tygodniowo', 'Minutes per week')}</h3>${barChart({ values: weekMin, labels: weeks.map((w) => dm(w)), color: '#e879f9', height: 150, highlightLast: true, labelEvery: 2 })}</div>
     </div>
   </div>
   <div class="panel-dark"><div class="heat-head"><h3>${L('Dni nauki', 'Study days')} ${year}</h3></div><div class="heat-wrap">${yearHeatmap(year, (x) => { const r = dayRec(x); return studied(r) ? (r.anki && Number(r.minutes) >= (c.goal || 1) ? 1 : 0.55) : null; }, { color: '#e879f9', onClickAttr: 'day' })}</div>
@@ -286,7 +286,13 @@ async function showMeme(el) {
   box.innerHTML = m
     ? `<a href="${esc(m.link)}" target="_blank" rel="noopener" class="meme-link"><img src="${esc(m.img)}" alt="${esc(m.title)}" loading="lazy" referrerpolicy="no-referrer"></a>
        <p class="small"><b>${esc(m.title)}</b> <span class="muted">· r/${esc(m.sub)}</span></p>`
-    : `<p class="muted small">${L('Nie udało się pobrać memów (brak internetu albo serwis nie działa).', 'Couldn’t load memes (offline or the service is down).')}</p>`;
+    : '';
+  // brak mema albo obrazek się nie wczytał (blokada, brak internetu) – chowamy całą kartę zamiast samego podpisu
+  const card = box.closest('[data-meme]');
+  const img = box.querySelector('img');
+  if (!img) { card.hidden = true; return; }
+  img.addEventListener('error', () => { card.hidden = true; }, { once: true });
+  if (img.complete && !img.naturalWidth) card.hidden = true;
 }
 
 export function mount(el, p, ctx) {

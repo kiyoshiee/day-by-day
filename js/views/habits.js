@@ -108,7 +108,7 @@ function monthView(m) {
   ${habitAddForm()}
   <section class="panel-dark">
     <div class="mgrid-wrap"><table class="mgrid"><thead><tr><th class="hn"></th>${head}<th class="pc">%</th></tr></thead><tbody>${rows}${sumRow}</tbody></table></div>
-    <div class="dark-chart">${lineChart({ series: [{ values: dayPcts.map((p) => (p === null ? null : Math.round(p * 100))), color: '#7c6cf2', area: true }], labels, height: 130, yMax: 100, yFmt: (v) => v + '%', labelEvery: 7 })}</div>
+    <div class="dark-chart">${lineChart({ series: [{ values: dayPcts.map((p, i) => (p === null || (days[i] === t && !p) ? null : Math.round(p * 100))), color: '#7c6cf2', area: true }], labels, height: 130, yMax: 100, yFmt: (v) => v + '%', labelEvery: 7 })}</div>
   </section>
   <div class="weeks">${weekChips}</div>
   <div class="grid-2">

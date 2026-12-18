@@ -24,7 +24,25 @@ export function importBadge(key, hasData = true) {
 }
 
 export const hasStrava = () => db.allRecords().some((r) => r.id.includes(':strava-'));
-export const stravaBadge = () => importBadge('strava', hasStrava());
+
+// Najnowszy dzień z danymi danego importu – zapasowa data, gdy import nie zapisał swojej (starsze importy, inne urządzenie)
+export function lastDataDate(key) {
+  let v = null;
+  const take = (d) => { if (d && (!v || d > v)) v = d; };
+  if (key === 'strava') for (const r of db.allRecords()) { if (r.id.includes(':strava-')) take(r.data?.date); }
+  else if (key === 'bank') for (const r of [...db.list('tx'), ...db.list('txp')]) { if (r.data?.src === 'bank') take(r.data.date); }
+  else if (key === 'geo') for (const r of db.list('find')) take(r.data?.date || r.date);
+  return v;
+}
+
+// Bez zapisanej daty importu: „Dane do 12 gru” z najnowszego treningu zamiast „nie wiadomo kiedy”
+export function stravaBadge() {
+  if (settings().imports?.strava) return importBadge('strava', true);
+  const last = lastDataDate('strava');
+  if (!last) return '';
+  const days = Math.max(0, Math.floor((Date.now() - new Date(`${last}T12:00`)) / 86400000));
+  return `<span class="imp-badge${days >= REMIND_DAYS ? ' old' : ''}">${L('Dane ze Stravy do', 'Strava data until')} ${shortDay(last)}</span>`;
+}
 
 // Do którego dnia mamy dane ze Stravy: dzień ostatniego importu, a bez zapisanej daty – najnowszy trening z importu.
 // Dni po nim mogą mieć treningi, których jeszcze nie ma (Strava pozwala pobrać archiwum rzadko) – oznaczamy je, zamiast pokazywać „0”.

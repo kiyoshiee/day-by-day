@@ -162,6 +162,11 @@ a.link-tag:hover { color: var(--text); }
 .stat-card { display: flex; align-items: center; gap: 18px; }
 .stat-card.col { flex-direction: column; text-align: center; }
 .stat-card h3 { margin-bottom: 4px; }
+.stat-card .stat-txt { min-width: 0; }
+.streak-chips { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.streak-chip { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.streak-chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
+.streak-chip b { color: var(--text); font-weight: 700; }
 .wbars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin-top: 10px; }
 .wbar { display: flex; flex-direction: column; align-items: center; gap: 6px; text-decoration: none; }
 .wbar-track { width: 100%; max-width: 30px; height: 64px; border-radius: 9px; background: var(--track); display: flex; align-items: flex-end; overflow: hidden; }
@@ -318,6 +323,9 @@ a.link-tag:hover { color: var(--text); }
 .frame-card > :last-child { padding-bottom: 12px; }
 .frame-img { aspect-ratio: 16/10; background: var(--panel); display: grid; }
 .frame-img img { width: 100%; height: 100%; object-fit: cover; cursor: zoom-in; display: block; }
+/* zdjęcie, którego nie ma (nie pobrane / usunięte): bez ikony zepsutego obrazka i tekstu alt – samo tło */
+img.missing { visibility: hidden; cursor: default; }
+.frame-img:has(img.missing) { background: repeating-linear-gradient(135deg, var(--panel) 0 12px, color-mix(in srgb, var(--panel) 85%, var(--line)) 12px 24px); }
 .frame-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--panel-muted); cursor: pointer; font-size: 13px; }
 .frame-empty:hover { color: #fff; }
 .frame-meta { display: flex; justify-content: space-between; align-items: baseline; }
@@ -849,7 +857,7 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
   #today-top > .history-card { grid-column: 1 / -1; }
   #today-top .stat-card { flex-direction: column; justify-content: center; text-align: center; gap: 6px; padding: 14px 10px; }
   #today-top .stat-card .donut { width: 96px; height: 96px; }
-  #today-top .stat-card p { display: none; }
+  #today-top .stat-card p, #today-top .stat-card .streak-chips { display: none; }
   #today-top .stat-card h3 { margin: 0; justify-content: center; }
   #today-top .wbars { gap: 4px; }
   .hctl { width: 118px; }
@@ -2583,7 +2591,8 @@ a.card.yr-wrap-card { display: flex; flex-direction: column; align-items: flex-s
 .nd-chk::after { content: ''; position: absolute; left: 3.5px; top: 0.5px; width: 3.5px; height: 7px; border: solid currentColor; border-width: 0 1.8px 1.8px 0; transform: rotate(45deg); }
 /* Kalendarz + zadania */
 .ev.task .ev-row { cursor: default; padding: 6px 10px; }
-.ev-tick { width: 96px; flex: none; display: flex; align-items: center; }
+/* checkbox zadania tuż przy tekście (dawniej kolumna 96px jak godzina – w dniu z samymi zadaniami robiła dziurę) */
+.ev-tick { width: auto; flex: none; display: flex; align-items: center; margin-right: 4px; }
 .ev.task .ev-row .ev-main { background: none; border: 0; padding: 4px 0; text-align: left; color: var(--text); cursor: pointer; font: inherit; }
 .ev.task.done .ev-main b { text-decoration: line-through; color: var(--muted); font-weight: 500; }
 .ev.task.prio .ev-main b::after { content: ' !'; color: var(--accent); }
