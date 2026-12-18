@@ -1,4 +1,4 @@
-// Widok "Ustawienia". Góra: O aplikacji (linki) | Synchronizacja, Wygląd i język, Kopia zapasowa.
+// Widok "Ustawienia". Góra, dwie kolumny: Synchronizacja, Kopia, Źródła | Wygląd, Przypomnienie, Cele, O aplikacji.
 // Dół: Zakładki i moduły | Nawyki.
 
 import * as db from '../db.js';
@@ -8,8 +8,6 @@ import { esc, num, today, weekStart } from '../util.js';
 import { L, getLang, APP_NAME, plural, locale } from '../i18n.js';
 import { SUPABASE_URL } from '../config.js';
 import { isOwner } from '../owner.js';
-import { stravaBadge } from '../imports.js';
-import { stravaImportModal } from './sport.js';
 import { rerender, navMode } from '../app.js';
 import { GOALS, setupReminderSync } from '../extras.js';
 
@@ -94,11 +92,6 @@ function habitsCard() {
       </span></li>`).join('')}</ul></section>`;
 }
 
-function aboutCard() {
-  return `<section class="card about"><h3>${icon('book', 18)} ${L('O aplikacji', 'About')}</h3>
-    <p class="muted small">${L(`„${APP_NAME()}”: prywatny tracker nawyków, sportu i codziennych drobiazgów. Działa offline, dane synchronizują się po zalogowaniu.`, `“${APP_NAME()}”: a private tracker for habits, sport and everyday bits. Works offline; data syncs once you sign in.`)} ${L('Wpisów', 'Entries')}: <b>${db.allRecords().length}</b>.</p></section>`;
-}
-
 const FLAGS = {
   en: '<svg class="flag" viewBox="0 0 60 30" aria-hidden="true"><clipPath id="fl-t"><path d="M30,15h30v15zv15h-30zh-30v-15zv-15h30z"/></clipPath><path d="M0,0v30h60v-30z" fill="#012169"/><path d="M0,0L60,30M60,0L0,30" stroke="#fff" stroke-width="6"/><path d="M0,0L60,30M60,0L0,30" clip-path="url(#fl-t)" stroke="#C8102E" stroke-width="4"/><path d="M30,0v30M0,15h60" stroke="#fff" stroke-width="10"/><path d="M30,0v30M0,15h60" stroke="#C8102E" stroke-width="6"/></svg>',
   pl: '<svg class="flag" viewBox="0 0 16 10" aria-hidden="true"><rect width="16" height="5" fill="#fff"/><rect y="5" width="16" height="5" fill="#dc143c"/></svg>',
@@ -114,11 +107,15 @@ const installed = () => window.matchMedia('(display-mode: standalone)').matches 
 const appUrl = () => location.origin + location.pathname;
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
 
+// „O aplikacji” + instalacja na telefonie w jednej karcie (instrukcja zwinięta – potrzebna raz)
 function appCard() {
-  if (installed()) return `<section class="card"><h3>${icon('link', 18)} ${L('Aplikacja', 'App')}</h3><p class="muted small">${L('Korzystasz z zainstalowanej aplikacji. Nowe wersje wczytują się same po uruchomieniu.', 'You are in the installed app. New versions load by themselves when you open it.')}</p></section>`;
-  return `<section class="card"><h3>${icon('link', 18)} ${L('Aplikacja na telefon', 'App on your phone')}</h3>
-    <p class="muted small">${L('„Day by day” instaluje się jak zwykła aplikacja: ikona na ekranie, pełny ekran bez paska przeglądarki, działa offline, dane synchronizują się z komputerem.', '“Day by day” installs like a normal app: an icon on your home screen, full screen without the browser bar, works offline, data syncs with your computer.')}</p>
+  const about = `<p class="muted small">${L(`„${APP_NAME()}”: prywatny tracker nawyków, sportu i codziennych drobiazgów. Działa offline, dane synchronizują się po zalogowaniu.`, `“${APP_NAME()}”: a private tracker for habits, sport and everyday bits. Works offline; data syncs once you sign in.`)} ${L('Wpisów', 'Entries')}: <b>${db.allRecords().length}</b>.</p>`;
+  const head = `<section class="card about"><h3>${icon('book', 18)} ${L('O aplikacji', 'About')}</h3>${about}`;
+  if (installed()) return `${head}<p class="muted small">${L('Korzystasz z zainstalowanej aplikacji. Nowe wersje wczytują się same po uruchomieniu.', 'You are in the installed app. New versions load by themselves when you open it.')}</p></section>`;
+  return `${head}
     ${installEvt ? `<div class="form-actions left"><button class="btn sm" data-action="install">${icon('download', 16)} ${L('Zainstaluj na tym urządzeniu', 'Install on this device')}</button></div>` : ''}
+    <details class="install-more"><summary class="small"><b>${L('Jak zainstalować na telefonie', 'How to install on your phone')}</b></summary>
+    <p class="muted small">${L('Instaluje się jak zwykła aplikacja: ikona na ekranie, pełny ekran bez paska przeglądarki, działa offline.', 'Installs like a normal app: an icon on your home screen, full screen without the browser bar, works offline.')}</p>
     <ol class="steps-list small install-steps">
       <li>${L('Otwórz na telefonie adres', 'On your phone open')} <button class="link-btn" data-action="copy-url"><b>${esc(appUrl().replace(/^https?:\/\//, ''))}</b></button></li>
       <li><b>Android</b> (Chrome, Opera, Samsung): ${L('menu ⋮ → <b>Zainstaluj aplikację</b> albo <b>Dodaj do ekranu głównego</b>.', 'menu ⋮ → <b>Install app</b> or <b>Add to Home Screen</b>.')}</li>
@@ -126,6 +123,7 @@ function appCard() {
       <li>${L('Otwórz aplikację z ikony i zaloguj się tym samym kontem (Synchronizacja).', 'Open the app from the icon and sign in with the same account (Sync).')}</li>
     </ol>
     ${isIOS() ? `<p class="muted small">${L('Na iPhonie zainstaluj z Safari – z innych przeglądarek nie da się.', 'On iPhone install from Safari – other browsers can’t do it.')}</p>` : ''}
+    </details>
   </section>`;
 }
 
@@ -156,7 +154,7 @@ function goalsCard() {
   const goals = M.settings().goals || {};
   const defs = Object.entries(GOALS()).filter(([, g]) => M.moduleOn(g.mod));
   const any = Object.values(goals).some((v) => Number(v) > 0);
-  return `<details class="card goals-opt"${any ? ' open' : ''}><summary><h3>${icon('trophy', 18)} ${L(`Cele roczne na ${today().slice(0, 4)}`, `Yearly goals for ${today().slice(0, 4)}`)} <span class="muted small">${L('opcjonalnie', 'optional')}</span></h3></summary>
+  return `<details class="card goals-opt"${any ? ' open' : ''}><summary><h3>${icon('trophy', 18)} ${L('Cele roczne', 'Yearly goals')} <span class="muted small">${L('opcjonalnie', 'optional')}</span></h3></summary>
     <p class="muted small">${L('Wszystkie opcjonalne; postęp widać na stronie „Dziś”.', 'All optional; progress shows on “Today”.')}</p>
     <div class="goal-inputs">${defs.map(([k, g]) => `<label>${esc(g.label)}<input inputmode="decimal" data-goal="${k}" value="${esc(goals[k] ?? '')}" placeholder="–"></label>`).join('')}</div></details>`;
 }
@@ -206,9 +204,8 @@ export function render() {
   const s = M.settings();
   return `<header class="page-head"><div><p class="eyebrow">${L('Konfiguracja', 'Configuration')}</p><h1>${L('Ustawienia', 'Settings')}</h1></div></header>
   <div class="settings-top">
-      ${aboutCard()}
+    <div class="st-col">
       ${syncCard()}
-      ${sourcesCard()}
       <section class="card bk-card"><div class="bk-head"><h3>${icon('download', 18)} ${L('Kopia zapasowa', 'Backup')}</h3>${backupInfo()}</div>
         <p class="muted small">${L('Po zalogowaniu wpisy są w chmurze. Kopia to dodatkowy plik JSON ze wszystkimi wpisami (bez zdjęć) – na wypadek awarii.', 'When signed in, entries live in the cloud. A backup is an extra JSON file with all entries (no photos), just in case.')}</p>
         ${(() => { let on = false, d = '7'; try { on = localStorage.getItem('dpd.autoBackup') === '1'; d = localStorage.getItem('dpd.autoBackupDays') === '1' ? '1' : '7'; } catch { /* brak */ }
@@ -219,17 +216,17 @@ export function render() {
         <label class="btn ghost sm" tabindex="0" role="button" data-filebtn>${icon('upload', 16)} ${L('Wczytaj', 'Restore')}<input type="file" accept=".json,application/json" hidden data-action="import"></label></div>
         ${settingsHistoryHtml()}
       </section>
+      ${sourcesCard()}
+    </div>
+    <div class="st-col">
       <section class="card"><h3>${icon('settings', 18)} ${L('Wygląd i język', 'Appearance and language')}</h3>
 <label class="inline small page-subs-opt"><input type="checkbox" data-action="page-subs" ${s.pageSubs === false ? '' : 'checked'}> ${L('Krótkie zdanie pod tytułem strony (po co ona jest)', 'A short line under the page title (what it is for)')}</label>
 <div class="opt-row"><span>${L('Motyw', 'Theme')}</span>${pills('theme', { auto: L('Jak system', 'System'), light: L('Jasny', 'Light'), dark: L('Ciemny', 'Dark') }, s.theme, { toggleable: false })}</div>        <div class="opt-row"><span>${L('Język', 'Language')}</span>${langPills(s.lang || 'en')}</div>        <div class="opt-row"><span>${L('Menu w telefonie', 'Phone menu')}</span>${pills('nav', { bottom: L('Pasek na dole', 'Bottom bar'), drawer: L('Wysuwane z boku', 'Side drawer') }, navMode(), { toggleable: false })}</div>
       </section>
-      <section class="card strava-tile"><h3><span class="strava-mark">S</span> Strava</h3>
-        <p class="muted small">${L('Import z pliku activities.csv (z archiwum konta Strava): biegi → Bieganie, jazdy → Rower, reszta → Inne. Ponowny import niczego nie dubluje.', 'Import activities.csv (from your Strava account archive): runs → Running, rides → Cycling, the rest → Other. Re-importing never duplicates.')}</p>
-        <div class="form-actions left"><button class="btn sm" data-action="strava">${icon('upload', 16)} ${L('Import ze Stravy', 'Import from Strava')}</button>${stravaBadge()}</div>
-      </section>
-      ${appCard()}
       ${extrasCard()}
       ${goalsCard()}
+      ${appCard()}
+    </div>
 
   </div>
   <div class="grid-2 settings">
@@ -329,8 +326,7 @@ export function mount(el, p, ctx) {
     if (!t) return;
     const a = t.dataset.action, i = t.dataset.i !== undefined ? Number(t.dataset.i) : null;
     const s = M.settings();
-    if (a === 'strava') stravaImportModal(ctx);
-    else if (a === 'habit-import') import('../habitimport.js').then((x) => x.habitImportModal(ctx));
+    if (a === 'habit-import') import('../habitimport.js').then((x) => x.habitImportModal(ctx));
     else if (a === 'habit-new') habitForm(null, ctx);
     else if (a === 'habit-edit') habitForm(i, ctx);
     else if (a === 'habit-up' || a === 'habit-down') {
