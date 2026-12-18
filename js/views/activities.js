@@ -27,7 +27,7 @@ const SPORTS = {
   rockclimbing: ['🧗', 'Wspinaczka', 'Climbing', '#b45309'], climbing: ['🧗', 'Wspinaczka', 'Climbing', '#b45309'], soccer: ['⚽', 'Piłka nożna', 'Football', '#16a34a'],
   basketball: ['🏀', 'Koszykówka', 'Basketball', '#ea580c'], volleyball: ['🏐', 'Siatkówka', 'Volleyball', '#eab308'], golf: ['⛳', 'Golf', 'Golf', '#16a34a'],
   skateboard: ['🛹', 'Deskorolka', 'Skateboard', '#64748b'], sail: ['⛵', 'Żeglarstwo', 'Sailing', '#0284c7'], dance: ['💃', 'Taniec', 'Dance', '#ec4899'],
-  boxing: ['🥊', 'Boks', 'Boxing', '#dc2626'], martialarts: ['🥋', 'Sztuki walki', 'Martial arts', '#dc2626'], other: ['✨', 'Inne', 'Other', '#64748b'],
+  boxing: ['🥊', 'Boks', 'Boxing', '#dc2626'], martialarts: ['🥋', 'Sztuki walki', 'Martial arts', '#dc2626'], other: [icon('act', 18), 'Inne', 'Other', '#64748b'],
 };
 // Polskie nazwy z eksportu Stravy -> klucz
 const PL_ALIASES = { 'jazda na rolkach': 'inlineskate', kanadyjka: 'kayaking', 'jazda na nartach': 'alpineski', 'narciarstwo biegowe': 'nordicski', 'deska z wiosłem': 'standuppaddling', kajakarstwo: 'kayaking', spacer: 'walk', wędrówka: 'hike', wedrowka: 'hike', pływanie: 'swim', plywanie: 'swim', trening: 'workout', 'trening siłowy': 'weighttraining', joga: 'yoga', narciarstwo: 'alpineski', wioślarstwo: 'rowing', łyżwiarstwo: 'iceskate', wspinaczka: 'rockclimbing', tenis: 'tennis', siatkówka: 'volleyball', koszykówka: 'basketball', 'piłka nożna': 'soccer', żeglarstwo: 'sail' };
@@ -40,7 +40,7 @@ function keyOf(s) {
   if (SPORTS[k.replace(/ing$/, '')]) return k.replace(/ing$/, '');
   return k || 'other';
 }
-const info = (s) => { const k = keyOf(s); const x = SPORTS[k]; return x ? { k, emoji: x[0], label: L(x[1], x[2]), color: x[3] } : { k, emoji: '✨', label: s || L('Inne', 'Other'), color: '#64748b' }; };
+const info = (s) => { const k = keyOf(s); const x = SPORTS[k]; return x ? { k, emoji: x[0], label: L(x[1], x[2]), color: x[3] } : { k, emoji: icon('act', 18), label: s || L('Inne', 'Other'), color: '#64748b' }; };
 // Strava w CSV zapisuje nowsze dyscypliny (Squash, Padel…) jako ogólny "Workout"/"Trening".
 // Dla takich wpisów zgadujemy dyscyplinę z nazwy aktywności.
 const NAME_HINTS = [[/squash/i, 'Squash'], [/padel/i, 'Padel'], [/badminton/i, 'Badminton'], [/ping.?pong|tenis stołowy|table tennis/i, 'Table tennis'], [/tenis|tennis/i, 'Tennis'],

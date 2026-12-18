@@ -561,7 +561,7 @@ details[open] summary { margin-bottom: 8px; }
 .goal-bar { height: 8px; border-radius: 99px; background: var(--track); overflow: hidden; margin-top: 16px; }
 .goal-bar span { display: block; height: 100%; background: #e879f9; border-radius: 99px; }
 .wod { padding: 24px; }
-.wod .eyebrow { color: #f0abfc; }
+.wod .eyebrow { color: var(--panel-muted); }
 .wod-word { font: 600 clamp(28px, 4vw, 38px)/1.1 var(--display); margin: 4px 0 8px; letter-spacing: -.01em; }
 .wod-tr { color: var(--panel-muted); font-size: 16px; margin-bottom: 16px; }
 .wod .btn.ghost { color: var(--panel-text); border-color: #3a3a41; }
@@ -931,10 +931,10 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 .tv-map { display: block; width: 100%; height: auto; max-height: 62vh; }
 .tv-c { fill: rgba(255, 255, 255, .09); stroke: rgba(255, 255, 255, .22); stroke-width: .35; vector-effect: non-scaling-stroke; cursor: pointer; transition: fill .15s; }
 .tv-c:hover { fill: rgba(255, 255, 255, .2); }
-.tv-c.on { fill: #7c6cf2; stroke: #c4bcff; }
+.tv-c.on { fill: color-mix(in srgb, var(--text) 50%, var(--card)); stroke: var(--card); }
 .tv-c.on:hover { fill: #9387ff; }
 .tv-tiny { fill: #7c6cf2; stroke: #fff; stroke-width: .6; vector-effect: non-scaling-stroke; cursor: pointer; }
-.tv-dot { fill: #f5a524; stroke: #1b1830; stroke-width: 1; vector-effect: non-scaling-stroke; cursor: pointer; }
+.tv-dot { fill: var(--accent); stroke: var(--card); stroke-width: 1; vector-effect: non-scaling-stroke; cursor: pointer; }
 .tv-tabs small { opacity: .6; margin-left: 2px; }
 .tv-list { list-style: none; margin: 0; padding: 0; }
 .tv-list li + li { border-top: 1px solid var(--line); }
@@ -1011,7 +1011,7 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 .tv-cities .tv-list { max-height: 320px; overflow-y: auto; }
 .tv-yours h4 { margin: 0 0 8px; font-size: 12px; color: var(--muted); }
 .tv-tags { display: flex; flex-wrap: wrap; gap: 8px; }
-.tv-tag { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 99px; font-size: 13px; background: color-mix(in srgb, #7c6cf2 16%, var(--card)); border: 1px solid color-mix(in srgb, #7c6cf2 35%, transparent); }
+.tv-tag { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 99px; font-size: 13px; background: var(--card-2); border: 1px solid var(--line); }
 .tv-tag.geo { background: color-mix(in srgb, #84cc16 16%, var(--card)); border-color: color-mix(in srgb, #84cc16 40%, transparent); }
 .tv-tag.home { background: color-mix(in srgb, #f5a524 16%, var(--card)); border-color: color-mix(in srgb, #f5a524 40%, transparent); }
 .tv-csort { margin: 8px 0 4px; }
@@ -1021,17 +1021,17 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 .tv-tip b { font-size: 14px; }
 .tv-tip .muted { color: rgba(255, 255, 255, .65); }
 .tv-dot { transition: fill .1s; }
-.tv-dot:hover { fill: #ffd27a; }
+.tv-dot:hover { fill: color-mix(in srgb, var(--accent) 60%, #fff); }
 .tv-tags { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
 .tv-tags::-webkit-scrollbar { display: none; }
 .tv-tag { white-space: nowrap; flex: none; font-size: 13px; padding: 4px 8px; }
 .tv-ctiles { list-style: none; margin: 8px 0 4px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; max-height: 360px; overflow-y: auto; }
 .tv-ctile { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; height: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: border-color .15s, transform .15s; }
-.tv-ctile:hover { border-color: #7c6cf2; }
+.tv-ctile:hover { border-color: var(--muted-2); }
 .tv-ctile b { font-size: 15px; }
 .tv-ctile small { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .tv-cmeta { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; margin-top: auto; padding-top: 6px; font-size: 12px; color: var(--muted); }
-.tv-badge { font-weight: 600; font-size: 12px; padding: 1px 8px; border-radius: 99px; background: color-mix(in srgb, #7c6cf2 22%, transparent); color: var(--text); }
+.tv-badge { font-weight: 600; font-size: 12px; padding: 1px 8px; border-radius: 99px; background: var(--card-2); color: var(--text); }
 .tv-gbody { padding: 4px 16px 16px; border-top: 1px solid var(--line); }
 .tv-gbody .tv-csort { margin: 12px 0 2px; }
 .tv-gbody .tv-ctiles { max-height: none; }
@@ -2442,7 +2442,9 @@ a.card.yr-wrap-card { display: flex; flex-direction: column; align-items: flex-s
 .pc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
 .pc-head h3 { margin: 2px 0 0; font: 600 20px var(--display); }
 .pc-head-r { display: flex; align-items: center; gap: 12px; }
-.pc-streak { font: 600 18px var(--display); }
+.pc-streak { font: 600 18px var(--display); display: inline-flex; align-items: center; gap: 4px; }
+.pc-streak .ic { color: var(--accent); }
+.gl-revs p .ic, .tv-dchip .ic, .frame-card .ic { vertical-align: -2px; }
 .pc-weak.on { background: color-mix(in srgb, #38bdf8 22%, transparent); border-color: #38bdf8; color: var(--text); }
 .pc-rings { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 16px 0 8px; }
 .pc-ring { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -2484,7 +2486,7 @@ a.card.yr-wrap-card { display: flex; flex-direction: column; align-items: flex-s
 .gl-bar { display: block; height: 8px; border-radius: 99px; background: var(--card-2); overflow: hidden; margin: 8px 0 16px; }
 .gl-bar > span { display: block; height: 100%; border-radius: 99px; }
 .gl-grid { margin-bottom: 16px; }
-.gl-card { border-top: 3px solid var(--c); }
+.gl-card h3 .ic { color: var(--c); }
 .gl-card h4 { margin: 8px 0 8px; font-size: 13px; color: var(--muted); font-weight: 600; }
 .gl-kv { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
 .gl-wake { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin: 8px 0 12px; }

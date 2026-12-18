@@ -78,11 +78,11 @@ export function render() {
   }).join('')}</ol>`;
   // --- przeglądy ---
   const revs = db.list('planrev').map((r) => r.data).filter((r) => r.done).sort((a, b) => b.week.localeCompare(a.week));
-  const revHtml = revs.length ? `<ul class="gl-revs">${revs.map((r) => `<li><b>${dm(r.week)} – ${dm(addDays(r.week, 6))}</b>${r.win ? `<p>🏆 ${esc(r.win)}</p>` : ''}${r.moved ? `<p><small>${L('Poszło', 'Moved')}</small>${esc(r.moved)}</p>` : ''}${r.notMoved ? `<p><small>${L('Nie poszło', 'Didn’t')}</small>${esc(r.notMoved)}</p>` : ''}${r.top?.length ? `<p><small>${L('Priorytety na kolejny tydzień', 'Priorities for next week')}</small>${r.top.map((x, i) => `${r.topDone?.[i] ? '✓' : '○'} ${esc(x)}`).join('<br>')}</p>` : ''}</li>`).join('')}</ul>`
+  const revHtml = revs.length ? `<ul class="gl-revs">${revs.map((r) => `<li><b>${dm(r.week)} – ${dm(addDays(r.week, 6))}</b>${r.win ? `<p>${icon('trophy', 14)} ${esc(r.win)}</p>` : ''}${r.moved ? `<p><small>${L('Poszło', 'Moved')}</small>${esc(r.moved)}</p>` : ''}${r.notMoved ? `<p><small>${L('Nie poszło', 'Didn’t')}</small>${esc(r.notMoved)}</p>` : ''}${r.top?.length ? `<p><small>${L('Priorytety na kolejny tydzień', 'Priorities for next week')}</small>${r.top.map((x, i) => `${r.topDone?.[i] ? '✓' : '○'} ${esc(x)}`).join('<br>')}</p>` : ''}</li>`).join('')}</ul>`
     : `<p class="muted small">${L('Pierwszy przegląd pojawi się na karcie w Dziś w niedzielę.', 'The first review shows up on the Today card on Sunday.')}</p>`;
   const st = streak(p, t);
   const cyc = started ? Math.min(1, (Math.floor((parseISO(t) - parseISO(p.start)) / 864e5) + 1) / ((p.weeks || 12) * 7)) : 0;
-  return `<header class="page-head"><div><p class="eyebrow">${esc(p.title || 'Plan')}</p><h1>${L('Cele', 'Goals')}</h1></div>${st ? `<span class="pc-streak">🔥 ${st}</span>` : ''}</header>
+  return `<header class="page-head"><div><p class="eyebrow">${esc(p.title || 'Plan')}</p><h1>${L('Cele', 'Goals')}</h1></div>${st ? `<span class="pc-streak">${icon('flame', 16)} ${st}</span>` : ''}</header>
     <p class="page-intro muted">${started ? L(`${p.cycle || 'C1'} · tydzień ${wi + 1} z ${p.weeks || 12}. Odhaczasz na Dziś – tu widać, jak idzie.`, `${p.cycle || 'C1'} · week ${wi + 1} of ${p.weeks || 12}. Check things off on Today – here you see how it’s going.`) : L(`Start ${dm(p.start)}. Rozgrzewka od ${dm(p.warmupFrom || p.start)}.`, `Starts ${dm(p.start)}. Warm-up from ${dm(p.warmupFrom || p.start)}.`)}</p>
     <div class="gl-cycle">${bar(cyc, 1, 'linear-gradient(90deg,#f5a524,#e879f9,#38bdf8)')}<small>${Math.round(cyc * 100)}% ${L('cyklu', 'of the cycle')}</small></div>
     <div class="grid-2 gl-grid">

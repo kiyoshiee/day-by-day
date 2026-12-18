@@ -265,7 +265,7 @@ function statsHtml(vis, pl) {
   const hcc = Object.values(vis).find((v) => v.home)?.cc, hcity = homeCity();
   const homeCard = `<div class="card tv-home"><span>🏠 <b>${L('Dom', 'Home')}:</b> ${hcity ? `${esc(hcity.name)}, ` : ''}${hcc ? `${flag(hcc)} ${esc(cName(hcc))}` : L('nie ustawiono', 'not set')}${hcity ? '' : ` <span class="muted small">· ${L('bez miasta domowego (odległości)', 'no home city (for distances)')}</span>`}</span><button class="btn ghost sm" data-action="settings">${L('Zmień', 'Change')}</button></div>`;
   return `${homeCard}<div class="grid-2">
-    <div class="card"><h3>${L('Kontynenty', 'Continents')}</h3><div class="tv-conts">${conts.map((c) => `<div class="tv-cont"><span>${CONT[c.k]}</span>${progressBar(c.total ? c.n / c.total : 0, c.n ? '#7c6cf2' : 'var(--track)')}<b>${c.n}<small class="muted">/${c.total}</small></b></div>`).join('')}</div></div>
+    <div class="card"><h3>${L('Kontynenty', 'Continents')}</h3><div class="tv-conts">${conts.map((c) => `<div class="tv-cont"><span>${CONT[c.k]}</span>${progressBar(c.total ? c.n / c.total : 0, c.n ? 'var(--accent)' : 'var(--track)')}<b>${c.n}<small class="muted">/${c.total}</small></b></div>`).join('')}</div></div>
     ${factsHtml(vis, pl)}
   </div>
   ${firsts.length ? `<div class="card"><h3>${L('Pierwszy raz w…', 'First time in…')}</h3><div class="tv-timeline">${Object.entries(byYear).map(([y, list]) => `<div class="tv-year"><b>${y}</b><div class="tv-chips">${list.map((v) => `<button class="tv-chip" data-country="${v.cc}">${flag(v.cc)} ${esc(cName(v.cc))}</button>`).join('')}</div></div>`).join('')}</div></div>` : ''}`;
@@ -855,7 +855,7 @@ function dayTimeline(visits, caches, limit) {
       cacheBy[d] ? `<span class="tv-dchip geo">🧭 ${cacheBy[d].length} ${plural(cacheBy[d].length, 'skrytka', 'skrytki', 'skrytek', ['cache', 'caches'])}</span>` : '',
       ...(runs[d] || []).map((x) => `<span class="tv-dchip">🏃 ${fmtNum(Number(x.km) || 0, 1)} km</span>`),
       ...(rides[d] || []).map((x) => `<span class="tv-dchip">🚴 ${fmtNum(Number(x.km) || 0, 1)} km</span>`),
-      ...(acts[d] || []).map((x) => `<span class="tv-dchip">✨ ${esc(x.name || x.sport || L('aktywność', 'activity'))}${x.sec ? ` · ${fmtMinutes(Math.round(x.sec / 60))}` : ''}</span>`),
+      ...(acts[d] || []).map((x) => `<span class="tv-dchip">${icon('act', 12)} ${esc(x.name || x.sport || L('aktywność', 'activity'))}${x.sec ? ` · ${fmtMinutes(Math.round(x.sec / 60))}` : ''}</span>`),
       ...(meals[d] || []).map((x) => `<span class="tv-dchip">🍳 ${esc(x.name || '')}</span>`),
       (magic[d] || []).length ? `<span class="tv-dchip">🃏 ${fmtMinutes((magic[d] || []).reduce((s, x) => s + (Number(x.minutes) || 0), 0))}</span>` : '',
     ].filter(Boolean).join('');

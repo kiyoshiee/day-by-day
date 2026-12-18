@@ -192,7 +192,7 @@ export function planCard(d) {
   else if (dow === 6 && review(ws)?.done) revBlock = `<p class="pc-rev-done">${L('Przegląd tygodnia zapisany ✓', 'Weekly review saved ✓')} <button class="link-btn small muted" data-plan="rev-edit" data-ws="${ws}">${L('edytuj', 'edit')}</button></p>`;
   return `<section class="card plan-card${doneAll ? ' all-done' : ''}" id="plan-card">
     <div class="pc-head"><div><p class="eyebrow">${esc(p.title || 'Plan')}${off ? ` · ${L('urlop', 'break')}` : ''}</p><h3>${head}</h3></div>
-      <div class="pc-head-r">${st ? `<span class="pc-streak" title="${L('Dni z rzędu: pobudka o czasie i magia', 'Days in a row: on-time wake-up and magic')}">🔥 ${st}</span>` : ''}
+      <div class="pc-head-r">${st ? `<span class="pc-streak" title="${L('Dni z rzędu: pobudka o czasie i magia', 'Days in a row: on-time wake-up and magic')}">${icon('flame', 16)} ${st}</span>` : ''}
       <button class="chip pc-weak${weak ? ' on' : ''}" data-plan="weak" title="${L('Wersje minimum kroków na dziś', 'Minimum versions of today’s steps')}">${L('Słaby dzień', 'Low-energy day')}</button></div></div>
     ${revBlock}
     ${rings}
@@ -248,7 +248,7 @@ export function bindPlan(el, d, after) {
     else return;
     const wasDone = el.querySelector('#plan-card')?.classList.contains('all-done');
     redraw();
-    if (!wasDone && p && dayDone(p, d)) toast(L('🔥 Dzień zaliczony!', '🔥 Day done!'));
+    if (!wasDone && p && dayDone(p, d)) toast(L('Dzień zaliczony', 'Day done'));
   });
 }
 

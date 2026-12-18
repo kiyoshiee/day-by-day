@@ -148,7 +148,7 @@ export function render(p) {
   const acts = ACTS();
   const year = Number(t.slice(0, 4));
 
-  return `<header class="page-head"><div><p class="eyebrow">${LANGS[c.code]?.[2] || '🌍'} ${L('Nauka języka', 'Language study')}</p><h1>${esc(M.pageTitle('jezyk', langName(c)))}</h1></div>
+  return `<header class="page-head"><div><p class="eyebrow">${L('Nauka języka', 'Language study')}</p><h1>${esc(M.pageTitle('jezyk', langName(c)))}</h1></div>
     <div class="head-actions"><button class="btn ghost" data-action="cfg">${icon('settings', 18)} ${L('Język i cel', 'Language and goal')}</button><button class="btn" data-action="new-word">${icon('plus', 18)} ${L('Dodaj słówko', 'Add word')}</button></div></header>
   <div class="grid-4 kpis">
     <div class="card kpi"><small>${L('Seria', 'Streak')}</small><strong>${s}</strong><span class="muted small">${plural(s, 'dzień z rzędu', 'dni z rzędu', 'dni z rzędu', ['day in a row', 'days in a row'])}</span></div>

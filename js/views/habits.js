@@ -143,7 +143,7 @@ function yearView(y, sel) {
     <h2 class="month-title">${y}</h2>
     <a class="icon-btn" href="#/nawyki?v=rok&y=${y + 1}${h ? '&h=' + encodeURIComponent(h.id) : ''}" aria-label="${L('Następny rok', 'Next year')}">${icon('right')}</a>
     ${todayBtn(`#/nawyki?v=rok${h ? '&h=' + encodeURIComponent(h.id) : ''}`, y === new Date().getFullYear())}
-    <a class="btn ghost sm yr-link" href="#/migawki?tab=podsumowanie&y=${y}">✨ ${L(`Twój ${y}`, `Your ${y}`)}</a>
+    <a class="btn ghost sm yr-link" href="#/migawki?tab=podsumowanie&y=${y}">${L(`Twój ${y}`, `Your ${y}`)}</a>
   </div>
   <div class="chips">
     <a class="chip${!h ? ' on' : ''}" href="#/nawyki?v=rok&y=${y}">${L('Wszystkie', 'All')}</a>

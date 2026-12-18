@@ -45,7 +45,7 @@ function daySummary(date, idx) {
   const magic = db.list('magic').filter((r) => r.data.date === date);
   if (magic.length) bits.push(`🃏 ${fmtMinutes(sum(magic.map((m) => Number(m.data.minutes))))}`);
   const acts = db.list('act').filter((r) => r.data.date === date);
-  if (acts.length) bits.push(`✨ ${acts.map((a) => esc(a.data.name || a.data.sport || '')).filter(Boolean).join(', ')}`);
+  if (acts.length) bits.push(`${icon('act', 14)} ${acts.map((a) => esc(a.data.name || a.data.sport || '')).filter(Boolean).join(', ')}`);
   const geoN = Math.round(M.geoByDate()[date] || 0);
   if (geoN) bits.push(`🧭 ${geoN}`);
   const sc = M.dayScore(date, idx);
