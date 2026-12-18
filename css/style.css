@@ -234,7 +234,7 @@ a.link-tag:hover { color: var(--text); }
 .mgrid th.dc small { display: block; font-size: 10px; opacity: .7; }
 .mgrid th.dc.we { color: #a7abd0; }
 .mgrid th.dc.today { color: #fff; }
-.mgrid th.dc.today::after { content: ''; display: block; width: 4px; height: 4px; border-radius: 50%; background: var(--accent-2); margin: 2px auto 0; }
+.mgrid th.dc.today::after { content: ''; display: block; width: 5px; height: 5px; border-radius: 1.5px; background: var(--accent); margin: 2px auto 0; }
 .mgrid td { padding: 0; }
 .mgrid .wk { padding-left: 8px; }.cell { display: block; width: 24px; height: 24px; border-radius: 6px; border: 0; padding: 0; background: var(--panel-2); cursor: pointer; transition: transform .1s; }
 .cell:hover { transform: scale(1.12); }
@@ -515,6 +515,7 @@ details[open] summary { margin-bottom: 8px; }
 .wday.past b { color: var(--muted); }
 .wday.today { background: var(--text); color: var(--bg); }
 .wday.today small { color: inherit; opacity: .7; }
+.wday.today::after { content: ""; width: 5px; height: 5px; border-radius: 1.5px; background: var(--accent); margin-top: 2px; }
 .wday.picked { border-color: var(--accent); }
 .wday-dots { display: flex; gap: 4px; min-height: 18px; align-items: center; }
 .wday-dots i { font-style: normal; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 99px; }
@@ -541,6 +542,7 @@ details[open] summary { margin-bottom: 8px; }
 .task-meta:empty { display: none; }
 .due { font-size: 12px; font-weight: 600; color: var(--muted); }
 .due.today { color: var(--text); }
+.due.today::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 1.5px; background: var(--accent); margin-right: 6px; vertical-align: 1px; }
 .due.late { color: var(--accent); }
 .list-tag { font-size: 12px; font-weight: 600; color: var(--lc, var(--muted)); }
 .note-prev { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
@@ -814,7 +816,7 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 .cal-h { font-size: 11px; font-weight: 600; color: var(--muted); text-align: center; padding: 4px 0; }
 .cal-cell { min-height: 84px; border-radius: 10px; background: var(--card-2); border: 1px solid var(--line); padding: 4px; text-decoration: none; display: flex; flex-direction: column; gap: 2px; overflow: hidden; position: relative; }
 .cal-cell.out { opacity: .4; }
-.cal-cell.today .cal-n { background: var(--accent); color: #fff; }
+.cal-cell.today .cal-n { background: var(--accent); color: #fff; border-radius: 6px; }
 .cal-cell.sel { border-color: var(--text); }
 .cal-n { font-size: 12px; font-weight: 600; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; }
 .cal-ev { font-size: 11px; line-height: 1.25; padding: 1px 4px; border-radius: 5px; background: color-mix(in srgb, var(--muted-2) 30%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1284,7 +1286,7 @@ small.up, .up { color: #16a34a; } small.down { color: var(--accent); }
 .cal-cell { transition: border-color .15s, background .15s; }
 .cal-cell:hover { border-color: color-mix(in srgb, var(--mc) 50%, var(--line)); }
 .cal-cell.today { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); background: color-mix(in srgb, var(--accent) 6%, var(--card-2)); }
-.cal-cell.today .cal-n { box-shadow: 0 0 12px -2px var(--accent); }
+.cal-cell.today .cal-n { box-shadow: none; }
 
 /* Dziś – lista nawyków: grupy, kontrolki równo przy prawej, jednostka pod polem */
 .hgroup + .hgroup { margin-top: 16px; }
