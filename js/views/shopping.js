@@ -34,14 +34,35 @@ const CATS = () => [
 // (planszówki, prezenty…) tytuły zostają w całości – rozdziela tylko przecinek.
 const CONJ = /(\s+(?:i|oraz|a także|a takze|and|plus|potem|jeszcze)\s+)/i;
 const known = (s) => !!spec(s) || isProduct(s);
+// Bilans nawiasów w kawałku tekstu („(po 100 g)” → 0, „(po” → 1) – w nawiasie nigdy nie dzielimy
+const parenDelta = (s) => (s.match(/[([]/g) || []).length - (s.match(/[)\]]/g) || []).length;
 function splitConj(chunk) {
   const parts = chunk.split(CONJ), out = [parts[0]];
+  let depth = parenDelta(parts[0]);
   for (let k = 1; k < parts.length; k += 2) {
     const next = parts[k + 1] || '';
-    if (known(out[out.length - 1]) && known(next)) out.push(next);
+    if (depth <= 0 && known(out[out.length - 1]) && known(next)) out.push(next);
     else out[out.length - 1] += parts[k] + next;
+    depth += parenDelta(next);
   }
   return out;
+}
+// Podział na separatorach (przecinek, średnik, nowa linia, kropka ze spacją), ale nie w nawiasie
+// i nie w liczbie dziesiętnej („1,5 kg” zostaje w całości).
+function splitTop(t) {
+  const out = [];
+  let cur = '', depth = 0;
+  for (let i = 0; i < t.length; i++) {
+    const ch = t[i];
+    if (ch === '(' || ch === '[') depth++;
+    else if ((ch === ')' || ch === ']') && depth > 0) depth--;
+    const sep = depth === 0 && (ch === ';' || ch === '\n'
+      || (ch === ',' && !(/\d/.test(t[i - 1] || '') && /\d/.test(t[i + 1] || '')))
+      || (ch === '.' && /\s/.test(t[i + 1] || '') && !/\d/.test(t[i - 1] || '')));
+    if (sep) { out.push(cur); cur = ''; } else cur += ch;
+  }
+  out.push(cur);
+  return out.map((s) => s.trim());
 }
 export function splitItems(text, list = MAIN) {
   let t = ` ${String(text || '').trim()} `;
@@ -50,7 +71,7 @@ export function splitItems(text, list = MAIN) {
   // polecenie na początku („dodaj mleko”) – tylko całe słowo, żeby nie uciąć „Kupcy…”, „Addams…”
   t = t.replace(/^\s*(wpisz|dodaj|dopisz|kupić|kupic|kup|add|put|buy)(?=[\s:,]|$)( mi)?( na listę| do listy| na liste| to the list| on the list)?( zakupów| zakupow)?[:,]?\s*/i, ' ');
   const grocery = list === MAIN;
-  return t.split(/\s*(?:,|;|\n|\.\s)\s*/)
+  return splitTop(t)
     .flatMap((c) => (grocery ? splitConj(c).flatMap(smartSplit) : [c]))
     .map((s) => s.trim().replace(/[.!?]$/, ''))
     .filter((s) => s.length > 0)
@@ -71,11 +92,16 @@ function smartSplit(chunk) {
   while (words.length && FILLER.test(words[0])) words.shift();
   if (words.length < 4) return [words.join(' ')];
   const out = [];
-  let cur = [], hasProduct = false;
+  let cur = [], hasProduct = false, depth = 0;
+  const bare = (s) => (s || '').replace(/^[([]+|[)\].,;:!?]+$/g, ''); // „g)” → „g”, „(2” → „2”
   for (let i = 0; i < words.length; i++) {
     const w = words[i];
-    if (/^\d+([.,]\d+)?$/.test(w)) {
-      if (UNIT.test(words[i + 1] || '') && cur.length) { cur.push(w, words[i + 1]); i++; continue; } // "2 sztuki" do poprzedniej
+    // Wszystko w nawiasie („(po 100 g)”, „(bez soli)”) należy do bieżącej pozycji
+    if (depth > 0 || /[([]/.test(w)) { cur.push(w); depth = Math.max(0, depth + parenDelta(w)); continue; }
+    if (/^\d+([.,]\d+)?$/.test(bare(w))) {
+      // „po 100 g”, „x 2”, „2 sztuki” – liczba opisuje poprzednią rzecz, nie zaczyna nowej
+      if (cur.length && /^(po|x|×|każd\w*|kazd\w*|each|á|à)$/i.test(bare(words[i - 1]))) { cur.push(w); continue; }
+      if (UNIT.test(bare(words[i + 1])) && cur.length) { cur.push(w, words[i + 1]); i++; continue; } // "2 sztuki" do poprzedniej
       if (cur.length) out.push(cur.join(' '));
       cur = [w]; hasProduct = false; continue; // "2 mleka" = nowa pozycja
     }
