@@ -190,14 +190,17 @@ export async function autoBackupCheck() {
   try {
     if (localStorage.getItem('dpd.autoBackup') !== '1' || !db.allRecords().length) return;
     const last = localStorage.getItem('dpd.lastExport');
-    if (last && (parseISO(today()) - parseISO(last)) / 864e5 < 7) return;
+    const every = localStorage.getItem('dpd.autoBackupDays') === '1' ? 1 : 7; // co tydzień (domyślnie) albo codziennie
+    if (last && (parseISO(today()) - parseISO(last)) / 864e5 < every) return;
     const BD = await import('./backupdir.js');
     const dir = await BD.getDir();
     if (dir) {
       const name = `day-by-day-${today()}.json`;
       const save = async (ask) => {
         if (await BD.permission(dir, ask) !== 'granted') return false;
-        await BD.writeBackup(dir, name, db.exportJSON());
+        const json = db.exportJSON();
+        await BD.writeBackup(dir, name, json);
+        await BD.writeBackup(dir, 'day-by-day-latest.json', json); // zawsze najnowsza kopia pod stałą nazwą (np. dla Claude'a)
         localStorage.setItem('dpd.lastExport', today());
         toast(L(`Zapisano kopię w folderze „${dir.name}”`, `Backup saved to the “${dir.name}” folder`), 3500);
         return true;
