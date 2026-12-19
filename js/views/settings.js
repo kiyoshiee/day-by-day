@@ -515,7 +515,7 @@ function agentCard() {
   const logs = db.list('agentlog').sort((a, b) => String(b.data.at).localeCompare(String(a.data.at))).slice(0, 8);
   const when = (iso) => new Date(iso).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   return `<section class="card ag-set" id="claude"><h3>${icon('key', 18)} ${L('Claude (konektor)', 'Claude (connector)')}</h3>
-    <p class="muted small">${L('Stały dostęp Claude’a do aplikacji: czytanie, dodawanie i zmiany, bez usuwania. Każdą zmianę da się cofnąć.', 'The connector address gives Claude lasting access to this app: reading, adding and editing, no deleting. Every change is listed below and can be undone.')}</p>
+    <p class="muted small">${L('Stały dostęp Claude’a do aplikacji: czytanie, dodawanie i zmiany, bez usuwania. Każdą zmianę da się cofnąć.', 'Lasting Claude access to the app: reading, adding and editing, no deleting. Every change can be undone.')}</p>
     <p class="small ag-state">${L('Sprawdzam…', 'Checking…')}</p>
     <div class="ag-new" hidden>
       <div class="row gap"><input class="ag-url" readonly aria-label="${L('Adres konektora', 'Connector address')}"><button type="button" class="btn sm" data-ag="copy">${L('Kopiuj', 'Copy')}</button></div>
