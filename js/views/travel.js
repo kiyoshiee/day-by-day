@@ -46,7 +46,10 @@ const cName = (cc) => (WORLD?.countries[cc] ? (isPL() ? WORLD.countries[cc].pl :
 // (gdy flagcdn.com nie odpowiada – zamiast obrazka kod kraju)
 const flag = (cc) => (cc ? `<img class="tv-fl" src="https://flagcdn.com/${cc.toLowerCase()}.svg" alt="${cc}" loading="lazy" onerror="this.outerHTML='<span class=&quot;tv-flc&quot;>${cc}</span>'">` : '');
 const cfg = () => M.settings().travel || {};
-const places = () => db.list('place').map((r) => ({ id: r.id, ...r.data, visits: [...(r.data.visits || [])].sort() }));
+// Polskie województwa zawsze po polsku (starsze importy zapisały je po angielsku)
+const PL_VOIV = { 'Lower Silesian': 'dolnośląskie', 'Kuyavian-Pomeranian': 'kujawsko-pomorskie', Lublin: 'lubelskie', Lubusz: 'lubuskie', 'Łódź': 'łódzkie', Lodz: 'łódzkie', 'Lesser Poland': 'małopolskie', Masovian: 'mazowieckie', Opole: 'opolskie', Subcarpathian: 'podkarpackie', Podlaskie: 'podlaskie', Pomeranian: 'pomorskie', Silesian: 'śląskie', 'Holy Cross': 'świętokrzyskie', 'Świętokrzyskie': 'świętokrzyskie', 'Warmian-Masurian': 'warmińsko-mazurskie', 'Greater Poland': 'wielkopolskie', 'West Pomeranian': 'zachodniopomorskie' };
+const plRegion = (cc, r) => { if (cc !== 'PL' || !r) return r; const m = String(r).match(/^(.+?) Voivodeship$/); return m && PL_VOIV[m[1]] ? `województwo ${PL_VOIV[m[1]]}` : r; };
+const places = () => db.list('place').map((r) => ({ id: r.id, ...r.data, region: plRegion(r.data.cc, r.data.region), visits: [...(r.data.visits || [])].sort() }));
 
 // Kraj z GPX (np. „Latvia”, „United States”) → kod ISO
 const ALIAS = { 'united states': 'US', usa: 'US', 'czech republic': 'CZ', czechia: 'CZ', 'united kingdom': 'GB', russia: 'RU', 'russian federation': 'RU', 'south korea': 'KR', 'north macedonia': 'MK', macedonia: 'MK', 'bosnia and herzegovina': 'BA', 'vatican city': 'VA', 'ivory coast': 'CI', 'the netherlands': 'NL', netherlands: 'NL', moldova: 'MD', turkey: 'TR', türkiye: 'TR' };
@@ -454,7 +457,7 @@ function addCity(ctx) {
 
 function placeModal(id, ctx) {
   const r = db.get(id); if (!r) return;
-  const p = r.data;
+  const p = { ...r.data, region: plRegion(r.data.cc, r.data.region) };
   const visits = [...(p.visits || [])].sort();
   const home = homeCity(), isHome = home && home.name === p.name && home.cc === p.cc;
   // Skrytki w tym mieście (przypisane przy imporcie; przy mieście dodanym ręcznie – w promieniu 3 km)

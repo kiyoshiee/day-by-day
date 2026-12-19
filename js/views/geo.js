@@ -21,6 +21,21 @@ const TYPES = () => ({
   letter: ['Letterbox', '#0891b2'], wherigo: ['Wherigo', '#4f46e5'], earth: ['EarthCache', '#92400e'], virtual: [L('Wirtualna', 'Virtual'), '#a855f7'],
   event: [L('Wydarzenie', 'Event'), '#e11d48'], lab: ['Adventure Lab', '#0ea5e9'], locationless: ['Locationless', '#94a3b8'], other: [L('Inna', 'Other'), '#64748b'],
 });
+// Własne ikonki typów skrytek: kolor jak na geocaching.com, prosty znak (nie kopie grafik Groundspeak)
+const T_GLYPH = {
+  trad: '<rect x="6" y="9" width="12" height="9" rx="1"/><path d="M6 12h12M11 12v2h2v-2"/>',
+  multi: '<rect x="4" y="11" width="9" height="8" rx="1"/><rect x="11" y="5" width="9" height="8" rx="1"/>',
+  mystery: '<path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7v.5"/><path d="M12 17.5v.01"/>',
+  letter: '<rect x="5" y="7" width="14" height="10" rx="1"/><path d="m5 8 7 5 7-5"/>',
+  wherigo: '<rect x="8" y="4" width="8" height="16" rx="2"/><path d="M11 17h2"/>',
+  earth: '<path d="M4 9c3-2 5 2 8 0s5-2 8 0M4 13c3-2 5 2 8 0s5-2 8 0M4 17c3-2 5 2 8 0s5-2 8 0"/>',
+  virtual: '<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.5"/>',
+  event: '<circle cx="9" cy="9" r="2.5"/><circle cx="15.5" cy="9.5" r="2"/><path d="M4.5 18a4.5 4.5 0 0 1 9 0M13 18a3.5 3.5 0 0 1 7 0"/>',
+  lab: '<path d="M10 4v5l-5 9a1 1 0 0 0 1 1.5h12a1 1 0 0 0 1-1.5l-5-9V4M9 4h6"/>',
+  locationless: '<circle cx="12" cy="12" r="7"/><path d="M5 12h14M12 5c2 2 2 12 0 14M12 5c-2 2-2 12 0 14"/>',
+  other: '<circle cx="12" cy="12" r="2.5"/>',
+};
+const tIco = (k, s = 18) => { const c = (TYPES()[k] || TYPES().other)[1]; return `<svg class="gc-ico" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="${c}"/><g fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${T_GLYPH[k] || T_GLYPH.other}</g></svg>`; };
 const MILESTONES = [10, 25, 50, 100, 150, 200, 250, 300, 400, 500, 600, 750, 1000, 1250, 1500, 2000, 2500, 3000, 4000, 5000, 7500, 10000];
 const cfg = () => ({ before: 0, ...(M.settings().geoCfg || {}) });
 const gcUrl = (gc) => (/^GC[0-9A-Z]+$/i.test(gc || '') ? `https://coord.info/${gc.toUpperCase()}` : null);
@@ -91,16 +106,16 @@ export function render(p) {
       <span class="meal-img">${c.photos?.length ? `<img data-blob="${esc(c.photos[0])}" alt="">` : `<span class="no-img cache-ph">${icon('geo', 34)}</span>`}
         ${c.fav ? '<span class="verdict v-fav">★ FP</span>' : ''}${c.dnf ? '<span class="verdict v-never">DNF</span>' : ''}</span>
       <span class="meal-body"><b>${esc(c.name || c.gc || '?')}</b>
-        <small class="muted"><span class="type-dot"></span>${meta(c, ty)}</small>
+        <small class="muted">${tIco(c.type, 14)} ${meta(c, ty)}</small>
         <small class="muted">${c.date ? fmtDate(c.date) : ''}</small></span></button>`; }).join('')}</div>`;
   const list = `<section class="card">${sortBar}<ul class="cache-list">${shown.map((c) => { const ty = types[c.type] || types.other; return `<li style="--c:${ty[1]}"><button ${open(c)}>
-      <span class="type-dot"></span><span class="cl-main"><b>${esc(c.name || c.gc || '?')}</b><small class="muted">${meta(c, ty)}</small></span>
+      ${tIco(c.type)}<span class="cl-main"><b>${esc(c.name || c.gc || '?')}</b><small class="muted">${meta(c, ty)}</small></span>
       ${c.fav ? '<span class="cl-fav">★</span>' : ''}${c.dnf ? '<span class="cl-dnf">DNF</span>' : ''}<small class="muted cl-date">${c.date ? fmtDate(c.date) : ''}</small></button></li>`; }).join('')}</ul></section>`;
   const cachesHtml = `<div class="row-between cache-tools"><button class="btn ghost sm" data-action="fav-paste">★ ${L('Oznacz FP z listy kodów lub linków', 'Mark FPs from a list of codes or links')}</button>
       <div class="seg"><a href="#" data-action="view" data-v="list" class="${view === 'list' ? 'on' : ''}">${L('Lista', 'List')}</a><a href="#" data-action="view" data-v="grid" class="${view === 'grid' ? 'on' : ''}">${L('Kafelki', 'Tiles')}</a></div></div>
     <div class="chips"><a class="chip${!selTypes.size && !onlyFav ? ' on' : ''}" href="${fHref([], false)}">${L('Wszystkie', 'All')} <b>${items.length}</b></a>
       <a class="chip${onlyFav ? ' on' : ''}" href="${fHref(selTypes, !onlyFav)}">★ FP <b>${items.filter((c) => c.fav).length}</b></a>
-      ${usedTypes.map((k) => `<a class="chip${selTypes.has(k) ? ' on' : ''}" style="--c:${types[k][1]}" href="${fHref(toggle(k), onlyFav)}"><span class="dot"></span>${types[k][0]} <b>${items.filter((c) => c.type === k).length}</b></a>`).join('')}</div>
+      ${usedTypes.map((k) => `<a class="chip${selTypes.has(k) ? ' on' : ''}" style="--c:${types[k][1]}" href="${fHref(toggle(k), onlyFav)}">${tIco(k, 16)}${types[k][0]} <b>${items.filter((c) => c.type === k).length}</b></a>`).join('')}</div>
     ${shown.length ? (view === 'grid' ? `<div class="card sort-card">${sortBar}</div>${grid}` : list)
       : `<div class="card">${emptyState(items.length ? L('Nic nie pasuje do filtra.', 'Nothing matches this filter.') : L('Tu zapisuj skrytki, które warto zapamiętać: ulubione (FP), najładniejsze miejsca, sprytne pojemniki. Ze zdjęciem i linkiem.', 'Save the caches worth remembering here: favourites (FP), beautiful spots, clever containers. With a photo and a link.'))}</div>`}`;
 
@@ -177,7 +192,7 @@ function statsHtml(imported, byDate) {
   </div>
   ${years.length > 1 ? `<div class="card"><h3>${L('Znalezione rocznie', 'Finds per year')}</h3>${barChart({ values: perYear, labels: years, color: '#84cc16', height: 160, highlightLast: true })}</div>` : ''}
   <div class="grid-2">
-    ${byType.length ? `<div class="card"><h3>${L('Typy skrytek', 'Cache types')}</h3><ul class="hbars">${byType.map(([k, n]) => `<li><span>${esc((types[k] || types.other)[0])}</span><span class="hbar"><span style="width:${Math.max(2, (n / maxType) * 100)}%;background:${(types[k] || types.other)[1]}"></span></span><b>${n}</b></li>`).join('')}</ul></div>` : ''}
+    ${byType.length ? `<div class="card"><h3>${L('Typy skrytek', 'Cache types')}</h3><ul class="hbars">${byType.map(([k, n]) => `<li><span>${tIco(k)} ${esc((types[k] || types.other)[0])}</span><span class="hbar"><span style="width:${Math.max(2, (n / maxType) * 100)}%;background:${(types[k] || types.other)[1]}"></span></span><b>${n}</b></li>`).join('')}</ul></div>` : ''}
     ${byRegion.length ? `<div class="card"><h3>${L('Regiony', 'Regions')}</h3><ul class="hbars">${byRegion.map(([k, n]) => `<li><span>${esc(k)}</span><span class="hbar"><span style="width:${Math.max(2, (n / byRegion[0][1]) * 100)}%;background:#84cc16"></span></span><b>${n}</b></li>`).join('')}</ul></div>` : ''}
   </div>
   ${imported.length ? `<div class="grid-2">
@@ -542,7 +557,7 @@ function ownedHtml() {
         <div class="own-main">
           <p class="eyebrow" style="color:${s[1]}">● ${s[0]}</p>
           <h2>${esc(o.name || o.gc)}</h2>
-          <p class="muted small"><span class="type-dot"></span>${esc(ty[0])}${o.gc ? ` · ${gcLink(o.gc, esc(o.gc))}` : ''}${o.d ? ` · D${o.d}/T${o.t || '?'}` : ''}${o.size ? ` · ${esc(o.size)}` : ''}${o.place ? ` · ${esc(o.place)}` : ''}</p>
+          <p class="muted small">${tIco(o.type, 16)} ${esc(ty[0])}${o.gc ? ` · ${gcLink(o.gc, esc(o.gc))}` : ''}${o.d ? ` · D${o.d}/T${o.t || '?'}` : ''}${o.size ? ` · ${esc(o.size)}` : ''}${o.place ? ` · ${esc(o.place)}` : ''}</p>
           ${o.placed ? `<p class="small">${L('Założona', 'Placed')} ${fmtDate(o.placed)} · <b>${ageText(o.placed)}</b> ${L('temu', 'ago')}</p>` : ''}
           <div class="form-actions left"><button class="btn sm" data-action="own-update" data-id="${r.id}">${icon('sync', 14)} ${L('Aktualizuj liczby', 'Update numbers')}</button><button class="btn ghost sm" data-action="own-maint" data-id="${r.id}">${icon('check', 14)} ${L('Zapisz serwis', 'Log maintenance')}</button><button class="btn ghost sm" data-action="own-edit" data-id="${r.id}">${icon('edit', 14)} ${L('Edytuj', 'Edit')}</button></div>
         </div>
@@ -671,7 +686,7 @@ function dayModal(date, ctx) {
   if (!fs.length && !outs.length) { outForm({ date }, ctx); return; }
   openModal(`<h2>${fmtDate(date)}</h2>
     ${fs.length ? `<p class="muted small">${fs.length} ${plural(fs.length, 'skrytka', 'skrytki', 'skrytek', ['cache', 'caches'])}${[...new Set(fs.map((x) => (x.state && x.state !== 'None' ? x.state : x.country)).filter(Boolean))].length ? ' · ' + esc([...new Set(fs.map((x) => (x.state && x.state !== 'None' ? x.state : x.country)).filter(Boolean))].join(', ')) : ''}</p>
-    <ul class="day-finds">${fs.map((x) => { const ty = types[x.type] || types.other; return `<li style="--c:${ty[1]}"><span class="type-dot"></span>${gcLink(x.gc, `<b>${esc(x.name || x.gc)}</b>`)}<small class="muted">${esc(ty[0])} · D${x.d || '?'}/T${x.t || '?'}${x.size ? ' · ' + esc(x.size) : ''}${x.fav ? ' · ★' : ''}</small></li>`; }).join('')}</ul>` : ''}
+    <ul class="day-finds">${fs.map((x) => { const ty = types[x.type] || types.other; return `<li style="--c:${ty[1]}">${tIco(x.type, 16)} ${gcLink(x.gc, `<b>${esc(x.name || x.gc)}</b>`)}<small class="muted">${esc(ty[0])} · D${x.d || '?'}/T${x.t || '?'}${x.size ? ' · ' + esc(x.size) : ''}${x.fav ? ' · ★' : ''}</small></li>`; }).join('')}</ul>` : ''}
     ${outs.map((o) => `<button class="btn ghost sm" data-out="${o.id}">${icon('edit', 14)} ${L('Wyjście', 'Outing')}: ${finds(o.data)}${o.data.place ? ' · ' + esc(o.data.place) : ''}</button>`).join(' ')}
     <div class="form-actions">${!outs.length ? `<button class="btn ghost" data-new-out>${icon('plus', 16)} ${L('Dodaj notatkę / zdjęcia z tego dnia', 'Add note / photos for this day')}</button>` : ''}</div>`, {
     wide: true,

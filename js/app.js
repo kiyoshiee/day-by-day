@@ -29,6 +29,7 @@ import * as goalsView from './views/goals.js';
 import * as notesView from './views/notes.js';
 import * as peopleView from './views/people.js';
 import { isOwner, refreshOwner } from './owner.js';
+import { weatherChip, weatherOn, syncWeather } from './weather.js';
 // Link „zresetuj hasło” z e-maila wraca z #...type=recovery – po zalogowaniu pokażemy okno nowego hasła
 let RECOVERY = /type=recovery/.test(location.hash);
 
@@ -245,6 +246,7 @@ function render() {
   // mount tylko po udanym render – inaczej szukałby elementów, których nie ma
   if (!off && ok) { try { view.mount?.(el, current.params, { rerender: render, go }); } catch (e) { failed(e); } }
   hydrateImages(el);
+  addWeatherChip(el);
 }
 export const rerender = render;
 
@@ -343,4 +345,12 @@ function setupDrawerSwipe() {
     if (horiz) setDrawer(open0 ? dx > -60 : dx > 60);
     x0 = null;
   });
+}
+
+// Pogoda na dziś w małym nagłówku nad tytułem każdej zakładki (Dziś ma własną, dla oglądanego dnia)
+function addWeatherChip(el) {
+  if (current.route === 'dzis' || !weatherOn()) return;
+  const put = () => { const eb = el.querySelector('.page-head .eyebrow'); if (!eb || eb.querySelector('.wx-chip')) return; const h = weatherChip(todayISO()); if (h) eb.insertAdjacentHTML('beforeend', h); };
+  put();
+  if (!el.querySelector('.wx-chip')) syncWeather().then(() => { if (el.isConnected) put(); }).catch(() => {});
 }

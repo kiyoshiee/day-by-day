@@ -12,7 +12,15 @@ const KEY = 'dpd.weather';
 let locMemo = { raw: 0, v: null }; // jak w urlopie: ustawienia czytamy raz na ich wersję
 // miejsce bez poprawnych współrzędnych (np. uszkodzone ustawienia) traktujemy jak brak miejsca
 const validLoc = (w) => (w && Number.isFinite(Number(w.lat)) && Number.isFinite(Number(w.lon)) ? { ...w, lat: Number(w.lat), lon: Number(w.lon) } : null);
-const loc = () => { const raw = db.get('settings'); if (raw !== locMemo.raw) locMemo = { raw, v: validLoc(M.settings().weather) }; return locMemo.v; };
+// Miasto pogody: własne z Ustawień, a bez niego dom z Podróży. weather === false = pogoda wyłączona.
+function pickLoc() {
+  const s = M.settings();
+  if (s.weather === false) return null;
+  const own = validLoc(s.weather); if (own) return { ...own, src: 'own' };
+  const h = validLoc(s.travel?.home); return h ? { name: h.name, lat: h.lat, lon: h.lon, src: 'home' } : null;
+}
+const loc = () => { const raw = db.get('settings'); if (raw !== locMemo.raw) locMemo = { raw, v: pickLoc() }; return locMemo.v; };
+export const placeSource = () => (M.settings().weather === false ? 'off' : loc()?.src || null);
 let memo = null;
 const locKey = (l) => (l ? `${l.lat.toFixed(2)},${l.lon.toFixed(2)}` : '');
 function store() {
@@ -45,7 +53,7 @@ export function weatherChip(d) {
   const [e, pl, en] = wInfo(w[0]);
   const rain = Math.round((Number(w[3]) || 0) * 10) / 10;
   const lo = w[2] === null || w[2] === undefined ? '' : `<small>/${Math.round(w[2])}°</small>`;
-  return `<span class="wx-chip" title="${[isPL() ? pl : en, rain ? `${String(rain).replace('.', isPL() ? ',' : '.')} mm` : ''].filter(Boolean).join(' · ')}">${ico(e)} ${Math.round(w[1])}°${lo}</span>`;
+  return `<span class="wx-chip" title="${[placeName(), isPL() ? pl : en, rain ? `${String(rain).replace('.', isPL() ? ',' : '.')} mm` : ''].filter(Boolean).join(' · ')}">${ico(e)} ${Math.round(w[1])}°${lo}</span>`;
 }
 
 // limit 20 s: wolny serwis nie może wisieć w nieskończoność
@@ -101,6 +109,10 @@ export async function findPlace(q) {
 }
 export async function setPlace(p) {
   await db.saveSettings({ ...M.settings(), weather: p ? { name: p.name, lat: p.lat, lon: p.lon } : null });
+  memo = null; try { localStorage.removeItem(KEY); } catch { /* brak */ }
+}
+export async function setWeatherMode(mode) {
+  await db.saveSettings({ ...M.settings(), weather: mode === 'off' ? false : null });
   memo = null; try { localStorage.removeItem(KEY); } catch { /* brak */ }
 }
 export const placeName = () => loc()?.name || '';

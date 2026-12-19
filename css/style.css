@@ -2969,3 +2969,6 @@ input[type=date]:not([data-native]):not([data-filled])[value=""]::-webkit-dateti
 summary { min-height: 32px; }
 th[data-sort] { height: 32px; } /* nagłówek sortowania tabeli */
 .row-between > a.muted.small { display: inline-block; padding: 2px 0; } /* 24 px wysokości */
+.gc-ico { display: inline-block; flex: none; vertical-align: -4px; border-radius: 6px; }
+.hbars li > span:first-child .gc-ico { margin-right: 6px; }
+.chip .gc-ico { margin-right: 2px; }

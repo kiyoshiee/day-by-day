@@ -132,7 +132,7 @@ function weatherCard({ days }) {
       : L('Pogoda nie robi dużej różnicy – wyniki są podobne przy każdej.', 'The weather makes little difference – results are similar in any.');
   }
   const row = (g) => `<div class="in-tr"><span class="in-name">${g.l} <small class="muted">${nDays(g.n)}</small></span><span class="in-h">${bar(g.h)}<b>${P(g.h)}</b></span>${hasMood ? `<span>${g.m === null ? '–' : fmtNum(g.m, 1)}</span>` : ''}</div>`;
-  return `<section class="card in-card wx-card"><div class="row-between"><h3>${ico('cloudSun')} ${L('Pogoda a Twoje dni', 'Weather and your days')}</h3><span class="small muted">${esc(placeName())} · <button class="link-btn small" data-wxchange>${L('zmień', 'change')}</button></span></div>
+  return `<section class="card in-card wx-card"><div class="row-between"><h3>${ico('cloudSun')} ${L('Pogoda a Twoje dni', 'Weather and your days')}</h3><span class="small muted">${esc(placeName())} · <a class="link-btn small" href="#/ustawienia?s=pogoda">${L('zmień', 'change')}</a></span></div>
     ${all.length ? `${lead ? `<p class="in-lead">${lead}</p>` : ''}<div class="in-table c${hasMood ? 1 : 0}"><div class="in-tr hd"><span></span><small>${L('nawyki', 'habits')}</small>${hasMood ? `<small>${L('nastrój', 'mood')}</small>` : ''}</div>${groups.map(row).join('')}${temps.length ? `<div class="in-sep"></div>${temps.map(row).join('')}` : ''}</div>`
       : `<p class="muted">${L('Za mało dni z pogodą – porównanie pojawi się, gdy będzie po kilka dni każdego rodzaju.', 'Not enough days with weather yet – the comparison appears once there are a few days of each kind.')}</p>`}
   </section>`;

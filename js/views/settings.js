@@ -12,6 +12,7 @@ import { rerender, navMode } from '../app.js';
 import { GOALS, setupReminderSync } from '../extras.js';
 import { lastDataDate } from '../imports.js';
 import { installHtml, onInstallReady, promptInstall, copyAppUrl, startHidden, resetStart } from '../start.js';
+import { findPlace, setPlace, setWeatherMode, placeName, placeSource } from '../weather.js';
 
 function syncCard() {
   const s = db.sync;
@@ -205,6 +206,7 @@ export function render() {
 <label class="inline small page-subs-opt"><input type="checkbox" data-action="page-subs" ${s.pageSubs === false ? '' : 'checked'}> ${L('Krótkie zdanie pod tytułem strony (po co ona jest)', 'A short line under the page title (what it is for)')}</label>
 <div class="opt-row"><span>${L('Motyw', 'Theme')}</span>${pills('theme', { auto: L('Jak system', 'System'), light: L('Jasny', 'Light'), dark: L('Ciemny', 'Dark') }, s.theme, { toggleable: false })}</div>        <div class="opt-row"><span>${L('Język', 'Language')}</span>${langPills(s.lang || 'en')}</div>        <div class="opt-row"><span>${L('Menu w telefonie', 'Phone menu')}</span>${pills('nav', { bottom: L('Pasek na dole', 'Bottom bar'), drawer: L('Wysuwane z boku', 'Side drawer') }, navMode(), { toggleable: false })}</div>
       </section>
+      ${weatherSetCard()}
       ${extrasCard()}
       ${goalsCard()}
       ${appCard()}
@@ -267,6 +269,8 @@ function habitForm(i, ctx) {
 }
 
 export function mount(el, p, ctx) {
+  bindWeatherSet(el, ctx);
+  if (location.hash.includes('pogoda')) setTimeout(() => el.querySelector('#pogoda')?.scrollIntoView({ block: 'center' }), 50);
   // Zajęte miejsce w chmurze (pliki + wpisy); limit: 150 MB plików na konto, właściciel 900 MB (supabase/schema.sql, sekcja 6)
   const us = el.querySelector('[data-usage]');
   if (us) Promise.all([db.storageUsage(), db.rpc('quota_mb', { uid: db.sync.user?.id }).catch(() => null)]).then(([u, q]) => { if (!u) { us.remove(); return; } const lim = q || (isOwner() ? 900 : 150); const mb = (b) => (b / 1048576).toLocaleString(getLang() === 'pl' ? 'pl-PL' : 'en-GB', { maximumFractionDigits: 1 }); us.innerHTML = L(`Zajęte miejsce: <b>${mb(u.bytes)} MB</b> zdjęć (${u.files}) z limitu ${lim} MB · wpisy: ${u.records} (${mb(u.recordsBytes)} MB)`, `Used space: <b>${mb(u.bytes)} MB</b> of photos (${u.files}) of the ${lim} MB limit · entries: ${u.records} (${mb(u.recordsBytes)} MB)`); }).catch(() => us.remove());
@@ -480,4 +484,33 @@ function authMsg(err) {
     [/unable to validate email|invalid email/i, L('Nieprawidłowy adres e-mail.', 'Invalid email address.')],
   ];
   return (map.find(([re]) => re.test(m)) || [null, m])[1];
+}
+
+// ---------- Pogoda: miasto (własne albo dom z Podróży) ----------
+function weatherSetCard() {
+  const src = placeSource(), home = M.settings().travel?.home;
+  const now = src === 'off' ? L('wyłączona', 'off')
+    : src === 'own' ? `<b>${esc(placeName())}</b>`
+    : src === 'home' ? `<b>${esc(placeName())}</b> <span class="muted">${L('(dom z Podróży)', '(home from Travel)')}</span>`
+    : L('nie ustawiono', 'not set');
+  return `<section class="card wx-set" id="pogoda"><h3>${icon('cloudSun', 18)} ${L('Pogoda', 'Weather')}</h3>
+    <p class="small">${L('Miasto:', 'City:')} ${now}</p>
+    <p class="muted small">${L('Pogoda stoi nad tytułem każdej zakładki, a we Wnioskach porównuje dni z nawykami. Bez własnego miasta bierze dom z Podróży.', 'Weather shows above every tab title and Insights compare it with your habits. Without its own city it uses your home from Travel.')}</p>
+    <form class="wx-find" data-wxfind><input name="q" placeholder="${L('Wpisz miasto', 'Type a city')}" aria-label="${L('Miasto pogody', 'Weather city')}" autocomplete="off"><button class="btn sm">${L('Szukaj', 'Search')}</button></form>
+    <div class="wx-res chips"></div>
+    <div class="form-actions left">${src === 'own' && home ? `<button type="button" class="btn ghost sm" data-wxmode="home">${L('Używaj domu z Podróży', 'Use home from Travel')}</button>` : ''}${src === 'off' ? `<button type="button" class="btn ghost sm" data-wxmode="home">${L('Włącz pogodę', 'Turn weather on')}</button>` : `<button type="button" class="btn ghost sm" data-wxmode="off">${L('Wyłącz pogodę', 'Turn weather off')}</button>`}</div>
+  </section>`;
+}
+function bindWeatherSet(el, ctx) {
+  const f = el.querySelector('.wx-set [data-wxfind]'); if (!f) return;
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const q = f.elements.q.value.trim(), box = el.querySelector('.wx-set .wx-res'); if (!q) return;
+    try {
+      const res = await findPlace(q);
+      box.innerHTML = res.length ? res.map((p, i) => `<button type="button" class="chip" data-wxpick="${i}">${esc(p.name)} <small class="muted">${esc(p.region)}</small></button>`).join('') : `<span class="muted small">${L('Nie znaleziono', 'Not found')}</span>`;
+      box.querySelectorAll('[data-wxpick]').forEach((b) => b.addEventListener('click', async () => { await setPlace(res[Number(b.dataset.wxpick)]); toast(L('Zapisano miasto', 'City saved')); ctx.rerender(); }));
+    } catch { toast(L('Brak połączenia z serwisem pogody', 'Can’t reach the weather service')); }
+  };
+  el.querySelectorAll('.wx-set [data-wxmode]').forEach((b) => b.addEventListener('click', async () => { await setWeatherMode(b.dataset.wxmode); ctx.rerender(); }));
 }
