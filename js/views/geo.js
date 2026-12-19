@@ -199,7 +199,7 @@ function statsHtml(imported, byDate) {
     <div class="card"><h3>${L('Siatka trudność / teren', 'Difficulty / terrain grid')}</h3>
       <div class="dt-grid"><span></span>${steps.map((s) => `<span class="dt-h">T${s}</span>`).join('')}
       ${steps.map((d) => `<span class="dt-h">D${d}</span>${steps.map((t) => { const n = dt[`${d}|${t}`] || 0; return `<span class="dt-c${n ? ' on' : ''}" style="${n ? `--o:${(0.3 + 0.7 * (n / maxDt)).toFixed(2)}` : ''}" title="D${d} T${t}: ${n}">${n || ''}</span>`; }).join('')}`).join('')}</div></div>
-    ${ms.length ? `<div class="card"><h3>${L('Kamienie milowe', 'Milestones')}</h3><ul class="ms-list">${ms.map((m) => `<li><b>#${m.n}</b>${gcLink(m.x.gc, esc(m.x.name))}<small class="muted">${fmtDate(m.x.date)}</small></li>`).join('')}</ul></div>` : ''}
+    ${ms.length ? `<div class="card ms-card"><h3>${L('Kamienie milowe', 'Milestones')}</h3><ul class="ms-list">${ms.map((m) => `<li><b>#${m.n}</b>${gcLink(m.x.gc, esc(m.x.name))}<small class="muted">${fmtDate(m.x.date)}</small></li>`).join('')}</ul></div>` : ''}
   </div>` : ''}
   <div class="grid-2">
     <div class="card"><h3>${L('Dni tygodnia', 'Days of the week')}</h3>${barChart({ values: byDow, labels: [0, 1, 2, 3, 4, 5, 6].map((i) => DOW_SHORT[i]), color: '#84cc16', height: 150 })}</div>

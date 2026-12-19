@@ -2972,3 +2972,8 @@ th[data-sort] { height: 32px; } /* nagłówek sortowania tabeli */
 .gc-ico { display: inline-block; flex: none; vertical-align: -4px; border-radius: 6px; }
 .hbars li > span:first-child .gc-ico { margin-right: 6px; }
 .chip .gc-ico { margin-right: 2px; }
+/* Kamienie milowe obok siatki D/T: lista wypełnia wysokość karty (wyznacza ją siatka), przewija się dopiero, gdy się nie mieści */
+@media (min-width: 821px) {
+  .ms-card { display: flex; flex-direction: column; }
+  .ms-card .ms-list { flex: 1 1 0; height: 0; min-height: 200px; max-height: none; }
+}
