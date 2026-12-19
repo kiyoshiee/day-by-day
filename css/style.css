@@ -2797,3 +2797,18 @@ h3 .link-btn { margin-left: 8px; font-weight: 600; }
 .goals-opt[open] > summary h3::after { content: '▴'; }
 .goals-opt[open] > summary { margin-bottom: 12px; }
 .shop-note { resize: none; overflow: hidden; min-height: 42px; line-height: 1.45; overflow-wrap: anywhere; }
+/* Ikony liniowe zamiast emoji (v189): ikona w linii tekstu rośnie z fontem; w kafelkach ma kolor kategorii */
+.ic.ic-i, .gl-revs p .ic, .tv-dchip .ic, .frame-card .ic { display: inline-block; vertical-align: -.2em; }
+.act-emoji, .fl-ic, .fc-ic { color: var(--c); }
+.act-emoji .ic, .fl-ic .ic, .fc-ic .ic, .fr-ic .ic { vertical-align: 0; }
+.fl-ic .ic, .fc-ic .ic, .fr-ic .ic { width: 18px; height: 18px; }
+.act-emoji .ic { width: 20px; height: 20px; }
+.fr-ic { color: var(--muted); }
+.mood { display: grid; place-items: center; color: var(--text); }
+.mood .ic { width: 24px; height: 24px; }
+.wx-chip .ic { color: var(--muted); }
+.rl-n .ic, .hbars .ic, .chip .ic, .cp-opt .ic, .cp-chip .ic, .catpick-btn .ic, .cp-gh .ic { flex: none; opacity: .85; }
+.cp-opt { display: flex; align-items: center; gap: 8px; }
+.cp-chip { display: inline-flex; align-items: center; gap: 6px; }
+.rv-word .ic { color: var(--accent); }
+.cp-opt > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

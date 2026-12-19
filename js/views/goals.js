@@ -3,7 +3,7 @@
 
 import * as db from '../db.js';
 import { barChart } from '../charts.js';
-import { icon, emptyState } from '../ui.js';
+import { icon, ico, emptyState } from '../ui.js';
 import { today, addDays, weekStart, parseISO, esc, dm } from '../util.js';
 import { L } from '../i18n.js';
 import * as M from '../model.js';
@@ -64,9 +64,9 @@ export function render() {
         <p class="gl-wtitle">${esc(w.magic || '')}</p>
         <div class="gl-chips2">
           ${w.long ? `<span style="--c:${C.move}">${icon('run', 13)} ${L(`długi ${w.long} km`, `long ${w.long} km`)}</span>` : ''}
-          ${str.length ? `<span style="--c:${C.move}">💪 ${esc(str.join(' + '))}</span>` : ''}
+          ${str.length ? `<span style="--c:${C.move}">${ico('dumbbell')} ${esc(str.join(' + '))}</span>` : ''}
           ${inv.length ? `<span style="--c:${C.invest}" title="${esc(inv.map((x) => x.t).join('\n'))}">${icon('wallet', 13)} ${esc(inv.length === 1 ? inv[0].t : L(`${inv[0].t.split(' · ')[0]} · ${inv.length} pozycji`, `${inv[0].t.split(' · ')[0]} · ${inv.length} items`))}</span>` : ''}
-          ${brk ? `<span style="--c:#94a3b8">🎿 ${L('wyjazd – lżej', 'trip – lighter')}</span>` : ''}
+          ${brk ? `<span style="--c:#94a3b8">${ico('snow')} ${L('wyjazd – lżej', 'trip – lighter')}</span>` : ''}
         </div>
         ${past || cur ? `<div class="gl-meters">
           ${meter(s.wake, s.days, C.wake, L(`Pobudka ${s.wake}/${s.days}`, `Wake ${s.wake}/${s.days}`))}

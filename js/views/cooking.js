@@ -6,7 +6,7 @@ import * as M from '../model.js';
 import { pageTitle } from '../model.js';
 import { addItems } from './shopping.js';
 import { stars } from '../charts.js';
-import { icon, openModal, closeModal, formData, toast, savedToast, deletedToast, pills, bindPills, bindStars, compressImage, hydrateImages, emptyState, downloadText } from '../ui.js';
+import { icon, ico, openModal, closeModal, formData, toast, savedToast, deletedToast, pills, bindPills, bindStars, compressImage, hydrateImages, emptyState, downloadText } from '../ui.js';
 import { today, fmtDate, esc, itemTitle, num, uid, sum, groupBy, addDays, cap, MONTHS } from '../util.js';
 import { parseRecipes, toMarkdown, allToMarkdown, linesToList, listToLines, chatPrompt, RECIPE_CATS } from '../recipes.js';
 import { L, isPL, plural, locale } from '../i18n.js';
@@ -90,7 +90,7 @@ function journalTab(p, meals, byName) {
   const favs = byName.filter((x) => x.n > 1).slice(0, 5);
   const qs = (o) => '#/kuchnia?' + new URLSearchParams(Object.entries({ tab: 'dziennik', f: f === 'all' ? '' : f, tm, q: p.q, ...o }).filter(([, v]) => v)).toString();
   const chip = (k, l) => `<a class="chip${f === k ? ' on' : ''}" href="${qs({ f: k === 'all' ? '' : k })}">${l}</a>`;
-  const tchip = ([k, l]) => `<a class="chip sm${tm === k ? ' on' : ''}" href="${qs({ tm: k })}">${k ? '⏱ ' : ''}${l}</a>`;
+  const tchip = ([k, l]) => `<a class="chip sm${tm === k ? ' on' : ''}" href="${qs({ tm: k })}">${k ? `${ico('clock')} ` : ''}${l}</a>`;
   // miesiące: najnowszy rozwinięty, starsze zwinięte (przy filtrowaniu – wszystkie rozwinięte)
   const groups = [];
   for (const m of filtered) { const k = m.data.date.slice(0, 7); const g = groups[groups.length - 1]; if (g && g.k === k) g.list.push(m); else groups.push({ k, list: [m] }); }
@@ -148,7 +148,7 @@ function recipesTab(p, recipes, meals) {
     <input class="search" type="search" placeholder="${L('Szukaj przepisu lub składnika…', 'Search recipes or ingredients…')}" aria-label="${L('Szukaj przepisu lub składnika', 'Search recipes or ingredients')}" value="${esc(p.q || '')}" data-action="search">
   </div>
   <div class="recipe-filters">
-    <div class="chips">${TIMES().map(([k, l]) => `<a class="chip sm${tm === k ? ' on' : ''}" href="${href({ tm: k })}">${k ? '⏱ ' : ''}${l}</a>`).join('')}</div>
+    <div class="chips">${TIMES().map(([k, l]) => `<a class="chip sm${tm === k ? ' on' : ''}" href="${href({ tm: k })}">${k ? `${ico('clock')} ` : ''}${l}</a>`).join('')}</div>
     <div class="chips">${stChip('new', L('Jeszcze niegotowane', 'Not cooked yet'))}${stChip('fav', '★ 4+')}${stChip('plan', L('Zaplanowane', 'Planned'))}</div>
     <label class="sort-sel">${L('Sortuj', 'Sort')}<select data-action="sort">${[['az', L('A–Z', 'A–Z')], ['most', L('Najczęściej gotowane', 'Most cooked')], ['recent', L('Ostatnio gotowane', 'Cooked recently')], ['rating', L('Najwyżej oceniane', 'Best rated')], ['fast', L('Najszybsze', 'Quickest')]].map(([k, l]) => `<option value="${k}"${so === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
   </div>
@@ -332,7 +332,7 @@ function recipeView(rec, ctx) {
   openModal(`<div class="recipe-view">
     <header class="rv-head">
       <p class="eyebrow">${esc(CATS[r.cat] || L('Przepis', 'Recipe'))}</p><h2 class="recipe-title">${esc(r.title)}</h2>
-      <div class="recipe-meta">${r.time && !parseMin(r.time) ? `<span class="link-tag">⏱ ${esc(r.time)}</span>` : ''}${timeChips(rec, ms)}${r.servings ? `<span class="link-tag">🍽 ${esc(r.servings)} ${plural(Number(r.servings) || 2, 'porcja', 'porcje', 'porcji', ['serving', 'servings'])}</span>` : ''}
+      <div class="recipe-meta">${r.time && !parseMin(r.time) ? `<span class="link-tag">${ico('clock')} ${esc(r.time)}</span>` : ''}${timeChips(rec, ms)}${r.servings ? `<span class="link-tag">${ico('utensils')} ${esc(r.servings)} ${plural(Number(r.servings) || 2, 'porcja', 'porcje', 'porcji', ['serving', 'servings'])}</span>` : ''}
       ${(r.tags || '').split(',').map((x) => x.trim()).filter(Boolean).map((x) => `<span class="link-tag">${esc(x)}</span>`).join('')}
       ${r.source ? (isUrl ? `<a class="link-tag" href="${esc(r.source)}" target="_blank" rel="noopener">${icon('link', 12)} ${L('źródło', 'source')}</a>` : `<span class="link-tag">${L('źródło', 'source')}: ${esc(r.source)}</span>`) : ''}
       ${ms.length ? `<span class="link-tag">${L(`ugotowane ${ms.length}×`, `cooked ${ms.length}×`)}${a ? ` · ★ ${fmtR(a)}` : ''}</span>` : ''}</div>
@@ -548,7 +548,7 @@ function shopModal(r, rec, ctx) {
   // całe słowo (żeby "sól" nie łapało "fasoli")
   const isPantry = (x) => { const words = pnorm(x).split(/[^a-z0-9]+/); return pantry.some((p) => p && (p.includes(' ') ? pnorm(x).includes(p) : words.includes(p))); };
   const back = () => { const fresh = rec && db.get(rec.id); if (fresh && ctx) recipeView(fresh, ctx); else closeModal(); };
-  openModal(`<h2>🛒 ${esc(r.title)}</h2>
+  openModal(`<h2>${ico('cart')} ${esc(r.title)}</h2>
     <p class="muted small">${L('Odznacz to, co masz w domu.', 'Untick what you already have.')}${fromShop ? ` ${L('Szarym drukiem – ile jest w przepisie.', 'In grey – how much the recipe uses.')}` : ''}</p>
     <ul class="shop-pick">${items.map((x, i) => { const hint = fromShop ? recipeLines(x, ingr) : []; return `<li><label><input type="checkbox" data-i="${i}" ${isPantry(x) ? '' : 'checked'}><span>${esc(x)}${hint.length ? `<small class="sp-recipe">${L('w przepisie', 'in recipe')}: ${hint.map(esc).join(' · ')}</small>` : ''}</span></label></li>`; }).join('')}</ul>
     <div class="form-actions">${rec && ctx ? `<button type="button" class="btn ghost" data-back>${icon('left', 16)} ${L('Wróć do przepisu', 'Back to recipe')}</button>` : ''}<button class="btn" data-go>${L('Dodaj zaznaczone', 'Add selected')}</button></div>`, {
@@ -602,7 +602,7 @@ function stepsHtml(list) {
     const t = st.title?.match(/\s*(?:\(([^)]*\d[^)]*)\)|[–—-]\s*(\d[^–—-]*(?:min|h|godz)[^–—-]*))\s*$/i);
     const name = (t ? st.title.slice(0, t.index) : st.title || '').replace(/^\d+[.)]\s*/, '');
     n = 0;
-    return `<section class="stage">${st.title ? `<h4 class="stage-h"><span class="stage-n">${++k}</span><span>${esc(name)}</span>${t ? `<span class="stage-t">⏱ ${esc((t[1] || t[2]).trim())}</span>` : ''}</h4>` : ''}
+    return `<section class="stage">${st.title ? `<h4 class="stage-h"><span class="stage-n">${++k}</span><span>${esc(name)}</span>${t ? `<span class="stage-t">${ico('clock')} ${esc((t[1] || t[2]).trim())}</span>` : ''}</h4>` : ''}
       <ol class="steps">${st.steps.map(li).join('')}</ol></section>`;
   }).join('')}</div>`;
 }
@@ -610,7 +610,7 @@ function stepsHtml(list) {
 // PDF przepisu: czysta strona do druku w nowej karcie; w oknie drukowania „Zapisz jako PDF”.
 // Przez druk przeglądarki polskie znaki zawsze są poprawne i nie trzeba żadnej biblioteki.
 function printRecipe(r) {
-  const meta = [r.time && `⏱ ${r.time}`, r.servings && `${r.servings} ${plural(Number(r.servings) || 2, 'porcja', 'porcje', 'porcji', ['serving', 'servings'])}`, CATS[r.cat]].filter(Boolean).map(esc).join(' · ');
+  const meta = [r.time && `${L('Czas', 'Time')}: ${r.time}`, r.servings && `${r.servings} ${plural(Number(r.servings) || 2, 'porcja', 'porcje', 'porcji', ['serving', 'servings'])}`, CATS[r.cat]].filter(Boolean).map(esc).join(' · ');
   const ingr = (r.ingredients || []).map((x) => (x.startsWith('# ') ? `</ul><h4>${esc(x.slice(2))}</h4><ul class="ingr">` : `<li>${esc(x)}</li>`)).join('');
   const html = `<!doctype html><html lang="${L('pl', 'en')}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(r.title)}</title><style>
@@ -633,7 +633,7 @@ ${r.source ? `<p class="meta" style="margin-top:20px">${L('Źródło', 'Source')
 <script>window.onload = () => setTimeout(() => window.print(), 300);<\/script></body></html>`
     // etapy w wersji do druku: bez kółek i klikania
     .replace(/<section class="stage">/g, '<div class="stage">').replace(/<\/section>/g, '</div>')
-    .replace(/<h4 class="stage-h"><span class="stage-n">(\d+)<\/span><span>(.*?)<\/span>(?:<span class="stage-t">⏱ (.*?)<\/span>)?<\/h4>/g, (_, n, name, t) => `<h3>${n}. ${name}${t ? `<span class="t">${t}</span>` : ''}</h3>`)
+    .replace(/<h4 class="stage-h"><span class="stage-n">(\d+)<\/span><span>(.*?)<\/span>(?:<span class="stage-t"><svg.*?<\/svg> (.*?)<\/span>)?<\/h4>/g, (_, n, name, t) => `<h3>${n}. ${name}${t ? `<span class="t">${t}</span>` : ''}</h3>`)
     .replace(/ data-step data-n="\d+"/g, '');
   const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
   const w = window.open(url, '_blank');

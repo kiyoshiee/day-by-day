@@ -5,7 +5,7 @@
 import * as db from '../db.js';
 import * as M from '../model.js';
 import { setBusy } from '../app.js';
-import { icon, todayBtn, openModal, closeModal, toast, compressImage, hydrateImages, emptyState } from '../ui.js';
+import { icon, ico, todayBtn, openModal, closeModal, toast, compressImage, hydrateImages, emptyState } from '../ui.js';
 import { today, iso, fmtDate, esc, daysInYear, MONTHS, MONTHS_GEN, cap, fmtNum, fmtMinutes, sum, pad } from '../util.js';
 import { L, plural, locale } from '../i18n.js';
 import * as MU from '../music.js';
@@ -37,21 +37,21 @@ function daySummary(date, idx) {
   const day = db.getDay(date);
   const bits = [];
   const runs = db.list('run').filter((r) => r.data.date === date);
-  if (runs.length) bits.push(`🏃 ${fmtNum(sum(runs.map((r) => Number(r.data.km))), 1)} km`);
+  if (runs.length) bits.push(`${ico('run')} ${fmtNum(sum(runs.map((r) => Number(r.data.km))), 1)} km`);
   const rides = db.list('ride').filter((r) => r.data.date === date);
-  if (rides.length) bits.push(`🚴 ${fmtNum(sum(rides.map((r) => Number(r.data.km))), 1)} km`);
+  if (rides.length) bits.push(`${ico('bike')} ${fmtNum(sum(rides.map((r) => Number(r.data.km))), 1)} km`);
   const meals = db.list('meal').filter((r) => r.data.date === date);
-  if (meals.length) bits.push(`🍳 ${meals.map((m) => esc(m.data.name)).join(', ')}`);
+  if (meals.length) bits.push(`${ico('cook')} ${meals.map((m) => esc(m.data.name)).join(', ')}`);
   const magic = db.list('magic').filter((r) => r.data.date === date);
-  if (magic.length) bits.push(`🃏 ${fmtMinutes(sum(magic.map((m) => Number(m.data.minutes))))}`);
+  if (magic.length) bits.push(`${ico('magic')} ${fmtMinutes(sum(magic.map((m) => Number(m.data.minutes))))}`);
   const acts = db.list('act').filter((r) => r.data.date === date);
-  if (acts.length) bits.push(`${icon('act', 14)} ${acts.map((a) => esc(a.data.name || a.data.sport || '')).filter(Boolean).join(', ')}`);
+  if (acts.length) bits.push(`${ico('act')} ${acts.map((a) => esc(a.data.name || a.data.sport || '')).filter(Boolean).join(', ')}`);
   const geoN = Math.round(M.geoByDate()[date] || 0);
-  if (geoN) bits.push(`🧭 ${geoN}`);
+  if (geoN) bits.push(`${ico('compass')} ${geoN}`);
   const sc = M.dayScore(date, idx);
-  if (day.place) bits.unshift(`📍 ${esc(day.place)}`);
+  if (day.place) bits.unshift(`${ico('mapPin')} ${esc(day.place)}`);
   if (sc.done) bits.push(L(`✓ ${sc.done}/${sc.total} nawyków`, `✓ ${sc.done}/${sc.total} habits`));
-  return `${day.note ? `<p class="quote">✏️ ${esc(day.note)}</p>` : ''}${day.gratitude ? `<p class="small grat-line">🙏 ${esc(day.gratitude)}</p>` : ''}${bits.length ? `<p class="muted small">${bits.join(' · ')}</p>` : ''}`;
+  return `${day.note ? `<p class="quote">${ico('edit')} ${esc(day.note)}</p>` : ''}${day.gratitude ? `<p class="small grat-line">${ico('heart')} ${esc(day.gratitude)}</p>` : ''}${bits.length ? `<p class="muted small">${bits.join(' · ')}</p>` : ''}`;
 }
 
 function dayTab(md) {
@@ -65,7 +65,7 @@ function dayTab(md) {
     return `<article class="frame-card${date === t ? ' is-today' : ''}">
       <div class="frame-img">${f ? `<img data-blob="${esc(f.data.path)}" alt="${date}" data-action="zoom" data-date="${date}">`
         : `<label class="frame-empty">${icon('camera', 22)}<span>${L('dodaj zdjęcie', 'add a photo')}</span><input type="file" accept="image/*" hidden data-action="upload" data-date="${date}"></label>`}</div>
-      ${(() => { const s = M.moduleOn('muzyka') ? MU.songOf(MU.dayRec(date)) : null; return s ? `<a class="frame-song" href="#/muzyka?d=${date}">🎵 ${esc(s.t)} <span class="muted">– ${esc(s.a)}</span></a>` : ''; })()}
+      ${(() => { const s = M.moduleOn('muzyka') ? MU.songOf(MU.dayRec(date)) : null; return s ? `<a class="frame-song" href="#/muzyka?d=${date}">${ico('music')} ${esc(s.t)} <span class="muted">– ${esc(s.a)}</span></a>` : ''; })()}
       <div class="frame-meta"><b>${y}</b><span class="muted small">${cap(new Date(date + 'T12:00').toLocaleDateString(locale(), { weekday: 'long' }))}${f ? ` · <a href="#/migawki?tab=rok&y=${y}">${L('cały rok →', 'whole year →')}</a>` : ''}</span></div>
       ${daySummary(date, idx)}
     </article>`;
@@ -436,7 +436,7 @@ export function mount(el, p, ctx) {
 }
 
 // ---------- Rozpisany dzień pod klatką: miejsce, nawyki, nastrój, wydarzenia ----------
-const MOOD_FACES = ['😞', '😕', '😐', '🙂', '😄'];
+const MOOD_FACES = [1, 2, 3, 4, 5].map((n) => ico(`mood${n}`));
 function dayDetails(d) {
   const idx = M.buildIndex();
   const day = db.getDay(d);
@@ -462,12 +462,12 @@ function dayDetails(d) {
   const geoHtml = finds.length ? `<details class="dd-sec dd-geo"${finds.length <= 3 ? ' open' : ''}><summary><h4>${L('Geocaching', 'Geocaching')} · ${finds.length}</h4></summary>
     <ul class="dd-finds">${finds.map((c) => `<li><a href="https://coord.info/${esc(c.gc)}" target="_blank" rel="noopener"><b>${esc(c.name || c.gc)}</b></a> <span class="muted">${esc(c.gc)}${c.d ? ` · D${c.d}/T${c.t}` : ''}${(c.state && c.state !== 'None') || c.country ? ` · ${esc(c.state && c.state !== 'None' ? c.state : c.country)}` : ''}</span></li>`).join('')}</ul></details>` : '';
   const local = db.list('event').filter((r) => r.data.date <= d && d <= (r.data.endDate || r.data.date)).map((r) => r.data);
-  const evHtml = (list) => list.map((e) => `<li>${e.birthday ? '🎂' : `<span class="dd-time">${esc(e.time || L('cały dzień', 'all day'))}</span>`} ${esc(e.title)}${e.location ? ` <span class="muted">· ${esc(e.location)}</span>` : ''}</li>`).join('');
+  const evHtml = (list) => list.map((e) => `<li>${e.birthday ? ico('cake') : `<span class="dd-time">${esc(e.time || L('cały dzień', 'all day'))}</span>`} ${esc(e.title)}${e.location ? ` <span class="muted">· ${esc(e.location)}</span>` : ''}</li>`).join('');
   return `<div class="day-details">
     ${habits.length ? `<div class="dd-sec"><h4>${L('Nawyki', 'Habits')}</h4><div class="dd-habits">${chips}</div></div>` : ''}
     ${weekly ? `<div class="dd-sec"><h4>${L('Tygodniowe (cały tydzień)', 'Weekly (whole week)')}</h4><div class="dd-habits">${weekly}</div></div>` : ''}
     ${geoHtml}
-    <label class="dd-place">📍 <input data-place value="${esc(day.place || '')}" placeholder="${L('Miejsce (opcjonalnie)', 'Place (optional)')}" aria-label="${L('Miejsce', 'Place')}"></label>
+    <label class="dd-place">${ico('mapPin')} <input data-place value="${esc(day.place || '')}" placeholder="${L('Miejsce (opcjonalnie)', 'Place (optional)')}" aria-label="${L('Miejsce', 'Place')}"></label>
     ${day.mood || day.energy ? `<p class="small muted">${day.mood ? `${L('Nastrój', 'Mood')} ${MOOD_FACES[day.mood - 1] || ''}` : ''}${day.mood && day.energy ? ' · ' : ''}${day.energy ? `${L('Energia', 'Energy')} ${day.energy}/5` : ''}</p>` : ''}
     <div class="dd-sec" data-events ${local.length ? '' : 'hidden'}><h4>${L('Kalendarz', 'Calendar')}</h4><ul class="dd-events">${evHtml(local)}</ul></div>
   </div>`;
@@ -481,7 +481,7 @@ function bindDayDetails(m, d) {
     if (!list?.length || !document.body.contains(m)) return;
     const box = m.querySelector('[data-events]');
     const ul = box.querySelector('ul');
-    ul.insertAdjacentHTML('beforeend', list.map((e) => `<li>${e.birthday ? '🎂' : `<span class="dd-time">${esc(e.time || L('cały dzień', 'all day'))}</span>`} ${esc(e.title)}${e.location ? ` <span class="muted">· ${esc(e.location)}</span>` : ''}</li>`).join(''));
+    ul.insertAdjacentHTML('beforeend', list.map((e) => `<li>${e.birthday ? ico('cake') : `<span class="dd-time">${esc(e.time || L('cały dzień', 'all day'))}</span>`} ${esc(e.title)}${e.location ? ` <span class="muted">· ${esc(e.location)}</span>` : ''}</li>`).join(''));
     box.hidden = false;
   }).catch(() => {});
 }

@@ -4,7 +4,7 @@
 import * as db from '../db.js';
 import * as M from '../model.js';
 import { lineChart } from '../charts.js';
-import { icon, openModal, closeModal, formData, toast, savedToast, deletedToast, emptyState } from '../ui.js';
+import { icon, ico, openModal, closeModal, formData, toast, savedToast, deletedToast, emptyState } from '../ui.js';
 import { today, addDays, fmtDate, esc, num, sum, fmtNum, weekStart, parseISO, MONTHS_SHORT } from '../util.js';
 import { L, plural } from '../i18n.js';
 import { stravaImportModal } from './sport.js';
@@ -137,7 +137,7 @@ export function render(p) {
     <div class="card kpi"><small>${L('30 dni', '30 days')}</small><strong class="kpi-txt">${signed(ch30)}</strong><span class="muted small">${pc !== null ? `${L('tempo', 'pace')} ${signed(pc, L('kg/tydz.', 'kg/wk'), 2)}` : L('za mało pomiarów na tempo', 'not enough data for pace')}</span></div>
     ${ch90 !== null ? `<div class="card kpi"><small>${L('90 dni', '90 days')}</small><strong class="kpi-txt">${signed(ch90)}</strong><span class="muted small">${L('od', 'since')} ${fmtDate(list[0].date, false)}: ${signed(now - list[0].kg)}</span></div>`
       : `<div class="card kpi"><small>${L('Od pierwszego pomiaru', 'Since first weigh-in')}</small><strong class="kpi-txt">${signed(now - list[0].kg)}</strong><span class="muted small">${fmtDate(list[0].date, false)}: ${kg(list[0].kg)} · ${list.length} ${plural(list.length, 'pomiar', 'pomiary', 'pomiarów', ['weigh-in', 'weigh-ins'])}</span></div>`}
-    <div class="card kpi${bmi ? " bmi-kpi" : ""}"><div class="bk-main"><small>${goal ? L("Do celu", "To goal") : "BMI"}</small><strong class="kpi-txt">${goal ? (Math.abs(goalLeft) <= 0.2 ? '🎯' : signed(-goalLeft)) : bmi ? fmtNum(bmi.b, 1) : '–'}</strong><span class="muted small">${goal ? `${L('cel', 'goal')} ${kg(goal)}${eta ? ` · ${L('ok.', 'about')} ${eta} ${plural(eta, 'tydzień', 'tygodnie', 'tygodni', ['week', 'weeks'])}` : ''}${bmi ? ` · BMI ${fmtNum(bmi.b, 1)}` : ''}` : bmi ? `<span class="bmi-${bmi.cls}">${bmi.label}</span>` : `<button class="link-btn small" data-action="body-cfg">${L('podaj wzrost', 'add your height')}</button>`}</span></div>${bmi ? bmiScale(bmi, now) : ""}</div>
+    <div class="card kpi${bmi ? " bmi-kpi" : ""}"><div class="bk-main"><small>${goal ? L("Do celu", "To goal") : "BMI"}</small><strong class="kpi-txt">${goal ? (Math.abs(goalLeft) <= 0.2 ? ico('target') : signed(-goalLeft)) : bmi ? fmtNum(bmi.b, 1) : '–'}</strong><span class="muted small">${goal ? `${L('cel', 'goal')} ${kg(goal)}${eta ? ` · ${L('ok.', 'about')} ${eta} ${plural(eta, 'tydzień', 'tygodnie', 'tygodni', ['week', 'weeks'])}` : ''}${bmi ? ` · BMI ${fmtNum(bmi.b, 1)}` : ''}` : bmi ? `<span class="bmi-${bmi.cls}">${bmi.label}</span>` : `<button class="link-btn small" data-action="body-cfg">${L('podaj wzrost', 'add your height')}</button>`}</span></div>${bmi ? bmiScale(bmi, now) : ""}</div>
   </div>
   ${estimates(now, c)}
   <section class="card body-chart"><div class="card-head"><h3>${L('Waga', 'Weight')}</h3><div class="seg sm">${[['3m', L('3 mies.', '3 mo')], ['1y', L('Rok', 'Year')], ['all', L('Wszystko', 'All')]].map(([k, l]) => `<a href="#/${ROUTE}?r=${k}" class="${range === k ? 'on' : ''}">${l}</a>`).join('')}</div></div>

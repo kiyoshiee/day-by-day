@@ -9,7 +9,7 @@
 
 import * as db from '../db.js';
 import * as M from '../model.js';
-import { icon, todayBtn, openModal, closeModal, formData, toast, savedToast, deletedToast, emptyState } from '../ui.js';
+import { icon, ico, todayBtn, openModal, closeModal, formData, toast, savedToast, deletedToast, emptyState } from '../ui.js';
 import { today, addDays, fmtDate, fmtDow, esc, itemTitle, cap, parseISO, pad, weekStart, MONTHS, MONTHS_SHORT, DOW_SHORT } from '../util.js';
 import { L, locale, plural } from '../i18n.js';
 const fmtTime = (ts) => { const d = new Date(ts); const opt = { hour: '2-digit', minute: '2-digit' }; return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString(locale(), opt) : d.toLocaleString(locale(), { day: 'numeric', month: 'short', ...opt }); };
@@ -202,8 +202,8 @@ export function render(p) {
   // inList: w liście zakres dni jest już w lewej kolumnie, więc przy wydarzeniu tylko liczba dni (i godziny)
   const nDays = (e) => Math.round((parseISO(endOf(e)) - parseISO(e.date)) / 864e5) + 1;
   const item = (e, inList) => `<li class="ev${e.gid ? ' g' : ''}${e.kind === 'birthday' ? ' bday' : ''}"><button data-action="open" data-id="${esc(e.id || '')}" data-gid="${esc(e.gid || '')}">
-      <span class="ev-time${multi(e) ? ' multi' : ''}">${multi(e) && inList === true ? `${nDays(e)} ${plural(nDays(e), 'dzień', 'dni', 'dni', ['day', 'days'])}${e.time ? `<small>${e.time}${e.end ? `–${e.end}` : ''}</small>` : ''}` : multi(e) ? spanV(e) : e.allDay || !e.time ? (e.kind === 'birthday' ? '🎂' : L('cały dzień', 'all day')) : `${e.time}${e.end ? `<small>${e.end}</small>` : ''}`}</span>
-      <span class="ev-main"><b>${esc(e.title)}</b>${e.location ? `<small class="muted">📍 ${esc(e.location)}</small>` : ''}</span></button></li>`;
+      <span class="ev-time${multi(e) ? ' multi' : ''}">${multi(e) && inList === true ? `${nDays(e)} ${plural(nDays(e), 'dzień', 'dni', 'dni', ['day', 'days'])}${e.time ? `<small>${e.time}${e.end ? `–${e.end}` : ''}</small>` : ''}` : multi(e) ? spanV(e) : e.allDay || !e.time ? (e.kind === 'birthday' ? ico('cake') : L('cały dzień', 'all day')) : `${e.time}${e.end ? `<small>${e.end}</small>` : ''}`}</span>
+      <span class="ev-main"><b>${esc(e.title)}</b>${e.location ? `<small class="muted">${ico('mapPin')} ${esc(e.location)}</small>` : ''}</span></button></li>`;
   const taskItem = (r) => `<li class="ev task${r.data.done ? ' done' : ''}${r.data.prio ? ' prio' : ''}"><div class="ev-row"><span class="ev-tick"><button class="tick sm${r.data.done ? ' on' : ''}" data-action="task-done" data-id="${r.id}" aria-label="${r.data.done ? L('Odznacz', 'Untick') : L('Zrobione', 'Done')}">${icon('check', 14)}</button></span><button class="ev-main" data-action="task-edit" data-id="${r.id}"><b>${esc(r.data.title)}</b>${r.data.list ? `<small class="muted">#${esc(r.data.list)}</small>` : ''}</button></div></li>`;
 
   let body, nav = ''; // nav: ‹ miesiąc › Dziś – zawsze zaraz pod zakładkami (jak na innych stronach)
@@ -235,7 +235,7 @@ export function render(p) {
     body = `
       <div class="cal-grid">${DOW_SHORT.map((w) => `<span class="cal-h">${w}</span>`).join('')}${cells.map((d) => {
         const evs = all.filter((e) => onDay(e, d)), tk = openT.filter((r) => r.data.due === d);
-        return `<a class="cal-cell${d.startsWith(m) ? '' : ' out'}${d === t ? ' today' : ''}${d === sel ? ' sel' : ''}" href="#/kalendarz?v=month&m=${m}&d=${d}"><span class="cal-n">${Number(d.slice(8))}</span>${evs.slice(0, 3).map((e) => `<span class="cal-ev${e.gid ? ' g' : ''}${multi(e) ? ` multi${e.date === d ? ' first' : ''}${endOf(e) === d ? ' last' : ''}` : ''}">${e.kind === 'birthday' ? '🎂 ' : ''}${esc(e.title)}</span>`).join('')}${evs.length > 3 ? `<span class="cal-more">+${evs.length - 3}</span>` : ''}${tk.length ? '<i class="cal-dot"></i>' : ''}</a>`;
+        return `<a class="cal-cell${d.startsWith(m) ? '' : ' out'}${d === t ? ' today' : ''}${d === sel ? ' sel' : ''}" href="#/kalendarz?v=month&m=${m}&d=${d}"><span class="cal-n">${Number(d.slice(8))}</span>${evs.slice(0, 3).map((e) => `<span class="cal-ev${e.gid ? ' g' : ''}${multi(e) ? ` multi${e.date === d ? ' first' : ''}${endOf(e) === d ? ' last' : ''}` : ''}">${e.kind === 'birthday' ? `${ico('cake')} ` : ''}${esc(e.title)}</span>`).join('')}${evs.length > 3 ? `<span class="cal-more">+${evs.length - 3}</span>` : ''}${tk.length ? '<i class="cal-dot"></i>' : ''}</a>`;
       }).join('')}</div>
       <section class="ev-day sel-day"><div class="ev-col"><h3>${cap(fmtDow(sel))} <span class="muted">${fmtDate(sel)}</span> <button class="link-btn small" data-action="add-on" data-date="${sel}">+ ${L('dodaj', 'add')}</button></h3>
         <ul class="ev-list">${all.filter((e) => onDay(e, sel)).map(item).join('')}${tasks.filter((r) => r.data.due === sel).map(taskItem).join('')}</ul>${!all.some((e) => onDay(e, sel)) && !tasks.some((r) => r.data.due === sel) ? `<p class="muted small">${L('Nic tego dnia.', 'Nothing on this day.')}</p>` : ''}</div></section>`;

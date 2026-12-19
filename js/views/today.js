@@ -3,7 +3,7 @@
 import * as db from '../db.js';
 import * as M from '../model.js';
 import { donut } from '../charts.js';
-import { icon, toast, todayBtn } from '../ui.js';
+import { icon, ico, toast, todayBtn } from '../ui.js';
 import { today, addDays, fmtDate, fmtDow, cap, esc, num, parseMinutes, weekStart, DOW_SHORT, parseISO, pad } from '../util.js';
 import { L, isPL, plural } from '../i18n.js';
 import { quickAddButton, quickAddModal, weekSummaryHtml, goalsHtml, reminderBanner } from '../extras.js';
@@ -16,7 +16,7 @@ import { wrapCard } from './year.js';
 import { stravaPending, stravaUntil, shortDay } from '../imports.js';
 import { planCard, bindPlan, strengthOn, toggleStrength } from '../plan.js';
 
-const MOODS = ['😣', '🙁', '😐', '🙂', '😄'];
+const MOODS = [1, 2, 3, 4, 5].map((n) => icon(`mood${n}`, 22));
 const WB_LABEL = () => ({ mood: L('ciężko|słabo|tak sobie|dobrze|świetnie', 'rough|low|okay|good|great').split('|'), energy: L('brak sił|niska|średnia|dobra|pełna', 'drained|low|medium|good|full').split('|') });
 
 const dec = (v) => (isPL() ? String(v).replace('.', ',') : String(v)); // przecinek tylko po polsku
@@ -81,7 +81,7 @@ function topCards(d) {
   const frames = db.list('frame').filter((f) => f.date?.slice(5) === mmdd && f.date < d).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4);
   return `
     <div class="card stat-card">
-      ${sc.off && !sc.total ? donut(0, { size: 112, label: "🏖", sub: L("urlop", "break") }) : !sc.total ? donut(0, { size: 112, label: '–', sub: L('brak codziennych', 'no daily habits') }) : donut(sc.pct, { size: 112, label: `${Math.round(sc.pct * 100)}%`, sub: L(`${sc.done} z ${sc.total}`, `${sc.done} of ${sc.total}`) })}
+      ${sc.off && !sc.total ? donut(0, { size: 112, label: '–', sub: L('urlop', 'break') }) : !sc.total ? donut(0, { size: 112, label: '–', sub: L('brak codziennych', 'no daily habits') }) : donut(sc.pct, { size: 112, label: `${Math.round(sc.pct * 100)}%`, sub: L(`${sc.done} z ${sc.total}`, `${sc.done} of ${sc.total}`) })}
       <div class="stat-txt"><h3>${L('Ten dzień', 'This day')}</h3>${sc.total ? `<p class="muted">${sc.done === sc.total ? L('Wszystko odhaczone.', 'All done.') : L(`Jeszcze ${sc.total - sc.done} do pełnego dnia.`, `${sc.total - sc.done} more for a full day.`)}</p>` : ''}${streakChips(d, idx)}</div>
     </div>
     <div class="card">
@@ -101,8 +101,8 @@ function onThisDay(d, mmdd, frames) {
   if (!sec && !notes.length && !songs.length) return '';
   const head = `<div class="row-between"><h3>${L('Tego dnia kiedyś', 'On this day')}</h3>${sec ? icon('film', 18) : ''}</div>`;
   const pics = frames.length ? `<div class="mini-frames">${frames.map((f) => `<figure><img data-blob="${esc(f.data.path)}" alt=""><figcaption>${f.date.slice(0, 4)}</figcaption></figure>`).join('')}</div>` : '';
-  const songLines = songs.map((r) => { const s = MU.songOf(r); return `<li><b>${r.date.slice(0, 4)}</b><span>🎵 ${esc(s.t)}<small>${esc(s.a)}${r.plays ? ` · ${r.plays}×` : ''}</small></span></li>`; }).join('');
-  const lines = notes.length || songLines ? `<ul class="otd-notes">${songLines}${notes.map((r) => `<li><b>${r.data.date.slice(0, 4)}</b><span>${r.data.note ? esc(r.data.note) : ''}${r.data.gratitude ? `<small>🙏 ${esc(r.data.gratitude)}</small>` : ''}</span></li>`).join('')}</ul>` : '';
+  const songLines = songs.map((r) => { const s = MU.songOf(r); return `<li><b>${r.date.slice(0, 4)}</b><span>${ico('music')} ${esc(s.t)}<small>${esc(s.a)}${r.plays ? ` · ${r.plays}×` : ''}</small></span></li>`; }).join('');
+  const lines = notes.length || songLines ? `<ul class="otd-notes">${songLines}${notes.map((r) => `<li><b>${r.data.date.slice(0, 4)}</b><span>${r.data.note ? esc(r.data.note) : ''}${r.data.gratitude ? `<small>${ico('heart')} ${esc(r.data.gratitude)}</small>` : ''}</span></li>`).join('')}</ul>` : '';
   const empty = !pics && !lines ? `<p class="muted small">${L('Tu pojawią się Twoje zdjęcia i wpisy z tego dnia w poprzednich latach.', 'Your photos and entries from this day in past years will show up here.')}</p>` : '';
   return sec ? `<a class="card history-card" href="#/migawki?d=${mmdd}">${head}${pics}${lines}${empty}</a>` : `<div class="card history-card">${head}${lines}</div>`;
 }

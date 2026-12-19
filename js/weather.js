@@ -6,6 +6,7 @@ import * as db from './db.js';
 import * as M from './model.js';
 import { today, addDays } from './util.js';
 import { L, isPL } from './i18n.js';
+import { ico } from './ui.js';
 
 const KEY = 'dpd.weather';
 let locMemo = { raw: 0, v: null }; // jak w urlopie: ustawienia czytamy raz na ich wersję
@@ -26,25 +27,25 @@ export const weatherOn = () => !!loc();
 export const weatherDays = () => store().days;
 export const weatherOf = (d) => store().days[d] || null;
 
-// Kody WMO → [emoji, PL, EN, grupa do porównań]
+// Kody WMO → [ikona (nazwa w rejestrze ui.js), PL, EN, grupa do porównań]
 export function wInfo(code) {
   const c = Number(code);
-  if (c === 0) return ['☀️', 'słonecznie', 'sunny', 'sun'];
-  if (c <= 2) return ['🌤️', 'częściowo słonecznie', 'partly sunny', 'sun'];
-  if (c === 3) return ['☁️', 'pochmurno', 'cloudy', 'cloud'];
-  if (c === 45 || c === 48) return ['🌫️', 'mgła', 'fog', 'cloud'];
-  if (c >= 51 && c <= 57) return ['🌦️', 'mżawka', 'drizzle', 'rain'];
-  if ((c >= 61 && c <= 67) || (c >= 80 && c <= 82)) return ['🌧️', 'deszcz', 'rain', 'rain'];
-  if ((c >= 71 && c <= 77) || c === 85 || c === 86) return ['❄️', 'śnieg', 'snow', 'snow'];
-  if (c >= 95) return ['⛈️', 'burza', 'storm', 'rain'];
-  return ['🌡️', '', '', 'cloud'];
+  if (c === 0) return ['today', 'słonecznie', 'sunny', 'sun'];
+  if (c <= 2) return ['cloudSun', 'częściowo słonecznie', 'partly sunny', 'sun'];
+  if (c === 3) return ['cloud', 'pochmurno', 'cloudy', 'cloud'];
+  if (c === 45 || c === 48) return ['fog', 'mgła', 'fog', 'cloud'];
+  if (c >= 51 && c <= 57) return ['drizzle', 'mżawka', 'drizzle', 'rain'];
+  if ((c >= 61 && c <= 67) || (c >= 80 && c <= 82)) return ['rain', 'deszcz', 'rain', 'rain'];
+  if ((c >= 71 && c <= 77) || c === 85 || c === 86) return ['snow', 'śnieg', 'snow', 'snow'];
+  if (c >= 95) return ['storm', 'burza', 'storm', 'rain'];
+  return ['thermo', '', '', 'cloud'];
 }
 export function weatherChip(d) {
   const w = weatherOf(d); if (!w) return '';
   const [e, pl, en] = wInfo(w[0]);
   const rain = Math.round((Number(w[3]) || 0) * 10) / 10;
   const lo = w[2] === null || w[2] === undefined ? '' : `<small>/${Math.round(w[2])}°</small>`;
-  return `<span class="wx-chip" title="${[isPL() ? pl : en, rain ? `${String(rain).replace('.', isPL() ? ',' : '.')} mm` : ''].filter(Boolean).join(' · ')}">${e} ${Math.round(w[1])}°${lo}</span>`;
+  return `<span class="wx-chip" title="${[isPL() ? pl : en, rain ? `${String(rain).replace('.', isPL() ? ',' : '.')} mm` : ''].filter(Boolean).join(' · ')}">${ico(e)} ${Math.round(w[1])}°${lo}</span>`;
 }
 
 // limit 20 s: wolny serwis nie może wisieć w nieskończoność

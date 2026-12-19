@@ -2,7 +2,7 @@
 // Rekordy: person:<id> -> { name, bday: 'RRRR-MM-DD' | '--MM-DD' (bez roku), every (dni, opcjonalnie), last (data), gifts: [{ t, done }], note }
 import * as db from '../db.js';
 import * as M from '../model.js';
-import { icon, openModal, closeModal, formData, toast, savedToast, deletedToast, emptyState } from '../ui.js';
+import { icon, ico, openModal, closeModal, formData, toast, savedToast, deletedToast, emptyState } from '../ui.js';
 import { today, parseISO, esc, num, fmtDate } from '../util.js';
 import { L, plural } from '../i18n.js';
 
@@ -40,7 +40,7 @@ export function birthdaysHtml(d = today()) {
   if (d !== today() || !M.moduleOn('ludzie')) return '';
   const soon = people().map((x) => ({ x, ...info(x, d) })).filter((p) => p.inD !== null && p.inD <= 3).sort((a, b) => a.inD - b.inD);
   if (!soon.length) return '';
-  return `<a class="subs-due bday-due" href="#/ludzie">🎂<span>${soon.map((p) => `<b>${esc(p.x.name)}</b>${p.age ? ` (${p.age})` : ''} · ${daysTxt(p.inD)}`).join('<span class="sep">·</span>')}</span></a>`;
+  return `<a class="subs-due bday-due" href="#/ludzie">${ico('cake')}<span>${soon.map((p) => `<b>${esc(p.x.name)}</b>${p.age ? ` (${p.age})` : ''} · ${daysTxt(p.inD)}`).join('<span class="sep">·</span>')}</span></a>`;
 }
 
 export function render(p) {
@@ -56,14 +56,14 @@ export function render(p) {
   const row = (r) => `<li class="pp-row${r.due ? ' due' : ''}"><button class="pp-main" data-action="edit" data-id="${r.x.id}">
       <span class="pp-av" style="--c:${colorOf(r.x.name)}">${esc(initials(r.x.name))}</span>
       <span class="pp-txt"><b>${esc(r.x.name)}</b><small>${[
-        r.nb ? `🎂 ${fmtDate(r.nb, false)}${r.inD <= 60 ? ` · ${daysTxt(r.inD)}` : ''}${r.age ? ` · ${L(`kończy ${r.age}`, `turns ${r.age}`)}` : ''}` : '',
-        (r.x.gifts || []).filter((g) => !g.done).length ? `🎁 ${(r.x.gifts || []).filter((g) => !g.done).length}` : '',
+        r.nb ? `${ico('cake')} ${fmtDate(r.nb, false)}${r.inD <= 60 ? ` · ${daysTxt(r.inD)}` : ''}${r.age ? ` · ${L(`kończy ${r.age}`, `turns ${r.age}`)}` : ''}` : '',
+        (r.x.gifts || []).filter((g) => !g.done).length ? `${ico('gift')} ${(r.x.gifts || []).filter((g) => !g.done).length}` : '',
       ].filter(Boolean).join(' · ')}</small></span></button></li>`;
   return `${head}
   <div class="grid-2 pp-top">
-    <section class="card"><h3>🎂 ${L('Najbliższe urodziny', 'Upcoming birthdays')}</h3>
+    <section class="card"><h3>${ico('cake')} ${L('Najbliższe urodziny', 'Upcoming birthdays')}</h3>
       ${upcoming.length ? `<ul class="pp-list">${upcoming.slice(0, 6).map(row).join('')}</ul>` : `<p class="muted small">${L('Nikt w ciągu 60 dni.', 'Nobody in the next 60 days.')}</p>`}</section>
-    <section class="card"><h3>🎁 ${L('Pomysły na prezent', 'Gift ideas')}</h3>
+    <section class="card"><h3>${ico('gift')} ${L('Pomysły na prezent', 'Gift ideas')}</h3>
       ${gifted.length ? `<ul class="pp-gifts">${gifted.map((r) => `<li><button data-action="edit" data-id="${r.x.id}"><b>${esc(r.x.name)}</b><span>${r.x.gifts.filter((g) => !g.done).map((g) => esc(g.t)).join(' · ')}</span></button></li>`).join('')}</ul>` : `<p class="muted small">${L('Wpisz pomysł przy osobie – przyda się przed urodzinami.', 'Add an idea to a person – handy before birthdays.')}</p>`}</section>
   </div>
   <section class="card"><div class="row-between"><h3>${L('Wszyscy', 'Everyone')} <span class="muted">${list.length}</span></h3>

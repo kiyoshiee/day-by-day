@@ -7,7 +7,7 @@
 
 import * as db from '../db.js';
 import * as M from '../model.js';
-import { icon, openModal, closeModal, toast, savedToast, deletedToast, emptyState, formData, hydrateImages } from '../ui.js';
+import { icon, ico, openModal, closeModal, toast, savedToast, deletedToast, emptyState, formData, hydrateImages } from '../ui.js';
 import { progressBar } from '../charts.js';
 import { today, esc, fmtDate, fmtNum, fmtMinutes } from '../util.js';
 import { L, plural, locale, isPL } from '../i18n.js';
@@ -182,7 +182,7 @@ function bindMap(el) {
     const p = byId.get(d.dataset.place); if (!p) return;
     const isHome = home && home.name === p.name && home.cc === p.cc;
     tip.innerHTML = `<b>${flag(p.cc)} ${esc(p.name)}</b><span class="muted">${esc([p.region, cName(p.cc)].filter(Boolean).join(', '))}</span>
-      <span>${isHome ? L('🏠 dom', '🏠 home') : p.visits.length ? `${L('ostatnio', 'last visited')} <b>${fmtDate(p.visits.at(-1))}</b>${p.visits.length > 1 ? ` · ${p.visits.length} ${plural(p.visits.length, 'pobyt', 'pobyty', 'pobytów', ['stay', 'stays'])}` : ''}` : L('bez daty', 'no date')}</span>`;
+      <span>${isHome ? `${ico('home')} ${L('dom', 'home')}` : p.visits.length ? `${L('ostatnio', 'last visited')} <b>${fmtDate(p.visits.at(-1))}</b>${p.visits.length > 1 ? ` · ${p.visits.length} ${plural(p.visits.length, 'pobyt', 'pobyty', 'pobytów', ['stay', 'stays'])}` : ''}` : L('bez daty', 'no date')}</span>`;
     const r = box.getBoundingClientRect();
     tip.hidden = false;
     const x = Math.min(r.width - tip.offsetWidth - 6, Math.max(6, e.clientX - r.left + 12)), y = Math.max(6, e.clientY - r.top - tip.offsetHeight - 10);
@@ -263,7 +263,7 @@ function statsHtml(vis, pl) {
   const byYear = {};
   for (const v of firsts) (byYear[v.first.slice(0, 4)] ||= []).push(v);
   const hcc = Object.values(vis).find((v) => v.home)?.cc, hcity = homeCity();
-  const homeCard = `<div class="card tv-home"><span>🏠 <b>${L('Dom', 'Home')}:</b> ${hcity ? `${esc(hcity.name)}, ` : ''}${hcc ? `${flag(hcc)} ${esc(cName(hcc))}` : L('nie ustawiono', 'not set')}${hcity ? '' : ` <span class="muted small">· ${L('bez miasta domowego (odległości)', 'no home city (for distances)')}</span>`}</span><button class="btn ghost sm" data-action="settings">${L('Zmień', 'Change')}</button></div>`;
+  const homeCard = `<div class="card tv-home"><span>${ico('home')} <b>${L('Dom', 'Home')}:</b> ${hcity ? `${esc(hcity.name)}, ` : ''}${hcc ? `${flag(hcc)} ${esc(cName(hcc))}` : L('nie ustawiono', 'not set')}${hcity ? '' : ` <span class="muted small">· ${L('bez miasta domowego (odległości)', 'no home city (for distances)')}</span>`}</span><button class="btn ghost sm" data-action="settings">${L('Zmień', 'Change')}</button></div>`;
   return `${homeCard}<div class="grid-2">
     <div class="card"><h3>${L('Kontynenty', 'Continents')}</h3><div class="tv-conts">${conts.map((c) => `<div class="tv-cont"><span>${CONT[c.k]}</span>${progressBar(c.total ? c.n / c.total : 0, c.n ? 'var(--accent)' : 'var(--track)')}<b>${c.n}<small class="muted">/${c.total}</small></b></div>`).join('')}</div></div>
     ${factsHtml(vis, pl)}
@@ -323,7 +323,7 @@ function countryRows(vis) {
   if (!list.length) return `<div class="card">${emptyState(L('Nic nie pasuje do filtra.', 'Nothing matches this filter.'))}</div>`;
   const cmp = { az: (a, b) => cName(a.cc).localeCompare(cName(b.cc), locale()), first: (a, b) => (b.first || '').localeCompare(a.first || ''), cities: (a, b) => b.cities - a.cities }[FL.ks];
   const src = (v) => [v.cities ? L(`${v.cities} ${plural(v.cities, 'miasto', 'miasta', 'miast')}`, `${v.cities} ${v.cities === 1 ? 'city' : 'cities'}`) : '', v.src.has('geo') ? L('geocaching', 'geocaching') : '', v.src.has('manual') && !v.cities ? L('zaznaczony', 'marked') : ''].filter(Boolean).join(' · ');
-  return `<div class="card"><ul class="tv-list">${list.sort(cmp).map((v) => `<li><button data-country="${v.cc}"><span class="tv-flag">${flag(v.cc)}</span><span class="tv-main"><b>${esc(cName(v.cc))}</b><small class="muted">${src(v)}</small></span><span class="tv-side">${v.home ? L('🏠 dom', '🏠 home') : v.first ? fmtDate(v.first) : ''}</span></button></li>`).join('')}</ul></div>`;
+  return `<div class="card"><ul class="tv-list">${list.sort(cmp).map((v) => `<li><button data-country="${v.cc}"><span class="tv-flag">${flag(v.cc)}</span><span class="tv-main"><b>${esc(cName(v.cc))}</b><small class="muted">${src(v)}</small></span><span class="tv-side">${v.home ? `${ico('home')} ${L('dom', 'home')}` : v.first ? fmtDate(v.first) : ''}</span></button></li>`).join('')}</ul></div>`;
 }
 function bindFilters(el) {
   el.querySelectorAll('[data-filters]').forEach((box) => {
@@ -461,12 +461,12 @@ function placeModal(id, ctx) {
   const caches = assignFinds().filter(({ f, a }) => (a && !a.none && a.cc === p.cc && a.n.toLowerCase() === p.name.toLowerCase()) || (p.src !== 'geo' && km(f, p) < 3)).map(({ f }) => f).sort((a, b) => b.date.localeCompare(a.date));
   const tag = (ic, txt, cls = '') => `<span class="tv-tag ${cls}">${ic} ${txt}</span>`;
   const tags = [
-    isHome ? tag('🏠', L('dom', 'home'), 'home') : '',
-    visits.length ? tag('📅', `<b>${visits.length}</b> ${plural(visits.length, 'dzień', 'dni', 'dni', ['day', 'days'])}`) : '',
-    !isHome && visits[0] ? tag('✈️', `${L('pierwszy raz', 'first time')} <b>${fmtDate(visits[0])}</b>`) : '',
-    visits.length > 1 ? tag('🕓', `${L('ostatnio', 'last')} <b>${fmtDate(visits.at(-1))}</b>`) : '',
-    caches.length ? tag('🧭', `<b>${caches.length}</b> ${plural(caches.length, 'skrytka', 'skrytki', 'skrytek', ['cache', 'caches'])}`, 'geo') : '',
-    home && !isHome ? tag('📏', `<b>${fmtNum(km(home, p), 0)} km</b> ${L('od domu', 'from home')}`) : '',
+    isHome ? tag(ico('home'), L('dom', 'home'), 'home') : '',
+    visits.length ? tag(ico('calendar'), `<b>${visits.length}</b> ${plural(visits.length, 'dzień', 'dni', 'dni', ['day', 'days'])}`) : '',
+    !isHome && visits[0] ? tag(ico('plane'), `${L('pierwszy raz', 'first time')} <b>${fmtDate(visits[0])}</b>`) : '',
+    visits.length > 1 ? tag(ico('clock'), `${L('ostatnio', 'last')} <b>${fmtDate(visits.at(-1))}</b>`) : '',
+    caches.length ? tag(ico('compass'), `<b>${caches.length}</b> ${plural(caches.length, 'skrytka', 'skrytki', 'skrytek', ['cache', 'caches'])}`, 'geo') : '',
+    home && !isHome ? tag(ico('ruler'), `<b>${fmtNum(km(home, p), 0)} km</b> ${L('od domu', 'from home')}`) : '',
   ].filter(Boolean).join('');
   const m = openModal(`<h2 class="tv-ptitle">${flag(p.cc)} ${esc(p.name)}<button type="button" class="icon-btn sm" data-rename title="${L('Zmień miasto', 'Change city')}" aria-label="${L('Zmień miasto', 'Change city')}">${icon('edit', 16)}</button></h2>
     <p class="muted small tv-sub">${esc([regionName(p.region), cName(p.cc)].filter(Boolean).join(', '))}</p>
@@ -568,12 +568,12 @@ function countryModal(cc, ctx) {
       const lastDay = [...days].sort().at(-1);
       const tag = (ic, txt, cls = '') => `<span class="tv-tag ${cls}">${ic} ${txt}</span>`;
       const tags = [
-        vis.home ? tag('🏠', L('kraj zamieszkania', 'home country'), 'home') : '',
-        !vis.home && vis.first ? tag('✈️', `${L('pierwszy raz', 'first time')} <b>${fmtDate(vis.first)}</b>`) : '',
-        !vis.home && lastDay && lastDay !== vis.first ? tag('🕓', `${L('ostatnio', 'last')} <b>${fmtDate(lastDay)}</b>`) : '',
-        pl.length ? tag('📍', `<b>${pl.length}</b> ${plural(pl.length, 'miasto', 'miasta', 'miast', ['city', 'cities'])}`) : '',
-        !vis.home && days.size ? tag('📅', `<b>${days.size}</b> ${plural(days.size, 'dzień', 'dni', 'dni', ['day', 'days'])}`) : '',
-        geo ? tag('🧭', `<b>${geo.n}</b> ${plural(geo.n, 'skrytka', 'skrytki', 'skrytek', ['cache', 'caches'])}`, 'geo') : '',
+        vis.home ? tag(ico('home'), L('kraj zamieszkania', 'home country'), 'home') : '',
+        !vis.home && vis.first ? tag(ico('plane'), `${L('pierwszy raz', 'first time')} <b>${fmtDate(vis.first)}</b>`) : '',
+        !vis.home && lastDay && lastDay !== vis.first ? tag(ico('clock'), `${L('ostatnio', 'last')} <b>${fmtDate(lastDay)}</b>`) : '',
+        pl.length ? tag(ico('mapPin'), `<b>${pl.length}</b> ${plural(pl.length, 'miasto', 'miasta', 'miast', ['city', 'cities'])}`) : '',
+        !vis.home && days.size ? tag(ico('calendar'), `<b>${days.size}</b> ${plural(days.size, 'dzień', 'dni', 'dni', ['day', 'days'])}`) : '',
+        geo ? tag(ico('compass'), `<b>${geo.n}</b> ${plural(geo.n, 'skrytka', 'skrytki', 'skrytek', ['cache', 'caches'])}`, 'geo') : '',
       ].filter(Boolean).join('');
       return `<div class="tv-yours"><h4>${L('Twoje', 'Yours')}</h4><div class="tv-tags">${tags}</div>
       ${pl.length ? `<details class="tv-cities" ${pl.length <= 6 ? 'open' : ''}><summary>${L(`Miasta (${pl.length})`, `Cities (${pl.length})`)}</summary>
@@ -582,7 +582,7 @@ function countryModal(cc, ctx) {
       ${geo && !vis.home ? (() => {
         // Skrytki w tym kraju i miejscowość, do której trafiły (żeby było widać, skąd biorą się miasta)
         const rows = assignFinds().filter(({ f }) => ccFromName(f.country) === cc).sort((a, b) => a.f.date.localeCompare(b.f.date));
-        return `<details class="tv-cities"><summary>${L(`Skrytki (${rows.length})`, `Caches (${rows.length})`)}</summary><ul class="tv-list tv-finds">${rows.map(({ f, a }) => `<li><span class="tv-main"><a href="https://coord.info/${esc(f.gc)}" target="_blank" rel="noopener"><b>${esc(f.name || f.gc)}</b></a><small class="muted">${fmtDate(f.date)} · ${a && !a.none ? `📍 ${esc(a.n)}` : a?.none ? L('brak miejscowości w tym punkcie (np. na wodzie)', 'no town at this point (e.g. on water)') : L('miejscowość jeszcze nieustalona', 'town not looked up yet')}</small></span></li>`).join('')}</ul></details>`;
+        return `<details class="tv-cities"><summary>${L(`Skrytki (${rows.length})`, `Caches (${rows.length})`)}</summary><ul class="tv-list tv-finds">${rows.map(({ f, a }) => `<li><span class="tv-main"><a href="https://coord.info/${esc(f.gc)}" target="_blank" rel="noopener"><b>${esc(f.name || f.gc)}</b></a><small class="muted">${fmtDate(f.date)} · ${a && !a.none ? `${ico('mapPin')} ${esc(a.n)}` : a?.none ? L('brak miejscowości w tym punkcie (np. na wodzie)', 'no town at this point (e.g. on water)') : L('miejscowość jeszcze nieustalona', 'town not looked up yet')}</small></span></li>`).join('')}</ul></details>`;
       })() : ''}</div>`;
     })() : `<p class="muted">${L('Tego kraju nie ma jeszcze na Twojej liście.', 'This country isn’t on your list yet.')}</p>`}
     <div class="form-actions">
@@ -592,7 +592,7 @@ function countryModal(cc, ctx) {
       <button class="btn ghost" data-addcity>${icon('plus', 16)} ${L('Dodaj miasto', 'Add city')}</button></div>`);
   m.classList.add('tv-cmodal'); // szersza karta – znaczniki mieszczą się w jednym rzędzie
   // Ciekawostka o kraju (js/data/facts.js) – wczytywana dopiero przy otwarciu karty
-  import('../data/facts.js').then(({ FACTS }) => { const f = FACTS[cc]; const el = m.querySelector('[data-fun]'); if (f && el) { el.innerHTML = `<b>💡 ${L('Ciekawostka', 'Did you know?')}</b> ${esc(L(f[0], f[1]))}`; el.hidden = false; } }).catch(() => {});
+  import('../data/facts.js').then(({ FACTS }) => { const f = FACTS[cc]; const el = m.querySelector('[data-fun]'); if (f && el) { el.innerHTML = `<b>${ico('bulb')} ${L('Ciekawostka', 'Did you know?')}</b> ${esc(L(f[0], f[1]))}`; el.hidden = false; } }).catch(() => {});
   m.addEventListener('click', async (e) => {
     const pb = e.target.closest('[data-place]'); if (pb) { placeModal(pb.dataset.place, ctx); return; }
     if (e.target.closest('[data-mark]')) {
@@ -825,7 +825,7 @@ function cardCities(pl, sort, lastFn) {
   const home = homeCity();
   const isHome = (p) => home && home.cc === p.cc && home.name === p.name;
   const cmp = { most: (a, b) => b.visits.length - a.visits.length || a.name.localeCompare(b.name, locale()), recent: (a, b) => last(b).localeCompare(last(a)), az: (a, b) => a.name.localeCompare(b.name, locale()) }[sort] || (() => 0);
-  return [...pl].sort(cmp).map((p) => `<li><button class="tv-ctile${isHome(p) ? ' home' : ''}" data-place="${p.id}"><b>${isHome(p) ? '🏠 ' : ''}${esc(p.name)}</b>${p.region ? `<small class="muted">${esc(regionName(p.region))}</small>` : ''}
+  return [...pl].sort(cmp).map((p) => `<li><button class="tv-ctile${isHome(p) ? ' home' : ''}" data-place="${p.id}"><b>${isHome(p) ? `${ico('home')} ` : ''}${esc(p.name)}</b>${p.region ? `<small class="muted">${esc(regionName(p.region))}</small>` : ''}
     <span class="tv-cmeta"><span>${isHome(p) ? L('dom', 'home') : p.visits.length ? fmtDate(last(p) || p.visits.at(-1)) : L('bez daty', 'no date')}</span>${!isHome(p) && p.visits.length > 1 ? `<span class="tv-badge" title="${L('pobyty', 'stays')}">${p.visits.length}×</span>` : ''}</span></button></li>`).join('');
 }
 
@@ -852,12 +852,12 @@ function dayTimeline(visits, caches, limit) {
   return days.map((d) => {
     const day = db.getDay(d);
     const chips = [
-      cacheBy[d] ? `<span class="tv-dchip geo">🧭 ${cacheBy[d].length} ${plural(cacheBy[d].length, 'skrytka', 'skrytki', 'skrytek', ['cache', 'caches'])}</span>` : '',
-      ...(runs[d] || []).map((x) => `<span class="tv-dchip">🏃 ${fmtNum(Number(x.km) || 0, 1)} km</span>`),
-      ...(rides[d] || []).map((x) => `<span class="tv-dchip">🚴 ${fmtNum(Number(x.km) || 0, 1)} km</span>`),
-      ...(acts[d] || []).map((x) => `<span class="tv-dchip">${icon('act', 12)} ${esc(x.name || x.sport || L('aktywność', 'activity'))}${x.sec ? ` · ${fmtMinutes(Math.round(x.sec / 60))}` : ''}</span>`),
-      ...(meals[d] || []).map((x) => `<span class="tv-dchip">🍳 ${esc(x.name || '')}</span>`),
-      (magic[d] || []).length ? `<span class="tv-dchip">🃏 ${fmtMinutes((magic[d] || []).reduce((s, x) => s + (Number(x.minutes) || 0), 0))}</span>` : '',
+      cacheBy[d] ? `<span class="tv-dchip geo">${ico('compass')} ${cacheBy[d].length} ${plural(cacheBy[d].length, 'skrytka', 'skrytki', 'skrytek', ['cache', 'caches'])}</span>` : '',
+      ...(runs[d] || []).map((x) => `<span class="tv-dchip">${ico('run')} ${fmtNum(Number(x.km) || 0, 1)} km</span>`),
+      ...(rides[d] || []).map((x) => `<span class="tv-dchip">${ico('bike')} ${fmtNum(Number(x.km) || 0, 1)} km</span>`),
+      ...(acts[d] || []).map((x) => `<span class="tv-dchip">${ico('act')} ${esc(x.name || x.sport || L('aktywność', 'activity'))}${x.sec ? ` · ${fmtMinutes(Math.round(x.sec / 60))}` : ''}</span>`),
+      ...(meals[d] || []).map((x) => `<span class="tv-dchip">${ico('cook')} ${esc(x.name || '')}</span>`),
+      (magic[d] || []).length ? `<span class="tv-dchip">${ico('magic')} ${fmtMinutes((magic[d] || []).reduce((s, x) => s + (Number(x.minutes) || 0), 0))}</span>` : '',
     ].filter(Boolean).join('');
     const note = day.note ? `<p class="tv-dnote">${L('„', '“')}${esc(day.note)}”</p>` : '';
     const frame = db.get(`frame:${d}`)?.data;

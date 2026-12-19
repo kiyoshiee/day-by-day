@@ -8,7 +8,7 @@
 import * as db from '../db.js';
 import * as M from '../model.js';
 import { barChart, yearHeatmap } from '../charts.js';
-import { icon, openModal, closeModal, formData, toast, savedToast, deletedToast, pills, bindPills, emptyState } from '../ui.js';
+import { icon, ico, openModal, closeModal, formData, toast, savedToast, deletedToast, pills, bindPills, emptyState } from '../ui.js';
 import { today, addDays, weekStart, fmtDate, esc, itemTitle, num, sum, fmtMinutes, parseISO, dm } from '../util.js';
 import { L, plural, locale } from '../i18n.js';
 import { ES_WORDS as ES_MORE } from '../data/es-words.js';
@@ -224,7 +224,7 @@ function reviewModal(ctx) {
   let i = 0, known = 0, busy = false;
   const draw = (m) => {
     if (i >= queue.length) {
-      m.querySelector('.rv').innerHTML = `<p class="rv-word">🎉</p><p class="center">${L(`Powtórka zakończona. Znane: ${known} z ${queue.length}.`, `Review finished. Known: ${known} of ${queue.length}.`)}</p><div class="form-actions"><button class="btn" data-close>${L('Zamknij', 'Close')}</button></div>`;
+      m.querySelector('.rv').innerHTML = `<p class="rv-word">${ico('check', 40)}</p><p class="center">${L(`Powtórka zakończona. Znane: ${known} z ${queue.length}.`, `Review finished. Known: ${known} of ${queue.length}.`)}</p><div class="form-actions"><button class="btn" data-close>${L('Zamknij', 'Close')}</button></div>`;
       return;
     }
     const w = queue[i].data;
@@ -259,7 +259,7 @@ function cfgModal(ctx) {
   const c = cfg();
   openModal(`<h2>${L('Język i cel', 'Language and goal')}</h2><form class="form">
     <label>${L('Którego języka się uczysz?', 'Which language are you learning?')}</label>
-    ${pills('code', Object.fromEntries(Object.entries(LANGS).map(([k, v]) => [k, `${v[2]} ${L(v[0], v[1])}`])), c.code, { toggleable: false })}
+    ${pills('code', Object.fromEntries(Object.entries(LANGS).map(([k, v]) => [k, L(v[0], v[1])])), c.code, { toggleable: false })}
     <label>${L('Nazwa (dla „Inny”)', 'Name (for “Other”)')}<input name="name" value="${esc(c.name || '')}" placeholder="${L('np. szwedzki', 'e.g. Swedish')}"></label>
     <label>${L('Dzienny cel w minutach', 'Daily goal in minutes')}<input name="goal" inputmode="numeric" value="${c.goal || ''}" placeholder="${L('np. 15', 'e.g. 15')}"></label>
     <label>${L('Losowy mem: subreddity (po przecinku, puste = wyłączone)', 'Random meme: subreddits (comma-separated, empty = off)')}<input name="memeSubs" value="${esc(c.memeSubs ?? MEME_SUBS[c.code] ?? '')}" placeholder="yo_elvr, SpanishMeme"></label>

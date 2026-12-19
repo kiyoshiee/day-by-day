@@ -3,7 +3,7 @@
 
 import * as db from './db.js';
 import * as M from './model.js';
-import { icon, openModal, closeModal, toast } from './ui.js';
+import { icon, ico, openModal, closeModal, toast } from './ui.js';
 import { today, addDays, weekStart, fmtDate, esc, num, sum, fmtNum, fmtMinutes, parseISO } from './util.js';
 import { L } from './i18n.js';
 import { stravaUntil, shortDay } from './imports.js';
@@ -110,19 +110,19 @@ export function weekSummaryHtml(d, force = false) {
   const notes = [];
   if (M.moduleOn('finanse') && cur.spend + prev.spend) {
     const dd = cur.spend - prev.spend;
-    notes.push(`💸 ${L('Wydatki', 'Spending')}: <b>${money(cur.spend)}</b>${prev.spend && Math.abs(dd) >= 1 ? ` <span class="${dd > 0 ? 'down' : 'up'}">(${dd > 0 ? L(`o ${money(dd)} więcej`, `${money(dd)} more`) : L(`o ${money(-dd)} mniej`, `${money(-dd)} less`)} ${L('niż tydzień wcześniej', 'than the week before')})</span>` : ''}${cur.top ? `, ${L("najwięcej na", "most on")} ${cur.top.emoji || ''} ${esc(cur.top.name)} – ${money(cur.top.amount)}` : ''}.`);
+    notes.push(`${ico('wallet')} ${L('Wydatki', 'Spending')}: <b>${money(cur.spend)}</b>${prev.spend && Math.abs(dd) >= 1 ? ` <span class="${dd > 0 ? 'down' : 'up'}">(${dd > 0 ? L(`o ${money(dd)} więcej`, `${money(dd)} more`) : L(`o ${money(-dd)} mniej`, `${money(-dd)} less`)} ${L('niż tydzień wcześniej', 'than the week before')})</span>` : ''}${cur.top ? `, ${L("najwięcej na", "most on")} ${cur.top.emoji || ''} ${esc(cur.top.name)} – ${money(cur.top.amount)}` : ''}.`);
   }
   if (M.moduleOn('cialo') && cur.kg !== null) {
     const dk = prev.kg !== null ? cur.kg - prev.kg : null;
-    notes.push(`⚖️ ${L('Średnia waga', 'Average weight')}: <b>${fmtNum(cur.kg, 1)} kg</b>${dk !== null && Math.abs(dk) >= 0.05 ? ` <span class="${kgClass(cur.kg, prev.kg)}">(${dk > 0 ? '+' : '−'}${fmtNum(Math.abs(dk), 1)} kg)</span>` : ''}.`);
+    notes.push(`${ico('scale')} ${L('Średnia waga', 'Average weight')}: <b>${fmtNum(cur.kg, 1)} kg</b>${dk !== null && Math.abs(dk) >= 0.05 ? ` <span class="${kgClass(cur.kg, prev.kg)}">(${dk > 0 ? '+' : '−'}${fmtNum(Math.abs(dk), 1)} kg)</span>` : ''}.`);
   }
   if (!rows.length && !notes.length) return ''; // pusty tydzień – bez pustej karty
   // pasek zwinięty: 3 najważniejsze liczby
   const teaser = rows.slice(0, 3).map(([l, v]) => `<span><small>${esc(l)}</small> ${v}</span>`).join('');
   return `<details class="card week-sum"><summary><span class="wsum-t">${icon('calendar', 16)} <b>${L('Tydzień w skrócie', 'Week in brief')}</b><small class="muted">${fmtDate(ws, false)} – ${fmtDate(we, false)}</small></span><span class="wsum-teaser">${teaser}</span><span class="wsum-chev">${icon('right', 16)}</span></summary>
-    <ul class="ws-list">${rows.map(([l, v, dl, c, ic]) => `<li style="--c:${c}"><span class="ws-ic">${icon(ic, 14)}</span><span class="ws-l">${esc(l)}</span><b>${v}</b>${stale && ['run', 'bike', 'act'].includes(ic) ? `<small class="ws-until" title="${L('Dane ze Stravy są tylko do', 'Strava data only goes up to')} ${shortDay(until)}">⚠ ${L('do', 'until')} ${shortDay(until)}</small>` : dl}</li>`).join('')}</ul>
+    <ul class="ws-list">${rows.map(([l, v, dl, c, ic]) => `<li style="--c:${c}"><span class="ws-ic">${icon(ic, 14)}</span><span class="ws-l">${esc(l)}</span><b>${v}</b>${stale && ['run', 'bike', 'act'].includes(ic) ? `<small class="ws-until" title="${L('Dane ze Stravy są tylko do', 'Strava data only goes up to')} ${shortDay(until)}">${ico('alert')} ${L('do', 'until')} ${shortDay(until)}</small>` : dl}</li>`).join('')}</ul>
     ${notes.length ? `<div class="ws-notes">${notes.map((n) => `<p>${n}</p>`).join('')}</div>` : ''}
-    ${stale && rows.some((r) => ['run', 'bike', 'act'].includes(r[4])) ? `<p class="ws-stale">⏳ ${L(`Dane ze Stravy są tylko do ${shortDay(until)} – resztę uzupełni następny <a href="#/aktywnosci">import</a>.`, `Strava data only goes up to ${shortDay(until)} – the next <a href="#/aktywnosci">import</a> fills in the rest.`)}</p>` : ''}
+    ${stale && rows.some((r) => ['run', 'bike', 'act'].includes(r[4])) ? `<p class="ws-stale">${ico('clock')} ${L(`Dane ze Stravy są tylko do ${shortDay(until)} – resztę uzupełni następny <a href="#/aktywnosci">import</a>.`, `Strava data only goes up to ${shortDay(until)} – the next <a href="#/aktywnosci">import</a> fills in the rest.`)}</p>` : ''}
     <p class="muted small ws-foot">${L('▲▼ w porównaniu z tygodniem wcześniej.', '▲▼ compared with the week before.')}</p></details>`;
 }
 
@@ -169,7 +169,7 @@ export function reminderBanner(d) {
   if (now.getHours() * 60 + now.getMinutes() < hh * 60 + mm) return '';
   const left = undoneHabits(d);
   if (!left.length) return '';
-  return `<div class="reminder-banner">⏰ ${L('Jeszcze do odhaczenia', 'Still to tick off')}: <b>${left.map((h) => esc(h.name)).join(', ')}</b></div>`;
+  return `<div class="reminder-banner">${ico('bell')} ${L('Jeszcze do odhaczenia', 'Still to tick off')}: <b>${left.map((h) => esc(h.name)).join(', ')}</b></div>`;
 }
 export async function setupReminderSync(on) {
   try {

@@ -1,5 +1,6 @@
 // Kategorie finansów: grupy (do wykresów) i kategorie w nich (do przypisywania). Wspólne dla widoku i importów.
 import { L } from './i18n.js';
+import { ico } from './ui.js';
 
 // [klucz, emoji, PL, EN, kolor]
 export const GROUPS = [
@@ -54,37 +55,48 @@ export const IN = [
   ['refund', '↩️', 'Zwroty', 'Refunds', '#0ea5e9'], ['sale', '🏷', 'Sprzedaż (Vinted, OLX)', 'Sales', '#f5a524'], ['gift_in', '🎁', 'Prezenty', 'Gifts', '#ec4899'],
   ['interest', '📈', 'Odsetki i dywidendy', 'Interest & dividends', '#6366f1'], ['other_in', '📦', 'Inne', 'Other', '#94a3b8'],
 ];
+// Ikony liniowe kategorii (po kluczu grupy albo kategorii). Emoji w tablicach zostają dla kart „Twój rok”.
+const FI = {
+  food: 'utensils', home: 'home', transport: 'car', health: 'pill', fun: 'dice', shop: 'bag', travel: 'plane', subs: 'tv',
+  daily: 'cart', restaurants: 'utensils', delivery: 'scooter', rent: 'key', utilities: 'bulb', internet: 'wifi', furnish: 'sofa', cleaning: 'spray',
+  fuel: 'fuel', transit: 'train', taxi: 'taxi', car: 'car', pharmacy: 'pill', doctor: 'stethoscope', cosmetics: 'droplet', hair: 'scissors',
+  outings: 'ticket', hobby: 'cards', games: 'gamepad', books: 'book', sport: 'run', clothes: 'shirt', electronics: 'laptop', gifts: 'gift', other: 'package',
+  lodging: 'bed', tickets: 'ticket', trip: 'luggage', transfer: 'repeat', friends: 'users',
+  salary: 'briefcase', bonus: 'star', side: 'wrench', refund: 'undo', sale: 'tag', gift_in: 'gift', interest: 'trendUp', other_in: 'package', in: 'coins', special: 'arrows',
+};
+export const fcIconName = (key) => FI[key] || 'package';
+export const fcIcon = (key, size) => ico(fcIconName(key), size);
 // stare klucze z pierwszej wersji modułu
 const ALIAS = { cafes: 'restaurants', cooking: 'daily', alcohol: 'daily', food: 'daily', eat: 'restaurants', home: 'rent', bills: 'utilities', health: 'pharmacy', fun: 'outings', house: 'furnish', travel: 'trip', edu: 'other' };
 export const canon = (k) => ALIAS[k] || k;
 const groupOf = (g) => GROUPS.find((x) => x[0] === g) || GROUPS.find((x) => x[0] === 'shop');
-// Opis kategorii: { key, emoji, name, color, group, groupName, special }
+// Opis kategorii: { key, emoji (ikona SVG), emo (emoji – do kart „Twój rok”), name, color, group, groupName, special }
 export function catInfo(type, key) {
   key = canon(key);
   const s = SPECIAL.find((x) => x[0] === key);
-  if (s) return { key, emoji: s[1], name: L(s[2], s[3]), color: s[4], group: 'special', groupName: L('Poza wydatkami', 'Excluded from spending'), special: true };
+  if (s) return { key, emoji: fcIcon(key), emo: s[1], name: L(s[2], s[3]), color: s[4], group: 'special', groupName: L('Poza wydatkami', 'Excluded from spending'), special: true };
   if (type === 'in' && OUT.some((x) => x[0] === key)) type = 'out';
-  if (type === 'in') { const c = IN.find((x) => x[0] === key) || IN[IN.length - 1]; return { key: c[0], emoji: c[1], name: L(c[2], c[3]), color: c[4], group: 'in', groupName: L('Przychody', 'Income') }; }
+  if (type === 'in') { const c = IN.find((x) => x[0] === key) || IN[IN.length - 1]; return { key: c[0], emoji: fcIcon(c[0]), emo: c[1], name: L(c[2], c[3]), color: c[4], group: 'in', groupName: L('Przychody', 'Income') }; }
   const c = OUT.find((x) => x[0] === key) || OUT.find((x) => x[0] === 'other'); const g = groupOf(c[1]);
-  return { key: c[0], emoji: c[2], name: L(c[3], c[4]), color: g[4], group: g[0], groupName: L(g[2], g[3]), groupEmoji: g[1] };
+  return { key: c[0], emoji: fcIcon(c[0]), emo: c[2], name: L(c[3], c[4]), color: g[4], group: g[0], groupName: L(g[2], g[3]), groupEmoji: fcIcon(g[0]), groupEmo: g[1] };
 }
 export const isSpecial = (key) => SPECIAL.some((x) => x[0] === canon(key));
 // <select> z kategoriami w grupach (dla wydatku albo przychodu); pusta opcja = „wybierz”
 export function catSelect(type, value, attrs = '') {
-  const opt = (k, e, n) => `<option value="${k}"${canon(value) === k ? ' selected' : ''}>${e} ${n}</option>`;
-  const note = L('↩️ Zwrot części wydatku – np. znajomy oddał Ci połowę za obiad. Wybierz kategorię wydatku, a kwota odejmie się od niej zamiast liczyć się jako przychód.', '↩️ Money back for part of an expense – e.g. a friend paid you back half of a dinner. Pick the expense category and the amount is subtracted from it instead of counting as income.');
-  const out = GROUPS.map((g, i) => `<optgroup data-c="${g[4]}" label="${g[1]} ${L(g[2], g[3])}"${type === 'in' && i === 0 ? ` data-note="${note}"` : ''}>${OUT.filter((c) => c[1] === g[0]).map((c) => opt(c[0], c[2], L(c[3], c[4]))).join('')}</optgroup>`).join('');
-  const inc = `<optgroup data-c="#16a34a" label="💰 ${L('Przychody', 'Income')}">${IN.map((c) => opt(c[0], c[1], L(c[2], c[3]))).join('')}</optgroup>`;
-  const sp = `<optgroup data-c="#94a3b8" label="↔️ ${L('Poza wydatkami', 'Excluded from spending')}">${SPECIAL.map((c) => opt(c[0], c[1], L(c[2], c[3]))).join('')}</optgroup>`;
+  const opt = (k, n) => `<option value="${k}" data-i="${fcIconName(k)}"${canon(value) === k ? ' selected' : ''}>${n}</option>`;
+  const note = L('Zwrot części wydatku – np. znajomy oddał Ci połowę za obiad. Wybierz kategorię wydatku, a kwota odejmie się od niej zamiast liczyć się jako przychód.', 'Money back for part of an expense – e.g. a friend paid you back half of a dinner. Pick the expense category and the amount is subtracted from it instead of counting as income.');
+  const out = GROUPS.map((g, i) => `<optgroup data-c="${g[4]}" data-i="${fcIconName(g[0])}" label="${L(g[2], g[3])}"${type === 'in' && i === 0 ? ` data-note="${note}"` : ''}>${OUT.filter((c) => c[1] === g[0]).map((c) => opt(c[0], L(c[3], c[4]))).join('')}</optgroup>`).join('');
+  const inc = `<optgroup data-c="#16a34a" data-i="coins" label="${L('Przychody', 'Income')}">${IN.map((c) => opt(c[0], L(c[2], c[3]))).join('')}</optgroup>`;
+  const sp = `<optgroup data-c="#94a3b8" data-i="arrows" label="${L('Poza wydatkami', 'Excluded from spending')}">${SPECIAL.map((c) => opt(c[0], L(c[2], c[3]))).join('')}</optgroup>`;
   const sel = `<select ${attrs} tabindex="-1"><option value="">${L('— wybierz kategorię —', '— pick a category —')}</option>${type === 'in' ? inc + out : out + inc}${sp}</select>`;
   return `<span class="catpick${/ selected>/.test(sel) ? "" : " cp-empty"}">${sel}<button type="button" class="catpick-btn">${pickLabel(sel)}</button></span>`;
 }
 const PH = () => L('Wybierz kategorię', 'Pick a category');
-function pickLabel(html) { const m = html.match(/<option value="([^"]+)" selected>([^<]*)</); return m ? `<span>${m[2]}</span>` : `<span class="cp-ph">${PH()}</span>`; }
+function pickLabel(html) { const m = html.match(/<option value="([^"]+)" data-i="([^"]*)" selected>([^<]*)</); return m ? `${ico(m[2])}<span>${m[3]}</span>` : `<span class="cp-ph">${PH()}</span>`; }
 // Odświeża przycisk po programowej zmianie wartości selecta
 export function syncCatPick(sel) {
   const b = sel?.parentElement?.querySelector('.catpick-btn'); if (!b) return;
-  const o = sel.selectedOptions[0]; b.innerHTML = sel.value && o ? `<span>${o.textContent}</span>` : `<span class="cp-ph">${PH()}</span>`;
+  const o = sel.selectedOptions[0]; b.innerHTML = sel.value && o ? `${ico(o.dataset.i)}<span>${o.textContent}</span>` : `<span class="cp-ph">${PH()}</span>`;
   b.closest('.catpick').classList.toggle("cp-empty", !sel.value);
 }
 // Własna lista zamiast natywnej (natywna na Windows/Androidzie wygląda różnie i się rozjeżdża)
@@ -94,9 +106,9 @@ function onKey(e) { if (e.key === 'Escape') { e.stopPropagation(); closePick(); 
 function openPick(btn) {
   const sel = btn.parentElement.querySelector('select'); closePick();
   const recent = (JSON.parse(localStorage.getItem('dpd-catrecent') || '[]')).map((k) => sel.querySelector(`option[value="${k}"]`)).filter(Boolean).slice(0, 6);
-  const optBtn = (o) => `<button type="button" class="cp-opt${o.value === sel.value ? ' on' : ''}" data-v="${o.value}">${o.textContent}</button>`;
-  const groups = (recent.length ? `<div class="cp-group cp-recent"><p class="cp-gh">⏱ ${L("Ostatnio wybierane", "Recently used")}</p><div class="cp-chips">${recent.map((o) => `<button type="button" class="cp-chip" data-v="${o.value}">${o.textContent}</button>`).join("")}</div></div>` : "")
-    + [...sel.querySelectorAll('optgroup')].map((g) => `<div class="cp-group" style="--gc:${g.dataset.c || "var(--muted)"}">${g.dataset.note ? `<p class="cp-note">${g.dataset.note}</p>` : ''}<p class="cp-gh">${g.label}</p><div class="cp-opts">${[...g.querySelectorAll('option')].map(optBtn).join('')}</div></div>`).join('');
+  const optBtn = (o) => `<button type="button" class="cp-opt${o.value === sel.value ? ' on' : ''}" data-v="${o.value}">${ico(o.dataset.i)}<span>${o.textContent}</span></button>`;
+  const groups = (recent.length ? `<div class="cp-group cp-recent"><p class="cp-gh">${L("Ostatnio wybierane", "Recently used")}</p><div class="cp-chips">${recent.map((o) => `<button type="button" class="cp-chip" data-v="${o.value}">${ico(o.dataset.i)} ${o.textContent}</button>`).join("")}</div></div>` : "")
+    + [...sel.querySelectorAll('optgroup')].map((g) => `<div class="cp-group" style="--gc:${g.dataset.c || "var(--muted)"}">${g.dataset.note ? `<p class="cp-note">${g.dataset.note}</p>` : ''}<p class="cp-gh">${g.dataset.i ? ico(g.dataset.i) : ''}<span>${g.label}</span></p><div class="cp-opts">${[...g.querySelectorAll('option')].map(optBtn).join('')}</div></div>`).join('');
   pop = document.createElement('div'); pop.className = 'cp-pop';
   pop.innerHTML = `<div class="cp-head"><input type="search" placeholder="${L('Szukaj kategorii…', 'Search categories…')}" class="cp-search">${sel.value ? `<button type="button" class="cp-clear" data-v="">${L('Wyczyść', 'Clear')}</button>` : ''}</div><div class="cp-body">${groups}</div>`;
   document.body.appendChild(pop);

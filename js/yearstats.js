@@ -74,7 +74,7 @@ export function yearSummary(y) {
   S.actMin = sum(acts.map((r) => (Number(r.data.sec) || 0) / 60)); S.acts = acts.length;
   S.moveMin = sum([...runs, ...rides, ...acts].map((r) => (Number(r.data.sec) || 0) / 60));
   S.moveDays = new Set([...runs, ...rides, ...acts].map((r) => r.data.date)).size;
-  const sk = {}; for (const r of acts) { const i = sportInfo(r.data); (sk[i.k] ||= { name: i.label, emoji: i.emoji, n: 0 }).n++; }
+  const sk = {}; for (const r of acts) { const i = sportInfo(r.data); (sk[i.k] ||= { name: i.label, emoji: i.emo, n: 0 }).n++; }
   S.topSport = Object.values(sk).sort((a, b) => b.n - a.n)[0] || null;
   // Kuchnia
   const meals = db.list('meal').filter((r) => ok(r.data.date));
@@ -103,7 +103,7 @@ export function yearSummary(y) {
   const outs = outsBetween(from, to);
   S.spend = sum(outs.map((x) => x.amount));
   S.income = sum(db.list('tx').map((r) => ({ ...r.data, cat: canon(r.data.cat), amount: Number(r.data.amount) || 0 })).filter((x) => ok(x.date) && x.type === 'in' && !isSpecial(x.cat) && !isPayback(x)).map((x) => x.amount));
-  const gs = {}; for (const x of outs) { const c = catInfo('out', x.cat); (gs[c.group] ||= { name: c.groupName, emoji: c.groupEmoji, v: 0 }).v += x.amount; }
+  const gs = {}; for (const x of outs) { const c = catInfo('out', x.cat); (gs[c.group] ||= { name: c.groupName, emoji: c.groupEmo, v: 0 }).v += x.amount; }
   S.topGroup = Object.values(gs).sort((a, b) => b.v - a.v)[0] || null;
   const pk = {}; for (const x of outs) { const p = payee(x.note); if (!p || x.amount <= 0) continue; (pk[p.key] ||= { name: p.name, n: 0, v: 0 }).n++; pk[p.key].v += x.amount; }
   S.topPayee = Object.values(pk).sort((a, b) => b.n - a.n)[0] || null;

@@ -3,7 +3,7 @@
 import * as db from '../db.js';
 import * as M from '../model.js';
 import { lineChart, barChart, yearHeatmap, progressBar } from '../charts.js';
-import { icon, emptyState, toast, todayBtn } from '../ui.js';
+import { icon, ico, emptyState, toast, todayBtn } from '../ui.js';
 import { today, iso, addDays, daysInMonth, daysInYear,parseISO, dowMon, MONTHS, MONTHS_SHORT, DOW_SHORT, esc, cap, fmtNum, sum, fmtMinutes, fmtDate, dm } from '../util.js';
 import { L, plural } from '../i18n.js';
 import { GOALS } from '../extras.js';
@@ -67,7 +67,7 @@ function monthView(m) {
   // null = przyszłość albo dzień bez nawyków do liczenia (np. urlop) – nie wchodzi do średnich
   const dsc = (d) => { const s = M.dayScore(d, idx, habits); return s.total ? s.pct : null; };
   const dayPcts = days.map((d) => (d > t ? null : dsc(d)));
-  const sumRow = `<tr class="sumrow"><th class="hn">${L('Dzień', 'Day')}</th>${dayPcts.map((p, i) => `<td class="${wk(days[i], i)}">${p === null ? (days[i] <= t && M.isOff(days[i]) ? "🏖" : "") : Math.round(p * 100)}</td>`).join('')}<td></td></tr>`;
+  const sumRow = `<tr class="sumrow"><th class="hn">${L('Dzień', 'Day')}</th>${dayPcts.map((p, i) => `<td class="${wk(days[i], i)}">${p === null ? (days[i] <= t && M.isOff(days[i]) ? ico('umbrella') : "") : Math.round(p * 100)}</td>`).join('')}<td></td></tr>`;
 
   const counted = dayPcts.filter((p) => p !== null);
   const avg = counted.length ? sum(counted) / counted.length : 0;

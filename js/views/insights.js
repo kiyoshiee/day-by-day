@@ -3,7 +3,7 @@
 // Liczymy dopiero po pokazaniu zakładki (bindInsights), żeby przełączanie było natychmiastowe.
 import * as db from '../db.js';
 import * as M from '../model.js';
-import { toast } from '../ui.js';
+import { toast, ico } from '../ui.js';
 import { outsBetween, money } from '../stats.js';
 import { today, addDays, parseISO, dowMon, DOW_FULL, DOW_SHORT, MONTHS, MONTHS_SHORT, cap, esc, fmtNum, sum } from '../util.js';
 import { barChart } from '../charts.js';
@@ -55,7 +55,7 @@ function monthsCard({ days, moveOn, finOn }) {
   const by = {};
   for (const x of days) (by[x.d.slice(0, 7)] ||= []).push(x);
   const ms = Object.entries(by).map(([k, xs]) => ({ k, ...stat(xs), act: xs.filter((x) => x.mv).length, tot: finOn ? sum(xs.map((x) => x.sp)) : null })).filter((m) => m.n >= 7 && m.h !== null);
-  const head = `<h3>📅 ${L('Miesiące', 'Months')}</h3>`;
+  const head = `<h3>${ico('calendar')} ${L('Miesiące', 'Months')}</h3>`;
   if (ms.length < 2) return `<section class="card in-card">${head}<p class="muted small">${L('Za mało danych – potrzeba co najmniej dwóch miesięcy.', 'Not enough data yet – at least two months are needed.')}</p></section>`;
   const best = ms.reduce((a, b) => (b.h > a.h ? b : a)), worst = ms.reduce((a, b) => (b.h < a.h ? b : a));
   const last3 = ms.slice(-3), prev3 = ms.slice(-6, -3);
@@ -76,7 +76,7 @@ const plDow = ['w poniedziałki', 'we wtorki', 'w środy', 'w czwartki', 'w pią
 const enDow = ['on Mondays', 'on Tuesdays', 'on Wednesdays', 'on Thursdays', 'on Fridays', 'on Saturdays', 'on Sundays'];
 function weekdayCard({ days, habits, moveOn, finOn }) {
   const per = [...Array(7)].map((_, i) => stat(days.filter((x) => x.dow === i)));
-  const head = `<h3>🗓️ ${L('Dni tygodnia', 'Days of the week')}</h3>`;
+  const head = `<h3>${ico('calendar')} ${L('Dni tygodnia', 'Days of the week')}</h3>`;
   if (per.some((p) => p.n < 3 || p.h === null)) return `<section class="card in-card">${head}<p class="muted small">${L('Za mało danych – potrzeba kilku tygodni wpisów.', 'Not enough data yet – a few weeks of entries are needed.')}</p></section>`;
   const hv = per.map((p) => p.h), bi = hv.indexOf(Math.max(...hv)), wi = hv.indexOf(Math.min(...hv));
   const lines = [L(`Najlepiej <b>${plDow[bi]}</b> (${P(hv[bi])}), najtrudniej <b>${plDow[wi]}</b> (${P(hv[wi])}).`, `Best <b>${enDow[bi]}</b> (${P(hv[bi])}), hardest <b>${enDow[wi]}</b> (${P(hv[wi])}).`)];
@@ -102,7 +102,7 @@ function trendsCard({ days, habits }) {
   const rows = habits.map((h) => ({ h, now: rate(h, now), was: rate(h, was) })).filter((r) => r.now !== null && r.was !== null).map((r) => ({ ...r, d: r.now - r.was }));
   const up = rows.filter((r) => r.d >= 0.05).sort((p, q) => q.d - p.d).slice(0, 4), down = rows.filter((r) => r.d <= -0.05).sort((p, q) => p.d - q.d).slice(0, 4);
   const li = (r) => `<li><span class="in-name">${esc(r.h.name)}</span><span class="muted">${P(r.was)} →</span><b>${P(r.now)}</b><em class="${r.d > 0 ? 'up' : 'down'}">${r.d > 0 ? '▲' : '▼'} ${Math.round(Math.abs(r.d) * 100)} ${L('p.p.', 'pp')}</em></li>`;
-  return `<section class="card in-card"><h3>📈 ${L('Co rośnie, co spada', 'Rising and falling')}</h3>
+  return `<section class="card in-card"><h3>${ico('trendUp')} ${L('Co rośnie, co spada', 'Rising and falling')}</h3>
     <p class="muted small">${L('Ostatnie 3 miesiące w porównaniu z 3 wcześniejszymi.', 'The last 3 months compared with the 3 before.')}</p>
     ${!rows.length ? `<p class="muted">${L('Za mało danych – potrzeba pół roku wpisów.', 'Not enough data yet – half a year of entries is needed.')}</p>`
       : !up.length && !down.length ? `<p>${L('Wszystkie nawyki trzymają poziom – bez zmian większych niż 5 p.p.', 'All habits are steady – no change bigger than 5 pp.')}</p>`
@@ -113,15 +113,15 @@ function trendsCard({ days, habits }) {
 // ——— Pogoda ———
 function weatherCard({ days }) {
   if (!weatherOn()) {
-    return `<section class="card in-card wx-card"><h3>🌤️ ${L('Pogoda', 'Weather')}</h3>
+    return `<section class="card in-card wx-card"><h3>${ico('cloudSun')} ${L('Pogoda', 'Weather')}</h3>
       <p class="muted">${L('Pogoda przy każdym dniu (także wstecz) i jej związek z nawykami. Dane: Open-Meteo; wysyłane są tylko współrzędne miasta.', 'Weather on every day (also in the past) and how it relates to your habits. Data: Open-Meteo; only the city’s coordinates are sent.')}</p>
       <form class="wx-find" data-wxfind><input name="q" placeholder="${L('np. Kraków', 'e.g. London')}" aria-label="${L('Miasto', 'City')}" required><button class="btn sm">${L('Szukaj', 'Search')}</button></form><div class="chips wx-res"></div></section>`;
   }
-  const G = { sun: ['☀️', L('słonecznie', 'sunny'), L('słonecznie', 'sunny')], cloud: ['☁️', L('pochmurno', 'cloudy'), L('pochmurno', 'cloudy')], rain: ['🌧️', L('deszcz', 'rain'), L('pada', 'raining')], snow: ['❄️', L('śnieg', 'snow'), L('pada śnieg', 'snowing')] };
+  const G = { sun: ['today', L('słonecznie', 'sunny'), L('słonecznie', 'sunny')], cloud: ['cloud', L('pochmurno', 'cloudy'), L('pochmurno', 'cloudy')], rain: ['rain', L('deszcz', 'rain'), L('pada', 'raining')], snow: ['snow', L('śnieg', 'snow'), L('pada śnieg', 'snowing')] };
   const withW = days.filter((x) => x.w);
-  const groups = Object.entries(G).map(([g, [e, l, s]]) => ({ l: `${e} ${l}`, s, ...stat(withW.filter((x) => wInfo(x.w[0])[3] === g)) })).filter((g) => g.n >= MIN_N && g.h !== null);
+  const groups = Object.entries(G).map(([g, [e, l, s]]) => ({ l: `${ico(e)} ${l}`, s, ...stat(withW.filter((x) => wInfo(x.w[0])[3] === g)) })).filter((g) => g.n >= MIN_N && g.h !== null);
   const T = [[-99, 5, L('zimno (< 5°)', 'cold (< 5°)')], [5, 15, '5–15°'], [15, 25, '15–25°'], [25, 99, L('upał (> 25°)', 'hot (> 25°)')]];
-  const temps = T.map(([a, b, l]) => ({ l: `🌡️ ${l}`, ...stat(withW.filter((x) => x.w[1] >= a && x.w[1] < b)) })).filter((g) => g.n >= MIN_N && g.h !== null);
+  const temps = T.map(([a, b, l]) => ({ l: `${ico('thermo')} ${l}`, ...stat(withW.filter((x) => x.w[1] >= a && x.w[1] < b)) })).filter((g) => g.n >= MIN_N && g.h !== null);
   const all = [...groups, ...temps], hasMood = all.some((g) => g.m !== null);
   let lead = '';
   if (groups.length > 1) {
@@ -130,7 +130,7 @@ function weatherCard({ days }) {
       : L('Pogoda nie robi dużej różnicy – wyniki są podobne przy każdej.', 'The weather makes little difference – results are similar in any.');
   }
   const row = (g) => `<div class="in-tr"><span class="in-name">${g.l} <small class="muted">${nDays(g.n)}</small></span><span class="in-h">${bar(g.h)}<b>${P(g.h)}</b></span>${hasMood ? `<span>${g.m === null ? '–' : fmtNum(g.m, 1)}</span>` : ''}</div>`;
-  return `<section class="card in-card wx-card"><div class="row-between"><h3>🌤️ ${L('Pogoda a Twoje dni', 'Weather and your days')}</h3><span class="small muted">${esc(placeName())} · <button class="link-btn small" data-wxchange>${L('zmień', 'change')}</button></span></div>
+  return `<section class="card in-card wx-card"><div class="row-between"><h3>${ico('cloudSun')} ${L('Pogoda a Twoje dni', 'Weather and your days')}</h3><span class="small muted">${esc(placeName())} · <button class="link-btn small" data-wxchange>${L('zmień', 'change')}</button></span></div>
     ${all.length ? `${lead ? `<p class="in-lead">${lead}</p>` : ''}<div class="in-table c${hasMood ? 1 : 0}"><div class="in-tr hd"><span></span><small>${L('nawyki', 'habits')}</small>${hasMood ? `<small>${L('nastrój', 'mood')}</small>` : ''}</div>${groups.map(row).join('')}${temps.length ? `<div class="in-sep"></div>${temps.map(row).join('')}` : ''}</div>`
       : `<p class="muted">${L('Za mało dni z pogodą – porównanie pojawi się, gdy będzie po kilka dni każdego rodzaju.', 'Not enough days with weather yet – the comparison appears once there are a few days of each kind.')}</p>`}
   </section>`;

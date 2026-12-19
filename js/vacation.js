@@ -2,7 +2,7 @@
 // Zapis w ustawieniach: settings.vacations = [{ from, to }]. Logika liczenia jest w model.js (isOff / counts).
 import * as db from './db.js';
 import * as M from './model.js';
-import { icon, openModal, toast, deletedToast } from './ui.js';
+import { icon, ico, openModal, toast, deletedToast } from './ui.js';
 import { today, addDays, fmtDate, esc } from './util.js';
 import { L, plural } from './i18n.js';
 
@@ -14,7 +14,7 @@ const range = (v) => (v.from === v.to ? fd(v.from) : `${fd(v.from)} – ${fd(v.t
 export function vacationModal(ctx) {
   const list = [...M.vacations()].sort((a, b) => b.from.localeCompare(a.from));
   const t = today();
-  openModal(`<h2>🏖 ${L('Urlop od nawyków', 'Habit break')}</h2>
+  openModal(`<h2>${ico('umbrella')} ${L('Urlop od nawyków', 'Habit break')}</h2>
     <p class="muted small">${L('Dni urlopu nie obniżają procentów i nie przerywają serii. Nawyk zrobiony mimo urlopu liczy się na plus.', 'Break days don’t lower percentages or break streaks. A habit done during a break still counts.')}</p>
     <form class="form"><div class="row2"><label>${L('Od', 'From')}<input type="date" name="from" value="${t}" required></label><label>${L('Do', 'Until')}<input type="date" name="to" value="${addDays(t, 6)}" min="${t}" required></label></div>
       <div class="form-actions"><button class="btn">${icon('plus', 16)} ${L('Dodaj urlop', 'Add break')}</button></div></form>
@@ -44,5 +44,5 @@ export function vacationModal(ctx) {
 export function vacationBanner(d) {
   const v = M.vacations().find((x) => d >= x.from && d <= x.to);
   if (!v) return '';
-  return `<p class="vac-banner">🏖 <span>${L(`Urlop od nawyków (${range(v)}) – ${d === today() ? 'dziś' : 'tego dnia'} nic nie przerywa serii.`, `Habit break (${range(v)}) – nothing breaks your streaks ${d === today() ? 'today' : 'on this day'}.`)}</span></p>`;
+  return `<p class="vac-banner">${ico('umbrella')} <span>${L(`Urlop od nawyków (${range(v)}) – ${d === today() ? 'dziś' : 'tego dnia'} nic nie przerywa serii.`, `Habit break (${range(v)}) – nothing breaks your streaks ${d === today() ? 'today' : 'on this day'}.`)}</span></p>`;
 }

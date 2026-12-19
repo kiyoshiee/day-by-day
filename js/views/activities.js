@@ -6,7 +6,7 @@
 import * as db from '../db.js';
 import { pageTitle } from '../model.js';
 import { barChart } from '../charts.js';
-import { icon, openModal, closeModal, formData, savedToast, deletedToast, emptyState, pickYear, yearChips } from '../ui.js';
+import { icon, ico, openModal, closeModal, formData, savedToast, deletedToast, emptyState, pickYear, yearChips } from '../ui.js';
 import { today, fmtDate, esc, num, sum, fmtDuration, parseDuration, fmtMinutes, MONTHS_SHORT, MONTHS } from '../util.js';
 import { L, plural, locale } from '../i18n.js';
 import { stravaImportModal } from './sport.js';
@@ -27,7 +27,16 @@ const SPORTS = {
   rockclimbing: ['🧗', 'Wspinaczka', 'Climbing', '#b45309'], climbing: ['🧗', 'Wspinaczka', 'Climbing', '#b45309'], soccer: ['⚽', 'Piłka nożna', 'Football', '#16a34a'],
   basketball: ['🏀', 'Koszykówka', 'Basketball', '#ea580c'], volleyball: ['🏐', 'Siatkówka', 'Volleyball', '#eab308'], golf: ['⛳', 'Golf', 'Golf', '#16a34a'],
   skateboard: ['🛹', 'Deskorolka', 'Skateboard', '#64748b'], sail: ['⛵', 'Żeglarstwo', 'Sailing', '#0284c7'], dance: ['💃', 'Taniec', 'Dance', '#ec4899'],
-  boxing: ['🥊', 'Boks', 'Boxing', '#dc2626'], martialarts: ['🥋', 'Sztuki walki', 'Martial arts', '#dc2626'], other: [icon('act', 18), 'Inne', 'Other', '#64748b'],
+  boxing: ['🥊', 'Boks', 'Boxing', '#dc2626'], martialarts: ['🥋', 'Sztuki walki', 'Martial arts', '#dc2626'], other: ['🏅', 'Inne', 'Other', '#64748b'],
+};
+// Ikony liniowe dyscyplin (emoji w SPORTS zostają dla kart „Twój rok”)
+const SI = {
+  kayaking: 'paddle', canoeing: 'paddle', rowing: 'paddle', standuppaddling: 'wave', surfing: 'wave', kitesurf: 'wave', windsurf: 'wave',
+  swim: 'swim', squash: 'racket', tennis: 'racket', badminton: 'racket', tabletennis: 'racket', pickleball: 'racket', padel: 'racket', racquetball: 'racket',
+  walk: 'walk', hike: 'mountain', workout: 'bolt', weighttraining: 'dumbbell', crossfit: 'dumbbell', hiit: 'flame', yoga: 'yoga', pilates: 'yoga',
+  elliptical: 'act', stairstepper: 'stairs', alpineski: 'snow', backcountryski: 'snow', nordicski: 'snow', snowboard: 'snow', iceskate: 'skate', inlineskate: 'skate',
+  rockclimbing: 'mountain', climbing: 'mountain', soccer: 'ball', basketball: 'bball', volleyball: 'bball', golf: 'golf', skateboard: 'skateboard', sail: 'sail',
+  dance: 'music', boxing: 'glove', martialarts: 'glove', other: 'act',
 };
 // Polskie nazwy z eksportu Stravy -> klucz
 const PL_ALIASES = { 'jazda na rolkach': 'inlineskate', kanadyjka: 'kayaking', 'jazda na nartach': 'alpineski', 'narciarstwo biegowe': 'nordicski', 'deska z wiosłem': 'standuppaddling', kajakarstwo: 'kayaking', spacer: 'walk', wędrówka: 'hike', wedrowka: 'hike', pływanie: 'swim', plywanie: 'swim', trening: 'workout', 'trening siłowy': 'weighttraining', joga: 'yoga', narciarstwo: 'alpineski', wioślarstwo: 'rowing', łyżwiarstwo: 'iceskate', wspinaczka: 'rockclimbing', tenis: 'tennis', siatkówka: 'volleyball', koszykówka: 'basketball', 'piłka nożna': 'soccer', żeglarstwo: 'sail' };
@@ -40,7 +49,8 @@ function keyOf(s) {
   if (SPORTS[k.replace(/ing$/, '')]) return k.replace(/ing$/, '');
   return k || 'other';
 }
-const info = (s) => { const k = keyOf(s); const x = SPORTS[k]; return x ? { k, emoji: x[0], label: L(x[1], x[2]), color: x[3] } : { k, emoji: icon('act', 18), label: s || L('Inne', 'Other'), color: '#64748b' }; };
+// emoji = ikona SVG (do HTML), emo = emoji (karty „Twój rok”, tekst)
+const info = (s) => { const k = keyOf(s); const x = SPORTS[k]; return x ? { k, emoji: ico(SI[k] || 'act'), emo: x[0], label: L(x[1], x[2]), color: x[3] } : { k, emoji: ico('act'), emo: '🏅', label: s || L('Inne', 'Other'), color: '#64748b' }; };
 // Strava w CSV zapisuje nowsze dyscypliny (Squash, Padel…) jako ogólny "Workout"/"Trening".
 // Dla takich wpisów zgadujemy dyscyplinę z nazwy aktywności.
 const NAME_HINTS = [[/squash/i, 'Squash'], [/padel/i, 'Padel'], [/badminton/i, 'Badminton'], [/ping.?pong|tenis stołowy|table tennis/i, 'Table tennis'], [/tenis|tennis/i, 'Tennis'],
