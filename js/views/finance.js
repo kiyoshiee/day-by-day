@@ -15,6 +15,8 @@ import { GROUPS, OUT, catInfo, catSelect, fcIcon, syncCatPick, isSpecial, isPayb
 import { markImported, importBadge } from '../imports.js';
 import * as FI from '../finimport.js';
 import { subsCard, bindSubs } from '../subs.js';
+import { payee, payKey, commonName, findIssues } from '../finlogic.js';
+import { subs as subList } from '../subs.js';
 import { shortName } from '../stats.js';
 
 const KINDS = () => ({ etf: 'ETF', stock: L('Akcje', 'Stocks'), bond: L('Obligacje', 'Bonds'), deposit: L('Lokata / konto oszcz.', 'Savings'), crypto: L('Krypto', 'Crypto'), ppk: L('IKE / IKZE / PPK', 'Retirement'), other: L('Inne', 'Other') });
@@ -59,12 +61,7 @@ function ringChart(items, total, key) {
   return `<div class="ring-wrap" data-ring="${key}"><svg viewBox="0 0 140 140" class="ring"><g transform="rotate(-90 70 70)"><circle r="${R}" cx="70" cy="70" fill="none" stroke="var(--track)" stroke-width="20"/>${segs}</g><text x="70" y="66" text-anchor="middle" class="ring-v">${money(total)}</text><text x="70" y="84" text-anchor="middle" class="ring-s">${L('wydatki', 'spent')}</text></svg><ul class="ring-legend">${legend}</ul></div>`;
 }
 // Odbiorcy: łączenie wariantów nazwy po pierwszym słowie („IKEA RETAIL”, „IKEA KRAKOW” → IKEA)
-const fold = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l');
-const GENERIC = /^(sklep|restauracja|bar|pub|cafe|kawiarnia|apteka|stacja|przelew|platnosc|zakup|the|www|pizzeria|piekarnia|kebab|hotel|salon|studio|centrum|firma|pan|pani)$/;
-const payee = (x) => (x.note || '').split(' · ')[0].trim();
-const payKey = (name) => { const w = fold(name).replace(/[^a-z0-9& ]+/g, ' ').split(/\s+/).filter((s) => s.length > 1 && !/^\d+$/.test(s)); if (!w.length) return ''; return GENERIC.test(w[0]) && w[1] ? `${w[0]} ${w[1]}` : w[0]; };
 // nazwa grupy = wspólny początek nazw (IKEA RETAIL + IKEA KRAKOW → IKEA)
-const commonName = (names) => { const ws = names.map((s) => s.replace(/\s+\d{2,}.*$/, '').split(/\s+/)); const out = []; for (let i = 0; i < ws[0].length; i++) { if (ws.every((w) => w[i] && fold(w[i]) === fold(ws[0][i]))) out.push(ws[0][i]); else break; } return (out.join(' ') || ws[0].slice(0, 2).join(' ')).slice(0, 40); };
 function topPayees(list, n = 6) {
   const merch = new Map();
   for (const x of list) { if (x.amount <= 0) continue; const name = payee(x) || catInfo('out', x.cat).name; const k = payKey(name) || name; const e = merch.get(k) || { names: [], n: 0, v: 0, emoji: catInfo('out', x.cat).emoji }; e.names.push(name); e.n++; e.v += x.amount; merch.set(k, e); }
@@ -178,6 +175,7 @@ function overviewTab(p) {
     <div class="card kpi"><small>${L('Bilans', 'Balance')}</small><strong class="${bal < 0 ? 'neg' : 'pos'}">${bal < 0 ? '−' : '+'}${money(Math.abs(bal))}</strong><span class="muted small">${rate === null || rate < 0 ? '&nbsp;' : L(`oszczędzasz ${rate}% przychodów`, `saving ${rate}% of income`)}</span></div>
     <div class="card kpi"><small>${isCur ? L('Prognoza wydatków', 'Spending forecast') : L('Średnio dziennie', 'Daily average')}</small><strong>${money(isCur ? forecast : perDay)}</strong><span class="muted small">${isCur ? L(`${money(perDay)} dziennie`, `${money(perDay)} a day`) : '&nbsp;'}</span></div>
   </div>
+  ${isCur ? issuesCard() : ''}
   <div class="grid-2 fin-grid">
     <section class="card"><div class="row-between"><h3>${L('Na co idą pieniądze', 'Where the money goes')}</h3><button class="link-btn small" data-action="budgets">${L('Budżety', 'Budgets')}</button></div>
     ${groups.some((x) => x.v > 0) ? (() => {
@@ -581,6 +579,7 @@ export function mount(el, p, ctx) {
     if (a === 'add-out') txForm({ type: 'out' }, ctx);
     else if (a === 'add-in') txForm({ type: 'in' }, ctx);
     else if (a === 'edit-tx') { const r = db.get(t.dataset.id); if (r) txForm({ id: r.id, ...r.data }, ctx); }
+    else if (a === 'issue-ok') { const ok = [...new Set([...(cfg().okIssues || []), t.dataset.id])].slice(-300); db.saveSettings({ ...M.settings(), finCfg: { ...cfg(), okIssues: ok } }).then(() => { ctx.rerender(); toast(L('Oznaczone jako w porządku', 'Marked as fine')); }); }
     else if (a === 'budgets') budgetsModal(ctx);
     else if (a === 'import-bank') bankModal(ctx);
     else if (a === 'import-receipt') receiptModal(ctx);
@@ -596,4 +595,18 @@ export function mount(el, p, ctx) {
   const s = el.querySelector('[data-action="search"]');
   const go = () => ctx.go('finanse', { tab: 'lista', ty: p.ty, c: p.c, q: s.value.trim() });
   s?.addEventListener('change', go); s?.addEventListener('search', go);
+}
+
+// ---------- Czy coś nie gra? (podwójne obciążenia, opłaty banku, nietypowe kwoty, nowi odbiorcy, zapomniane subskrypcje) ----------
+const ISSUE_LBL = () => ({ dup: L('Podwójnie?', 'Twice?'), fee: L('Opłata', 'Fee'), new: L('Nowy odbiorca', 'New payee'), big: L('Nietypowa kwota', 'Unusual amount'), sub: L('Subskrypcja', 'Subscription') });
+function issuesCard() {
+  const list = findIssues(db.list('tx').map((r) => ({ id: r.id, ...r.data })), { today: today(), subs: subList(), ok: cfg().okIssues || [], lang: isPL() ? 'pl' : 'en' });
+  if (!list.length) return '';
+  const lbl = ISSUE_LBL();
+  return `<section class="card fin-issues"><div class="row-between"><h3>${icon('alert', 18)} ${L('Coś nie gra?', 'Anything off?')}</h3><span class="muted small">${L('ostatnie 60 dni', 'last 60 days')}</span></div>
+    <ul class="fi-list">${list.slice(0, 8).map((x) => `<li><span class="fi-tag fi-${x.type}">${lbl[x.type]}</span>
+      <span class="fi-main"><b>${esc(shortName(x.payee || '', true).name || x.payee || '')}</b><small class="muted">${x.date ? fmtDate(x.date, false) : ''}${x.category ? ` · ${esc(x.category)}` : ''} · ${esc(x.why)}</small></span>
+      ${x.amount != null ? `<b class="fi-amt">${money(x.amount, x.amount % 1 ? 2 : 0)}</b>` : ''}
+      <span class="fi-acts">${x.txId ? `<button class="btn ghost sm" data-action="edit-tx" data-id="${x.txId}">${L('Pokaż', 'Show')}</button>` : ''}<button class="btn ghost sm" data-action="issue-ok" data-id="${esc(x.id)}">${L('W porządku', 'Fine')}</button></span></li>`).join('')}</ul>
+    ${list.length > 8 ? `<p class="muted small">${L(`i jeszcze ${list.length - 8}`, `and ${list.length - 8} more`)}</p>` : ''}</section>`;
 }

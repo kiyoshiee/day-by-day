@@ -1,60 +1,9 @@
 // Kategorie finansów: grupy (do wykresów) i kategorie w nich (do przypisywania). Wspólne dla widoku i importów.
 import { L } from './i18n.js';
 import { ico } from './ui.js';
+import { GROUPS, OUT, SPECIAL, IN, canon, isSpecial, isPayback, fold } from './finlogic.js';
+export { GROUPS, OUT, SPECIAL, IN, canon, isSpecial, isPayback, fold };
 
-// [klucz, emoji, PL, EN, kolor]
-export const GROUPS = [
-  ['food', '🍽', 'Jedzenie', 'Food', '#22c55e'],
-  ['home', '🏠', 'Dom', 'Home', '#6366f1'],
-  ['transport', '🚗', 'Transport', 'Transport', '#14b8a6'],
-  ['health', '💊', 'Zdrowie i uroda', 'Health & beauty', '#ef4444'],
-  ['fun', '🎉', 'Rozrywka i hobby', 'Fun & hobbies', '#ec4899'],
-  ['shop', '🛍', 'Zakupy osobiste', 'Personal shopping', '#f5a524'],
-  ['travel', '✈️', 'Podróże', 'Travel', '#06b6d4'],
-  ['subs', '📺', 'Subskrypcje', 'Subscriptions', '#a855f7'],
-];
-// [klucz, grupa, emoji, PL, EN]
-export const OUT = [
-  ['daily', 'food', '🛒', 'Zakupy spożywcze', 'Groceries'],
-  ['restaurants', 'food', '🍽', 'Restauracje, bary i inne', 'Restaurants, bars & other'],
-  ['delivery', 'food', '🛵', 'Jedzenie z dowozem', 'Food delivery'],
-  ['rent', 'home', '🔑', 'Czynsz / rata', 'Rent / mortgage'],
-  ['utilities', 'home', '💡', 'Media (prąd, gaz, woda)', 'Utilities'],
-  ['internet', 'home', '📶', 'Internet i telefon', 'Internet & phone'],
-  ['furnish', 'home', '🛋', 'Wyposażenie i naprawy', 'Furnishing & repairs'],
-  ['cleaning', 'home', '🧴', 'Chemia i artykuły domowe', 'Household supplies'],
-  ['fuel', 'transport', '⛽', 'Paliwo', 'Fuel'],
-  ['transit', 'transport', '🚆', 'Komunikacja (MPK, PKP)', 'Public transport'],
-  ['taxi', 'transport', '🚕', 'Taxi i przejazdy', 'Taxi & rides'],
-  ['car', 'transport', '🚗', 'Samochód (serwis, parking)', 'Car (service, parking)'],
-  ['pharmacy', 'health', '💊', 'Apteka', 'Pharmacy'],
-  ['doctor', 'health', '🩺', 'Lekarz i badania', 'Doctor & tests'],
-  ['cosmetics', 'health', '🧼', 'Higiena i kosmetyki', 'Hygiene & cosmetics'],
-  ['hair', 'health', '💇', 'Fryzjer i uroda', 'Hair & beauty'],
-  ['outings', 'fun', '🎟', 'Wyjścia (kino, koncerty)', 'Outings (cinema, gigs)'],
-  ['hobby', 'fun', '🃏', 'Hobby', 'Hobbies'],
-  ['games', 'fun', '🎮', 'Gry i aplikacje', 'Games & apps'],
-  ['books', 'fun', '📚', 'Książki', 'Books'],
-  ['sport', 'fun', '🏃', 'Sport', 'Sport'],
-  ['clothes', 'shop', '👕', 'Ubrania i buty', 'Clothes & shoes'],
-  ['electronics', 'shop', '💻', 'Elektronika', 'Electronics'],
-  ['gifts', 'shop', '🎁', 'Prezenty', 'Gifts'],
-  ['other', 'shop', '📦', 'Inne zakupy', 'Other shopping'],
-  ['lodging', 'travel', '🛏', 'Noclegi', 'Lodging'],
-  ['tickets', 'travel', '🎫', 'Bilety (samolot, pociąg)', 'Tickets (plane, train)'],
-  ['trip', 'travel', '🧳', 'Wydatki na wyjeździe', 'Spending on trips'],
-  ['subs', 'subs', '📺', 'Subskrypcje', 'Subscriptions'],
-];
-// Poza wydatkami (nie liczą się do sum wydatków/przychodów)
-export const SPECIAL = [
-  ['transfer', '🔁', 'Przelew własny / oszczędności', 'Own transfer / savings', '#64748b'],
-  ['friends', '🤝', 'Rozliczenia ze znajomymi', 'Settling up with friends', '#94a3b8'],
-];
-export const IN = [
-  ['salary', '💼', 'Wynagrodzenie', 'Salary', '#22c55e'], ['bonus', '⭐', 'Premia', 'Bonus', '#84cc16'], ['side', '🧰', 'Zlecenia / freelance', 'Side income', '#14b8a6'],
-  ['refund', '↩️', 'Zwroty', 'Refunds', '#0ea5e9'], ['sale', '🏷', 'Sprzedaż (Vinted, OLX)', 'Sales', '#f5a524'], ['gift_in', '🎁', 'Prezenty', 'Gifts', '#ec4899'],
-  ['interest', '📈', 'Odsetki i dywidendy', 'Interest & dividends', '#6366f1'], ['other_in', '📦', 'Inne', 'Other', '#94a3b8'],
-];
 // Ikony liniowe kategorii (po kluczu grupy albo kategorii). Emoji w tablicach zostają dla kart „Twój rok”.
 const FI = {
   food: 'utensils', home: 'home', transport: 'car', health: 'pill', fun: 'dice', shop: 'bag', travel: 'plane', subs: 'tv',
@@ -66,9 +15,6 @@ const FI = {
 };
 export const fcIconName = (key) => FI[key] || 'package';
 export const fcIcon = (key, size) => ico(fcIconName(key), size);
-// stare klucze z pierwszej wersji modułu
-const ALIAS = { cafes: 'restaurants', cooking: 'daily', alcohol: 'daily', food: 'daily', eat: 'restaurants', home: 'rent', bills: 'utilities', health: 'pharmacy', fun: 'outings', house: 'furnish', travel: 'trip', edu: 'other' };
-export const canon = (k) => ALIAS[k] || k;
 const groupOf = (g) => GROUPS.find((x) => x[0] === g) || GROUPS.find((x) => x[0] === 'shop');
 // Opis kategorii: { key, emoji (ikona SVG), emo (emoji – do kart „Twój rok”), name, color, group, groupName, special }
 export function catInfo(type, key) {
@@ -80,7 +26,6 @@ export function catInfo(type, key) {
   const c = OUT.find((x) => x[0] === key) || OUT.find((x) => x[0] === 'other'); const g = groupOf(c[1]);
   return { key: c[0], emoji: fcIcon(c[0]), emo: c[2], name: L(c[3], c[4]), color: g[4], group: g[0], groupName: L(g[2], g[3]), groupEmoji: fcIcon(g[0]), groupEmo: g[1] };
 }
-export const isSpecial = (key) => SPECIAL.some((x) => x[0] === canon(key));
 // <select> z kategoriami w grupach (dla wydatku albo przychodu); pusta opcja = „wybierz”
 export function catSelect(type, value, attrs = '') {
   const opt = (k, n) => `<option value="${k}" data-i="${fcIconName(k)}"${canon(value) === k ? ' selected' : ''}>${n}</option>`;
@@ -146,7 +91,6 @@ if (typeof document !== 'undefined' && !window.__catpick) {
 
 // ---------- Podpowiedzi kategorii ----------
 // Kolejność ma znaczenie (pierwsze dopasowanie wygrywa). Dopasowanie po opisie transakcji / nazwie produktu, bez wielkości liter i polskich znaków.
-const fold = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l');
 const MERCHANTS = [
   [/przelew wlasny|przelew na rachunek wlasny|lokata|oszczednosc|xtb|revolut .*(save|savings)|na cele|skarbonk/, 'transfer'],
   [/wynagrodzenie|pensja|salary|payroll|wyplata za/, 'salary', 'in'],
@@ -207,5 +151,3 @@ export function ruleKey(text) {
   return fold(text).replace(/\b(platnosc|zakup|transakcja|karta|kartą|karty|blik|przy uzyciu|nr|ref|pos|visa|mastercard|operacja|w dniu|kwota|pln|eur|usd)\b/g, ' ')
     .replace(/[0-9]+[0-9.,:/-]*/g, ' ').replace(/[^a-z& ]+/g, ' ').replace(/\s+/g, ' ').trim().split(' ').filter((w) => w.length > 2).slice(0, 3).join(' ');
 }
-// Wpływ z kategorią wydatku = zwrot (np. znajomy oddał za obiad): liczy się jako ujemny wydatek w tej kategorii
-export const isPayback = (x) => x.type === 'in' && OUT.some((c) => c[0] === canon(x.cat));
