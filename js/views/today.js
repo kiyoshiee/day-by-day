@@ -192,6 +192,7 @@ export function render(params) {
   </header>
   ${reminderBanner(d)}${subsDueHtml(d)}${birthdaysHtml(d)}${vacationBanner(d)}
   ${planCard(d)}
+  <div class="grid-3" id="today-top">${topCards(d)}</div>
   <div class="grid-2 today-main">
     <section class="card">
       <div class="row-between"><h3>${icon('grid', 18)} ${L('Nawyki', 'Habits')}</h3><a href="#/ustawienia" class="muted small">${L('edytuj listę', 'edit list')}</a></div>
@@ -215,7 +216,6 @@ export function render(params) {
       ${M.moduleOn('muzyka') ? MU.songCard(d, { link: true }) : ''}
     </div>
   </div>
-  <div class="grid-3" id="today-top">${topCards(d)}</div>
   ${wrapCard(d)}${weekSummaryHtml(d)}${goalsHtml()}`;
 }
 

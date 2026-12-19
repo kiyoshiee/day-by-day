@@ -154,7 +154,7 @@ function yearView(y, sel) {
     <p class="heat-legend" style="--hc:${h ? h.color : '#7c6cf2'}">${L('mniej', 'less')} <i style="opacity:.3"></i><i style="opacity:.55"></i><i style="opacity:.8"></i><i></i> ${L('więcej · dni z czymkolwiek odhaczonym:', 'more · days with anything ticked:')} <b>${activeDays}</b></p>
   </section>
   <div class="grid-2">
-    <div class="card"><h3>${L('Miesiąc po miesiącu', 'Month by month')}${h ? ' · ' + esc(h.name) : ''}</h3>${barChart({ values: months, labels: MONTHS_SHORT, color: h ? h.color : 'var(--accent)', fmt: (v) => v + '%', height: 170 })}</div>
+    <div class="card"><h3>${L('Miesiąc po miesiącu', 'Month by month')}${h ? ' · ' + esc(h.name) : ''}</h3>${barChart({ values: months, labels: MONTHS_SHORT, color: h ? h.color : 'var(--accent)', fmt: (v) => v + '%', height: 170 })}<p class="muted small">${h ? L('realizacja tego nawyku w miesiącu', 'how often this habit was done that month') : L('średni odsetek odhaczonych nawyków dziennie (w Twoim roku „pełność” liczy też trening, kuchnię i resztę)', 'average share of habits ticked per day (not the same as day fullness in Your year)')}</p></div>
     <div class="card"><h3>${L('Podsumowanie roku', 'Year in review')}</h3><div class="rate-list">${per.map((p) => `<div class="rate"><span class="dot" style="--c:${p.h.color}"></span><span><a class="rate-link" href="#/nawyki?v=historia&h=${p.h.id}">${esc(p.h.name)}</a><small class="muted">${esc([p.total, p.st?.best ? L(`seria: ${p.st.best} ${plural(p.st.best, 'dzień', 'dni', 'dni')}`, `${p.st.best}-day streak`) : ''].filter(Boolean).join(' · '))}</small></span>${progressBar(p.rate, p.h.color)}<b>${M.hasEntries(p.h, idx) ? Math.round(p.rate * 100) + '%' : '–'}</b></div>`).join('')}</div></div>
   </div>`;
 }
