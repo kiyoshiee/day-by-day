@@ -207,6 +207,7 @@ export function render() {
 <div class="opt-row"><span>${L('Motyw', 'Theme')}</span>${pills('theme', { auto: L('Jak system', 'System'), light: L('Jasny', 'Light'), dark: L('Ciemny', 'Dark') }, s.theme, { toggleable: false })}</div>        <div class="opt-row"><span>${L('Język', 'Language')}</span>${langPills(s.lang || 'en')}</div>        <div class="opt-row"><span>${L('Menu w telefonie', 'Phone menu')}</span>${pills('nav', { bottom: L('Pasek na dole', 'Bottom bar'), drawer: L('Wysuwane z boku', 'Side drawer') }, navMode(), { toggleable: false })}</div>
       </section>
       ${weatherSetCard()}
+      ${agentCard()}
       ${extrasCard()}
       ${goalsCard()}
       ${appCard()}
@@ -270,6 +271,7 @@ function habitForm(i, ctx) {
 
 export function mount(el, p, ctx) {
   bindWeatherSet(el, ctx);
+  bindAgent(el);
   if (location.hash.includes('pogoda')) setTimeout(() => el.querySelector('#pogoda')?.scrollIntoView({ block: 'center' }), 50);
   // Zajęte miejsce w chmurze (pliki + wpisy); limit: 150 MB plików na konto, właściciel 900 MB (supabase/schema.sql, sekcja 6)
   const us = el.querySelector('[data-usage]');
@@ -513,4 +515,49 @@ function bindWeatherSet(el, ctx) {
     } catch { toast(L('Brak połączenia z serwisem pogody', 'Can’t reach the weather service')); }
   };
   el.querySelectorAll('.wx-set [data-wxmode]').forEach((b) => b.addEventListener('click', async () => { await setWeatherMode(b.dataset.wxmode); ctx.rerender(); }));
+}
+
+// ---------- Claude: konektor (Edge Function "mcp") z osobnym tokenem ----------
+function agentCard() {
+  if (!db.sync.user) return '';
+  const logs = db.list('agentlog').sort((a, b) => String(b.data.at).localeCompare(String(a.data.at))).slice(0, 8);
+  const when = (iso) => new Date(iso).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return `<section class="card ag-set" id="claude"><h3>${icon('key', 18)} ${L('Claude (konektor)', 'Claude (connector)')}</h3>
+    <p class="muted small">${L('Adres konektora daje Claude’owi stały dostęp do tej aplikacji: czytanie, dodawanie i zmiany, bez usuwania. Każda zmiana jest niżej i da się ją cofnąć.', 'The connector address gives Claude lasting access to this app: reading, adding and editing, no deleting. Every change is listed below and can be undone.')}</p>
+    <p class="small ag-state">${L('Sprawdzam…', 'Checking…')}</p>
+    <div class="ag-new" hidden>
+      <div class="row gap"><input class="ag-url" readonly aria-label="${L('Adres konektora', 'Connector address')}"><button type="button" class="btn sm" data-ag="copy">${L('Kopiuj', 'Copy')}</button></div>
+      <p class="muted small">${L('Widać go tylko teraz. Wklej w claude.ai → Ustawienia → Konektory → Dodaj własny konektor. Nikomu go nie pokazuj.', 'Shown only now. Paste it in claude.ai → Settings → Connectors → Add custom connector. Don’t show it to anyone.')}</p>
+    </div>
+    <div class="form-actions left"><button type="button" class="btn sm" data-ag="new">${L('Utwórz adres', 'Create address')}</button><button type="button" class="btn ghost sm" data-ag="revoke" hidden>${L('Unieważnij', 'Revoke')}</button></div>
+    ${logs.length ? `<h4 class="small">${L('Ostatnie zmiany Claude’a', 'Claude’s recent changes')}</h4><ul class="ag-log small">${logs.map((r) => `<li><span class="muted">${when(r.data.at)}</span> ${esc(r.data.summary || r.data.target)}${r.data.undone ? ` <span class="muted">(${L('cofnięte', 'undone')})</span>` : ''}</li>`).join('')}</ul>` : ''}
+  </section>`;
+}
+function bindAgent(el) {
+  const card = el.querySelector('.ag-set'); if (!card) return;
+  const st = card.querySelector('.ag-state'), bNew = card.querySelector('[data-ag="new"]'), bRev = card.querySelector('[data-ag="revoke"]');
+  const show = (info) => {
+    const day = (iso) => new Date(iso).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' });
+    if (info) {
+      st.innerHTML = `${L('Adres działa od', 'Address active since')} <b>${day(info.created_at)}</b> · ${info.last_used ? `${L('ostatnio użyty', 'last used')} ${day(info.last_used)}` : L('jeszcze nieużyty', 'not used yet')}`;
+      bNew.textContent = L('Nowy adres (stary przestanie działać)', 'New address (the old one stops working)'); bRev.hidden = false;
+    } else { st.textContent = L('Brak adresu: Claude nie ma dostępu.', 'No address: Claude has no access.'); bNew.textContent = L('Utwórz adres', 'Create address'); bRev.hidden = true; }
+  };
+  db.rpc('agent_token_info').then((r) => show(r?.[0] || null)).catch(() => { st.textContent = L('Konektor nie jest jeszcze włączony na serwerze.', 'The connector isn’t set up on the server yet.'); bNew.hidden = true; });
+  bNew.addEventListener('click', async () => {
+    if (!bRev.hidden && !confirm(L('Stary adres przestanie działać. Utworzyć nowy?', 'The old address will stop working. Create a new one?'))) return;
+    try {
+      const t = await db.rpc('agent_token_new');
+      card.querySelector('.ag-url').value = `${SUPABASE_URL}/functions/v1/mcp/${t}`;
+      card.querySelector('.ag-new').hidden = false;
+      show({ created_at: new Date().toISOString(), last_used: null });
+    } catch { toast(L('Nie udało się utworzyć adresu', 'Couldn’t create the address')); }
+  });
+  bRev.addEventListener('click', async () => {
+    if (!confirm(L('Claude straci dostęp do aplikacji. Unieważnić adres?', 'Claude will lose access to the app. Revoke the address?'))) return;
+    try { await db.rpc('agent_token_revoke'); card.querySelector('.ag-new').hidden = true; show(null); toast(L('Unieważniono', 'Revoked')); } catch { toast(L('Nie udało się', 'Failed')); }
+  });
+  card.querySelector('[data-ag="copy"]').addEventListener('click', async () => {
+    const u = card.querySelector('.ag-url'); try { await navigator.clipboard.writeText(u.value); toast(L('Skopiowano', 'Copied')); } catch { u.select(); }
+  });
 }
