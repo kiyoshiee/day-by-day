@@ -72,39 +72,66 @@ const ES_BASE = [
 // Lista bazowa + duża lista z js/data/es-words.js (bez duplikatów)
 const ES_WORDS = (() => { const seen = new Set(); return [...ES_MORE, ...ES_BASE].filter((w) => { const k = w[0].toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }); })();
 
-// Mem dnia: posty obrazkowe z subredditów przez publiczne API meme-api.com
-// (Reddit od 2023 blokuje bezpośrednie zapytania z przeglądarki). Wynik trzymamy w localStorage na cały dzień.
-const MEME_SUBS = { es: 'yo_elvr, SpanishMeme', fr: 'rance', de: 'ich_iel' };
+// Mem: posty obrazkowe z subredditów przez publiczne API meme-api.com
+// (Reddit od 2023 blokuje bezpośrednie zapytania z przeglądarki). API nie podaje daty posta, ale numery postów
+// Reddit nadaje po kolei (ok. 1,43 mln dziennie), więc wiek liczymy od numeru świeżego posta z r/memes.
+// Mem dnia = najwyżej oceniony post z ostatniej doby, którego jeszcze nie było. „Losuj” zapisuje wylosowany mem
+// do końca dnia. Pokazane memy pamiętamy (na tym urządzeniu), więc nie wracają w kolejne dni.
+const MEME_SUBS = { es: 'yo_elvr, SpanishMeme, memesESP', fr: 'rance', de: 'ich_iel' };
 const memeSubs = (c = cfg()) => (c.memeSubs ?? MEME_SUBS[c.code] ?? '').split(/[\s,]+/).map((s) => s.replace(/^r\//, '')).filter(Boolean);
-const memeSeen = new Set();
-let refetched = false;
-async function memeOfDay() {
+const IDS_PER_DAY = 1.43e6;
+const postId = (link) => parseInt(String(link || '').split('/').pop(), 36) || 0;
+const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? d; } catch { return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* pełny storage */ } };
+const SEEN_KEY = 'dpd.meme.seen', CUR_KEY = 'dpd.meme.cur', DAY_KEY = 'dpd.meme.day';
+const seenSet = () => new Set(lsGet(SEEN_KEY, []));
+const markSeen = (url) => { const a = lsGet(SEEN_KEY, []).filter((u) => u !== url); a.push(url); lsSet(SEEN_KEY, a.slice(-2000)); };
+
+async function memePool(force = false) {
   const subs = memeSubs();
   if (!subs.length) return null;
-  const key = `dpd.meme.v2.${today()}.${subs.join('+')}`;
-  let list = null;
-  try { list = JSON.parse(localStorage.getItem(key) || 'null'); } catch { /* brak */ }
-  if (!list) {
-    const all = [];
-    for (const s of subs) {
-      try {
-        const r = await fetch(`https://meme-api.com/gimme/${encodeURIComponent(s)}/30`);
-        if (!r.ok) continue;
-        const j = await r.json();
-        for (const m of j.memes || []) if (/\.(jpe?g|png|gif|webp)$/i.test(m.url)) all.push({ title: m.title, url: m.url, img: m.preview?.[Math.min(3, m.preview.length - 1)] || m.url, link: m.postLink, sub: m.subreddit, ups: m.ups });
-      } catch { /* offline albo serwis nie działa */ }
-    }
-    list = all.sort((a, b) => b.ups - a.ups);
-    try { Object.keys(localStorage).filter((k) => k.startsWith('dpd.meme.')).forEach((k) => localStorage.removeItem(k)); localStorage.setItem(key, JSON.stringify(list)); } catch { /* pełny storage */ }
+  const key = `dpd.meme.v3.${today()}.${subs.join('+')}`;
+  let pool = force ? null : lsGet(key, null);
+  if (pool) return pool;
+  const fetchJ = async (s, n) => { try { const r = await fetch(`https://meme-api.com/gimme/${encodeURIComponent(s)}/${n}`); return r.ok ? await r.json() : null; } catch { return null; } };
+  const [ref, ...lists] = await Promise.all([fetchJ('memes', 5), ...subs.map((s) => fetchJ(s, 50))]);
+  const now = Math.max(0, ...(ref?.memes || []).map((m) => postId(m.postLink)));
+  const old = force ? lsGet(key, null)?.memes || [] : [];
+  const byUrl = new Map(old.map((m) => [m.url, m]));
+  for (const j of lists) for (const m of j?.memes || []) {
+    if (m.nsfw || !/\.(jpe?g|png|gif|webp)$/i.test(m.url)) continue;
+    byUrl.set(m.url, { title: m.title, url: m.url, img: m.preview?.[Math.min(3, m.preview.length - 1)] || m.url, link: m.postLink, sub: m.subreddit, ups: m.ups, id: postId(m.postLink) });
   }
-  if (!list.length) return null;
-  // Losowo, bez powtórek w tej sesji; gdy wszystkie obejrzane – pobieramy świeżą porcję
-  let fresh = list.filter((m) => !memeSeen.has(m.url));
-  if (!fresh.length && !refetched) { refetched = true; try { localStorage.removeItem(key); } catch { /* brak */ } return memeOfDay(); }
-  if (!fresh.length) { memeSeen.clear(); fresh = list; }
-  const pick = fresh[Math.floor(Math.random() * fresh.length)];
-  memeSeen.add(pick.url);
-  return pick;
+  pool = { now: now || lsGet(key, null)?.now || 0, memes: [...byUrl.values()] };
+  try { Object.keys(localStorage).filter((k) => /^dpd\.meme\.v[23]\./.test(k)).forEach((k) => localStorage.removeItem(k)); } catch { /* brak */ }
+  lsSet(key, pool);
+  return pool;
+}
+const memeAge = (pool, m) => (pool.now && m.id ? Math.max(0, (pool.now - m.id) / IDS_PER_DAY) : null);
+
+// Mem na dziś: zapisany wybór z dzisiaj albo nowy mem dnia
+async function currentMeme() {
+  const cur = lsGet(CUR_KEY, null);
+  if (cur?.date === today() && cur.meme) return cur;
+  return pickMeme('day');
+}
+async function pickMeme(mode) {
+  const dayRec = lsGet(DAY_KEY, null);
+  if (mode === 'day' && dayRec?.date === today() && dayRec.meme) { lsSet(CUR_KEY, dayRec); return dayRec; } // mem dnia jest jeden na dzień
+  const seen = seenSet();
+  let pool = await memePool();
+  if (!pool) return null;
+  let fresh = pool.memes.filter((m) => !seen.has(m.url));
+  if (!fresh.length) { pool = await memePool(true); fresh = (pool?.memes || []).filter((m) => !seen.has(m.url)); }
+  if (!fresh.length) return null;
+  let meme;
+  if (mode === 'day') {
+    const recent = fresh.filter((m) => { const a = memeAge(pool, m); return a !== null && a <= 1.5; });
+    meme = (recent.length ? recent.sort((a, b) => b.ups - a.ups) : fresh.sort((a, b) => b.id - a.id))[0];
+  } else meme = fresh[Math.floor(Math.random() * fresh.length)];
+  const rec = { date: today(), mode, meme: { ...meme, age: memeAge(pool, meme) } };
+  markSeen(meme.url); lsSet(CUR_KEY, rec); if (mode === 'day') lsSet(DAY_KEY, rec);
+  return rec;
 }
 
 const dayNum = (d) => Math.floor(parseISO(d).getTime() / 864e5);
@@ -184,7 +211,7 @@ export function render(p) {
           <a class="btn ghost sm" href="#/jezyk?w=${(Number(p.w) || 0) + 1}${d !== t ? `&d=${d}` : ''}">${L('Następne', 'Next')}</a></div>`
         : `<p class="wod-tr">${L('Słówko dnia pojawi się po dodaniu słówek.', 'The word of the day appears once you add words.')}</p>`}
       </section>
-      ${memeSubs(c).length ? `<section class="card meme" data-meme><div class="card-head"><h3>${L('Losowy mem', 'Random meme')}</h3><button class="btn ghost sm" data-action="meme-next">${L('Losuj', 'Shuffle')}</button></div><div class="meme-body"><p class="muted small">${L('Ładuję…', 'Loading…')}</p></div></section>` : ''}
+      ${memeSubs(c).length ? `<section class="card meme" data-meme><div class="card-head"><h3 data-meme-title>${L('Mem dnia', 'Meme of the day')}</h3><span class="meme-acts"><button class="btn ghost sm" data-action="meme-day" hidden>${L('Mem dnia', 'Meme of the day')}</button><button class="btn ghost sm" data-action="meme-next">${L('Losuj', 'Shuffle')}</button></span></div><div class="meme-body"><p class="muted small">${L('Ładuję…', 'Loading…')}</p></div></section>` : ''}
       <div class="card"><h3>${L('Minuty tygodniowo', 'Minutes per week')}</h3>${barChart({ values: weekMin, labels: weeks.map((w) => dm(w)), color: '#e879f9', height: 150, highlightLast: true, labelEvery: 2 })}</div>
     </div>
   </div>
@@ -262,7 +289,7 @@ function cfgModal(ctx) {
     ${pills('code', Object.fromEntries(Object.entries(LANGS).map(([k, v]) => [k, L(v[0], v[1])])), c.code, { toggleable: false })}
     <label>${L('Nazwa (dla „Inny”)', 'Name (for “Other”)')}<input name="name" value="${esc(c.name || '')}" placeholder="${L('np. szwedzki', 'e.g. Swedish')}"></label>
     <label>${L('Dzienny cel w minutach', 'Daily goal in minutes')}<input name="goal" inputmode="numeric" value="${c.goal || ''}" placeholder="${L('np. 15', 'e.g. 15')}"></label>
-    <label>${L('Losowy mem: subreddity (po przecinku, puste = wyłączone)', 'Random meme: subreddits (comma-separated, empty = off)')}<input name="memeSubs" value="${esc(c.memeSubs ?? MEME_SUBS[c.code] ?? '')}" placeholder="yo_elvr, SpanishMeme"></label>
+    <label>${L('Mem: subreddity (po przecinku, puste = wyłączone)', 'Meme: subreddits (comma-separated, empty = off)')}<input name="memeSubs" value="${esc(c.memeSubs ?? MEME_SUBS[c.code] ?? '')}" placeholder="yo_elvr, SpanishMeme"></label>
     <p class="muted small">${L('Wbudowana lista słówek dnia jest tylko dla hiszpańskiego; inne języki korzystają z Twoich słówek.', 'The built-in word-of-the-day list is Spanish only; other languages use your own words.')}</p>
     <div class="form-actions"><button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {
     onMount(m) {
@@ -278,14 +305,21 @@ function cfgModal(ctx) {
 }
 
 
-async function showMeme(el) {
+// mode: brak = co wybrane dziś (albo nowy mem dnia), 'random' = przelosuj, 'day' = wróć do mema dnia
+async function showMeme(el, mode) {
   const box = el.querySelector('[data-meme] .meme-body');
   if (!box) return;
-  const m = await memeOfDay();
+  const btns = el.querySelectorAll('[data-meme] .meme-acts button'); btns.forEach((b) => { b.disabled = true; });
+  const rec = await (mode ? pickMeme(mode) : currentMeme());
   if (!box.isConnected) return;
+  btns.forEach((b) => { b.disabled = false; });
+  const m = rec?.meme, isDay = rec?.mode === 'day';
+  el.querySelector('[data-meme-title]').textContent = isDay ? L('Mem dnia', 'Meme of the day') : L('Losowy mem', 'Random meme');
+  el.querySelector('[data-action="meme-day"]').hidden = isDay || !rec;
+  const age = m?.age == null ? '' : m.age < 1 ? L(' · z ostatniej doby', ' · from the last day') : ` · ${L(`sprzed ${Math.round(m.age)} ${plural(Math.round(m.age), 'dnia', 'dni', 'dni')}`, `${Math.round(m.age)} ${Math.round(m.age) === 1 ? 'day' : 'days'} old`)}`;
   box.innerHTML = m
     ? `<a href="${esc(m.link)}" target="_blank" rel="noopener" class="meme-link" aria-label="${esc(L('Mem na Reddicie: ', 'Meme on Reddit: ') + m.title)}"><img src="${esc(m.img)}" alt="" loading="lazy" referrerpolicy="no-referrer"></a>
-       <p class="small"><b>${esc(m.title)}</b> <span class="muted">· r/${esc(m.sub)}</span></p>`
+       <p class="small"><b>${esc(m.title)}</b> <span class="muted">· r/${esc(m.sub)}${age}</span></p>`
     : '';
   // brak mema albo obrazek się nie wczytał (blokada, brak internetu) – chowamy całą kartę zamiast samego podpisu
   const card = box.closest('[data-meme]');
@@ -322,7 +356,7 @@ export function mount(el, p, ctx) {
     else if (a === 'review') reviewModal(ctx);
     else if (a === 'cfg') cfgModal(ctx);
     else if (a === 'day') ctx.go('jezyk', { d: t.dataset.date });
-    else if (a === 'meme-next') showMeme(el);
+    else if (a === 'meme-next') showMeme(el, 'random'); else if (a === 'meme-day') showMeme(el, 'day');
     else if (a === 'wod-add') {
       await db.save('word', { word: t.dataset.w, tr: t.dataset.tr, note: t.dataset.ex || '', box: 0, due: today(), added: today(), lang: cfg().code });
       toast(L('Dodano do Twoich słówek', 'Added to your words')); ctx.rerender();
