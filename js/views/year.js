@@ -19,6 +19,16 @@ export function wrapYear(d = today()) {
   if (md <= '01-15') return Number(d.slice(0, 4)) - 1;
   return null;
 }
+// Opis miary „pełności dnia” – wymienia tylko włączone moduły
+function fullnessNote() {
+  const on = (...ks) => ks.some((k) => M.moduleOn(k));
+  const parts = [
+    on('bieganie', 'rower', 'aktywnosci') && L('trening', 'exercise'), on('kuchnia') && L('ugotowane danie', 'a cooked dish'),
+    on('jezyk') && L('nauka', 'study'), on('sekunda') && L('migawka', 'a snapshot'), on('geo') && 'geocaching',
+  ].filter(Boolean);
+  return parts.length ? L(`Im ciemniej, tym pełniejszy dzień: odhaczone nawyki plus ${parts.join(', ')}.`, `The darker, the fuller the day: ticked habits plus ${parts.join(', ')}.`)
+    : L('Im ciemniej, tym pełniejszy dzień: im więcej odhaczonych nawyków.', 'The darker, the fuller the day: the more habits ticked.');
+}
 const MIN_STORY_DAYS = 14; // od tylu aktywnych dni w roku jest co pokazać w podsumowaniu
 
 export function wrapCard(d = today()) {
@@ -82,7 +92,7 @@ export function render(p, base = '#/rok?') {
   <section class="panel-dark yr-heat"><div class="heat-head"><h3>${L('Każdy dzień roku', 'Every day of the year')}</h3></div>
     <div class="heat-wrap">${yearHeatmap(y, (d) => { const x = S.days[d]; return x && x.score > 0 ? Math.max(0.08, x.score) : 0; }, { color: '#7c6cf2', onClickAttr: 'goto-day', titleFn: (d) => tip(S.days[d]) || fmtDate(d) })}</div>
     <p class="heat-legend" style="--hc:#7c6cf2">${L('mniej', 'less')} <i style="opacity:.3"></i><i style="opacity:.55"></i><i style="opacity:.8"></i><i></i> ${L('więcej', 'more')} · ${L('aktywne dni', 'active days')}: <b>${S.activeDays}</b>${S.perfect ? ` · ${L('pełne', 'full')}: <b>${S.perfect}</b>` : ''}</p>
-    <p class="muted small">${L('Im ciemniej, tym pełniejszy dzień: odhaczone nawyki plus trening, ugotowane danie, nauka, migawka, geocaching.', 'The darker, the fuller the day: ticked habits plus exercise, a cooked dish, study, a snapshot, geocaching.')}</p></section>
+    <p class="muted small">${fullnessNote()}</p></section>
   <div class="grid-2">
     <section class="card"><h3>${L('Miesiąc po miesiącu', 'Month by month')}</h3>${barChart({ values: S.monthAvg.map((v) => (v === null ? 0 : Math.round(v * 100))), labels: MONTHS_SHORT, color: '#7c6cf2', fmt: (v) => `${v}%`, height: 160 })}<p class="muted small">${L('średnia „pełność” dnia', 'average day fullness')}</p></section>
     <section class="card yr-tiles-card"><h3>${L('W liczbach', 'In numbers')}</h3><div class="yr-tiles">${tiles.map((s) => `<div class="yr-tile" style="--c:${s.c}"><span class="yt-e">${ei(s.e)}</span><small>${s.h}</small><b>${s.big}</b>${s.sub ? `<span class="muted small">${s.sub}</span>` : ''}</div>`).join('') || emptyState(L('Za mało danych z tego roku.', 'Not enough data for this year.'))}</div></section>

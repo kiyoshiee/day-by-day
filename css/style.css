@@ -2957,3 +2957,15 @@ input[type=date]:not([data-native]):not([data-filled])[value=""]::-webkit-dateti
 .start-install .install-more { margin-top: 0; }
 .start-card .form-actions { margin-top: 16px; }
 .start-install summary { min-height: 44px; }
+
+/* ---------- Cele dotyku min. 24 px (WCAG 2.5.8) ---------- */
+.wbar { position: relative; }
+.wbar::before { content: ''; position: absolute; inset: 0 -2px; } /* słupek dnia: obszar trafienia na całą szerokość kolumny */
+.mgrid th.hn a { display: block; line-height: 24px; }
+.frame-meta a { display: inline-block; padding: 4px 0; }
+.year-chips a { min-height: 32px; display: inline-flex; align-items: center; }
+.mu-rate > .mu-score { max-width: 100%; }
+.mu-rate > .mu-score .mu-sc { min-height: 32px; }
+summary { min-height: 32px; }
+th[data-sort] { height: 32px; } /* nagłówek sortowania tabeli */
+.row-between > a.muted.small { display: inline-block; padding: 2px 0; } /* 24 px wysokości */

@@ -16,7 +16,7 @@ const bar = (v, max, color) => `<span class="gl-bar"><span style="width:${Math.m
 
 export function render() {
   const p = plan();
-  if (!p) return `<header class="page-head"><div><p class="eyebrow">${L('Plan', 'Plan')}</p><h1>${L('Cele', 'Goals')}</h1></div></header>${emptyState(L('Nie ma jeszcze planu.', 'No plan yet.'))}`;
+  if (!p) return `<header class="page-head"><div><p class="eyebrow">${L('Plan', 'Plan')}</p><h1>${L('Cele', 'Goals')}</h1></div></header>${emptyState(L('Nie ma jeszcze planu. Roczne cele, np. kilometry, godziny ruchu albo ugotowane dania, ustawisz w Ustawieniach, a postęp zobaczysz na Dziś.', 'No plan yet. Set yearly goals, like kilometres, hours of exercise or dishes cooked, in Settings and see the progress on Today.'), `<a class="btn sm" href="#/ustawienia">${icon('trophy', 16)} ${L('Ustaw cele roczne', 'Set yearly goals')}</a>`)}`;
   const t = today(), wi = Math.min(weekIdx(p, t), (p.weeks || 12) - 1), started = t >= p.start;
   const weeks = [...Array(p.weeks || 12)].map((_, i) => addDays(p.start, i * 7));
   const curW = weekStart(t);
