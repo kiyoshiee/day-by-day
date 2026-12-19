@@ -125,11 +125,11 @@ function extrasCard() {
   const s = M.settings();
   const r = s.reminder || { on: false, time: '21:00' };
   const notif = 'Notification' in window ? Notification.permission : 'unsupported';
-  return `<section class="card"><h3>${icon('calendar', 18)} ${L('Przypomnienie', 'Reminder')}</h3>
+  return `<div class="rem-set"><h4 class="small">${icon('calendar', 16)} ${L('Przypomnienia', 'Reminders')}</h4>
     <div class="opt-check"><label class="inline"><input type="checkbox" data-action="rem-on" ${r.on ? 'checked' : ''}> ${L('Przypomnij o nieodhaczonych nawykach po', 'Remind me about unticked habits after')}</label> <input type="time" class="time-sm" data-action="rem-time" value="${esc(r.time || '21:00')}" aria-label="${L('Godzina przypomnienia', 'Reminder time')}"></div>${M.moduleOn('zadania') ? `<label class="inline opt-check"><input type="checkbox" data-action="rem-tasks" ${r.tasks ? 'checked' : ''}> ${L('Rano przypomnij o zaległych i dzisiejszych zadaniach (po 8:00)', 'In the morning, remind me about overdue and today’s tasks (after 8:00)')}</label>` : ''}
     <p class="muted small">${L('Baner na stronie „Dziś”; w zainstalowanej aplikacji (Chrome na Androidzie) także powiadomienie, z opóźnieniem do kilku godzin.', 'A banner on “Today”; in the installed app (Chrome on Android) also a notification, up to a few hours late.')}
       ${(r.on || r.tasks) && notif === 'default' ? `<button class="link-btn" data-action="rem-perm">${L('Zezwól na powiadomienia', 'Allow notifications')}</button>` : ''}${(r.on || r.tasks) && notif === 'denied' ? L(' Powiadomienia są zablokowane w przeglądarce.', ' Notifications are blocked in the browser.') : ''}</p>
-  </section>`;
+  </div>`;
 }
 
 // Cele roczne – wszystkie opcjonalne; puste pole = brak celu
@@ -200,17 +200,17 @@ export function render() {
         ${settingsHistoryHtml()}
       </section>
       ${sourcesCard()}
+      ${goalsCard()}
     </div>
     <div class="st-col">
-      <section class="card"><h3>${icon('settings', 18)} ${L('Wygląd i język', 'Appearance and language')}</h3>
+      ${appCard()}
+      <section class="card"><h3>${icon('settings', 18)} ${L('Wygląd, język i przypomnienia', 'Appearance, language and reminders')}</h3>
 <label class="inline small page-subs-opt"><input type="checkbox" data-action="page-subs" ${s.pageSubs === false ? '' : 'checked'}> ${L('Krótkie zdanie pod tytułem strony (po co ona jest)', 'A short line under the page title (what it is for)')}</label>
 <div class="opt-row"><span>${L('Motyw', 'Theme')}</span>${pills('theme', { auto: L('Jak system', 'System'), light: L('Jasny', 'Light'), dark: L('Ciemny', 'Dark') }, s.theme, { toggleable: false })}</div>        <div class="opt-row"><span>${L('Język', 'Language')}</span>${langPills(s.lang || 'en')}</div>        <div class="opt-row"><span>${L('Menu w telefonie', 'Phone menu')}</span>${pills('nav', { bottom: L('Pasek na dole', 'Bottom bar'), drawer: L('Wysuwane z boku', 'Side drawer') }, navMode(), { toggleable: false })}</div>
+        ${extrasCard()}
       </section>
       ${weatherSetCard()}
       ${agentCard()}
-      ${extrasCard()}
-      ${goalsCard()}
-      ${appCard()}
     </div>
 
   </div>
@@ -530,7 +530,7 @@ function agentCard() {
       <p class="muted small">${L('Widać go tylko teraz. Wklej w claude.ai → Ustawienia → Konektory → Dodaj własny konektor. Nikomu go nie pokazuj.', 'Shown only now. Paste it in claude.ai → Settings → Connectors → Add custom connector. Don’t show it to anyone.')}</p>
     </div>
     <div class="form-actions left"><button type="button" class="btn sm" data-ag="new">${L('Utwórz adres', 'Create address')}</button><button type="button" class="btn ghost sm" data-ag="revoke" hidden>${L('Unieważnij', 'Revoke')}</button></div>
-    ${logs.length ? `<h4 class="small">${L('Ostatnie zmiany Claude’a', 'Claude’s recent changes')}</h4><ul class="ag-log small">${logs.map((r) => `<li><span class="muted">${when(r.data.at)}</span> ${esc(r.data.summary || r.data.target)}${r.data.undone ? ` <span class="muted">(${L('cofnięte', 'undone')})</span>` : ''}</li>`).join('')}</ul>` : ''}
+    ${logs.length ? `<details class="settings-hist ag-hist"><summary class="small"><b>${L('Ostatnie zmiany Claude’a', 'Claude’s recent changes')}</b> <span class="muted">(${logs.length})</span></summary><ul class="ag-log small">${logs.map((r) => `<li><span class="muted">${when(r.data.at)}</span> ${esc(r.data.summary || r.data.target)}${r.data.undone ? ` <span class="muted">(${L('cofnięte', 'undone')})</span>` : ''}</li>`).join('')}</ul></details>` : ''}
   </section>`;
 }
 function bindAgent(el) {
