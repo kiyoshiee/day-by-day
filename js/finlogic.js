@@ -1,5 +1,5 @@
 // Logika finansów bez zależności od przeglądarki: kategorie, sumy miesiąca, odbiorcy i sprawdzanie, czy coś nie gra.
-// Używa jej aplikacja (fincats.js, finance.js) i konektor Claude'a (Edge Function supabase/functions/mcp importuje ten plik z GitHub Pages).
+// Używa jej aplikacja (fincats.js, finance.js) i konektor Claude'a: kopia trafia do Edge Function mcp skryptem sync-finlogic.sh w prywatnym repo notatek.
 // Nie importuj tu niczego z DOM-em ani i18n: teksty przez parametr lang ('pl' | 'en').
 
 // [klucz, emoji, PL, EN, kolor]
