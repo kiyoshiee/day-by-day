@@ -3,7 +3,7 @@
 // Ustawienia w settings.run = { goalKm, race: { name, date, km, note } }.
 import * as M from './model.js';
 import * as db from './db.js';
-import { icon, openModal, closeModal, savedToast, formData } from './ui.js';
+import { icon, ico, openModal, closeModal, savedToast, formData } from './ui.js';
 import { today, addDays, weekStart, parseISO, esc, num, fmtNum, fmtDuration, fmtPace, sum, fmtDate, dm } from './util.js';
 import { L, plural } from './i18n.js';
 
@@ -71,12 +71,12 @@ export function runPanel() {
       <div class="row-between"><h3>${L('Najbliższy start', 'Next race')}</h3><button class="link-btn small muted" data-action="run-race">${race ? L('zmień', 'edit') : L('dodaj', 'add')}</button></div>
       ${race ? `<p class="rp-rname">${esc(race.name || L('Start', 'Race'))}</p><div class="rp-big"><b>${days >= 0 ? days : '✓'}</b><span>${days > 0 ? `${plural(days, 'dzień', 'dni', 'dni', ['day', 'days'])} · ${fmtDate(race.date, true)}` : days === 0 ? L('dziś!', 'today!') : fmtDate(race.date, true)}</span></div>
         <p class="muted small">${fmtNum(Number(race.km) || 21.0975, Number(race.km) % 1 ? 1 : 0)} km${days > 0 ? ` · ${Math.floor(days / 7)} ${L('tyg.', 'wks')}` : ''}${race.note ? ` · ${esc(race.note)}` : ''}</p>
-        ${rp ? `<p class="small rp-pred1">${rp.sec ? `${L('Dziś przewidywany czas', 'Predicted time today')}: <b>${fmtDuration(Math.round(rp.sec))}</b>` : `💀 ${L('Na dziś jeszcze za daleko', 'Too far for today')} <span class="muted">· ${farTxt(rp)}</span>`}</p>` : ''}`
+        ${rp ? `<p class="small rp-pred1">${rp.sec ? `${L('Dziś przewidywany czas', 'Predicted time today')}: <b>${fmtDuration(Math.round(rp.sec))}</b>` : `${ico('skull')} ${L('Na dziś jeszcze za daleko', 'Too far for today')} <span class="muted">· ${farTxt(rp)}</span>`}</p>` : ''}`
         : `<p class="muted small">${L('Dodaj zawody, żeby widzieć odliczanie i przewidywany czas.', 'Add a race to see a countdown and a predicted time.')}</p>`}
     </section>
   </div>
   ${pred.length ? `<section class="card rp-predict"><h3>${L('Przewidywane czasy', 'Predicted times')} <span class="muted small">${L('z najlepszych biegów ostatnich 4 miesięcy', 'from your best runs of the last 4 months')}</span></h3>
-    <div class="rp-preds">${pred.map((p) => p.sec ? `<div><small>${esc(p.label)}</small><b>${fmtDuration(Math.round(p.sec))}</b><span class="muted small">${fmtPace(p.sec / p.d)}</span></div>` : `<div class="far"><small>${esc(p.label)}</small><b>💀</b><span class="muted small">${L('jeszcze za daleko', 'too far for now')}</span></div>`).join('')}</div>
+    <div class="rp-preds">${pred.map((p) => p.sec ? `<div><small>${esc(p.label)}</small><b>${fmtDuration(Math.round(p.sec))}</b><span class="muted small">${fmtPace(p.sec / p.d)}</span></div>` : `<div class="far"><small>${esc(p.label)}</small><b>${ico('skull')}</b><span class="muted small">${L('jeszcze za daleko', 'too far for now')}</span></div>`).join('')}</div>
     <p class="muted small">${L(`Wzór Riegla, ostrożna wersja. Prognoza tylko do 1,25 × najdłuższego biegu z 4 miesięcy (${farTxt(pred[0])}) – dalej to już zgadywanie.`, `Riegel's formula, cautious version. Only up to 1.25 × your longest run of the last 4 months (${farTxt(pred[0])}) – beyond that it's guessing.`)}</p></section>` : ''}`;
 }
 

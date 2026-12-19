@@ -130,6 +130,7 @@ const P = {
   cake: '<path d="M4 21v-8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8M2 21h20M4 16c1.3 0 2-1 4-1s2.7 1 4 1 2-1 4-1 2.7 1 4 1M12 11V8"/><path d="M12 4c.7.8 1 1.5 1 2a1 1 0 0 1-2 0c0-.5.3-1.2 1-2z"/>',
   umbrella: '<path d="M2 12a10 10 0 0 1 20 0zM12 12v7a2 2 0 0 1-4 0"/>',
   target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12h.01"/>',
+  skull: '<path d="M12 3a8 8 0 0 0-5 14.2V20a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-2.8A8 8 0 0 0 12 3z"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><path d="M10 21v-2.5M14 21v-2.5M12 15.5l-.8 1.5h1.6z"/>',
   mood1: '<circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01M8 16.5c2.5-2.3 5.5-2.3 8 0"/>',
   mood2: '<circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01M9 16c2-1.2 4-1.2 6 0"/>',
   mood3: '<circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01M9 15h6"/>',
