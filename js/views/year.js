@@ -24,6 +24,10 @@ export function wrapCard(d = today()) {
   return `<a class="card yr-wrap-card" href="#/migawki?tab=podsumowanie&y=${y}&story=1"><span class="ywc-glow"></span><span class="ywc-txt"><small>${L('Podsumowanie roku', 'Year in review')}</small><b>${L(`Twój ${y}`, `Your ${y}`)}</b><span>${L('Kilometry, nawyki, dania, wydatki i najlepsze dni – w kilku kartach.', 'Kilometres, habits, dishes, spending and your best days – in a few cards.')}</span></span><span class="btn sm">▶ ${L('Zobacz', 'Watch')}</span></a>`;
 }
 
+// Na stronie ikony liniowe zamiast emoji (emoji zostają tylko w obrazku do zapisania – canvas)
+const EI = { '✨': 'star', '💯': 'check', '🔥': 'flame', '🏅': 'trophy', '🏃': 'run', '🚴': 'bike', '⏱️': 'clock', '⚖️': 'scale', '🍳': 'cook', '🗣️': 'lang', '🃏': 'cards', '📦': 'package', '✈️': 'plane', '🎧': 'music', '💸': 'wallet', '📸': 'camera', '✅': 'tasks', '📅': 'calendar' };
+const ei = (e, size = 20) => icon(EI[e] || 'star', size);
+
 // Karty opowieści: [kolor, emoji, nagłówek, wielka liczba, podpis]
 function slides(S) {
   const out = [];
@@ -35,15 +39,15 @@ function slides(S) {
   if (S.bestHabit) add(S.bestHabit.h.color || '#7c6cf2', '🏅', L('Najwierniejszy nawyk', 'Most consistent habit'), esc(S.bestHabit.h.name), L(`${Math.round(S.bestHabit.rate * 100)}% dni`, `${Math.round(S.bestHabit.rate * 100)}% of days`));
   if (on('bieganie') && S.runKm) add('#22c55e', '🏃', L('Przebiegnięte', 'Ran'), km(S.runKm), L(`${S.runs} ${plural(S.runs, 'bieg', 'biegi', 'biegów')}, najdłuższy ${km(S.longestRun)}`, `${en(S.runs, 'run', 'runs')}, longest ${km(S.longestRun)}`));
   if (on('rower') && S.rideKm) add('#0ea5e9', '🚴', L('Na rowerze', 'Cycled'), km(S.rideKm), L(`${S.rides} ${plural(S.rides, 'jazda', 'jazdy', 'jazd')}`, en(S.rides, 'ride', 'rides')));
-  if (S.moveMin) add('#14b8a6', '⏱️', L('W ruchu', 'Moving'), hours(S.moveMin), L(`${S.moveDays} ${plural(S.moveDays, 'dzień', 'dni', 'dni')} z treningiem${S.topSport ? ` · najczęściej ${S.topSport.emoji} ${esc(S.topSport.name)}` : ''}`, `${en(S.moveDays, 'day', 'days')} with exercise${S.topSport ? ` · mostly ${S.topSport.emoji} ${esc(S.topSport.name)}` : ''}`));
+  if (S.moveMin) add('#14b8a6', '⏱️', L('W ruchu', 'Moving'), hours(S.moveMin), L(`${S.moveDays} ${plural(S.moveDays, 'dzień', 'dni', 'dni')} z treningiem${S.topSport ? ` · najczęściej ${esc(S.topSport.name)}` : ''}`, `${en(S.moveDays, 'day', 'days')} with exercise${S.topSport ? ` · mostly ${esc(S.topSport.name)}` : ''}`));
   if (on('cialo') && S.weight) { const d = S.weight.to - S.weight.from; add('#14b8a6', '⚖️', L('Waga', 'Weight'), `${d > 0 ? '+' : d < 0 ? '−' : '±'}${fmtNum(Math.abs(d), 1)} kg`, `${fmtNum(S.weight.from, 1)} → ${fmtNum(S.weight.to, 1)} kg`); }
   if (on('kuchnia') && S.meals) add('#f97316', '🍳', L('Ugotowane', 'Cooked'), `${S.meals} ${L(plural(S.meals, 'danie', 'dania', 'dań'), S.meals === 1 ? 'dish' : 'dishes')}`, S.favMeal ? L(`najczęściej: ${esc(S.favMeal.name)} (${S.favMeal.n}×)`, `most often: ${esc(S.favMeal.name)} (${S.favMeal.n}×)`) : '');
-  if (on('jezyk') && S.langDays) add('#e879f9', '🗣️', L('Nauka języka', 'Language study'), S.langMin ? hours(S.langMin) : `${S.langDays}`, L(`${S.langDays} ${plural(S.langDays, 'dzień', 'dni', 'dni')} nauki`, en(S.langDays, 'study day', 'study days')));
+  if (on('jezyk') && S.langDays) add('#e879f9', '🗣️', L('Nauka języka', 'Language study'), S.langMin ? hours(S.langMin) : `${S.langDays} ${L(plural(S.langDays, 'dzień', 'dni', 'dni'), S.langDays === 1 ? 'day' : 'days')}`, S.langMin ? L(`${S.langDays} ${plural(S.langDays, 'dzień', 'dni', 'dni')} nauki`, en(S.langDays, 'study day', 'study days')) : L('z nauką języka', 'with language study'));
   if (on('magia') && S.magicMin) add('#f5a524', '🃏', L('Magia', 'Magic'), hours(S.magicMin), L('ćwiczeń z kartami', 'of card practice'));
   if (on('geo') && S.finds) add('#84cc16', '📦', 'Geocaching', `${S.finds}`, L(plural(S.finds, 'znaleziona skrytka', 'znalezione skrytki', 'znalezionych skrytek'), 'caches found'));
   if (on('podroze') && (S.cities || S.newCountries.length)) add('#06b6d4', '✈️', L('Podróże', 'Travel'), `${S.cities} ${L(plural(S.cities, 'miasto', 'miasta', 'miast'), S.cities === 1 ? 'city' : 'cities')}`, S.newCountries.length ? L(`nowe kraje: ${S.newCountries.length}`, `new countries: ${S.newCountries.length}`) : '');
   if (on('muzyka') && S.plays) add('#e11d48', '🎧', L('Muzyka', 'Music'), `${fmtNum(S.plays, 0)}`, `${L(plural(S.plays, 'odsłuch', 'odsłuchy', 'odsłuchań'), S.plays === 1 ? 'play' : 'plays')}${S.topArtist ? ` · ${L('najwięcej', 'most')}: ${esc(S.topArtist.name)}` : ''}`);
-  if (on('finanse') && S.spend) add('#10b981', '💸', L('Wydatki', 'Spending'), money(S.spend), [S.topGroup ? L(`najwięcej: ${S.topGroup.emoji || ''} ${esc(S.topGroup.name)}`, `most: ${S.topGroup.emoji || ''} ${esc(S.topGroup.name)}`) : '', S.topPayee ? L(`najczęstsze miejsce: ${esc(S.topPayee.name)} (${S.topPayee.n}×)`, `most visited: ${esc(S.topPayee.name)} (${S.topPayee.n}×)`) : ''].filter(Boolean).join('<br>'));
+  if (on('finanse') && S.spend) add('#10b981', '💸', L('Wydatki', 'Spending'), money(S.spend), [S.spendFrom && S.spendFrom > `${S.y}-01-31` ? L(`od ${fmtDate(S.spendFrom, false)} (wtedy zaczynają się dane)`, `since ${fmtDate(S.spendFrom, false)} (when the data starts)`) : '', S.topGroup ? L(`najwięcej: ${esc(S.topGroup.name)}`, `most: ${esc(S.topGroup.name)}`) : '', S.topPayee ? L(`najczęstsze miejsce: ${esc(S.topPayee.name)} (${S.topPayee.n}×)`, `most visited: ${esc(S.topPayee.name)} (${S.topPayee.n}×)`) : ''].filter(Boolean).join('<br>'));
   if (on('sekunda') && S.frames) add('#ec4899', '📸', L('Migawki', 'Snapshots'), `${S.frames}`, L(plural(S.frames, 'dzień uwieczniony', 'dni uwiecznione', 'dni uwiecznionych'), S.frames === 1 ? 'day captured' : 'days captured'));
   if (on('zadania') && S.tasks) add('#6366f1', '✅', L('Zadania', 'Tasks'), `${S.tasks}`, L(plural(S.tasks, 'zrobione', 'zrobione', 'zrobionych'), 'done'));
   if (S.bestMonth !== null) add('#7c6cf2', '📅', L('Najlepszy miesiąc', 'Best month'), cap(MONTHS[S.bestMonth]), S.bestWeekday === null ? '' : L(`a najlepszy dzień tygodnia to ${DOW_FULL[S.bestWeekday]}`, `and your best weekday: ${DOW_FULL[S.bestWeekday]}`));
@@ -78,7 +82,7 @@ export function render(p, base = '#/rok?') {
     <p class="muted small">${L('Im ciemniej, tym pełniejszy dzień: odhaczone nawyki plus trening, ugotowane danie, nauka, migawka, geocaching.', 'The darker, the fuller the day: ticked habits plus exercise, a cooked dish, study, a snapshot, geocaching.')}</p></section>
   <div class="grid-2">
     <section class="card"><h3>${L('Miesiąc po miesiącu', 'Month by month')}</h3>${barChart({ values: S.monthAvg.map((v) => (v === null ? 0 : Math.round(v * 100))), labels: MONTHS_SHORT, color: '#7c6cf2', fmt: (v) => `${v}%`, height: 160 })}<p class="muted small">${L('średnia „pełność” dnia', 'average day fullness')}</p></section>
-    <section class="card yr-tiles-card"><h3>${L('W liczbach', 'In numbers')}</h3><div class="yr-tiles">${tiles.map((s) => `<div class="yr-tile" style="--c:${s.c}"><span class="yt-e">${s.e}</span><small>${s.h}</small><b>${s.big}</b>${s.sub ? `<span class="muted small">${s.sub}</span>` : ''}</div>`).join('') || emptyState(L('Za mało danych z tego roku.', 'Not enough data for this year.'))}</div></section>
+    <section class="card yr-tiles-card"><h3>${L('W liczbach', 'In numbers')}</h3><div class="yr-tiles">${tiles.map((s) => `<div class="yr-tile" style="--c:${s.c}"><span class="yt-e">${ei(s.e)}</span><small>${s.h}</small><b>${s.big}</b>${s.sub ? `<span class="muted small">${s.sub}</span>` : ''}</div>`).join('') || emptyState(L('Za mało danych z tego roku.', 'Not enough data for this year.'))}</div></section>
   </div>`;
 }
 
@@ -94,9 +98,9 @@ function story(S) {
     el.style.setProperty('--c', s.c);
     el.innerHTML = `<div class="st-bars">${all.map((_, k) => `<i class="${k < i ? 'done' : k === i ? 'cur' : ''}"></i>`).join('')}</div>
       <button class="st-x" aria-label="${L('Zamknij', 'Close')}">${icon('close')}</button>
-      <div class="st-body">${s.final ? `<p class="st-e">${s.e}</p><h2>${s.h}</h2><ul class="st-final">${sl.slice(1, 9).map((x) => `<li><span>${x.e}</span><span>${x.h}</span><b>${x.big}</b></li>`).join('')}</ul>
+      <div class="st-body">${s.final ? `<p class="st-e">${ei(s.e, 40)}</p><h2>${s.h}</h2><ul class="st-final">${sl.slice(1, 9).map((x) => `<li><span class="st-fi">${ei(x.e, 18)}</span><span>${x.h}</span><b>${x.big}</b></li>`).join('')}</ul>
         <div class="st-actions"><button class="btn" data-share>${icon('download', 16)} ${L('Zapisz obrazek', 'Save image')}</button><button class="btn ghost" data-again>↺ ${L('Od początku', 'Replay')}</button></div>`
-        : `<p class="st-e">${s.e}</p><p class="st-h">${s.h}</p><p class="st-big">${s.big}</p>${s.sub ? `<p class="st-sub">${s.sub}</p>` : ''}`}</div>
+        : `<p class="st-e">${ei(s.e, 40)}</p><p class="st-h">${s.h}</p><p class="st-big">${s.big}</p>${s.sub ? `<p class="st-sub">${s.sub}</p>` : ''}`}</div>
       ${s.final ? '' : `<p class="st-hint">${L('‹ wstecz · dalej ›', '‹ back · next ›')}</p>`}`;
     clearTimeout(timer);
     if (!s.final) timer = setTimeout(() => { i++; draw(); }, 6000);

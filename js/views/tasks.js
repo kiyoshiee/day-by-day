@@ -40,7 +40,7 @@ function dueLabel(due, d) {
 }
 
 // Zaległe zadanie → na dziś / jutro / wybrany dzień (jednym kliknięciem); używane też w Kalendarzu i w przeglądzie tygodnia
-export const lateActions = (id) => `<span class="late-acts"><button type="button" class="chip-btn" data-action="move-today" data-id="${id}">${L('Dziś', 'Today')}</button><button type="button" class="chip-btn" data-action="move-tomorrow" data-id="${id}">${L('Jutro', 'Tomorrow')}</button><label class="chip-btn date-pick" title="${L('Wybierz dzień', 'Pick a day')}">${icon('calendar', 14)}<input type="date" data-move-date data-id="${id}" min="${today()}"></label></span>`;
+export const lateActions = (id) => `<span class="late-acts"><button type="button" class="chip-btn" data-action="move-today" data-id="${id}">${L('Dziś', 'Today')}</button><button type="button" class="chip-btn" data-action="move-tomorrow" data-id="${id}">${L('Jutro', 'Tomorrow')}</button><label class="chip-btn date-pick" title="${L('Wybierz dzień', 'Pick a day')}">${icon('calendar', 14)}<input type="date" data-move-date data-id="${id}" min="${today()}" aria-label="${L('Przenieś na dzień', 'Move to a day')}"></label></span>`;
 export const lateAllBtn = (n) => (n > 1 ? `<button type="button" class="link-btn small" data-action="late-all">${L(`wszystkie ${n} na dziś`, `all ${n} to today`)}</button>` : '');
 export async function moveTask(id, due) { const r = db.get(id); if (r) await db.save('task', { ...r.data, due }, r.id); }
 export function bindLate(el, ctx) {

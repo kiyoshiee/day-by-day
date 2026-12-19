@@ -5,7 +5,7 @@ import * as db from '../db.js';
 import * as M from '../model.js';
 import { toast, ico } from '../ui.js';
 import { outsBetween, money } from '../stats.js';
-import { today, addDays, parseISO, dowMon, DOW_FULL, DOW_SHORT, MONTHS, MONTHS_SHORT, cap, esc, fmtNum, sum } from '../util.js';
+import { today, addDays, parseISO, dowMon, DOW_FULL, DOW_SHORT, MONTHS, MONTHS_SHORT, cap, esc, fmtNum, fmtDate, sum } from '../util.js';
 import { barChart } from '../charts.js';
 import { L, plural } from '../i18n.js';
 import { weatherOn, weatherDays, wInfo, syncWeather, findPlace, setPlace, placeName } from '../weather.js';
@@ -25,6 +25,8 @@ function collect() {
   const spend = {};
   const finOn = M.moduleOn('finanse') && db.list('tx').length > 0;
   if (finOn) for (const x of outsBetween(from, addDays(t, -1))) spend[x.date] = (spend[x.date] || 0) + x.amount;
+  // Dni sprzed pierwszej transakcji nie liczą się do średnich wydatków (inaczej wchodzą jako 0 zł i zaniżają wynik)
+  const finFrom = finOn ? db.list('tx').reduce((m, r) => (r.data.date && r.data.date < m ? r.data.date : m), '9999') : null;
   const wx = weatherDays();
   const days = [];
   for (let d = from; d < t; d = addDays(d, 1)) {
@@ -32,17 +34,17 @@ function collect() {
     const hs = habits.filter((h) => M.counts(h, d, idx));
     const mood = Number(db.getDay(d).mood) || null;
     if (!hs.length && !mood) continue;
-    const x = { d, hs: hs.map((h) => [h, M.isDone(h, M.habitValue(h, d, idx))]), mood, dow: dowMon(parseISO(d)), mv: move.has(d), sp: spend[d] || 0, w: wx[d] || null };
+    const x = { d, hs: hs.map((h) => [h, M.isDone(h, M.habitValue(h, d, idx))]), mood, dow: dowMon(parseISO(d)), mv: move.has(d), sp: finOn && d >= finFrom ? spend[d] || 0 : null, w: wx[d] || null };
     x.p = pctOf(x);
     days.push(x);
   }
-  return { days, habits, moveOn, finOn };
+  return { days, habits, moveOn, finOn, finFrom: finOn && finFrom > from ? finFrom : null };
 }
 
 // Podsumowanie grupy dni: % nawyków, nastrój, odsetek dni z ruchem, średnie wydatki dziennie
 function stat(xs) {
   const ps = xs.map((x) => x.p).filter((v) => v !== null), ms = xs.filter((x) => x.mood).map((x) => x.mood);
-  return { n: xs.length, h: avg(ps), m: ms.length >= 3 ? avg(ms) : null, mv: xs.length ? xs.filter((x) => x.mv).length / xs.length : null, sp: xs.length ? sum(xs.map((x) => x.sp)) / xs.length : null };
+  return { n: xs.length, h: avg(ps), m: ms.length >= 3 ? avg(ms) : null, mv: xs.length ? xs.filter((x) => x.mv).length / xs.length : null, sp: (() => { const v = xs.filter((x) => x.sp !== null); return v.length ? sum(v.map((x) => x.sp)) / v.length : null; })() };
 }
 // Kolor słupka względem pozostałych: najsłabszy czerwony → bursztyn → najlepszy zielony
 const heat = (vals) => { const lo = Math.min(...vals), hi = Math.max(...vals); return (v) => { const t = hi - lo < 3 ? 0.6 : (v - lo) / (hi - lo); return `hsl(${Math.round(t * 140)} 68% ${t > 0.4 && t < 0.7 ? 50 : 52}%)`; }; };
@@ -74,7 +76,7 @@ function monthsCard({ days, moveOn, finOn }) {
 // ——— Dni tygodnia (mini wykres) ———
 const plDow = ['w poniedziałki', 'we wtorki', 'w środy', 'w czwartki', 'w piątki', 'w soboty', 'w niedziele'];
 const enDow = ['on Mondays', 'on Tuesdays', 'on Wednesdays', 'on Thursdays', 'on Fridays', 'on Saturdays', 'on Sundays'];
-function weekdayCard({ days, habits, moveOn, finOn }) {
+function weekdayCard({ days, habits, moveOn, finOn, finFrom }) {
   const per = [...Array(7)].map((_, i) => stat(days.filter((x) => x.dow === i)));
   const head = `<h3>${ico('calendar')} ${L('Dni tygodnia', 'Days of the week')}</h3>`;
   if (per.some((p) => p.n < 3 || p.h === null)) return `<section class="card in-card">${head}<p class="muted small">${L('Za mało danych – potrzeba kilku tygodni wpisów.', 'Not enough data yet – a few weeks of entries are needed.')}</p></section>`;
@@ -85,8 +87,8 @@ function weekdayCard({ days, habits, moveOn, finOn }) {
   const drop = habits.map((h) => { const a = rateOf(h, onW), b = rateOf(h, offW); return a === null || b === null ? null : { h, a, b, d: b - a }; })
     .filter((x) => x && x.d >= 0.15).sort((p, q) => q.d - p.d)[0];
   if (drop) lines.push(L(`Wtedy najbardziej odpada <b>${esc(drop.h.name)}</b> (${P(drop.a)} zamiast ${P(drop.b)}).`, `That's when <b>${esc(drop.h.name)}</b> slips most (${P(drop.a)} instead of ${P(drop.b)}).`));
-  if (finOn) { const sps = per.map((p) => p.sp), si = sps.indexOf(Math.max(...sps)); if (sps[si] > 0) lines.push(L(`Najwięcej wydajesz ${plDow[si]} – średnio ${money(sps[si])}.`, `You spend the most ${enDow[si]} – ${money(sps[si])} on average.`)); }
-  const tips = per.map((p, i) => [`${cap(DOW_FULL[i])}: ${P(p.h)} ${L('nawyków', 'of habits')}`, p.m !== null ? `${L('nastrój', 'mood')} ${fmtNum(p.m, 1)}` : '', moveOn ? `${L('ruch', 'active')} ${P(p.mv)} ${L('dni', 'of days')}` : '', finOn ? `${money(p.sp)} / ${L('dzień', 'day')}` : ''].filter(Boolean).join(' · '));
+  if (finOn) { const sps = per.map((p) => p.sp ?? 0), since = finFrom ? L(` (od ${fmtDate(finFrom, false)}, odkąd są dane)`, ` (since ${fmtDate(finFrom, false)}, when the data starts)`) : '', si = sps.indexOf(Math.max(...sps)); if (sps[si] > 0) lines.push(L(`Najwięcej wydajesz ${plDow[si]} – średnio ${money(sps[si])} dziennie${since}.`, `You spend the most ${enDow[si]} – ${money(sps[si])} a day on average${since}.`)); }
+  const tips = per.map((p, i) => [`${cap(DOW_FULL[i])}: ${P(p.h)} ${L('nawyków', 'of habits')}`, p.m !== null ? `${L('nastrój', 'mood')} ${fmtNum(p.m, 1)}` : '', moveOn ? `${L('ruch', 'active')} ${P(p.mv)} ${L('dni', 'of days')}` : '', finOn && p.sp !== null ? `${money(p.sp)} / ${L('dzień', 'day')}` : ''].filter(Boolean).join(' · '));
   return `<section class="card in-card">${head}
     <div class="in-lead">${lines.map((l) => `<p>${l}</p>`).join('')}</div>
     ${barChart({ values: hv.map((v) => Math.round(v * 100)), labels: DOW_SHORT, color: heat(hv.map((v) => Math.round(v * 100))), fmt: (v) => `${v}`, height: 140, tips })}

@@ -137,6 +137,9 @@ function updateNavCounts() {
     b.textContent = x ? (x.n > 99 ? '99+' : String(x.n)) : '';
     b.hidden = !x; b.classList.toggle('warn', !!x?.warn); b.title = x?.tip || '';
   });
+  // kropka na „Więcej”, gdy licznik siedzi w schowanej zakładce
+  const dot = document.querySelector('#bottom-nav .nav-dot'), sheet = document.getElementById('more-sheet');
+  if (dot && sheet) { const hid = [...sheet.querySelectorAll('.nav-count:not([hidden])')]; dot.hidden = !hid.length; dot.classList.toggle('warn', hid.some((b) => b.classList.contains('warn'))); }
 }
 
 function renderNav() {
@@ -153,30 +156,46 @@ function renderNav() {
     lastG = g;
     return `${head}<a href="${navHref(k)}" class="nav-item${navActive(k) ? ' active' : ''}"${cur(k)}>${icon(ROUTES[k].icon, 18)}<span>${esc(label(k))}</span><b class="nav-count" data-count="${k}" hidden></b></a>`;
   }).join('');
-  // Telefon: wszystkie zakładki w jednym pasku, przewijanym w bok (bez "Więcej").
+  // Telefon: 4 stałe zakładki + „Więcej”, które otwiera arkusz z resztą w tych samych kategoriach co menu boczne
   const bottom = document.getElementById('bottom-nav');
   bottom.setAttribute('aria-label', L('Zakładki', 'Tabs'));
-  const keepScroll = bottom.scrollLeft;
-  // Pasek na dole: ta sama kolejność co w menu, cienka kreska między kategoriami
-  let lastB = -1;
-  bottom.innerHTML = routes.map((k) => {
-    const g = k === 'ustawienia' || k === 'admin' ? groups.length : navGroupOf(k);
-    const sep = lastB >= 0 && g !== lastB ? '<span class="tab-sep" aria-hidden="true"></span>' : '';
-    lastB = g;
-    return `${sep}<a href="${navHref(k)}" class="tab${navActive(k) ? ' active' : ''}"${cur(k)}>${icon(ROUTES[k].icon, 22)}<span>${esc(label(k))}</span><b class="nav-count" data-count="${k}" hidden></b></a>`;
-  }).join('');
-  bottom.scrollLeft = keepScroll;
-  // Wygaszona krawędź paska: znaczniki początku i końca przewijania
-  const edges = () => { bottom.classList.toggle('at-start', bottom.scrollLeft < 4); bottom.classList.toggle('at-end', bottom.scrollLeft + bottom.clientWidth >= bottom.scrollWidth - 4); };
-  if (!bottom.dataset.edges) { bottom.dataset.edges = '1'; bottom.addEventListener('scroll', edges, { passive: true }); addEventListener('resize', edges); }
-  edges();
-  // aktywna zakładka zawsze widoczna (np. po wejściu z innego miejsca)
-  const act = bottom.querySelector('.tab.active');
-  if (act && (act.offsetLeft < bottom.scrollLeft || act.offsetLeft + act.offsetWidth > bottom.scrollLeft + bottom.clientWidth)) {
-    bottom.scrollTo({ left: act.offsetLeft - bottom.clientWidth / 2 + act.offsetWidth / 2, behavior: 'smooth' });
+  const main = routes.filter((k) => k !== 'ustawienia' && k !== 'admin');
+  const prim = [...PRIMARY_TABS.filter((k) => main.includes(k)), ...main.filter((k) => !PRIMARY_TABS.includes(k))].slice(0, 4);
+  const rest = routes.filter((k) => !prim.includes(k));
+  const moreOn = rest.some(navActive);
+  bottom.innerHTML = prim.map((k) => `<a href="${navHref(k)}" class="tab${navActive(k) ? ' active' : ''}"${cur(k)}>${icon(ROUTES[k].icon, 22)}<span>${esc(label(k))}</span><b class="nav-count" data-count="${k}" hidden></b></a>`).join('')
+    + (rest.length ? `<button type="button" class="tab tab-more${moreOn ? ' active' : ''}" aria-haspopup="dialog" aria-controls="more-sheet" aria-expanded="false">${icon('more', 22)}<span>${L('Więcej', 'More')}</span><b class="nav-dot" hidden></b></button>` : '');
+  let sheet = document.getElementById('more-sheet');
+  if (!sheet) {
+    sheet = document.createElement('div');
+    sheet.id = 'more-sheet'; sheet.className = 'more-sheet'; sheet.hidden = true;
+    sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-modal', 'true');
+    document.body.appendChild(sheet);
+    sheet.addEventListener('click', (e) => { if (e.target === sheet || e.target.closest('a, [data-close]')) setMore(false); });
+    bottom.addEventListener('click', (e) => { if (e.target.closest('.tab-more')) setMore(sheet.hidden); });
+    addEventListener('keydown', (e) => { if (e.key === 'Escape' && !sheet.hidden) setMore(false); });
   }
+  sheet.setAttribute('aria-label', L('Pozostałe zakładki', 'Other tabs'));
+  let lastS = -1;
+  const items = rest.map((k) => {
+    const sys = k === 'ustawienia' || k === 'admin', g = sys ? groups.length : navGroupOf(k);
+    const head = g !== lastS ? `${lastS >= 0 ? '</div>' : ''}${sys ? '<div class="ms-sep" role="separator"></div>' : `<p class="ms-group">${esc(groups[g].label)}</p>`}<div class="ms-grid">` : '';
+    lastS = g;
+    return `${head}<a href="${navHref(k)}" class="ms-item${navActive(k) ? ' active' : ''}"${cur(k)}>${icon(ROUTES[k].icon, 22)}<span>${esc(label(k))}</span><b class="nav-count" data-count="${k}" hidden></b></a>`;
+  }).join('');
+  sheet.innerHTML = `<div class="ms-panel"><div class="ms-handle" data-close aria-hidden="true"></div>${items}${items ? '</div>' : ''}</div>`;
   document.querySelectorAll('.sync-slot').forEach((el) => (el.innerHTML = syncBadge()));
   updateNavCounts();
+}
+// Zakładki zawsze widoczne na dolnym pasku telefonu (brakujące albo wyłączone uzupełniają kolejne z menu)
+const PRIMARY_TABS = ['dzis', 'kalendarz', 'nawyki', 'finanse'];
+function setMore(open) {
+  const sheet = document.getElementById('more-sheet'), btn = document.querySelector('.tab-more');
+  if (!sheet) return;
+  sheet.hidden = !open;
+  document.body.classList.toggle('more-open', open);
+  btn?.setAttribute('aria-expanded', String(open));
+  if (open) sheet.querySelector('.ms-item')?.focus(); else if (document.activeElement && sheet.contains(document.activeElement)) btn?.focus();
 }
 
 // Zapamiętana podzakładka: wejście z menu (sam #/kuchnia) otwiera tę, która była ostatnio (np. Przepisy, Biblioteka).
@@ -228,6 +247,19 @@ function render() {
   hydrateImages(el);
 }
 export const rerender = render;
+
+// Tytuły kart to <h3> zaraz pod <h1> strony. Czytnik ekranu widzi wtedy dziurę w strukturze (h1 → h3),
+// więc gdy widok nie ma żadnego <h2>, karty dostają poziom 2 (a ich podtytuły <h4> – poziom 3). Wygląd się nie zmienia.
+let headingsQueued = false;
+function fixHeadingLevels() {
+  headingsQueued = false;
+  const v = document.getElementById('view');
+  if (!v || v.querySelector('h2:not(.modal h2)')) return;
+  v.querySelectorAll('h3:not([aria-level])').forEach((h) => h.setAttribute('aria-level', '2'));
+  v.querySelectorAll('h4:not([aria-level])').forEach((h) => h.setAttribute('aria-level', '3'));
+}
+new MutationObserver(() => { if (!headingsQueued) { headingsQueued = true; requestAnimationFrame(fixHeadingLevels); } })
+  .observe(document.querySelector('.content') || document.body, { childList: true, subtree: true });
 
 function rerenderSafely() {
   const a = document.activeElement;

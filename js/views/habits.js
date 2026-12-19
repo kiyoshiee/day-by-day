@@ -72,7 +72,8 @@ function monthView(m) {
   const counted = dayPcts.filter((p) => p !== null);
   const avg = counted.length ? sum(counted) / counted.length : 0;
   const rates = habits.map((h) => ({ h, ...habitRate(h, past, idx) })).sort((a, b) => b.rate - a.rate);
-  const top = rates[0]?.rate > 0 ? rates[0] : null; // „najmocniejszy” tylko, gdy coś jest zrobione
+  // „najmocniejszy” tylko spośród codziennych (tygodniowe mają inny mianownik) i tylko, gdy coś jest zrobione
+  const daily = rates.filter((x) => !x.h.perWeek), top = daily[0]?.rate > 0 ? daily[0] : null;
   const streakTop = habits.filter((h) => !h.perWeek).map((h) => ({ h, ...M.streaks(h, idx, days[0], past[past.length - 1] || days[0]) })).sort((a, b) => b.best - a.best)[0];
 
   const moods = days.map((d) => (d > t ? null : db.getDay(d).mood ?? null));

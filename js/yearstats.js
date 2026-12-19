@@ -102,6 +102,7 @@ export function yearSummary(y) {
   // Finanse
   const outs = outsBetween(from, to);
   S.spend = sum(outs.map((x) => x.amount));
+  S.spendFrom = outs.length ? outs.reduce((m, x) => (x.date < m ? x.date : m), outs[0].date) : null; // dane finansowe mogą zaczynać się w trakcie roku
   S.income = sum(db.list('tx').map((r) => ({ ...r.data, cat: canon(r.data.cat), amount: Number(r.data.amount) || 0 })).filter((x) => ok(x.date) && x.type === 'in' && !isSpecial(x.cat) && !isPayback(x)).map((x) => x.amount));
   const gs = {}; for (const x of outs) { const c = catInfo('out', x.cat); (gs[c.group] ||= { name: c.groupName, emoji: c.groupEmo, v: 0 }).v += x.amount; }
   S.topGroup = Object.values(gs).sort((a, b) => b.v - a.v)[0] || null;

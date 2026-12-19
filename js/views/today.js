@@ -184,7 +184,7 @@ export function render(params) {
     </div>
     <div class="date-nav day-nav">
       <a class="icon-btn" href="#/dzis?d=${addDays(d, -1)}" aria-label="${L('Poprzedni dzień', 'Previous day')}">${icon('left')}</a>
-      <label class="icon-btn date-pick" aria-label="${L('Wybierz datę', 'Pick a date')}">${icon('calendar', 18)}<input type="date" value="${d}" data-action="pick-date"></label>
+      <label class="icon-btn date-pick" aria-label="${L('Wybierz datę', 'Pick a date')}">${icon('calendar', 18)}<input type="date" value="${d}" data-action="pick-date" aria-label="${L('Wybierz datę', 'Pick a date')}"></label>
       <a class="icon-btn${d >= today() ? ' disabled' : ''}" href="#/dzis?d=${addDays(d, 1)}" aria-label="${L('Następny dzień', 'Next day')}">${icon('right')}</a>
       ${todayBtn(`#/dzis?d=${today()}`, isToday)}
       <span class="day-nav-add">${quickAddButton()}</span>
@@ -192,8 +192,6 @@ export function render(params) {
   </header>
   ${reminderBanner(d)}${subsDueHtml(d)}${birthdaysHtml(d)}${vacationBanner(d)}
   ${planCard(d)}
-  <div class="grid-3" id="today-top">${topCards(d)}</div>
-  ${wrapCard(d)}${weekSummaryHtml(d)}${goalsHtml()}
   <div class="grid-2 today-main">
     <section class="card">
       <div class="row-between"><h3>${icon('grid', 18)} ${L('Nawyki', 'Habits')}</h3><a href="#/ustawienia" class="muted small">${L('edytuj listę', 'edit list')}</a></div>
@@ -216,7 +214,9 @@ export function render(params) {
       </section>` : ''}
       ${M.moduleOn('muzyka') ? MU.songCard(d, { link: true }) : ''}
     </div>
-  </div>`;
+  </div>
+  <div class="grid-3" id="today-top">${topCards(d)}</div>
+  ${wrapCard(d)}${weekSummaryHtml(d)}${goalsHtml()}`;
 }
 
 // Formularz modułu (sesja magii, danie, trening, aktywność) otwierany bez wychodzenia z „Dziś”; po zapisie odświeża się „Dziś”
