@@ -216,7 +216,9 @@ export async function initRemote() {
       emit(changed || ev === 'PASSWORD_RECOVERY' || ev === 'INITIAL_SESSION' ? 'auth' : 'sync');
     });
     if (sync.user) syncNow();
-    loadTemplate();
+    const tpl = loadTemplate();
+    // Pierwsze wejście nowej osoby: czekamy chwilę na szablon, żeby ekran nie przeskoczył z domyślnych z kodu na szablon
+    if (!template() && !get('settings')) await Promise.race([tpl, new Promise((r) => setTimeout(r, 1200))]);
   } catch (e) {
     sync.mode = 'local';
     sync.status = 'error';
@@ -278,7 +280,7 @@ async function wipeLocal() {
 // Właściciel publikuje swój układ (nawyki, moduły, kolejność zakładek) w tabeli app_defaults.
 // Każdy, kto nie ma jeszcze własnych ustawień, startuje od tego układu.
 const TPL_KEY = 'dpd.template';
-export const TEMPLATE_KEYS = ['theme', 'lang', 'modules', 'habits', 'names', 'order', 'v'];
+export const TEMPLATE_KEYS = ['modules', 'habits', 'names', 'order', 'v']; // bez motywu i języka: nowa osoba dostaje systemowy motyw i język przeglądarki
 export function template() { try { return JSON.parse(localStorage.getItem(TPL_KEY)) || null; } catch { return null; } }
 async function loadTemplate() {
   try {

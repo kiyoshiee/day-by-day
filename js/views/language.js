@@ -284,7 +284,7 @@ async function showMeme(el) {
   const m = await memeOfDay();
   if (!box.isConnected) return;
   box.innerHTML = m
-    ? `<a href="${esc(m.link)}" target="_blank" rel="noopener" class="meme-link"><img src="${esc(m.img)}" alt="${esc(m.title)}" loading="lazy" referrerpolicy="no-referrer"></a>
+    ? `<a href="${esc(m.link)}" target="_blank" rel="noopener" class="meme-link" aria-label="${esc(L('Mem na Reddicie: ', 'Meme on Reddit: ') + m.title)}"><img src="${esc(m.img)}" alt="" loading="lazy" referrerpolicy="no-referrer"></a>
        <p class="small"><b>${esc(m.title)}</b> <span class="muted">· r/${esc(m.sub)}</span></p>`
     : '';
   // brak mema albo obrazek się nie wczytał (blokada, brak internetu) – chowamy całą kartę zamiast samego podpisu

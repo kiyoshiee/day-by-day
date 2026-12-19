@@ -49,7 +49,7 @@ const HABIT_UNITS = { 'str.': 'pages' };
 export const DEFAULT_SETTINGS = {
   v: 3,
   theme: 'auto',
-  lang: 'en',
+  lang: /^pl\b/i.test(navigator.language || '') ? 'pl' : 'en', // nowa osoba: język przeglądarki
   modules: Object.fromEntries(Object.keys(MODULES).map((k) => [k, true])),
   habits: [
     { id: 'medytacja', name: 'Medytacja', type: 'number', unit: 'min', goal: 10, color: '#4f8ff7', active: true },
@@ -83,7 +83,8 @@ export const TYPES = {
 // Ustawienia + migracje starszych zapisów (v2: Rower, v3: Język i Geocaching).
 export function settings() {
   // Brak własnych ustawień = start od układu opublikowanego przez właściciela (jeśli jest).
-  const s = db.getSettings({ ...DEFAULT_SETTINGS, ...(db.template() || {}) });
+  const { theme: _t, lang: _l, ...tpl } = db.template() || {}; // starsze szablony miały motyw i język – pomijamy
+  const s = db.getSettings({ ...DEFAULT_SETTINGS, ...tpl });
   s.modules = { ...DEFAULT_SETTINGS.modules, ...(s.modules || {}) };
   if (!Array.isArray(s.habits)) s.habits = structuredClone(DEFAULT_SETTINGS.habits); // uszkodzony zapis – bez wywracania widoków
   const raw = db.get('settings')?.data;

@@ -54,7 +54,7 @@ export function render() {
   </section>
 
   <section class="card"><div class="tpl-box first"><div><h3>${icon('upload', 18)} ${L('Układ startowy dla nowych osób', 'Starting setup for new people')}</h3>
-      <p class="muted small">${L('Nawyki, moduły, nazwy i kolejność zakładek, motyw i język z Twoich obecnych ustawień. Dostaje je każdy, kto nie ma jeszcze własnych ustawień (goście i nowe konta). Twoje wpisy, cele i kalendarz nie są udostępniane.', 'Habits, modules, tab names and order, theme and language from your current settings. Everyone without their own settings yet (guests and new accounts) starts from it. Your entries, goals and calendar are not shared.')}${db.template() ? '' : ' ' + L('Jeszcze nieopublikowany.', 'Not published yet.')}</p></div>
+      <p class="muted small">${L('Nawyki, moduły, nazwy i kolejność zakładek z Twoich obecnych ustawień (motyw i język każdy dostaje ze swojego systemu). Dostaje je każdy, kto nie ma jeszcze własnych ustawień (goście i nowe konta). Twoje wpisy, cele i kalendarz nie są udostępniane.', 'Habits, modules, tab names and order from your current settings (theme and language follow each person’s system). Everyone without their own settings yet (guests and new accounts) starts from it. Your entries, goals and calendar are not shared.')}${db.template() ? '' : ' ' + L('Jeszcze nieopublikowany.', 'Not published yet.')}</p></div>
       <button class="btn sm" data-action="tpl-publish">${icon('upload', 16)} ${L('Opublikuj mój układ', 'Publish my setup')}</button></div>
   </section>
 

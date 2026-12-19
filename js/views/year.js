@@ -19,8 +19,11 @@ export function wrapYear(d = today()) {
   if (md <= '01-15') return Number(d.slice(0, 4)) - 1;
   return null;
 }
+const MIN_STORY_DAYS = 14; // od tylu aktywnych dni w roku jest co pokazać w podsumowaniu
+
 export function wrapCard(d = today()) {
   const y = wrapYear(d); if (!y || d !== today()) return '';
+  if (yearSummary(y).activeDays < MIN_STORY_DAYS) return ''; // nowa osoba bez wpisów nie dostaje pustej historii
   return `<a class="card yr-wrap-card" href="#/migawki?tab=podsumowanie&y=${y}&story=1"><span class="ywc-glow"></span><span class="ywc-txt"><small>${L('Podsumowanie roku', 'Year in review')}</small><b>${L(`Twój ${y}`, `Your ${y}`)}</b><span>${L('Kilometry, nawyki, dania, wydatki i najlepsze dni – w kilku kartach.', 'Kilometres, habits, dishes, spending and your best days – in a few cards.')}</span></span><span class="btn sm">▶ ${L('Zobacz', 'Watch')}</span></a>`;
 }
 
@@ -74,7 +77,7 @@ export function render(p, base = '#/rok?') {
   const i = years.indexOf(y);
   const tiles = slides(S).slice(1);
   return `<header class="page-head"><div><p class="eyebrow">${L('Podsumowanie', 'Summary')}</p><h1>${L(`Twój ${y}`, `Your ${y}`)}</h1></div>
-    <div class="head-actions"><button class="btn" data-action="story">${icon('film', 18)} ${L('Opowieść', 'Story')}</button></div></header>
+    ${S.activeDays >= MIN_STORY_DAYS ? `<div class="head-actions"><button class="btn" data-action="story">${icon('film', 18)} ${L('Opowieść', 'Story')}</button></div>` : ''}</header>
   <div class="toolbar"><a class="icon-btn${i > 0 ? '' : ' disabled'}" href="${base}y=${years[i - 1] || y}" aria-label="${L('Poprzedni rok', 'Previous year')}" title="${L('Poprzedni rok', 'Previous year')}">${icon('left')}</a><h2 class="month-title">${y}</h2><a class="icon-btn${i < years.length - 1 ? '' : ' disabled'}" href="${base}y=${years[i + 1] || y}" aria-label="${L('Następny rok', 'Next year')}" title="${L('Następny rok', 'Next year')}">${icon('right')}</a>${todayBtn('#/rok', y === Number(today().slice(0, 4)))}</div>
   <section class="panel-dark yr-heat"><div class="heat-head"><h3>${L('Każdy dzień roku', 'Every day of the year')}</h3></div>
     <div class="heat-wrap">${yearHeatmap(y, (d) => { const x = S.days[d]; return x && x.score > 0 ? Math.max(0.08, x.score) : 0; }, { color: '#7c6cf2', onClickAttr: 'goto-day', titleFn: (d) => tip(S.days[d]) || fmtDate(d) })}</div>
@@ -158,7 +161,7 @@ async function shareImage(S, sl) {
 export function mount(el, p, ctx) {
   const years = yearsWithData();
   const y = years.includes(Number(p.y)) ? Number(p.y) : Number(today().slice(0, 4));
-  if (p.story) { history.replaceState(null, '', location.hash.replace(/[&?]story=1/, '')); story(yearSummary(y)); }
+  if (p.story) { history.replaceState(null, '', location.hash.replace(/[&?]story=1/, '')); const S = yearSummary(y); if (S.activeDays >= MIN_STORY_DAYS) story(S); }
   el.addEventListener('click', (e) => {
     const t = e.target.closest('[data-action]'); if (!t) return;
     if (t.dataset.action === 'story') story(yearSummary(y));
