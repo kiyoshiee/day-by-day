@@ -10,7 +10,7 @@ import * as M from '../model.js';
 import { icon, ico, openModal, closeModal, toast, savedToast, deletedToast, emptyState, formData, hydrateImages } from '../ui.js';
 import { progressBar } from '../charts.js';
 import { today, esc, fmtDate, fmtNum, fmtMinutes } from '../util.js';
-import { L, plural, locale, isPL } from '../i18n.js';
+import { L, plural, locale, isPL, placeLang } from '../i18n.js';
 
 let WORLD = null;
 const loadWorld = () => import('../data/world.js').then((m) => { WORLD = m.WORLD; });
@@ -395,7 +395,7 @@ export function render(p) {
 
 // ---------- Okna ----------
 async function searchCities(q, near) {
-  const u = new URLSearchParams({ q, format: 'jsonv2', addressdetails: '1', limit: '6', featureType: 'settlement', 'accept-language': isPL() ? 'pl' : 'en' });
+  const u = new URLSearchParams({ q, format: 'jsonv2', addressdetails: '1', limit: '6', featureType: 'settlement', 'accept-language': [placeLang(), isPL() ? 'pl' : 'en', 'en'].join(',') });
   // near: szukamy tylko w okolicy (ok. 50 km) – przy przepinaniu pinezki
   if (near) { u.set('viewbox', [near.lon - 0.7, near.lat + 0.45, near.lon + 0.7, near.lat - 0.45].join(',')); u.set('bounded', '1'); }
   const r = await fetch(`https://nominatim.openstreetmap.org/search?${u}`);
@@ -691,7 +691,7 @@ async function reverse(lat, lon) {
   return { ...last, z: 3 }; // sprawdzone wszystkimi sposobami
 }
 async function reverseAt(lat, lon, zoom) {
-  const u = new URLSearchParams({ lat, lon, format: 'jsonv2', zoom, addressdetails: '1', 'accept-language': isPL() ? 'pl,en,fr' : 'en,fr' });
+  const u = new URLSearchParams({ lat, lon, format: 'jsonv2', zoom, addressdetails: '1', 'accept-language': [placeLang(), isPL() ? 'pl' : 'en', 'en', 'fr'].join(',') });
   for (let attempt = 0; attempt < 4; attempt++) {
     let r;
     try { r = await fetch(`https://nominatim.openstreetmap.org/reverse?${u}`); } catch { await new Promise((res) => setTimeout(res, 5000)); continue; }

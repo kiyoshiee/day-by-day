@@ -5,7 +5,7 @@
 import * as db from './db.js';
 import * as M from './model.js';
 import { today, addDays } from './util.js';
-import { L, isPL } from './i18n.js';
+import { L, isPL, placeLang } from './i18n.js';
 import { ico } from './ui.js';
 
 const KEY = 'dpd.weather';
@@ -94,7 +94,7 @@ export function syncWeather({ history = false } = {}) {
 
 // Wyszukanie miasta (Open-Meteo geocoding)
 export async function findPlace(q) {
-  const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=${isPL() ? 'pl' : 'en'}&format=json`, AbortSignal.timeout ? { signal: AbortSignal.timeout(15000) } : {});
+  const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=${placeLang()}&format=json`, AbortSignal.timeout ? { signal: AbortSignal.timeout(15000) } : {});
   if (!r.ok) throw new Error('geo');
   const j = await r.json();
   return (j.results || []).map((x) => ({ name: x.name, region: [x.admin1, x.country].filter(Boolean).join(', '), lat: Math.round(x.latitude * 100) / 100, lon: Math.round(x.longitude * 100) / 100 }));

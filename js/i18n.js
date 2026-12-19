@@ -53,3 +53,7 @@ export function plural(n, one, few, many, en) {
   if (b >= 2 && b <= 4 && !(a >= 12 && a <= 14)) return few;
   return many;
 }
+
+// Język nazw miejsc (wyszukiwarki miast): język przeglądarki, nie interfejsu –
+// osoba z angielskim interfejsem w Polsce chce „Poznań”, nie „Poznan”.
+export const placeLang = () => ((typeof navigator !== 'undefined' && (navigator.languages?.[0] || navigator.language)) || lang || 'en').slice(0, 2).toLowerCase();
