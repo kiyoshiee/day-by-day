@@ -14,7 +14,6 @@ import * as yearView from './year.js';
 const nFrames = (n) => `${n} ${plural(n, 'klatka', 'klatki', 'klatek', ['frame', 'frames'])}`;
 const nFramesAcc = (n) => `${n} ${plural(n, 'klatkę', 'klatki', 'klatek', ['frame', 'frames'])}`;
 
-const FIRST_YEAR = 2018;
 const FPS = 30;
 const framePath = (date) => `frames/${date.slice(0, 4)}/${date.slice(5)}.jpg`;
 const frameId = (date) => `frame:${date}`;
@@ -27,9 +26,11 @@ const shiftMD = (md, n) => { const d = new Date(2024, Number(md.slice(0, 2)) - 1
 const mdLabel = (md) => `${Number(md.slice(3))} ${MONTHS_GEN[Number(md.slice(0, 2)) - 1]}`;
 const isValidDate = (date) => { const d = new Date(date + 'T12:00'); return !isNaN(d) && iso(d) === date; };
 
-function years() {
+// Lata na liście: od bieżącego w dół do najstarszej klatki. Wcześniejsze dopiero na życzenie (from – z adresu ?od=RRRR),
+// żeby nowe konto nie widziało pustych kart od lat, w których nic nie ma.
+function years(from) {
   const cur = new Date().getFullYear();
-  const min = Math.min(FIRST_YEAR, ...db.list('frame').map((f) => Number(f.date.slice(0, 4))));
+  const min = Math.min(cur, Number(from) || cur, ...db.list('frame').map((f) => Number(f.date.slice(0, 4))));
   return [...Array(cur - min + 1)].map((_, i) => cur - i);
 }
 
@@ -54,10 +55,11 @@ function daySummary(date, idx) {
   return `${day.note ? `<p class="quote">${ico('edit')} ${esc(day.note)}</p>` : ''}${day.gratitude ? `<p class="small grat-line">${ico('heart')} ${esc(day.gratitude)}</p>` : ''}${bits.length ? `<p class="muted small">${bits.join(' · ')}</p>` : ''}`;
 }
 
-function dayTab(md) {
+function dayTab(md, from) {
   const idx = M.buildIndex();
   const t = today();
-  const cards = years().map((y) => {
+  const ys = years(from), oldest = ys[ys.length - 1], od = Number(from) && Number(from) <= oldest ? `&od=${oldest}` : '';
+  const cards = ys.map((y) => {
     const date = `${y}-${md}`;
     if (!isValidDate(date)) return '';
     if (date > t) return '';
@@ -71,12 +73,16 @@ function dayTab(md) {
     </article>`;
   }).join('');
   return `<div class="toolbar">
-      <a class="icon-btn" href="#/migawki?d=${shiftMD(md, -1)}" aria-label="${L('Poprzedni dzień', 'Previous day')}" title="${L('Poprzedni dzień', 'Previous day')}">${icon('left')}</a>
+      <a class="icon-btn" href="#/migawki?d=${shiftMD(md, -1)}${od}" aria-label="${L('Poprzedni dzień', 'Previous day')}" title="${L('Poprzedni dzień', 'Previous day')}">${icon('left')}</a>
       <h2 class="month-title">${mdLabel(md)}</h2>
-      <a class="icon-btn" href="#/migawki?d=${shiftMD(md, 1)}" aria-label="${L('Następny dzień', 'Next day')}" title="${L('Następny dzień', 'Next day')}">${icon('right')}</a>
+      <a class="icon-btn" href="#/migawki?d=${shiftMD(md, 1)}${od}" aria-label="${L('Następny dzień', 'Next day')}" title="${L('Następny dzień', 'Next day')}">${icon('right')}</a>
       ${todayBtn('#/migawki', md === t.slice(5))}
     </div>
-    <div class="frames-grid">${cards}</div>`;
+    <div class="frames-grid">${cards}</div>
+    <div class="frames-more">
+      <a class="btn ghost sm" href="#/migawki?d=${md}&od=${oldest - 1}">${icon('left', 16)} ${L(`Pokaż też ${oldest - 1}`, `Also show ${oldest - 1}`)}</a>
+      <label class="frames-jump">${L('albo wybierz dzień', 'or pick a day')}<input type="date" data-action="jump" max="${t}" value="" aria-label="${L('Przejdź do dnia', 'Go to a day')}"></label>
+    </div>`;
 }
 
 function yearTab(y) {
@@ -97,7 +103,8 @@ function yearTab(y) {
 }
 
 function importTab(y) {
-  const ys = years();
+  // film roczny można wgrać także za lata sprzed pierwszej klatki (do 30 lat wstecz), na liście postępu tylko lata z klatkami
+  const ys = years(Math.min(new Date().getFullYear() - 30, y));
   const counts = Object.fromEntries(ys.map((yy) => [yy, db.list('frame').filter((f) => f.date.startsWith(String(yy))).length]));
   return `<div class="grid-2 import-layout">
     <section class="card">
@@ -127,7 +134,7 @@ function importTab(y) {
     </section>
     <section class="card">
       <h3>${L('Postęp według lat', 'Progress by year')}</h3>
-      <div class="rate-list">${ys.map((yy) => `<div class="rate"><span>${yy}</span><span class="pbar"><span style="width:${Math.round((counts[yy] / daysInYear(yy)) * 100)}%;background:var(--accent)"></span></span><b>${counts[yy]}</b></div>`).join('')}</div>
+      <div class="rate-list">${ys.filter((yy) => counts[yy] || yy === new Date().getFullYear()).map((yy) => `<div class="rate"><span>${yy}</span><span class="pbar"><span style="width:${Math.round((counts[yy] / daysInYear(yy)) * 100)}%;background:var(--accent)"></span></span><b>${counts[yy]}</b></div>`).join('')}</div>
       <p class="muted small">${L('Wskazówka: jeśli film z iPhone\'a (HEVC/.mov) się nie otwiera, wyeksportuj go jako MP4 (H.264) albo otwórz tę stronę w Safari na telefonie.', 'Tip: if an iPhone video (HEVC/.mov) won\'t open, export it as MP4 (H.264) or open this page in Safari on your phone.')}</p>
     </section>
   </div>
@@ -144,7 +151,7 @@ export function render(p) {
   const y = Number(p.y) || yearsWithFrames()[0] || new Date().getFullYear();
   return `<header class="page-head"><div><p class="eyebrow">${L('Świat i wspomnienia', 'World &amp; memories')}</p><h1>${esc(M.pageTitle('sekunda', L('Wspominki', 'Memories')))}</h1></div>${tab === 'podsumowanie' ? `<div class="head-actions"><button class="btn" data-action="story">${icon('film', 18)} ${L('Opowieść', 'Story')}</button></div>` : ''}</header>
     <div class="seg block"><a href="#/migawki?d=${md}" class="${tab === 'dzien' ? 'on' : ''}">${L('Tego dnia', 'On this day')}</a><a href="#/migawki?tab=rok&y=${y}" class="${tab === 'rok' ? 'on' : ''}">${L('Zdjęcia roku', 'Year of photos')}</a><a href="#/migawki?tab=podsumowanie" class="${tab === 'podsumowanie' ? 'on' : ''}">${L('Podsumowanie roku', 'Year in review')}</a><a href="#/migawki?tab=import" class="${tab === 'import' ? 'on' : ''}">${L('Import filmu', 'Video import')}</a></div>
-    ${tab === 'dzien' ? dayTab(md) : tab === 'rok' ? yearTab(y) : tab === 'podsumowanie' ? yearView.render(p, '#/migawki?tab=podsumowanie&').replace(/^\s*<header class="page-head">[\s\S]*?<\/header>/, '') : importTab(Number(p.y) || new Date().getFullYear() - 1)}`;
+    ${tab === 'dzien' ? dayTab(md, p.od) : tab === 'rok' ? yearTab(y) : tab === 'podsumowanie' ? yearView.render(p, '#/migawki?tab=podsumowanie&').replace(/^\s*<header class="page-head">[\s\S]*?<\/header>/, '') : importTab(Number(p.y) || new Date().getFullYear() - 1)}`;
 }
 
 // ---------- Podgląd klatki (lightbox) ----------
@@ -432,6 +439,7 @@ export function mount(el, p, ctx) {
   el.addEventListener('change', async (e) => {
     const t = e.target;
     if (t.dataset.action === 'upload') await saveFrame(t.dataset.date, t.files[0]);
+    if (t.dataset.action === 'jump' && t.value) location.hash = `#/migawki?d=${t.value.slice(5)}&od=${t.value.slice(0, 4)}`;
   });
 }
 
