@@ -207,9 +207,9 @@ export function render() {
       <section class="card"><h3>${icon('settings', 18)} ${L('Wygląd, język i przypomnienia', 'Appearance, language and reminders')}</h3>
 <label class="inline small page-subs-opt"><input type="checkbox" data-action="page-subs" ${s.pageSubs === false ? '' : 'checked'}> ${L('Krótkie zdanie pod tytułem strony (po co ona jest)', 'A short line under the page title (what it is for)')}</label>
 <div class="opt-row"><span>${L('Motyw', 'Theme')}</span>${pills('theme', { auto: L('Jak system', 'System'), light: L('Jasny', 'Light'), dark: L('Ciemny', 'Dark') }, s.theme, { toggleable: false })}</div>        <div class="opt-row"><span>${L('Język', 'Language')}</span>${langPills(s.lang || 'en')}</div>        <div class="opt-row"><span>${L('Menu w telefonie', 'Phone menu')}</span>${pills('nav', { bottom: L('Pasek na dole', 'Bottom bar'), drawer: L('Wysuwane z boku', 'Side drawer') }, navMode(), { toggleable: false })}</div>
+        ${weatherSetCard()}
         ${extrasCard()}
       </section>
-      ${weatherSetCard()}
       ${agentCard()}
     </div>
 
@@ -491,17 +491,11 @@ function authMsg(err) {
 // ---------- Pogoda: miasto (własne albo dom z Podróży) ----------
 function weatherSetCard() {
   const src = placeSource(), home = M.settings().travel?.home;
-  const now = src === 'off' ? L('wyłączona', 'off')
-    : src === 'own' ? `<b>${esc(placeName())}</b>`
-    : src === 'home' ? `<b>${esc(placeName())}</b> <span class="muted">${L('(dom z Podróży)', '(home from Travel)')}</span>`
-    : L('nie ustawiono', 'not set');
-  return `<section class="card wx-set" id="pogoda"><h3>${icon('cloudSun', 18)} ${L('Pogoda', 'Weather')}</h3>
-    <p class="small">${L('Miasto:', 'City:')} ${now}</p>
-    <p class="muted small">${L('Pogoda stoi nad tytułem każdej zakładki, a we Wnioskach porównuje dni z nawykami. Bez własnego miasta bierze dom z Podróży.', 'Weather shows above every tab title and Insights compare it with your habits. Without its own city it uses your home from Travel.')}</p>
-    <form class="wx-find" data-wxfind><input name="q" placeholder="${L('Wpisz miasto', 'Type a city')}" aria-label="${L('Miasto pogody', 'Weather city')}" autocomplete="off"><button class="btn sm">${L('Szukaj', 'Search')}</button></form>
-    <div class="wx-res chips"></div>
-    <div class="form-actions left">${src === 'own' && home ? `<button type="button" class="btn ghost sm" data-wxmode="home">${L('Używaj domu z Podróży', 'Use home from Travel')}</button>` : ''}${src === 'off' ? `<button type="button" class="btn ghost sm" data-wxmode="home">${L('Włącz pogodę', 'Turn weather on')}</button>` : `<button type="button" class="btn ghost sm" data-wxmode="off">${L('Wyłącz pogodę', 'Turn weather off')}</button>`}</div>
-  </section>`;
+  const ph = src === 'off' ? L('wyłączona', 'off') : src === 'own' ? placeName() : src === 'home' ? `${placeName()} · ${L('dom z Podróży', 'home from Travel')}` : L('Wpisz miasto', 'Type a city');
+  const tip = L('Pogoda stoi nad tytułem każdej zakładki, a we Wnioskach porównuje dni z nawykami. Bez własnego miasta bierze dom z Podróży.', 'Weather shows above every tab title and Insights compare it with your habits. Without its own city it uses your home from Travel.');
+  return `<div class="opt-row wx-set" id="pogoda" title="${esc(tip)}"><span>${L('Pogoda', 'Weather')}</span>
+    <form class="wx-find" data-wxfind><input name="q" placeholder="${esc(ph)}" aria-label="${L('Miasto pogody', 'Weather city')}: ${esc(ph)}" autocomplete="off"><button class="btn ghost sm icon-only" aria-label="${L('Szukaj miasta', 'Search city')}">${icon('search', 16)}</button>${src === 'own' && home ? `<button type="button" class="btn ghost sm icon-only" data-wxmode="home" aria-label="${L('Używaj domu z Podróży', 'Use home from Travel')}" title="${L('Używaj domu z Podróży', 'Use home from Travel')}">${icon('home', 16)}</button>` : ''}${src === 'off' ? `<button type="button" class="btn ghost sm" data-wxmode="home">${L('Włącz', 'Turn on')}</button>` : `<button type="button" class="btn ghost sm" data-wxmode="off">${L('Wyłącz', 'Turn off')}</button>`}</form>
+    <div class="wx-res chips"></div></div>`;
 }
 function bindWeatherSet(el, ctx) {
   const f = el.querySelector('.wx-set [data-wxfind]'); if (!f) return;

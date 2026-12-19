@@ -2988,3 +2988,8 @@ th[data-sort] { height: 32px; } /* nagłówek sortowania tabeli */
 .ag-hist .ag-log { margin-top: 6px; }
 .rem-set { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line, rgba(127,127,127,.18)); }
 .rem-set h4 { margin: 0 0 8px; display: flex; align-items: center; gap: 6px; }
+/* v209: pogoda jako jeden pasek w karcie wyglądu */
+.opt-row.wx-set .wx-find { margin: 0; flex: 1 1 220px; max-width: 340px; gap: 6px; }
+.opt-row.wx-set .wx-find input { min-width: 0; }
+.opt-row.wx-set .wx-res { flex-basis: 100%; }
+.opt-row.wx-set .wx-res:empty { display: none; }
