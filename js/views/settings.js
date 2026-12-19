@@ -161,13 +161,15 @@ function sourcesCard() {
     return { d, txt: d === 0 ? L('dziś', 'today') : d === 1 ? L('wczoraj', 'yesterday') : L(`${d} dni temu`, `${d} days ago`) };
   };
   let gcal = null; try { gcal = JSON.parse(lsg('dpd.gcal.cache') || 'null')?.at || null; } catch { /* brak */ }
+  // kolejność jak w menu zakładek (Strava = Aktywności)
+  const tabOrder = M.groupedTabOrder(s), tabPos = (m) => { const i = tabOrder.findIndex((k) => k === m || (m === 'bieganie' && k === 'aktywnosci')); return i < 0 ? 99 : i; };
   const rows = [
     { name: 'Strava', mod: 'bieganie', icon: 'run', href: '#/bieganie', a: ago(s.imports?.strava || lastDataDate('strava')), max: 30 },
     { name: 'Google Calendar', mod: 'kalendarz', icon: 'calendar', href: '#/kalendarz', a: ago(gcal), max: 7, off: !['1', 'server'].includes(lsg('dpd.gcal.on')) },
     { name: 'ListenBrainz', mod: 'muzyka', icon: 'music', href: '#/muzyka', a: ago(s.musicCfg?.syncedAt), max: 7, off: !s.musicCfg?.user },
     { name: L('Bank (wyciąg)', 'Bank (statement)'), mod: 'finanse', icon: 'wallet', href: '#/finanse', a: ago(s.imports?.bank || lastDataDate('bank')), max: 35 },
     { name: 'Geocaching', mod: 'geo', icon: 'geo', href: '#/geo', a: ago(s.imports?.geo || lastDataDate('geo')), max: 60 },
-  ].filter((r) => !r.mod || M.moduleOn(r.mod)).map((r) => {
+  ].filter((r) => !r.mod || M.moduleOn(r.mod)).sort((a, b) => tabPos(a.mod) - tabPos(b.mod)).map((r) => {
     if (r.state) return r;
     if (r.off) return { ...r, state: 'none', txt: L('niepołączone', 'not connected') };
     if (!r.a) return { ...r, state: 'none', txt: L('jeszcze nie było', 'never yet') };
