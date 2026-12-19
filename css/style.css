@@ -2926,3 +2926,12 @@ select:not([multiple]):not([size]):hover { border-color: color-mix(in srgb, var(
    Poziom tekstowy – linki w nagłówkach kart i .link-btn – wygląda wszędzie tak samo. */
 .row-between > a.muted.small, .link-btn { color: var(--muted); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); transition: color .15s; }
 .row-between > a.muted.small:hover, .link-btn:hover { color: var(--text); text-decoration-color: currentColor; }
+
+/* Pola daty wyglądają jak reszta aplikacji: nasza ikonka kalendarza zamiast systemowej, puste pole wyciszone
+   (okienko i tak otwiera js/datepicker.js) */
+input[type=date]:not([data-native]):not([type=checkbox]):not([type=radio]) { position: relative; padding-right: 36px; cursor: pointer; min-height: 44px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238b8b93' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M16 3v4M8 3v4M3 10h18'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center; background-size: 16px; }
+input[type=date]:not([data-native])::-webkit-calendar-picker-indicator { opacity: 0; position: absolute; inset: 0; width: auto; height: auto; cursor: pointer; }
+input[type=date]:not([data-native]):not([data-filled])[value=""]::-webkit-datetime-edit, input[type=date]:not([data-native]):not([data-filled]):not([value])::-webkit-datetime-edit, input[type=date][data-empty]::-webkit-datetime-edit { color: var(--muted); }
+.date-pick input[type=date]:not([data-native]):not([type=checkbox]):not([type=radio]) { position: absolute; inset: 0; width: 100%; min-height: 0; background-image: none; padding: 0; }

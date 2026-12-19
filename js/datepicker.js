@@ -66,8 +66,13 @@ function open(input) {
 
 const isDate = (el) => el instanceof HTMLInputElement && el.type === 'date' && !el.disabled && !el.readOnly && !('native' in el.dataset);
 
+// Puste pole daty jest wyciszone w CSS. Znacznik ustawiamy przy każdej zmianie wartości – także z kodu (input.value = …),
+// bo atrybut value zmieniłby wartość domyślną formularza.
+const mark = (el) => { const v = !!el.value; el.toggleAttribute('data-filled', v); el.toggleAttribute('data-empty', !v); };
 if (!window.__dp) {
   window.__dp = true;
+  const vd = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  Object.defineProperty(HTMLInputElement.prototype, 'value', { ...vd, set(x) { vd.set.call(this, x); if (this.type === 'date') mark(this); } });
   // kliknięcie w pole (albo w jego etykietę) – zamiast systemowego okienka nasze
   document.addEventListener('click', (e) => {
     const el = e.target;
@@ -78,6 +83,8 @@ if (!window.__dp) {
     if (e.key === 'Escape' && pop) { e.stopPropagation(); close(); }
     else if (isDate(e.target) && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(e.target); }
   }, true);
+  // wpisywanie daty z klawiatury: atrybut value nadąża za wartością
+  document.addEventListener('input', (e) => { if (isDate(e.target)) mark(e.target); }, true);
   addEventListener('hashchange', close);
   let lastW = innerWidth; // na telefonie pasek adresu zmienia tylko wysokość – wtedy nie zamykamy
   addEventListener('resize', () => { if (innerWidth !== lastW) { lastW = innerWidth; close(); } });
