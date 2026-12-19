@@ -8,6 +8,7 @@ import { today, addDays, fmtDate, fmtDow, cap, esc, num, parseMinutes, weekStart
 import { L, isPL, plural } from '../i18n.js';
 import { quickAddButton, quickAddModal, weekSummaryHtml, goalsHtml, reminderBanner } from '../extras.js';
 import { vacationBanner } from '../vacation.js';
+import { startCard, bindStart } from '../start.js';
 import { weatherChip, weatherOn, syncWeather, weatherOf } from '../weather.js';
 import * as MU from '../music.js';
 import { subsDueHtml } from '../subs.js';
@@ -191,6 +192,7 @@ export function render(params) {
     </div>
   </header>
   ${reminderBanner(d)}${subsDueHtml(d)}${birthdaysHtml(d)}${vacationBanner(d)}
+  ${isToday ? startCard() : ''}
   ${planCard(d)}
   <div class="grid-3" id="today-top">${topCards(d)}</div>
   <div class="grid-2 today-main">
@@ -229,6 +231,7 @@ async function openModuleForm(src, d, ctx) {
 
 export function mount(el, params, ctx) {
   const d = dayOf(params);
+  bindStart(el, ctx.rerender);
   // pogoda: dociągamy w tle; gdy przyszła dla oglądanego dnia, odświeżamy widok
   if (weatherOn()) { const had = !!weatherOf(d); syncWeather({ history: d < addDays(today(), -85) }).then((ch) => { if (ch && !had && weatherOf(d) && location.hash.startsWith('#/dzis')) ctx.rerender(); }); }
   const habits = M.activeHabits();

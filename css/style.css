@@ -2941,3 +2941,19 @@ input[type=date]:not([data-native]):not([data-filled])[value=""]::-webkit-dateti
 .frames-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px 16px; margin-top: 4px; }
 .frames-jump { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
 .frames-jump input[type=date] { width: auto; }
+
+/* ---------- Karta „Zacznij” (Dziś, osoby bez konta) ---------- */
+.start-card { margin-bottom: 16px; border: 1.5px solid color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.start-card > p.muted { margin: 4px 0 16px; max-width: 68ch; }
+.start-steps { columns: 2 280px; column-gap: 32px; }
+.start-step { break-inside: avoid; margin-bottom: 20px; }
+.start-step h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font: 600 15px var(--display); }
+.start-step h4 .muted { font: 500 12px var(--font); }
+.start-step p.small { margin: 0 0 8px; }
+.start-step .pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.start-step .pill { padding: 6px 12px; font-size: 13px; min-height: 36px; }
+.start-n { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 99px; font: 600 12px var(--font); background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-txt); }
+.start-install { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.start-install .install-more { margin-top: 0; }
+.start-card .form-actions { margin-top: 16px; }
+.start-install summary { min-height: 44px; }

@@ -11,6 +11,7 @@ import { isOwner } from '../owner.js';
 import { rerender, navMode } from '../app.js';
 import { GOALS, setupReminderSync } from '../extras.js';
 import { lastDataDate } from '../imports.js';
+import { installHtml, onInstallReady, promptInstall, copyAppUrl, startHidden, resetStart } from '../start.js';
 
 function syncCard() {
   const s = db.sync;
@@ -99,33 +100,13 @@ const FLAGS = {
 };
 const langPills = (v) => `<div class="pills"><input type="hidden" name="lang" value="${v}">${[['en', 'English'], ['pl', 'Polski']].map(([k, l]) => `<button type="button" class="pill${v === k ? ' on' : ''}" data-pill="lang" data-value="${k}">${FLAGS[k]} ${l}</button>`).join('')}</div>`;
 
-// ---------- Aplikacja na telefonie (PWA) ----------
-// Chrome / Edge / Opera / Samsung Internet na Androidzie i komputerze zgłaszają "beforeinstallprompt" –
-// wtedy pokazujemy przycisk "Zainstaluj". Na iPhonie instalacja jest tylko z Safari: Udostępnij → Do ekranu początkowego.
-let installEvt = null;
-window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; if (location.hash.startsWith('#/ustawienia')) rerender(); });
-const installed = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-const appUrl = () => location.origin + location.pathname;
-const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
-
-// „O aplikacji” + instalacja na telefonie w jednej karcie (instrukcja zwinięta – potrzebna raz)
+// ---------- O aplikacji + instalacja na telefonie (instrukcja wspólna z kartą „Zacznij”, js/start.js) ----------
+onInstallReady(() => { if (location.hash.startsWith('#/ustawienia')) rerender(); });
 function appCard() {
-  const about = `<p class="muted small">${L(`„${APP_NAME()}”: prywatny tracker nawyków, sportu i codziennych drobiazgów. Działa offline, dane synchronizują się po zalogowaniu.`, `“${APP_NAME()}”: a private tracker for habits, sport and everyday bits. Works offline; data syncs once you sign in.`)} ${L('Wpisów', 'Entries')}: <b>${db.allRecords().length}</b>.</p>`;
-  const head = `<section class="card about"><h3>${icon('book', 18)} ${L('O aplikacji', 'About')}</h3>${about}`;
-  if (installed()) return `${head}<p class="muted small">${L('Korzystasz z zainstalowanej aplikacji. Nowe wersje wczytują się same po uruchomieniu.', 'You are in the installed app. New versions load by themselves when you open it.')}</p></section>`;
-  return `${head}
-    ${installEvt ? `<div class="form-actions left"><button class="btn sm" data-action="install">${icon('download', 16)} ${L('Zainstaluj na tym urządzeniu', 'Install on this device')}</button></div>` : ''}
-    <details class="install-more"><summary class="small"><b>${L('Jak zainstalować na telefonie', 'How to install on your phone')}</b></summary>
-    <p class="muted small">${L('Instaluje się jak zwykła aplikacja: ikona na ekranie, pełny ekran bez paska przeglądarki, działa offline.', 'Installs like a normal app: an icon on your home screen, full screen without the browser bar, works offline.')}</p>
-    <ol class="steps-list small install-steps">
-      <li>${L('Otwórz na telefonie adres', 'On your phone open')} <button class="link-btn" data-action="copy-url"><b>${esc(appUrl().replace(/^https?:\/\//, ''))}</b></button></li>
-      <li><b>Android</b> (Chrome, Opera, Samsung): ${L('menu ⋮ → <b>Zainstaluj aplikację</b> albo <b>Dodaj do ekranu głównego</b>.', 'menu ⋮ → <b>Install app</b> or <b>Add to Home Screen</b>.')}</li>
-      <li><b>iPhone</b> (${L('tylko Safari', 'Safari only')}): ${L('przycisk <b>Udostępnij</b> □↑ → <b>Do ekranu początkowego</b>.', '<b>Share</b> button □↑ → <b>Add to Home Screen</b>.')}</li>
-      <li>${L('Otwórz aplikację z ikony i zaloguj się tym samym kontem (Synchronizacja).', 'Open the app from the icon and sign in with the same account (Sync).')}</li>
-    </ol>
-    ${isIOS() ? `<p class="muted small">${L('Na iPhonie zainstaluj z Safari – z innych przeglądarek nie da się.', 'On iPhone install from Safari – other browsers can’t do it.')}</p>` : ''}
-    </details>
-  </section>`;
+  const n = db.allRecords().filter((r) => !r.deleted && !/^settings/.test(r.kind || r.id)).length; // bez rekordu ustawień
+  const about = `<p class="muted small">${L(`„${APP_NAME()}”: prywatny tracker nawyków, sportu i codziennych drobiazgów. Działa offline, dane synchronizują się po zalogowaniu.`, `“${APP_NAME()}”: a private tracker for habits, sport and everyday bits. Works offline; data syncs once you sign in.`)} ${L('Wpisów', 'Entries')}: <b>${n}</b>.</p>`;
+  const again = !db.sync.user && startHidden() ? `<div class="form-actions left"><button class="btn sm ghost" data-action="start-again">${icon('flag', 16)} ${L('Pokaż kartę „Zacznij” na Dziś', 'Show “Start here” on Today')}</button></div>` : '';
+  return `<section class="card about"><h3>${icon('book', 18)} ${L('O aplikacji', 'About')}</h3>${about}${again}${installHtml()}</section>`;
 }
 
 // Poprzednie wersje ustawień (nazwy, kolejność zakładek, nawyki, limity) – zapisywane automatycznie raz dziennie
@@ -407,9 +388,11 @@ export function mount(el, p, ctx) {
         await db.saveSettings(data); toast(L('Przywrócono ustawienia', 'Settings restored')); ctx.rerender();
       }
     } else if (a === 'install') {
-      if (installEvt) { installEvt.prompt(); installEvt.userChoice.finally(() => { installEvt = null; ctx.rerender(); }); }
+      promptInstall().then(() => ctx.rerender());
     } else if (a === 'copy-url') {
-      navigator.clipboard?.writeText(appUrl()).then(() => toast(L('Skopiowano adres', 'Address copied')), () => {});
+      copyAppUrl();
+    } else if (a === 'start-again') {
+      resetStart(); location.hash = '#/dzis';
     }
   });
   el.addEventListener('change', async (e) => {

@@ -50,23 +50,25 @@ export const DEFAULT_SETTINGS = {
   v: 3,
   theme: 'auto',
   lang: /^pl\b/i.test(navigator.language || '') ? 'pl' : 'en', // nowa osoba: język przeglądarki
-  modules: Object.fromEntries(Object.keys(MODULES).map((k) => [k, true])),
+  // Start nowej osoby: najczęstsze zakładki włączone; niszowe (magia, geocaching, język, muzyka przez ListenBrainz)
+  // wyłączone – włącza się je w karcie „Zacznij” albo w Ustawieniach. Nawyk modułu jest włączony tylko z modułem.
+  modules: { ...Object.fromEntries(Object.keys(MODULES).map((k) => [k, true])), magia: false, geo: false, jezyk: false, muzyka: false },
   habits: [
-    { id: 'medytacja', name: 'Medytacja', type: 'number', unit: 'min', goal: 10, color: '#4f8ff7', active: true },
-    { id: 'czytanie', name: 'Czytanie', type: 'number', unit: 'str.', goal: 10, color: '#7c6cf2', active: true },
-    { id: 'witaminy', name: 'Witaminy', type: 'check', color: '#2ec4b6', active: true },
-    { id: 'telefon', name: 'Czas ekranowy', type: 'limit', unit: 'min', goal: 150, color: '#ef4444', active: true },
-    { id: 'bez-telefonu-w-lozku', name: 'Bez telefonu w łóżku', type: 'check', color: '#14b8a6', active: true },
     { id: 'sen', name: 'Sen', type: 'number', unit: 'h', goal: 7.5, color: '#a855f7', active: true },
-    { id: 'rozciaganie', name: 'Rozciąganie', type: 'check', color: '#ec4899', active: true },
-    { id: 'sekunda', name: 'Migawka dnia', type: 'check', module: 'sekunda', color: '#e11d48', active: true },
-    { id: 'bieganie', name: 'Bieganie', type: 'auto', source: 'run', unit: 'km', perWeek: 3, color: '#22c55e', active: true },
-    { id: 'rower', name: 'Rower', type: 'auto', source: 'ride', unit: 'km', perWeek: 2, color: '#0ea5e9', active: true },
-    { id: 'magia', name: 'Magia karciana', type: 'auto', source: 'magic', unit: 'min', color: '#f5a524', active: true },
-    { id: 'jezyk', name: 'Nauka języka', type: 'auto', source: 'lang', unit: 'min', color: '#e879f9', active: true },
+    { id: 'woda', name: 'Woda', type: 'check', color: '#38bdf8', active: true },
+    { id: 'czytanie', name: 'Czytanie', type: 'number', unit: 'str.', goal: 10, color: '#7c6cf2', active: true },
+    { id: 'medytacja', name: 'Medytacja', type: 'number', unit: 'min', goal: 10, color: '#4f8ff7', active: true },
+    { id: 'telefon', name: 'Czas ekranowy', type: 'limit', unit: 'min', goal: 120, color: '#ef4444', active: true },
+    { id: 'rozciaganie', name: 'Rozciąganie', type: 'check', color: '#ec4899', active: false },
+    { id: 'witaminy', name: 'Witaminy', type: 'check', color: '#2ec4b6', active: false },
+    { id: 'bez-telefonu-w-lozku', name: 'Bez telefonu w łóżku', type: 'check', color: '#14b8a6', active: false },
+    { id: 'bieganie', name: 'Bieganie', type: 'auto', source: 'run', unit: 'km', perWeek: 2, color: '#22c55e', active: true },
+    { id: 'rower', name: 'Rower', type: 'auto', source: 'ride', unit: 'km', perWeek: 1, color: '#0ea5e9', active: true },
     { id: 'gotowanie', name: 'Gotowanie', type: 'auto', source: 'meal', perWeek: 3, color: '#fb7a3c', active: true },
+    { id: 'sekunda', name: 'Migawka dnia', type: 'check', module: 'sekunda', color: '#e11d48', active: false },
+    { id: 'jezyk', name: 'Nauka języka', type: 'auto', source: 'lang', unit: 'min', color: '#e879f9', active: false },
+    { id: 'magia', name: 'Magia karciana', type: 'auto', source: 'magic', unit: 'min', color: '#f5a524', active: false },
     { id: 'geo', name: 'Geocaching', type: 'auto', source: 'geo', perWeek: 1, color: '#84cc16', active: false },
-    { id: 'woda', name: 'Woda', type: 'check', color: '#38bdf8', active: false },
   ],
 };
 
@@ -83,9 +85,13 @@ export const TYPES = {
 // Ustawienia + migracje starszych zapisów (v2: Rower, v3: Język i Geocaching).
 export function settings() {
   // Brak własnych ustawień = start od układu opublikowanego przez właściciela (jeśli jest).
-  const { theme: _t, lang: _l, ...tpl } = db.template() || {}; // starsze szablony miały motyw i język – pomijamy
+  // Szablon starszy niż TEMPLATE_V (sprzed czystego startu w v201) pomijamy – wtedy obowiązują domyślne z kodu.
+  const raw0 = db.template();
+  const { theme: _t, lang: _l, tv: _v, ...tpl } = raw0?.tv >= db.TEMPLATE_V ? raw0 : {};
   const s = db.getSettings({ ...DEFAULT_SETTINGS, ...tpl });
-  s.modules = { ...DEFAULT_SETTINGS.modules, ...(s.modules || {}) };
+  // Kto ma już własne ustawienia, a w zapisie brak jakiegoś modułu, ma go włączonego jak dawniej (wyłączone są tylko u nowych osób)
+  const allOn = Object.fromEntries(Object.keys(MODULES).map((k) => [k, true]));
+  s.modules = { ...(db.get('settings')?.data ? allOn : DEFAULT_SETTINGS.modules), ...(s.modules || {}) };
   if (!Array.isArray(s.habits)) s.habits = structuredClone(DEFAULT_SETTINGS.habits); // uszkodzony zapis – bez wywracania widoków
   const raw = db.get('settings')?.data;
   if (raw && (raw.v || 1) < 2) {

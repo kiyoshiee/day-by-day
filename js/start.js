@@ -1,0 +1,112 @@
+// Pierwsze kroki: karta „Zacznij” na Dziś (dla osób bez konta, do zamknięcia) oraz instalacja
+// aplikacji na telefonie – ta sama instrukcja jest w Ustawieniach → O aplikacji.
+
+import * as db from './db.js';
+import * as M from './model.js';
+import { icon, toast } from './ui.js';
+import { esc } from './util.js';
+import { L, APP_NAME } from './i18n.js';
+
+// ---------- Instalacja (PWA) ----------
+// Chrome / Edge / Opera / Samsung Internet zgłaszają "beforeinstallprompt" – wtedy jest przycisk „Zainstaluj”.
+// Na iPhonie instalacja jest tylko z Safari: Udostępnij → Do ekranu początkowego.
+let installEvt = null;
+const readyFns = new Set();
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; readyFns.forEach((f) => f()); });
+export const onInstallReady = (fn) => readyFns.add(fn);
+export const installed = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+export const appUrl = () => location.origin + location.pathname;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+
+export async function promptInstall() {
+  if (!installEvt) return false;
+  installEvt.prompt();
+  try { await installEvt.userChoice; } finally { installEvt = null; }
+  return true;
+}
+export const copyAppUrl = () => navigator.clipboard?.writeText(appUrl()).then(() => toast(L('Skopiowano adres', 'Address copied')), () => {});
+
+// Zwijana instrukcja (potrzebna raz). title – nagłówek w <summary>.
+export function installHtml(title = L('Jak zainstalować na telefonie', 'How to install on your phone')) {
+  if (installed()) return `<p class="muted small">${L('Korzystasz z zainstalowanej aplikacji. Nowe wersje wczytują się same po uruchomieniu.', 'You are in the installed app. New versions load by themselves when you open it.')}</p>`;
+  return `${installEvt ? `<div class="form-actions left"><button class="btn sm" data-action="install">${icon('download', 16)} ${L('Zainstaluj na tym urządzeniu', 'Install on this device')}</button></div>` : ''}
+    <details class="install-more"><summary class="small"><b>${title}</b></summary>
+    <p class="muted small">${L('Instaluje się jak zwykła aplikacja: ikona na ekranie, pełny ekran bez paska przeglądarki, działa offline.', 'Installs like a normal app: an icon on your home screen, full screen without the browser bar, works offline.')}</p>
+    <ol class="steps-list small install-steps">
+      <li>${L('Otwórz na telefonie adres', 'On your phone open')} <button type="button" class="link-btn" data-action="copy-url"><b>${esc(appUrl().replace(/^https?:\/\//, ''))}</b></button></li>
+      <li><b>Android</b> (Chrome, Opera, Samsung): ${L('menu ⋮ → <b>Zainstaluj aplikację</b> albo <b>Dodaj do ekranu głównego</b>.', 'menu ⋮ → <b>Install app</b> or <b>Add to Home Screen</b>.')}</li>
+      <li><b>iPhone</b> (${L('tylko Safari', 'Safari only')}): ${L('przycisk <b>Udostępnij</b> □↑ → <b>Do ekranu początkowego</b>.', '<b>Share</b> button □↑ → <b>Add to Home Screen</b>.')}</li>
+      <li>${L('Otwórz aplikację z ikony. Z kontem zaloguj się tym samym adresem e-mail, a dane pojawią się same.', 'Open the app from the icon. With an account, sign in with the same email and your data shows up by itself.')}</li>
+    </ol>
+    ${isIOS() ? `<p class="muted small">${L('Na iPhonie zainstaluj z Safari – z innych przeglądarek nie da się.', 'On iPhone install from Safari – other browsers can’t do it.')}</p>` : ''}
+    </details>`;
+}
+
+// ---------- Karta „Zacznij” ----------
+const START_KEY = 'dpd.startDone';
+export const showStart = () => !db.sync.user && !localStorage.getItem(START_KEY);
+
+// Zakładki do wyboru na starcie (Aktywności włączają też Bieganie, Rower i Ciało – jak w Ustawieniach)
+const START_MODULES = ['kalendarz', 'zakupy', 'notatki', 'kuchnia', 'finanse', 'aktywnosci', 'sekunda', 'podroze', 'ludzie', 'jezyk', 'muzyka', 'magia', 'geo'];
+const moduleKeys = (k) => (k === 'aktywnosci' ? ['bieganie', 'rower', 'aktywnosci', 'cialo'] : [k]);
+
+const chip = (attr, key, on, label) => `<button type="button" class="pill${on ? ' on' : ''}" ${attr}="${esc(key)}" aria-pressed="${on}">${on ? icon('check', 14) : ''}${esc(label)}</button>`;
+
+export function startCard() {
+  if (!showStart()) return '';
+  const s = M.settings();
+  const lang = s.lang === 'pl' ? 'pl' : 'en';
+  const mods = START_MODULES.map((k) => chip('data-start-mod', k, s.modules[moduleKeys(k)[0]] !== false, M.MODULES[k].label)).join('');
+  const habits = s.habits.filter((h) => !M.habitModule(h)).map((h) => chip('data-start-habit', h.id, h.active !== false, h.name)).join('');
+  return `<section class="card start-card" aria-labelledby="start-h">
+    <div class="row-between"><h3 id="start-h">${icon('flag', 18)} ${L('Zacznij tutaj', 'Start here')}</h3>
+      <button type="button" class="icon-btn sm" data-start="close" aria-label="${L('Zamknij kartę', 'Close this card')}" title="${L('Zamknij', 'Close')}">${icon('close', 16)}</button></div>
+    <p class="muted">${L(`„${APP_NAME()}” zbiera w jednym miejscu nawyki, ruch, jedzenie, pieniądze i wspomnienia. Działa bez konta: wszystko zapisuje się w tej przeglądarce. Ustaw na start, czego używasz – później zmienisz to w Ustawieniach.`, `“${APP_NAME()}” keeps habits, exercise, food, money and memories in one place. It works without an account: everything is saved in this browser. Pick what you use to start with – you can change it later in Settings.`)}</p>
+    <div class="start-steps">
+      <div class="start-step"><h4><span class="start-n">1</span>${L('Język', 'Language')}</h4>
+        <div class="pills">${chip('data-start-lang', 'pl', lang === 'pl', 'Polski')}${chip('data-start-lang', 'en', lang === 'en', 'English')}</div></div>
+      <div class="start-step"><h4><span class="start-n">2</span>${L('Zakładki', 'Tabs')}</h4>
+        <p class="muted small">${L('Wyłączone znikają z menu, a ich nawyki z listy. Dane zostają.', 'Turned-off tabs leave the menu and their habits leave the list. Data stays.')}</p>
+        <div class="pills">${mods}</div></div>
+      <div class="start-step"><h4><span class="start-n">3</span>${L('Codzienne nawyki', 'Daily habits')}</h4>
+        <p class="muted small">${L('Odhaczasz je tutaj, na Dziś. Własne dodasz w Ustawieniach → Nawyki.', 'You tick them off here on Today. Add your own in Settings → Habits.')}</p>
+        <div class="pills">${habits}</div></div>
+      <div class="start-step"><h4><span class="start-n">4</span>${L('Konto', 'Account')} <span class="muted small">${L('opcjonalnie', 'optional')}</span></h4>
+        <p class="muted small">${L('Z kontem masz te same dane na telefonie i komputerze, a wyczyszczenie przeglądarki ich nie usunie.', 'With an account you get the same data on your phone and computer, and clearing the browser won’t delete it.')}</p>
+        <a class="btn sm ghost" href="#/ustawienia">${icon('sync', 16)} ${L('Załóż konto lub zaloguj się', 'Create an account or sign in')}</a></div>
+    </div>
+    <div class="start-install">${installHtml(L('Aplikacja na telefonie', 'App on your phone'))}</div>
+    <div class="form-actions left"><button type="button" class="btn" data-start="done">${L('Gotowe', 'Done')}</button></div>
+  </section>`;
+}
+
+// rerender – przerysowanie widoku po zmianie (język, zakładki, nawyki)
+export function bindStart(el, rerender) {
+  const card = el.querySelector('.start-card');
+  if (!card) return;
+  card.addEventListener('click', async (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const s = M.settings();
+    if (b.dataset.start) { localStorage.setItem(START_KEY, '1'); if (b.dataset.start === 'done') toast(L('Gotowe. Kartę „Zacznij” znajdziesz też w Ustawieniach.', 'Done. You can bring back “Start here” in Settings.')); rerender(); return; }
+    if (b.dataset.startLang) { await db.saveSettings({ ...s, lang: b.dataset.startLang }); db.setUserLang(b.dataset.startLang); rerender(); return; }
+    if (b.dataset.startMod) {
+      const keys = moduleKeys(b.dataset.startMod);
+      const on = s.modules[keys[0]] === false;
+      // Włączenie zakładki włącza jej automatyczne nawyki; wyłączenie wyłącza wszystkie jej nawyki
+      const habits = s.habits.map((h) => (keys.includes(M.habitModule(h)) && (!on || h.type === 'auto') ? { ...h, active: on } : h));
+      await db.saveSettings({ ...s, modules: { ...s.modules, ...Object.fromEntries(keys.map((k) => [k, on])) }, habits });
+      rerender(); return;
+    }
+    if (b.dataset.startHabit) {
+      const habits = s.habits.map((h) => (h.id === b.dataset.startHabit ? { ...h, active: h.active === false } : h));
+      await db.saveSettings({ ...s, habits }); rerender(); return;
+    }
+    if (b.dataset.action === 'install') { await promptInstall(); rerender(); }
+    else if (b.dataset.action === 'copy-url') copyAppUrl();
+  });
+}
+
+// Ustawienia: przywrócenie karty
+export const resetStart = () => localStorage.removeItem(START_KEY);
+export const startHidden = () => !!localStorage.getItem(START_KEY);
