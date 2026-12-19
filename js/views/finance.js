@@ -110,9 +110,9 @@ function yearTab(p) {
   </section>
   <div class="grid-2 fin-grid">
     <section class="card"><h3>${L('Na co poszło w tym roku', 'Where it went this year')}</h3>${gs.length ? `${ring}
-      <ul class="yr-groups">${gs.map(({ g, v }) => `<li><span>${g[1]} ${esc(L(g[2], g[3]))}</span><b>${money(v)}</b><small class="muted">${money(v / nAct)} / ${L('mies.', 'mo')}</small></li>`).join('')}</ul>` : `<p class="muted small">${L('Brak wydatków w tym roku.', 'No expenses this year.')}</p>`}</section>
+      <ul class="yr-groups">${gs.map(({ g, v }) => `<li><span>${fcIcon(g[0])} ${esc(L(g[2], g[3]))}</span><b>${money(v)}</b><small class="muted">${money(v / nAct)} / ${L('mies.', 'mo')}</small></li>`).join('')}</ul>` : `<p class="muted small">${L('Brak wydatków w tym roku.', 'No expenses this year.')}</p>`}</section>
     <section class="card"><h3>${L('Największe kategorie', 'Top categories')}</h3>
-      ${cats.length ? `<ul class="fc-sub yr-cats">${cats.map(({ c, g, v }) => `<li><span>${c[2]} ${esc(L(c[3], c[4]))}</span><span class="fc-subbar"><span style="width:${Math.round((v / maxC) * 100)}%;background:${g[4]}"></span></span><b>${money(v)}</b></li>`).join('')}</ul>` : `<p class="muted small">–</p>`}</section>
+      ${cats.length ? `<ul class="fc-sub yr-cats">${cats.map(({ c, g, v }) => `<li><span>${fcIcon(c[0])} ${esc(L(c[3], c[4]))}</span><span class="fc-subbar"><span style="width:${Math.round((v / maxC) * 100)}%;background:${g[4]}"></span></span><b>${money(v)}</b></li>`).join('')}</ul>` : `<p class="muted small">–</p>`}</section>
   </div>
   <div class="grid-2 fin-grid">
     <section class="card"><h3>${L('Gdzie płacisz najwięcej', 'Where you pay the most')}</h3>${payees.length ? `<ul class="fin-rank">${payees.map((e) => `<li><span class="fr-ic">${e.emoji}</span><span class="fr-n">${esc(e.name)}<small class="muted">${e.n}× ${L('w roku', 'this year')}</small></span><b>${money(e.v)}</b></li>`).join('')}</ul>` : `<p class="muted small">–</p>`}</section>
@@ -189,7 +189,7 @@ function overviewTab(p) {
     })() : ''}
       ${groups.length ? `<ul class="fin-cats">${groups.map(({ g, v, b, cats }) => `<li style="--c:${g[4]}"><details><summary><span class="fc-ic">${fcIcon(g[0])}</span><span class="fc-main"><span class="row-between"><b>${esc(L(g[2], g[3]))}</b><span class="fc-v">${money(v)}${b ? ` <small class="muted">/ ${money(b)}</small>` : ''}</span></span>
         <span class="fc-bar"><span style="width:${Math.round((v / maxG) * 100)}%"></span>${b ? `<i style="left:${Math.min(100, Math.round((b / maxG) * 100))}%"></i>` : ''}</span>${b && v > b ? `<small class="late">${L(`ponad budżet o ${money(v - b)}`, `${money(v - b)} over budget`)}</small>` : ''}</span></summary>
-        ${cats.length ? `<ul class="fc-sub">${cats.map(({ c, v: cv }) => `<li><span>${c[2]} ${esc(L(c[3], c[4]))}</span><span class="fc-subbar"><span style="width:${Math.round((cv / Math.max(1, v)) * 100)}%"></span></span><b>${money(cv)}</b></li>`).join('')}</ul>` : ''}</details></li>`).join('')}</ul>` : `<p class="muted small">${L('Brak wydatków w tym miesiącu.', 'No expenses this month.')}</p>`}
+        ${cats.length ? `<ul class="fc-sub">${cats.map(({ c, v: cv }) => `<li><span>${fcIcon(c[0])} ${esc(L(c[3], c[4]))}</span><span class="fc-subbar"><span style="width:${Math.round((cv / Math.max(1, v)) * 100)}%"></span></span><b>${money(cv)}</b></li>`).join('')}</ul>` : ''}</details></li>`).join('')}</ul>` : `<p class="muted small">${L('Brak wydatków w tym miesiącu.', 'No expenses this month.')}</p>`}
     </section>
     <div class="stack">
       <section class="card"><h3>${L('Wydatki dzień po dniu', 'Spending day by day')}</h3>${barChart({ values: daily, labels: days.map((d) => String(Number(d.slice(8)))), color: '#ef4444', fmt: (v) => (v ? Math.round(v) : ''), height: 150, labelEvery: 5, tips: daily.map((v, i) => `${dm(days[i])}: ${money(v)}`) })}</section>
@@ -228,7 +228,7 @@ function monthBody(g) {
   const tot = sum(outs.map((x) => x.amount));
   const byG = GROUPS.map((gr) => ({ g: gr, v: sum(outs.filter((x) => catInfo('out', x.cat).group === gr[0]).map((x) => x.amount)) })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v);
   const bar = tot > 0 && byG.length ? `<div class="fl-split"><div class="fl-bar">${byG.map((x) => `<i style="flex:${x.v};background:${x.g[4]}" title="${esc(L(x.g[2], x.g[3]))}: ${money(x.v)}"></i>`).join('')}</div>
-    <div class="fl-legend">${byG.slice(0, 4).map((x) => `<span><i style="background:${x.g[4]}"></i>${x.g[1]} ${esc(L(x.g[2], x.g[3]))} <b>${Math.round((x.v / tot) * 100)}%</b></span>`).join('')}</div></div>` : '';
+    <div class="fl-legend">${byG.slice(0, 4).map((x) => `<span><i style="background:${x.g[4]}"></i>${fcIcon(x.g[0])} ${esc(L(x.g[2], x.g[3]))} <b>${Math.round((x.v / tot) * 100)}%</b></span>`).join('')}</div></div>` : '';
   const days = []; for (const x of g.list) { const d = days[days.length - 1]; if (d && d.d === x.date) d.list.push(x); else days.push({ d: x.date, list: [x] }); }
   return `${bar}<ul class="fin-list">${days.map((d) => { const o = sum(d.list.filter(real).map(net).filter((x) => x.type === 'out').map((x) => x.amount)); return `<li class="fl-day"><span>${cap(fmtDow(d.d))}, ${Number(d.d.slice(8))} ${MONTHS_SHORT[Number(d.d.slice(5, 7)) - 1]}</span>${o > 0 && d.list.length > 1 ? `<span class="fl-dsum">−${money(o, o % 1 ? 2 : 0)}</span>` : ''}</li>${d.list.map((x) => txRow(x)).join('')}`; }).join('')}</ul>`;
 }
