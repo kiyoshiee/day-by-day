@@ -2993,3 +2993,14 @@ th[data-sort] { height: 32px; } /* nagłówek sortowania tabeli */
 .opt-row.wx-set .wx-find input { min-width: 0; }
 .opt-row.wx-set .wx-res { flex-basis: 100%; }
 .opt-row.wx-set .wx-res:empty { display: none; }
+/* v210: Zakładki i moduły – nazwa i przyciski w jednej linii, opis pod spodem w jednej linii */
+.tabs-edit li:not(.tabs-group) { flex-wrap: wrap; row-gap: 2px; padding: 6px 0; }
+.tabs-edit li .he-name { display: contents; }
+.tabs-edit li .tn-row { flex: 1 1 0; order: 1; }
+.tabs-edit li .he-actions { order: 2; }
+.tabs-edit li .he-name small { order: 3; flex: 1 0 100%; padding-left: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tabs-edit .tn-row .name-input.name-input { margin-bottom: 0; padding: 4px 10px; min-height: 32px; height: 32px; background: transparent; border-color: transparent; }
+.tabs-edit .tn-row .name-input.name-input:hover { border-color: var(--line); }
+.tabs-edit .tn-row .name-input.name-input:focus { border-color: var(--text); background: var(--card-2); }
+.rem-set label.inline { align-items: flex-start; } .rem-set label.inline input[type="checkbox"] { margin-top: 3px; flex: none; }
+.rem-set label.inline.opt-check { display: flex; gap: 8px; flex-wrap: nowrap; }

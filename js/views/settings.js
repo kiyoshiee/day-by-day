@@ -59,7 +59,7 @@ function modulesCard() {
   return `<section class="card"><div class="card-head"><h3>${icon('grid', 18)} ${L('Zakładki i moduły', 'Tabs and modules')}</h3></div>
     <p class="muted small">${L('Puste = nazwa domyślna. Wyłączony moduł znika, dane zostają.', 'Empty = default name. A module you turn off is hidden; its data stays.')}</p>
     <ul class="habit-edit-list tabs-edit">${order.map((k, i) => { const gi = M.navGroupOf(k), gHead = i === 0 || M.navGroupOf(order[i - 1]) !== gi ? `<li class="tabs-group">${esc(M.NAV_GROUPS()[gi].label)}</li>` : ""; const m = M.MODULES[k]; const off = k === 'aktywnosci' ? ['bieganie', 'rower', 'aktywnosci', 'cialo'].every((x) => s.modules[x] === false) : m && s.modules[k] === false; return `${gHead}<li class="${off ? 'off' : ''}">
-      <span class="he-name"><span class="tn-row">${M.customName(k, s) ? `<button type="button" class="icon-btn sm tn-reset" data-action="tab-name-reset" data-key="${k}" title="${esc(L(`Przywróć domyślną nazwę: ${M.TABS[k]}`, `Restore the default name: ${M.TABS[k]}`))}" aria-label="${esc(L('Przywróć domyślną nazwę', 'Restore the default name'))}">↺</button>` : ''}<input class="name-input" data-action="tab-name" data-key="${k}" value="${esc(M.customName(k, s))}" placeholder="${esc(M.TABS[k])}" aria-label="${esc(M.TABS[k])}" maxlength="24"></span><small class="muted">${esc(desc[k] || (m ? m.desc : ''))}${lastEntry(k)}</small></span>
+      <span class="he-name"><span class="tn-row">${M.customName(k, s) ? `<button type="button" class="icon-btn sm tn-reset" data-action="tab-name-reset" data-key="${k}" title="${esc(L(`Przywróć domyślną nazwę: ${M.TABS[k]}`, `Restore the default name: ${M.TABS[k]}`))}" aria-label="${esc(L('Przywróć domyślną nazwę', 'Restore the default name'))}">↺</button>` : ''}<input class="name-input" data-action="tab-name" data-key="${k}" value="${esc(M.customName(k, s))}" placeholder="${esc(M.TABS[k])}" aria-label="${esc(M.TABS[k])}" maxlength="24"></span><small class="muted" title="${esc(desc[k] || (m ? m.desc : ''))}">${lastEntry(k)}${esc(desc[k] || (m ? m.desc : ''))}</small></span>
       <span class="he-actions">
         <button class="icon-btn sm" data-action="tab-up" data-i="${i}" ${i === 0 || M.navGroupOf(order[i - 1]) !== gi ? 'disabled' : ''} aria-label="${L('W górę', 'Up')}">▲</button>
         <button class="icon-btn sm" data-action="tab-down" data-i="${i}" ${i === order.length - 1 || M.navGroupOf(order[i + 1]) !== gi ? 'disabled' : ''} aria-label="${L('W dół', 'Down')}">▼</button>
@@ -74,9 +74,9 @@ function lastEntry(k) {
   if (!MOD_KINDS[k]) return '';
   if (!lastCache) { lastCache = {}; for (const r of db.allRecords()) { if (r.deleted) continue; const kind = r.kind || r.id.split(':')[0]; const u = r.updated_at ? new Date(r.updated_at) : null, at = u && !Number.isNaN(u.getTime()) ? u.toISOString().slice(0, 10) : r.date || ''; if (at && (!lastCache[kind] || at > lastCache[kind])) lastCache[kind] = at; } setTimeout(() => { lastCache = null; }, 2000); }
   const at = MOD_KINDS[k].map((x) => lastCache[x]).filter(Boolean).sort().pop();
-  if (!at) return ` · <span class="le none">${L('brak wpisów', 'no entries')}</span>`;
+  if (!at) return `<span class="le none">${L('brak wpisów', 'no entries')}</span> · `;
   const d = Math.max(0, Math.round((new Date(today()) - new Date(at)) / 864e5));
-  return ` · <span class="le${d > 60 ? ' old' : ''}">${L('ostatni wpis', 'last entry')}: ${d === 0 ? L('dziś', 'today') : d === 1 ? L('wczoraj', 'yesterday') : L(`${d} dni temu`, `${d} days ago`)}</span>`;
+  return `<span class="le${d > 60 ? ' old' : ''}">${L('ostatni wpis', 'last entry')}: ${d === 0 ? L('dziś', 'today') : d === 1 ? L('wczoraj', 'yesterday') : L(`${d} dni temu`, `${d} days ago`)}</span> · `;
 }
 
 function habitsCard() {
@@ -161,23 +161,19 @@ function sourcesCard() {
     return { d, txt: d === 0 ? L('dziś', 'today') : d === 1 ? L('wczoraj', 'yesterday') : L(`${d} dni temu`, `${d} days ago`) };
   };
   let gcal = null; try { gcal = JSON.parse(lsg('dpd.gcal.cache') || 'null')?.at || null; } catch { /* brak */ }
-  const sy = db.sync;
   const rows = [
-    { name: L('Synchronizacja', 'Sync'), icon: 'link', href: '#/ustawienia', on: !!sy.user,
-      txt: sy.mode === 'local' ? L('tylko na tym urządzeniu', 'this device only') : !sy.user ? L('niezalogowany', 'signed out') : sy.status === 'error' ? L('błąd', 'error') : sy.status === 'offline' ? L('brak internetu', 'offline') : L('działa', 'working'),
-      state: sy.user ? (sy.status === 'error' ? 'bad' : 'ok') : 'none' },
     { name: 'Strava', mod: 'bieganie', icon: 'run', href: '#/bieganie', a: ago(s.imports?.strava || lastDataDate('strava')), max: 30 },
     { name: 'Google Calendar', mod: 'kalendarz', icon: 'calendar', href: '#/kalendarz', a: ago(gcal), max: 7, off: !['1', 'server'].includes(lsg('dpd.gcal.on')) },
     { name: 'ListenBrainz', mod: 'muzyka', icon: 'music', href: '#/muzyka', a: ago(s.musicCfg?.syncedAt), max: 7, off: !s.musicCfg?.user },
     { name: L('Bank (wyciąg)', 'Bank (statement)'), mod: 'finanse', icon: 'wallet', href: '#/finanse', a: ago(s.imports?.bank || lastDataDate('bank')), max: 35 },
     { name: 'Geocaching', mod: 'geo', icon: 'geo', href: '#/geo', a: ago(s.imports?.geo || lastDataDate('geo')), max: 60 },
-    { name: L('Kopia zapasowa', 'Backup'), icon: 'download', href: '#/ustawienia', a: ago(lsg('dpd.lastExport')), max: 30 },
   ].filter((r) => !r.mod || M.moduleOn(r.mod)).map((r) => {
     if (r.state) return r;
     if (r.off) return { ...r, state: 'none', txt: L('niepołączone', 'not connected') };
     if (!r.a) return { ...r, state: 'none', txt: L('jeszcze nie było', 'never yet') };
     return { ...r, state: r.a.d > r.max ? 'old' : 'ok', txt: r.a.txt };
   });
+  if (!rows.length) return '';
   return `<section class="card sources"><h3>${icon('upload', 18)} ${L('Źródła danych', 'Data sources')}</h3>
     <ul class="src-list">${rows.map((r) => `<li><a href="${r.href}"><span class="src-dot ${r.state}"></span><span class="src-name">${icon(r.icon, 15)} ${esc(r.name)}</span><span class="src-when ${r.state}">${esc(r.txt)}</span></a></li>`).join('')}</ul>
     <p class="muted small">${L('Pomarańczowe = dawno nie było nowych danych.', 'Orange = no new data for a while.')}</p></section>`;
@@ -517,7 +513,7 @@ function agentCard() {
   const logs = db.list('agentlog').sort((a, b) => String(b.data.at).localeCompare(String(a.data.at))).slice(0, 8);
   const when = (iso) => new Date(iso).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   return `<section class="card ag-set" id="claude"><h3>${icon('key', 18)} ${L('Claude (konektor)', 'Claude (connector)')}</h3>
-    <p class="muted small">${L('Adres konektora daje Claude’owi stały dostęp do tej aplikacji: czytanie, dodawanie i zmiany, bez usuwania. Każda zmiana jest niżej i da się ją cofnąć.', 'The connector address gives Claude lasting access to this app: reading, adding and editing, no deleting. Every change is listed below and can be undone.')}</p>
+    <p class="muted small">${L('Stały dostęp Claude’a do aplikacji: czytanie, dodawanie i zmiany, bez usuwania. Każdą zmianę da się cofnąć.', 'The connector address gives Claude lasting access to this app: reading, adding and editing, no deleting. Every change is listed below and can be undone.')}</p>
     <p class="small ag-state">${L('Sprawdzam…', 'Checking…')}</p>
     <div class="ag-new" hidden>
       <div class="row gap"><input class="ag-url" readonly aria-label="${L('Adres konektora', 'Connector address')}"><button type="button" class="btn sm" data-ag="copy">${L('Kopiuj', 'Copy')}</button></div>
