@@ -248,11 +248,11 @@ export function render(p) {
   const weekBar = hasT && view !== 'tasks' && wkT.length ? `<a class="plan-week" href="#/kalendarz?v=tasks"><span>${L('Zadania w tym tygodniu', 'Tasks this week')}</span><span class="plan-week-bar"><i style="width:${Math.round((wkDone / wkT.length) * 100)}%"></i></span><b>${wkDone}/${wkT.length}</b>${late.length ? `<small class="warn-line">${L(`zaległe: ${late.length}`, `overdue: ${late.length}`)}</small>` : ''}</a>` : '';
   const openCount = allT.filter((r) => !r.data.done).length;
   return `<header class="page-head"><div><p class="eyebrow">${hasT ? L('Wydarzenia i zadania', 'Events and tasks') : L('Plan', 'Plan')}</p><h1>${esc(M.pageTitle('kalendarz', L('Kalendarz', 'Calendar')))}</h1></div>
-    <div class="head-actions">${hasT ? `<button class="btn ghost" data-action="add-task">${icon('plus', 18)} ${L('Zadanie', 'Task')}</button>` : ''}<button class="btn" data-action="add">${icon('plus', 18)} ${L('Wydarzenie', 'Event')}</button></div></header>
+    <div class="head-actions">${hasT && view !== 'tasks' ? `<button class="btn ghost" data-action="add-task">${icon('plus', 18)} ${L('Zadanie', 'Task')}</button>` : ''}<button class="btn" data-action="add">${icon('plus', 18)} ${L('Wydarzenie', 'Event')}</button></div></header>
   <div class="seg block"><a href="#/kalendarz?v=list" class="${view === 'list' ? 'on' : ''}">${L('Lista', 'List')}</a><a href="#/kalendarz?v=month" class="${view === 'month' ? 'on' : ''}">${L('Miesiąc', 'Month')}</a>${hasT ? `<a href="#/kalendarz?v=tasks" class="${view === 'tasks' ? 'on' : ''}">${L('Zadania', 'Tasks')}${openCount ? ` <small>${openCount}</small>` : ''}</a>` : ''}</div>
   ${nav}${view === 'tasks' ? body : `${weekBar}<div class="cal-status">${status}</div>
   <div class="card cal-body">${body}</div>`}
-  <button class="fab" data-action="${hasT ? 'add-choose' : 'add'}" aria-label="${L('Dodaj', 'Add')}">${icon('plus', 22)}<span>${hasT ? L('Dodaj', 'Add') : L('Wydarzenie', 'Event')}</span></button>`;
+  ${view === 'tasks' ? '' : `<button class="fab" data-action="${hasT ? 'add-choose' : 'add'}" aria-label="${L('Dodaj', 'Add')}">${icon('plus', 22)}<span>${hasT ? L('Dodaj', 'Add') : L('Wydarzenie', 'Event')}</span></button>`}`;
 }
 
 // ---------- Wybór godziny: pełne godziny + :15/:30/:45 (natywne pole wstawia bieżące minuty, np. 14:26) ----------

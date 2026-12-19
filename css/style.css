@@ -2812,3 +2812,32 @@ h3 .link-btn { margin-left: 8px; font-weight: 600; }
 .cp-chip { display: inline-flex; align-items: center; gap: 6px; }
 .rv-word .ic { color: var(--accent); }
 .cp-opt > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- Przegląd UI 2026-12-19: telefon ---------- */
+@media (max-width: 820px) {
+  /* Dziś: nawyki zaraz pod nagłówkiem, podsumowania niżej */
+  .view-dzis > [id="today-top"], .view-dzis > [id="today-top"] ~ * { order: 3; }
+  .view-dzis > .today-main { order: 2; }
+  /* Dolny pasek: wygaszona krawędź pokazuje, że da się przewinąć */
+  .bottom-nav { -webkit-mask-image: linear-gradient(to right, transparent 0, #000 24px, #000 calc(100% - 32px), transparent 100%); mask-image: linear-gradient(to right, transparent 0, #000 24px, #000 calc(100% - 32px), transparent 100%); }
+  .bottom-nav.at-start { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent 100%); mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent 100%); }
+  .bottom-nav.at-end { -webkit-mask-image: linear-gradient(to right, transparent 0, #000 24px); mask-image: linear-gradient(to right, transparent 0, #000 24px); }
+  .bottom-nav.at-start.at-end { -webkit-mask-image: none; mask-image: none; }
+  /* Mniej nagłówka, zwarte kafelki z liczbami */
+  .page-sub { display: none; }
+  .grid-4 { gap: 8px; }
+  .kpi { padding: 12px; gap: 2px; }
+  .kpi strong { font-size: 22px; }
+  .kpi strong.kpi-txt { font-size: 15px; }
+  /* Jeden styl pływającego przycisku we wszystkich sekcjach */
+  .view .fab { background: var(--text); color: var(--bg); box-shadow: 0 8px 24px -8px rgba(0, 0, 0, .55); }
+  /* Zakładki w jednym rzędzie, przewijane w bok */
+  .seg.block, .head-actions > .seg { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .seg.block::-webkit-scrollbar, .head-actions > .seg::-webkit-scrollbar { display: none; }
+  .seg.block > a, .head-actions > .seg > a { flex: 1 0 auto; white-space: nowrap; }
+  /* Większe pole dotyku dla linków-przycisków */
+  .link-btn { padding: 12px 4px; margin: -12px -4px; }
+}
+/* Podpowiedź przy dodawaniu nawyku tylko podczas wpisywania */
+.habit-add small { display: none; }
+.habit-add:focus-within small { display: block; }

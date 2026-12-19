@@ -166,6 +166,10 @@ function renderNav() {
     return `${sep}<a href="${navHref(k)}" class="tab${navActive(k) ? ' active' : ''}"${cur(k)}>${icon(ROUTES[k].icon, 22)}<span>${esc(label(k))}</span><b class="nav-count" data-count="${k}" hidden></b></a>`;
   }).join('');
   bottom.scrollLeft = keepScroll;
+  // Wygaszona krawędź paska: znaczniki początku i końca przewijania
+  const edges = () => { bottom.classList.toggle('at-start', bottom.scrollLeft < 4); bottom.classList.toggle('at-end', bottom.scrollLeft + bottom.clientWidth >= bottom.scrollWidth - 4); };
+  if (!bottom.dataset.edges) { bottom.dataset.edges = '1'; bottom.addEventListener('scroll', edges, { passive: true }); addEventListener('resize', edges); }
+  edges();
   // aktywna zakładka zawsze widoczna (np. po wejściu z innego miejsca)
   const act = bottom.querySelector('.tab.active');
   if (act && (act.offsetLeft < bottom.scrollLeft || act.offsetLeft + act.offsetWidth > bottom.scrollLeft + bottom.clientWidth)) {
