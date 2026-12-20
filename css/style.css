@@ -272,6 +272,8 @@ a.link-tag:hover { color: var(--text); }
 .heat-legend { font-size: 12px; color: var(--panel-muted); margin: 12px 0 0; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .heat-legend i { width: 11px; height: 11px; border-radius: 4px; background: var(--hc, var(--violet)); display: inline-block; }
 .heat-legend b { color: var(--panel-text); }
+.mood-legend { gap: 6px 12px; }
+.mood-legend span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 
 /* ---------- Bieganie / Magia ---------- */
 .recs .rec { text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 2px; font: inherit; color: inherit; }
@@ -2518,7 +2520,13 @@ a.card.yr-wrap-card { display: flex; flex-direction: column; align-items: flex-s
 .qa-kind { margin-bottom: 12px; } .qa-kind a { padding: 4px 16px; font-size: 13px; }
 .nb-sub { margin: 4px 0 0; font-size: 14px; }
 .nt-quick { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; padding: 0 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--muted); }
-#view .nt-quick input { border: 0; background: transparent; padding: 16px 0; font-size: 15px; }
+#view .nt-quick input, #view .nt-quick textarea { border: 0; background: transparent; padding: 16px 0; font-size: 15px; }
+#view .nt-quick textarea { min-height: 0; resize: none; overflow: hidden; line-height: 1.4; box-shadow: none; }
+.nt-inbox { margin: 0 0 16px; }
+.nt-inbox ul { list-style: none; margin: 8px 0 0; padding: 0; }
+.nt-inbox li { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--line); }
+.nt-inbox li > span:first-child { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.nt-inbox-acts { display: flex; gap: 6px; flex-wrap: wrap; }
 .nb { display: grid; grid-template-columns: minmax(250px, 300px) 1fr; gap: 16px; align-items: start; }
 .nb-list.card { display: flex; flex-direction: column; gap: 12px; position: sticky; top: 16px; max-height: calc(100vh - 32px); min-width: 0; padding: 16px; }
 .nb-list-h { display: flex; justify-content: space-between; align-items: center; }
@@ -2586,7 +2594,7 @@ a.card.yr-wrap-card { display: flex; flex-direction: column; align-items: flex-s
   .nb:not(.has-open) .nb-page { display: none; }
   .nb.has-open .nb-list { display: none; }
   .nb-back { display: inline-flex; align-items: center; gap: 4px; margin-bottom: 12px; color: var(--muted); text-decoration: none; font-weight: 600; font-size: 14px; }
-  #view:has(.nb.has-open) .nt-quick, #view:has(.nb.has-open) .page-head { display: none; }
+  #view:has(.nb.has-open) .nt-quick, #view:has(.nb.has-open) .nt-inbox, #view:has(.nb.has-open) .page-head { display: none; }
   .nd-bar { gap: 4px 8px; padding: 8px; }
   .nd-grp { padding-right: 6px; }
   .nd-right { margin-left: 0; }

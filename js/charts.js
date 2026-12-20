@@ -82,7 +82,8 @@ export function barChart({ values, labels = [], height = 150, color = 'var(--acc
 // Mapa roku jak na GitHubie: kolumny = tygodnie, wiersze = pn..nd.
 // valueFn(date) -> null (brak) | 0..1 ; colorFn(v) -> kolor
 // titleFn(date, v) -> tekst podpowiedzi po najechaniu (domyślnie data i %)
-export function yearHeatmap(year, valueFn, { color = 'var(--accent)', onClickAttr = null, titleFn = null } = {}) {
+// colorFn(v): własny kolor komórki (pełne krycie) zamiast jednego koloru z przezroczystością
+export function yearHeatmap(year, valueFn, { color = 'var(--accent)', onClickAttr = null, titleFn = null, colorFn = null } = {}) {
   const first = iso(new Date(year, 0, 1));
   const start = addDays(first, -dowMon(parseISO(first)));
   const cell = 12, gap = 3, step = cell + gap, top = 22, left = 22;
@@ -105,7 +106,7 @@ export function yearHeatmap(year, valueFn, { color = 'var(--accent)', onClickAtt
         if (dt.getMonth() !== lastMonth) { out += `<text x="${left + w * step}" y="13" class="axis">${MONTHS_SHORT[dt.getMonth()]}</text>`; lastMonth = dt.getMonth(); }
       }
       const v = date > t ? null : valueFn(date);
-      const fill = v === null || v === undefined || v === 0 ? '' : `style="fill:${color};fill-opacity:${(0.3 + 0.7 * v).toFixed(2)}"`;
+      const fill = v === null || v === undefined || v === 0 ? '' : colorFn ? `style="fill:${colorFn(v)}"` : `style="fill:${color};fill-opacity:${(0.3 + 0.7 * v).toFixed(2)}"`;
       const cls = `hc${date > t ? ' future' : ''}${date === t ? ' today' : ''}${fill ? ' on' : ''}`;
       out += `<rect x="${left + w * step}" y="${top + d * step}" width="${cell}" height="${cell}" rx="3" class="${cls}" ${fill} ${onClickAttr ? `data-action="${onClickAttr}" data-date="${date}"` : ''} data-tip="${esc(titleFn ? titleFn(date, v) : fmtDate(date) + (v !== null && v !== undefined ? ' · ' + Math.round(v * 100) + '%' : ''))}"></rect>`;
     }

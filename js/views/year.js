@@ -2,6 +2,7 @@
 // i „opowieść” – pełnoekranowe karty do przewijania, na końcu karta do zapisania jako obrazek.
 // Nie ma jej w menu: wchodzi się z karty na „Dziś” (15 grudnia – 15 stycznia), z Nawyki → Rok i z Finanse → Rok.
 import * as M from '../model.js';
+import * as db from '../db.js';
 import { yearHeatmap, barChart } from '../charts.js';
 import { icon, toast, emptyState, todayBtn } from '../ui.js';
 import { today, esc, fmtNum, fmtMinutes, fmtDate, MONTHS, MONTHS_SHORT, DOW_FULL, cap } from '../util.js';
@@ -80,6 +81,19 @@ const tip = (x) => {
   return p.join(' · ');
 };
 
+// Rok w pikselach według nastroju (1–5 z karty „Dziś”): czerwony = ciężko, zielony = świetnie
+const MOOD_C = ['#ef4444', '#f97316', '#eab308', '#84cc16', '#22c55e'];
+function moodHeat(y) {
+  const t = today(), names = L('ciężko|słabo|tak sobie|dobrze|świetnie', 'rough|low|okay|good|great').split('|');
+  const ms = [];
+  for (let d = new Date(y, 0, 1); d.getFullYear() === y; d.setDate(d.getDate() + 1)) { const k = `${y}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; if (k > t) break; const m = db.getDay(k).mood; if (m) ms.push(m); }
+  if (ms.length < 5) return '';
+  const avg = ms.reduce((a, b) => a + b, 0) / ms.length;
+  return `<section class="panel-dark yr-heat"><div class="heat-head"><h3>${L('Nastrój dzień po dniu', 'Mood day by day')}</h3></div>
+    <div class="heat-wrap">${yearHeatmap(y, (d) => db.getDay(d).mood || 0, { colorFn: (v) => MOOD_C[v - 1], onClickAttr: 'goto-day', titleFn: (d, v) => `${fmtDate(d)}${v ? ` · ${names[v - 1]}` : ''}` })}</div>
+    <p class="heat-legend mood-legend">${names.map((n, i) => `<span><i style="background:${MOOD_C[i]}"></i>${n}</span>`).join('')}<span>${L('dni z wpisem', 'days logged')}: <b>${ms.length}</b> · ${L('średnio', 'average')}: <b>${fmtNum(avg, 1)}</b></span></p></section>`;
+}
+
 export function render(p, base = '#/rok?') {
   const years = yearsWithData();
   const y = years.includes(Number(p.y)) ? Number(p.y) : Number(today().slice(0, 4));
@@ -93,6 +107,7 @@ export function render(p, base = '#/rok?') {
     <div class="heat-wrap">${yearHeatmap(y, (d) => { const x = S.days[d]; return x && x.score > 0 ? Math.max(0.08, x.score) : 0; }, { color: '#7c6cf2', onClickAttr: 'goto-day', titleFn: (d) => tip(S.days[d]) || fmtDate(d) })}</div>
     <p class="heat-legend" style="--hc:#7c6cf2">${L('mniej', 'less')} <i style="opacity:.3"></i><i style="opacity:.55"></i><i style="opacity:.8"></i><i></i> ${L('więcej', 'more')} · ${L('aktywne dni', 'active days')}: <b>${S.activeDays}</b>${S.perfect ? ` · ${L('pełne', 'full')}: <b>${S.perfect}</b>` : ''}</p>
     <p class="muted small">${fullnessNote()}</p></section>
+  ${moodHeat(y)}
   <div class="grid-2">
     <section class="card"><h3>${L('Miesiąc po miesiącu', 'Month by month')}</h3>${barChart({ values: S.monthAvg.map((v) => (v === null ? 0 : Math.round(v * 100))), labels: MONTHS_SHORT, color: '#7c6cf2', fmt: (v) => `${v}%`, height: 160 })}<p class="muted small">${L('średnia „pełność” dnia', 'average day fullness')}</p></section>
     <section class="card yr-tiles-card"><h3>${L('W liczbach', 'In numbers')}</h3><div class="yr-tiles">${tiles.map((s) => `<div class="yr-tile" style="--c:${s.c}"><span class="yt-e">${ei(s.e)}</span><small>${s.h}</small><b>${s.big}</b>${s.sub ? `<span class="muted small">${s.sub}</span>` : ''}</div>`).join('') || emptyState(L('Za mało danych z tego roku.', 'Not enough data for this year.'))}</div></section>

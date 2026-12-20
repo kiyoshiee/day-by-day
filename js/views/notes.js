@@ -1,5 +1,6 @@
 // Widok „Notatki”: lista po lewej, otwarta notatka jak dokument (formatowanie na żywo, jak w edytorze tekstu).
-// Rekord: note:<id> → { title, html, body, tags, pinned, created, updated }
+// Rekord: note:<id> → { title, html, body, tags, pinned, created, updated, inbox? }
+//  - inbox: myśl z „Złap myśl” wpisana razem z innymi (kilka zdań/linii naraz) – czeka w karcie „Do posortowania”
 //  - html: treść z formatowaniem (oczyszczona, tylko bezpieczne znaczniki)
 //  - body: ta sama treść jako zwykły tekst („- [ ] ”, „- ”, „# ”) – do szukania, podglądu, etykiet i zamiany w zadanie/zakupy
 //  - tags: etykiety dodane przyciskiem; do tego liczą się #słowa w tekście
@@ -9,7 +10,7 @@
 import * as db from '../db.js';
 import { pageTitle } from '../model.js';
 import { icon, toast, confirmBox, deletedToast } from '../ui.js';
-import { today, esc, dm } from '../util.js';
+import { today, esc, dm, addDays } from '../util.js';
 import { L } from '../i18n.js';
 
 // --- etykiety ---
@@ -123,6 +124,17 @@ function docHtml(rid, n) {
   </div>`;
 }
 
+// Karta „Do posortowania”: myśli wpisane naraz; każdą można zamienić w zadanie (dziś / jutro / bez daty) albo zostawić jako notatkę
+function inboxCard(all) {
+  const box = all.filter((r) => r.data.inbox).sort((a, b) => (a.data.created || '').localeCompare(b.data.created || ''));
+  if (!box.length) return '';
+  const b = (id, to, t) => `<button type="button" class="btn ghost sm" data-sort="${to}" data-id="${id}">${t}</button>`;
+  return `<section class="card nt-inbox"><h3>${L('Do posortowania', 'To sort')} <small class="muted">${box.length}</small></h3><ul>${box.map((r) => `<li><span>${esc(noteTitle(r.data))}</span><span class="nt-inbox-acts">${b(r.id, 'today', L('Dziś', 'Today'))}${b(r.id, 'tomorrow', L('Jutro', 'Tomorrow'))}${b(r.id, 'task', L('Zadanie', 'Task'))}${b(r.id, 'keep', L('Notatka', 'Note'))}</span></li>`).join('')}</ul></section>`;
+}
+
+// Kilka myśli naraz: nowe linie i końce zdań (kropka, ?, ! przed wielką literą – „ok. 17” zostaje w całości)
+const splitThoughts = (v) => v.split(/\n+|(?<=[.!?…])\s+(?=\p{Lu})/u).map((x) => x.trim().replace(/(?<!\.)\.$/, '').trim()).filter(Boolean);
+
 export function render(p = {}) {
   const q = (p.q || '').trim().toLowerCase(), tag = (p.tag || '').toLowerCase();
   const all = notes().sort(sortNotes);
@@ -132,7 +144,8 @@ export function render(p = {}) {
   const selId = p.n === 'new' ? 'new' : (p.n && db.get(p.n) ? p.n : (wide() ? list[0]?.id || 'new' : null));
   const open = !!p.n;
   return `<header class="page-head"><div><p class="eyebrow">${L('Głowa', 'Mind')}</p><h1>${esc(pageTitle('notatki', L('Notatki', 'Notes')))}</h1></div></header>
-    <form class="nt-quick" data-quick><span>${icon('edit', 16)}</span><input name="t" placeholder="${L('Złap myśl – dopracujesz później', 'Catch a thought – edit it later')}" autocomplete="off" aria-label="${L('Szybka notatka', 'Quick note')}"></form>
+    <form class="nt-quick" data-quick><span>${icon('edit', 16)}</span><textarea name="t" rows="1" placeholder="${L('Złap myśl albo kilka naraz', 'Catch a thought or several')}" autocomplete="off" aria-label="${L('Szybka notatka', 'Quick note')}"></textarea></form>
+    ${inboxCard(all)}
     <div class="nb${open ? ' has-open' : ''}">
       <aside class="nb-list card">
         <div class="nb-list-h"><h3>${L('Strony', 'Pages')} <small class="muted">${all.length || ''}</small></h3><a class="nd-new" href="${link(p, { n: 'new' })}" title="${L('Nowa notatka', 'New note')}" aria-label="${L('Nowa notatka', 'New note')}">${icon('plus', 18)}</a></div>
@@ -269,11 +282,24 @@ export function mount(el, p, ctx) {
   const qf = el.querySelector('[data-quick]');
   qf?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const v = qf.t.value.trim(); if (!v) return;
-    const now = new Date().toISOString();
-    await db.save('note', { title: '', html: `<p>${esc(v)}</p>`, body: v, tags: p.tag ? [p.tag] : [], pinned: false, created: now, updated: now });
-    toast(L('Zapisano notatkę', 'Note saved')); rerender();
+    const parts = splitThoughts(qf.t.value); if (!parts.length) return;
+    const t0 = Date.now(), many = parts.length > 1;
+    // kolejne milisekundy – karta „Do posortowania” trzyma kolejność wpisania
+    for (const [i, v] of parts.entries()) { const now = new Date(t0 + i).toISOString(); await db.save('note', { title: '', html: `<p>${esc(v)}</p>`, body: v, tags: p.tag ? [p.tag] : [], pinned: false, created: now, updated: now, ...(many ? { inbox: true } : {}) }); }
+    toast(many ? L(`Zapisano ${parts.length} myśli – posortuj je`, `Saved ${parts.length} thoughts – sort them`) : L('Zapisano notatkę', 'Note saved')); rerender();
     setTimeout(() => document.querySelector('[data-quick] input')?.focus(), 50);
+  });
+  // Enter zapisuje, Shift+Enter = nowa linia; pole rośnie z tekstem
+  qf?.t.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); qf.requestSubmit(); } });
+  qf?.t.addEventListener('input', () => { qf.t.style.height = 'auto'; qf.t.style.height = `${qf.t.scrollHeight}px`; });
+  // --- do posortowania ---
+  el.querySelector('.nt-inbox')?.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-sort]'); if (!b) return;
+    const r = db.get(b.dataset.id); if (!r) return;
+    const to = b.dataset.sort;
+    if (to === 'keep') { await db.save('note', { ...r.data, inbox: false }, r.id); toast(L('Zostaje w notatkach', 'Kept in notes')); }
+    else if (await convert(r.data, 'task', to === 'today' ? today() : to === 'tomorrow' ? addDays(today(), 1) : null)) await db.remove(r.id);
+    rerender();
   });
   // --- szukanie ---
   const sIn = el.querySelector('.nt-search input');
@@ -285,7 +311,7 @@ export function mount(el, p, ctx) {
 }
 
 // Zamiana notatki w zadanie / pozycje zakupów. Zwraca true, gdy coś dodano (notatka wtedy znika).
-async function convert(data, to) {
+async function convert(data, to, due = null) {
   const plain = (s) => s.replace(/\*\*(.+?)\*\*/g, '$1').replace(/\*([^*]+)\*/g, '$1').replace(TAG_RE, '$1').replace(/\s+/g, ' ').replace(/\s([:,.;!?])/g, '$1').trim();
   const raw = (data.body || '').split('\n').map((l) => l.trim()).filter(Boolean);
   const title = plain(data.title || ''), lines = raw.map((l) => plain(l.replace(/^([-*•]\s(\[[ x]\]\s)?|#{1,3}\s)/i, ''))).filter(Boolean);
@@ -294,7 +320,7 @@ async function convert(data, to) {
     const { parseQuick } = await import('./tasks.js');
     const q = parseQuick(title || lines[0]);
     const rest = (title ? raw : raw.slice(1)).join('\n');
-    await db.save('task', { title: q.title || title || lines[0], due: q.due || null, done: false, prio: q.prio, list: q.list || noteTags(data)[0] || null, note: rest, created: today() });
+    await db.save('task', { title: q.title || title || lines[0], due: due || q.due || null, done: false, prio: q.prio, list: q.list || noteTags(data)[0] || null, note: rest, created: today() });
     toast(L('Przeniesiono do Zadań', 'Moved to Tasks'));
     return true;
   }
