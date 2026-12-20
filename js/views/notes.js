@@ -145,6 +145,7 @@ export function render(p = {}) {
   const open = !!p.n;
   return `<header class="page-head"><div><p class="eyebrow">${L('Głowa', 'Mind')}</p><h1>${esc(pageTitle('notatki', L('Notatki', 'Notes')))}</h1></div></header>
     <form class="nt-quick" data-quick><span>${icon('edit', 16)}</span><textarea name="t" rows="1" placeholder="${L('Złap myśl albo kilka naraz', 'Catch a thought or several')}" autocomplete="off" aria-label="${L('Szybka notatka', 'Quick note')}"></textarea></form>
+    <p class="muted small nt-hint">${L('Kilka myśli naraz: rozdziel kropką albo nową linią (Shift+Enter). Dyktowanie: Win + H na komputerze albo mikrofon na klawiaturze telefonu.', 'Several thoughts at once: separate them with a full stop or a new line (Shift+Enter). To dictate: Win + H on a computer or the mic on your phone keyboard.')}</p>
     ${inboxCard(all)}
     <div class="nb${open ? ' has-open' : ''}">
       <aside class="nb-list card">

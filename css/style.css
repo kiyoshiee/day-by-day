@@ -2522,6 +2522,7 @@ a.card.yr-wrap-card { display: flex; flex-direction: column; align-items: flex-s
 .nt-quick { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; padding: 0 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--muted); }
 #view .nt-quick input, #view .nt-quick textarea { border: 0; background: transparent; padding: 16px 0; font-size: 15px; }
 #view .nt-quick textarea { min-height: 0; resize: none; overflow: hidden; line-height: 1.4; box-shadow: none; }
+.nt-hint { margin: -8px 4px 16px; }
 .nt-inbox { margin: 0 0 16px; }
 .nt-inbox ul { list-style: none; margin: 8px 0 0; padding: 0; }
 .nt-inbox li { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--line); }
@@ -2594,7 +2595,7 @@ a.card.yr-wrap-card { display: flex; flex-direction: column; align-items: flex-s
   .nb:not(.has-open) .nb-page { display: none; }
   .nb.has-open .nb-list { display: none; }
   .nb-back { display: inline-flex; align-items: center; gap: 4px; margin-bottom: 12px; color: var(--muted); text-decoration: none; font-weight: 600; font-size: 14px; }
-  #view:has(.nb.has-open) .nt-quick, #view:has(.nb.has-open) .nt-inbox, #view:has(.nb.has-open) .page-head { display: none; }
+  #view:has(.nb.has-open) .nt-quick, #view:has(.nb.has-open) .nt-hint, #view:has(.nb.has-open) .nt-inbox, #view:has(.nb.has-open) .page-head { display: none; }
   .nd-bar { gap: 4px 8px; padding: 8px; }
   .nd-grp { padding-right: 6px; }
   .nd-right { margin-left: 0; }
