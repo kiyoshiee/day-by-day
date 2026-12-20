@@ -83,14 +83,14 @@ function monthView(m) {
   // tygodnie miesiąca
   const weeks = [];
   for (const d of past) { const k = iso(parseISO(addDays(d, -dowMon(parseISO(d))))); (weeks.find((w) => w.k === k) || weeks[weeks.push({ k, days: [] }) - 1]).days.push(d); }
-  const weekChips = weeks.map((w, i) => { const ps = w.days.map(dsc).filter((x) => x !== null), p = ps.length ? sum(ps) / ps.length : 0; return `<div class="wchip"><small>${L(`Tydz. ${i + 1}`, `Wk ${i + 1}`)}</small><strong>${Math.round(p * 100)}%</strong>${progressBar(p)}</div>`; }).join('');
+  const weekChips = weeks.map((w, i) => { const ps = w.days.map(dsc).filter((x) => x !== null), p = ps.length ? sum(ps) / ps.length : 0; return `<div class="wchip"><small>${L(`Tydz. ${i + 1}`, `Wk ${i + 1}`)}</small><strong>${Math.round(p * 100)}%</strong>${progressBar(p, `hsl(${Math.round(p * 140)} 68% 50%)`)}</div>`; }).join('');
 
   const trendHabits = habits.filter((h) => h.type === 'number' || h.type === 'limit');
   const trends = trendHabits.map((h) => {
     const vals = days.map((d) => { if (d > t) return null; const v = M.habitValue(h, d, idx); return v === null || v === '' || typeof v === 'boolean' ? null : Number(v); });
     if (!vals.some((v) => v !== null)) return '';
     return `<div class="card"><div class="row-between"><h3><span class="dot" style="--c:${h.color}"></span>${esc(h.name)}</h3><span class="muted small">${esc(totalFor(h, past, idx) || '')}</span></div>
-      ${lineChart({ series: [{ values: vals, color: h.color, area: true }, ...(h.goal ? [{ values: days.map(() => Number(h.goal)), color: 'var(--muted)', dash: true }] : [])], labels, height: 120, showDots: true, labelEvery: 7, yFmt: (v) => fmtNum(v, 0) })}</div>`;
+      ${lineChart({ series: [{ values: vals, color: h.color, area: true }, ...(h.goal ? [{ values: days.map(() => Number(h.goal)), color: 'var(--muted)', dash: true }] : [])], labels, height: 120, showDots: true, labelEvery: 7, yFmt: (v) => fmtNum(v, 0), tips: vals.map((v, i) => (v === null ? '' : `${dm(days[i])}: ${fmtNum(v, 1)} ${h.unit || ''}`.trim())) })}</div>`;
   }).join('');
 
   return `
@@ -109,12 +109,12 @@ function monthView(m) {
   ${habitAddForm()}
   <section class="panel-dark">
     <div class="mgrid-wrap"><table class="mgrid"><thead><tr><th class="hn"></th>${head}<th class="pc">%</th></tr></thead><tbody>${rows}${sumRow}</tbody></table></div>
-    <div class="dark-chart">${lineChart({ series: [{ values: dayPcts.map((p, i) => (p === null || (days[i] === t && !p) ? null : Math.round(p * 100))), color: '#7c6cf2', area: true }], labels, height: 130, yMax: 100, yFmt: (v) => v + '%', labelEvery: 7 })}</div>
+    <div class="dark-chart">${lineChart({ series: [{ values: dayPcts.map((p, i) => (p === null || (days[i] === t && !p) ? null : Math.round(p * 100))), color: '#7c6cf2', area: true }], labels, height: 130, yMax: 100, yFmt: (v) => v + '%', labelEvery: 7, tips: dayPcts.map((p, i) => (p === null ? '' : `${dm(days[i])}: ${Math.round(p * 100)}%`)) })}</div>
   </section>
   <div class="weeks">${weekChips}</div>
   <div class="grid-2">
     <div class="card"><div class="row-between"><h3>${L('Nastrój i energia', 'Mood and energy')}</h3><span class="legend"><i style="--c:#ec4899"></i>${L('nastrój', 'mood')} <i style="--c:#f5a524"></i>${L('energia', 'energy')}</span></div>
-      ${moods.some((v) => v) || energy.some((v) => v) ? lineChart({ series: [{ values: moods, color: '#ec4899' }, { values: energy, color: '#f5a524' }], labels, height: 130, yMin: 1, yMax: 5, showDots: true, labelEvery: 7 }) : emptyState(L('Brak wpisów w tym miesiącu.', 'No entries this month.'))}
+      ${moods.some((v) => v) || energy.some((v) => v) ? lineChart({ series: [{ values: moods, color: '#ec4899' }, { values: energy, color: '#f5a524' }], labels, height: 130, yMin: 1, yMax: 5, showDots: true, labelEvery: 7, tips: days.map((d, i) => [moods[i] ? `${L('nastrój', 'mood')} ${moods[i]}` : '', energy[i] ? `${L('energia', 'energy')} ${energy[i]}` : ''].filter(Boolean).join(' · ').replace(/^(?=.)/, `${dm(d)}: `)) }) : emptyState(L('Brak wpisów w tym miesiącu.', 'No entries this month.'))}
     </div>
     <div class="card"><h3>${L('Nawyki w tym miesiącu', 'Habits this month')}</h3><div class="rate-list">${rates.map((r) => `<div class="rate"><span class="dot" style="--c:${r.h.color}"></span><a class="rate-link" href="#/nawyki?v=historia&h=${r.h.id}">${esc(r.h.name)}</a>${progressBar(r.rate, r.h.color)}<b>${M.hasEntries(r.h, idx) ? Math.round(r.rate * 100) + '%' : '–'}</b></div>`).join('')}</div></div>
   </div>
@@ -277,7 +277,7 @@ function historyView(sel) {
       wk.push({ ws, v: vs.length ? (h.type === 'limit' || h.unit === 'h' ? sum(vs) / vs.length : sum(vs)) : null });
     }
     if (wk.some((w) => w.v)) trend = `<div class="card"><h3>${h.type === 'limit' || h.unit === 'h' ? L('Średnia dzienna w tygodniu', 'Daily average per week') : L('Suma w tygodniu', 'Weekly total')}${h.unit ? ` <span class="muted">(${esc(h.unit)})</span>` : ''}</h3>
-      ${lineChart({ series: [{ values: wk.map((w) => (w.v === null ? null : Math.round(w.v * 10) / 10)), color: h.color, area: true }, ...(h.goal && h.type === 'limit' ? [{ values: wk.map(() => Number(h.goal)), color: 'var(--muted)', dash: true }] : [])], labels: wk.map((w) => dm(w.ws)), height: 150, showDots: true, labelEvery: 4, yFmt: (v) => fmtNum(v, 0) })}</div>`;
+      ${lineChart({ series: [{ values: wk.map((w) => (w.v === null ? null : Math.round(w.v * 10) / 10)), color: h.color, area: true }, ...(h.goal && h.type === 'limit' ? [{ values: wk.map(() => Number(h.goal)), color: 'var(--muted)', dash: true }] : [])], labels: wk.map((w) => dm(w.ws)), height: 150, showDots: true, labelEvery: 4, yFmt: (v) => fmtNum(v, 0), tips: wk.map((w) => (w.v === null ? '' : `${dm(w.ws)}–${dm(addDays(w.ws, 6))}: ${fmtNum(w.v, 1)} ${h.unit || ''}`.trim())) })}</div>`;
   }
   // ostatnie wpisy
   const recent = [...dates].reverse().filter((d) => { const v = val(d); return v !== null && v !== '' && v !== false; }).slice(0, 40);

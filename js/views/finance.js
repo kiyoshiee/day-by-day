@@ -84,7 +84,9 @@ function yearTab(p) {
   const active = months.filter((k, i) => k <= t.slice(0, 7) && (mOut[i] || mIn[i]));
   const nAct = Math.max(1, active.length), avgOut = out / nAct;
   const idx = months.map((k, i) => i).filter((i) => mOut[i] > 0);
-  const hi = idx.length ? idx.reduce((a, i) => (mOut[i] > mOut[a] ? i : a), idx[0]) : -1, lo = idx.length ? idx.reduce((a, i) => (mOut[i] < mOut[a] ? i : a), idx[0]) : -1;
+  const hi = idx.length ? idx.reduce((a, i) => (mOut[i] > mOut[a] ? i : a), idx[0]) : -1;
+  // najtańszy tylko spośród zamkniętych miesięcy (bieżący jeszcze trwa)
+  const idxC = idx.filter((i) => months[i] !== t.slice(0, 7)), lo = idxC.length ? idxC.reduce((a, i) => (mOut[i] < mOut[a] ? i : a), idxC[0]) : -1;
   // grupy i kategorie w roku
   const gs = GROUPS.map((g) => { const l = outs.filter((x) => catInfo('out', x.cat).group === g[0]); return { g, v: Math.max(0, sum(l.map((x) => x.amount))), cats: OUT.filter((c) => c[1] === g[0]).map((c) => ({ c, v: sum(l.filter((x) => x.cat === c[0]).map((x) => x.amount)) })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v) }; }).filter((x) => x.v > 0).sort((a, b) => b.v - a.v);
   const ring = ringChart(gs.map(({ g, v }) => ({ v, c: g[4], label: L(g[2], g[3]), emoji: fcIcon(g[0]) })), out, 'y');

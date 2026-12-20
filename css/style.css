@@ -278,7 +278,7 @@ a.link-tag:hover { color: var(--text); }
 .recs .rec small { color: var(--muted); font-weight: 500; font-size: 12px; }
 .recs .rec strong { font: 600 24px var(--display); letter-spacing: -.01em; }
 .recs .rec sup { color: var(--accent-txt); font-size: 14px; }
-.run-list, .session-list { list-style: none; margin: 0; padding: 0; max-height: 520px; overflow-y: auto; }
+.run-list, .session-list { list-style: none; margin: 0; padding: 0; }
 .run-list li button, .session-list li button { width: 100%; display: flex; gap: 16px; align-items: center; background: none; border: 0; padding: 10px 4px; border-bottom: 1px solid var(--line); text-align: left; cursor: pointer; }
 .run-list li button:hover, .session-list li button:hover { background: var(--card-2); }
 .run-date { width: 44px; flex: none; text-align: center; font: 600 20px/1 var(--display); }
@@ -665,7 +665,7 @@ details[open] summary { margin-bottom: 8px; }
 .dt-h { color: var(--muted); font-weight: 600; display: grid; place-items: center; }
 .dt-c { aspect-ratio: 1; border-radius: 4px; background: var(--track); display: grid; place-items: center; font-weight: 600; font-size: 10px; color: transparent; }
 .dt-c.on { background: color-mix(in srgb, var(--lime) calc(var(--o) * 100%), var(--track)); color: #1a2e05; }
-.ms-list { list-style: none; margin: 0; padding: 0; max-height: 360px; overflow-y: auto; }
+.ms-list { list-style: none; margin: 0; padding: 0; }
 .ms-list li { display: grid; grid-template-columns: 64px 1fr auto; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; align-items: baseline; }
 .ms-list b { font: 600 15px var(--display); color: #65a30d; }
 .ms-list a { text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1568,6 +1568,7 @@ textarea.grow { resize: none; overflow: hidden; min-height: 42px; line-height: 1
 /* ---------- Finanse ---------- */
 .view-finanse { --mc: var(--emerald); }
 .fin-month { margin-bottom: 4px; }
+.fin-month .month-title { white-space: nowrap; }
 .kpi strong.pos { color: var(--good-txt); } .kpi strong.neg, small.neg { color: var(--accent-txt); } small.pos, .ok-txt { color: var(--good-txt); }
 .fin-grid { align-items: start; }
 .fin-cats { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
@@ -2505,11 +2506,11 @@ a.card.yr-wrap-card { display: flex; flex-direction: column; align-items: flex-s
 .gl-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
 .gl-chips a { padding: 4px 12px; border-radius: 99px; background: var(--card-2); color: var(--text); text-decoration: none; font-size: 13px; }
 .gl-focus { margin: 12px 0 0; display: flex; flex-direction: column; gap: 2px; } .gl-focus small { color: var(--muted); font-size: 12px; }
-.gl-inv { list-style: none; margin: 8px 0 0; padding: 0; max-height: 300px; overflow-y: auto; display: grid; gap: 2px; }
+.gl-inv { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 2px; }
 .gl-inv li { display: grid; grid-template-columns: 18px 1fr auto; gap: 8px; font-size: 14px; padding: 4px 2px; border-radius: 8px; }
 .gl-inv li.done { color: var(--muted); } .gl-inv li.cur { background: color-mix(in srgb, #38bdf8 12%, transparent); }
 .gl-inv small { color: var(--muted); }
-.gl-plan { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 520px; overflow-y: auto; }
+.gl-plan { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .gl-revs { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
 .gl-revs p { margin: 4px 0 0; font-size: 14px; } .gl-revs p small { display: block; color: var(--muted); font-size: 12px; }
 @media (max-width: 560px) { .gl-weeks { gap: 4px; } }
