@@ -123,6 +123,8 @@ const recTile = (cfg) => (r) => {
 
 // Lista treningów: nagłówki miesięcy z sumą, pasek długości (względem najdłuższego na liście),
 // tempo na tle średniej (szybciej/wolniej), znaczek przy treningach z rekordem, samopoczucie.
+// lista treningów: najpierw RUN_PAGE, „Pokaż więcej” odsłania kolejne (data-n = numer treningu; nagłówek miesiąca ma numer pierwszego treningu)
+const RUN_PAGE = 20;
 function runRows(cfg, list, recs, sel, t) {
   const run = cfg.kind === 'run';
   const maxKm = Math.max(1, ...list.map((r) => r.km));
@@ -130,19 +132,20 @@ function runRows(cfg, list, recs, sel, t) {
   const avg = ok.length ? sum(ok.map((r) => r.sec)) / sum(ok.map((r) => r.km)) : null; // s/km
   const recIds = new Set(recs.filter((r) => r.item).map((r) => r.item.id));
   let out = '', month = '';
-  for (const r of list) {
+  for (const [n, r] of list.entries()) {
+    const hid = `data-n="${n}"${n >= RUN_PAGE ? ' hidden' : ''}`;
     const m = r.date.slice(0, 7);
     if (m !== month) {
       month = m;
       const g = list.filter((x) => x.date.startsWith(m));
-      out += `<li class="run-month"><span>${cap(MONTHS[Number(m.slice(5)) - 1])}${m.slice(0, 4) !== t.slice(0, 4) ? ` ${m.slice(0, 4)}` : ''}</span><small>${fmtNum(sum(g.map((x) => x.km)), run ? 1 : 0)} km · ${g.length} ${countNoun(cfg, g.length)}</small></li>`;
+      out += `<li class="run-month" ${hid}><span>${cap(MONTHS[Number(m.slice(5)) - 1])}${m.slice(0, 4) !== t.slice(0, 4) ? ` ${m.slice(0, 4)}` : ''}</span><small>${fmtNum(sum(g.map((x) => x.km)), run ? 1 : 0)} km · ${g.length} ${countNoun(cfg, g.length)}</small></li>`;
     }
     const p = pace(r);
     // szybciej/wolniej od średniej o ponad 3% (tylko wiarygodne wyniki)
     const rel = avg && p && plausible(cfg, r) ? (p < avg * 0.97 ? 'fast' : p > avg * 1.03 ? 'slow' : '') : '';
     const title = r.name || cfg.types[r.type] || cap(cfg.noun);
     const meta = [r.name && cfg.types[r.type], r.route, FEEL[r.feel] && `${L('odczucie', 'feel')}: ${FEEL[r.feel]}`].filter(Boolean);
-    out += `<li><button data-action="open" data-id="${r.id}">
+    out += `<li ${hid}><button data-action="open" data-id="${r.id}">
       <span class="run-date">${Number(r.date.slice(8))}<small>${DOW_SHORT[(new Date(`${r.date}T12:00`).getDay() + 6) % 7]}</small></span>
       <span class="run-main">
         <span class="run-top"><b class="run-title">${esc(title)}</b>${recIds.has(r.id) ? `<span class="run-pr" title="${L('Rekord', 'Record')}">${icon('trophy', 12)}</span>` : ''}${r.link ? `<span class="muted run-link">${icon('link', 14)}</span>` : ''}</span>
@@ -244,7 +247,7 @@ export function makeSport(cfg) {
     <div class="grid-2">
       <section class="card"><h3>${sel === 'all' ? L('Kilometry wg miesięcy (wszystkie lata)', 'Kilometres by month (all years)') : L(`Kilometry w ${sel}`, `Kilometres in ${sel}`)}</h3>${barChart({ values: monthsKm.map((v) => Math.round(v)), labels: MONTHS_SHORT, color: cfg.color, fmt: (v) => v, height: 160, tips: monthsKm.map((v, i) => `${MONTHS[i]}${sel !== 'all' ? ' ' + sel : ''}: ${fmtNum(v, 0)} km`) })}${yearStats(cfg, items)}</section>
       <section class="card"><h3>${sel === 'all' ? L('Ostatnie', 'Recent') : selLabel} <span class="muted">${items.length}</span></h3>
-      ${items.length ? `<ul class="run-list" style="--c:${cfg.color}">${runRows(cfg, items.slice(0, 150), recs.concat(drecs), sel, t)}</ul>` : emptyState(all.length ? L(`Brak treningów w ${sel === 'all' ? 'tym okresie' : sel}.`, `No workouts in ${sel === 'all' ? 'this period' : sel}.`) : L('Brak treningów. Dodaj pierwszy albo zaimportuj historię ze Stravy.', 'No workouts yet. Add your first one or import your history from Strava.'))}
+      ${items.length ? `<ul class="run-list" style="--c:${cfg.color}">${runRows(cfg, items.slice(0, 150), recs.concat(drecs), sel, t)}</ul>${Math.min(items.length, 150) > RUN_PAGE ? `<div class="mu-more"><button type="button" class="btn ghost sm" data-action="run-more">${L('Pokaż więcej', 'Show more')}</button><small class="muted" data-run-shown>${RUN_PAGE} / ${Math.min(items.length, 150)}</small></div>` : ''}` : emptyState(all.length ? L(`Brak treningów w ${sel === 'all' ? 'tym okresie' : sel}.`, `No workouts in ${sel === 'all' ? 'this period' : sel}.`) : L('Brak treningów. Dodaj pierwszy albo zaimportuj historię ze Stravy.', 'No workouts yet. Add your first one or import your history from Strava.'))}
       </section>
     </div>`;
   }
@@ -294,6 +297,13 @@ export function makeSport(cfg) {
       if (!t) return;
       if (t.dataset.action === 'add') form({}, ctx);
       else if (t.dataset.action === 'import') stravaImportModal(ctx);
+      else if (t.dataset.action === 'run-more') {
+        const lis = [...el.querySelectorAll('.run-list li')], all = Math.max(...lis.map((li) => Number(li.dataset.n))) + 1;
+        const shown = Math.min(all, lis.filter((li) => !li.hidden && !li.classList.contains('run-month')).length + RUN_PAGE);
+        lis.forEach((li) => { li.hidden = Number(li.dataset.n) >= shown; });
+        el.querySelector('[data-run-shown]').textContent = `${shown} / ${all}`;
+        if (shown >= all) t.parentElement.remove();
+      }
       else if (t.dataset.action === 'run-goal') goalModal(ctx);
       else if (t.dataset.action === 'run-race') raceModal(ctx);
       else if (t.dataset.action === 'open') { const r = db.get(t.dataset.id); if (r) form({ id: r.id, ...r.data }, ctx); }
