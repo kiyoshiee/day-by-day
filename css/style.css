@@ -700,6 +700,8 @@ details[open] summary { margin-bottom: 8px; }
   .modal-wrap { align-items: flex-end; padding: 0; }
   .modal { width: 100%; border-radius: 24px 24px 0 0; max-height: 92dvh; padding: 24px 16px calc(24px + env(safe-area-inset-bottom)); }
   .modal.wide, .modal.xwide { width: 100%; }
+  /* przycisk zapisu przyklejony do dołu okna – widoczny także nad klawiaturą */
+  .modal form > .form-actions:last-child { position: sticky; bottom: calc(-24px - env(safe-area-inset-bottom)); z-index: 4; background: var(--card); margin: 8px 0 calc(-24px - env(safe-area-inset-bottom)); padding: 12px 0 calc(24px + env(safe-area-inset-bottom)); }
   .modal.xwide { padding: 24px 16px calc(24px + env(safe-area-inset-bottom)); }
   .recipe-title { font-size: 24px; }
   .recipe-view { gap: 16px; }

@@ -19,7 +19,8 @@ export function donut(pct, { size = 120, stroke = 12, color = 'var(--accent)', l
 // tips: [tekst podpowiedzi dla punktu i] – po najechaniu na punkt (globalny tooltip z ui.js, atrybut data-tip)
 // Brak wartości (null, puste, NaN) = przerwa w linii, nigdy „NaN” w rysunku
 const has = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
-export function lineChart({ series, labels = [], height = 160, yMin = 0, yMax = null, yFmt = (v) => v, showDots = false, labelEvery = 5, tips = null }) {
+// yStep: linie siatki co yStep (podpis co yLabelEvery-tą); bez niego 3 linie: dół, środek, góra
+export function lineChart({ series, labels = [], height = 160, yMin = 0, yMax = null, yFmt = (v) => v, showDots = false, labelEvery = 5, tips = null, yStep = null, yLabelEvery = 1 }) {
   const all = series.flatMap((s) => s.values).filter(has).map(Number);
   const max = yMax ?? niceMax(Math.max(1, ...all));
   const pad = { l: 8, r: 8, t: 18, b: 22 };
@@ -29,10 +30,11 @@ export function lineChart({ series, labels = [], height = 160, yMin = 0, yMax = 
   const y = (v) => pad.t + ih - ((v - yMin) / (max - yMin || 1)) * ih;
   let html = '';
   let out = `<svg class="chart" viewBox="0 0 ${W} ${height}" preserveAspectRatio="none" style="height:${height}px">`;
-  for (let k = 0; k <= 2; k++) {
-    const v = yMin + ((max - yMin) * k) / 2;
+  const nT = yStep ? Math.round((max - yMin) / yStep) : 2;
+  for (let k = 0; k <= nT; k++) {
+    const v = yStep ? yMin + k * yStep : yMin + ((max - yMin) * k) / 2;
     out += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y(v)}" y2="${y(v)}" class="grid"/>`;
-    html += lbl(0, y(v) - 8, yFmt(v), 'start');
+    if (k % yLabelEvery === 0) html += lbl(0, y(v) - 8, yFmt(v), 'start');
   }
   const last = labels.length - 1;
   labels.forEach((l, i) => { if (l && (i === last || (i % labelEvery === 0 && last - i >= labelEvery / 2))) html += lbl(x(i), height - 9, l, 'middle'); });

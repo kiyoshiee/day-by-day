@@ -100,12 +100,15 @@ export function render(p) {
   const trend = keys.map((d) => (d < list[0].date ? null : trendAt(list, weekly ? addDays(d, 6) : d, weekly ? 28 : 7)));
   const shown = [...raw, ...trend].filter((v) => v !== null);
   const goal = Number(c.goal) || null;
-  let lo = Math.floor(Math.min(...shown, goal ?? Infinity) - 0.5), hi = Math.ceil(Math.max(...shown, goal ?? -Infinity) + 0.5); if ((hi - lo) % 2) hi++;
+  let lo = Math.floor(Math.min(...shown, goal ?? Infinity) - 0.5), hi = Math.ceil(Math.max(...shown, goal ?? -Infinity) + 0.5);
+  // linie co 1 kg (przy dużym zakresie co 2 albo 5), podpis co drugą; zakres wyrównany do pełnych podpisów
+  const step = hi - lo <= 12 ? 1 : hi - lo <= 24 ? 2 : 5;
+  lo = Math.floor(lo / step) * step; hi = lo + Math.ceil((hi - lo) / (2 * step)) * 2 * step;
   const series = [{ values: raw, color: 'rgba(20,184,166,.55)', dotsOnly: !weekly }, { values: trend, color: '#14b8a6', dots: false }];
   if (goal) series.push({ values: keys.map(() => goal), color: '#f5a524', dash: true });
   const labels = keys.map((d) => `${Number(d.slice(8))} ${MONTHS_SHORT[Number(d.slice(5, 7)) - 1]}`);
   const tips = keys.map((d, i) => (raw[i] !== null ? `${fmtDate(d, false)}${weekly ? ' (' + L('tydzień', 'week') + ')' : ''}: ${kg(raw[i])} · ${L('trend', 'trend')} ${kg(trend[i])}` : ''));
-  const chart = shown.length ? lineChart({ series, labels, height: 200, yMin: lo, yMax: hi, yFmt: (v) => fmtNum(v, 0), labelEvery: Math.max(1, Math.round(keys.length / 6)), tips }) : emptyState(L("Brak pomiarów w tym okresie – wybierz dłuższy zakres.", "No weigh-ins in this period – pick a longer range."));
+  const chart = shown.length ? lineChart({ series, labels, height: 200, yMin: lo, yMax: hi, yStep: step, yLabelEvery: 2, yFmt: (v) => fmtNum(v, 0), labelEvery: Math.max(1, Math.round(keys.length / 6)), tips }) : emptyState(L("Brak pomiarów w tym okresie – wybierz dłuższy zakres.", "No weigh-ins in this period – pick a longer range."));
 
   // Tygodnie: średnia waga, zmiana, ruch
   const ws0 = weekStart(t);
@@ -158,7 +161,7 @@ export function render(p) {
 export function weighForm(x = {}, ctx) {
   const prev = entries().slice(-1)[0];
   openModal(`<h2>${x.id ? `${L('Pomiar', 'Weigh-in')} · ${fmtDate(x.date, false)}` : L('Nowy pomiar', 'New weigh-in')}</h2><form class="form">
-    <div class="row2"><label>${L('Waga (kg)', 'Weight (kg)')}<input name="kg" inputmode="decimal" required value="${x.kg ? fmtNum(x.kg, 1) : ''}" placeholder="${prev ? fmtNum(prev.kg, 1) : L('np. 78,4', 'e.g. 78.4')}" autofocus></label>
+    <div class="row2"><label>${L('Waga (kg)', 'Weight (kg)')}<input name="kg" inputmode="decimal" enterkeyhint="done" required value="${x.kg ? fmtNum(x.kg, 1) : ''}" placeholder="${prev ? fmtNum(prev.kg, 1) : L('np. 78,4', 'e.g. 78.4')}" autofocus></label>
       <label>${L('Data', 'Date')}<input type="date" name="date" value="${x.date || today()}" max="${today()}" required></label></div>
     <label>${L('Obwód pasa (cm, opcjonalnie)', 'Waist (cm, optional)')}<input name="waist" inputmode="decimal" value="${x.waist ? fmtNum(x.waist, 1) : ''}"></label>
     <label>${L('Notatka', 'Note')}<input name="note" value="${esc(x.note || '')}" placeholder="${L('np. po urlopie, wieczorem', 'e.g. after holidays, evening')}"></label>    <div class="form-actions">${x.id ? `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button>` : ''}<button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {
