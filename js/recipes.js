@@ -38,7 +38,7 @@ const CHAT_PROMPT_EN = `Export the recipe(s) from this conversation as a single 
 
 # Recipe title
 Servings: 2
-Time: 1 h 10 min
+Time: 1 h 5 min
 Tags: tag1, tag2
 Category: dinner
 Source: chat
@@ -56,11 +56,11 @@ One or two sentences of description (optional).
 - rapeseed oil
 
 ## Method
-### Prep (15 min)
+### Prep (10 min)
 1. Meat: pat dry and cut into 3 cm cubes.
-2. Onion: peel and dice (about 1 cm).
 ### Browning (15 min)
 1. Meat: brown in two batches over medium-high heat, 3–4 min per side.
+2. Onion: meanwhile, between turns, peel and dice it (about 1 cm).
 ### Stewing (40 min)
 1. Stew: add the onion and the stock, cover and simmer over low heat for 40 min, until the meat is soft.
 2. Pepper: meanwhile, without hurry, cut the pepper into 2 cm pieces.
@@ -78,7 +78,7 @@ Rules:
 - Ingredients: one per line, amount and unit FIRST, then the ingredient name, e.g. "- 200 g spaghetti", "- 2 cloves garlic", "- salt to taste". Units in the language of the recipe: in Polish write "łyżka, łyżeczka, szklanka, szt., szczypta, ząbek, garść" (never tbsp, tsp, pcs or cup); in English g, kg, ml, l, tbsp, tsp, pcs. Mark optional ones with "(optional)" in the recipe’s language (Polish: "(opcjonalnie)").
 - Shopping list: a separate list of what to actually buy in a shop, not a copy of the ingredients. When the amount matters for buying, give it in a practical form (e.g. "- pork neck – about 600 g", "- onions – 2", "- buckwheat – 1 pack"). Spices and pantry items without amounts but with the kind (e.g. "- rapeseed oil", "- salt", "- sweet paprika"). Leave out water and anything you don’t buy. The same product used several times – once, with the total amount. Water in the ingredients only when its amount matters for the recipe.
 - Method: split into stages (milestones such as Prep, Browning, Stewing, Serving) – as many as the dish naturally has, no fixed number: a quick salad may need one or two, a slow stew more. Do not invent stages just to have them. Each stage is a "### Stage name (time)" line followed by its own numbered sub-steps starting from 1.
-- Order: lead me through the cooking in real time, at a calm pace. Before a short frying stage, everything it needs is already chopped and measured – do not mix chopping with frying that takes only a few minutes. Chopping during cooking only in long breaks when nothing needs stirring (rice or water boiling, stewing, baking – about 10 min or more), e.g. "Pepper: meanwhile, without hurry, cut…". Never ask for two things that need constant stirring at the same time.
+- Order: lead me through the cooking in real time, one step ahead. Before the heat goes on, chop only what goes into the pan first (e.g. onion, carrot); chop the next ingredient while the previous ones fry ("Onion: fry 3 min. Meanwhile start cutting the pepper"). If an ingredient is not ready in time, lower the heat – the pan waits, never me. Keep the dish's normal frying times, do not stretch them to fit chopping. Never ask for two things that need constant stirring at the same time.
 - Heat: describe it in words (lowest, low, medium, medium-high, high), never as a number on a scale – I cook on gas.
 - Each sub-step begins with what it is about and a colon (an ingredient or action: "Onion:", "Spices:", "Stewing:") and is concrete: amounts, heat in words, time, how to tell it is done. Merge trivial micro-steps into one (e.g. "Buckwheat: rinse in a sieve and put in a separate pot" is one step, not two). Use as many sub-steps as the stage really needs – no fewer, no more.
 - Time is the realistic total time including washing, peeling and chopping, e.g. "45 min" or "1 h 15 min". Count it for a home cook working without hurry, not the optimistic cookbook figure; it is usually more than the frying and baking alone. If the conversation mentioned my actual time or a realistic time for me, use that. The stage times must add up to the total time. Servings is a number.
@@ -93,7 +93,7 @@ const CHAT_PROMPT_PL = `Wyeksportuj przepis(y) z tej rozmowy jako jeden plik Mar
 
 # Nazwa przepisu
 Porcje: 2
-Czas: 1 h 10 min
+Czas: 1 h 5 min
 Tagi: tag1, tag2
 Kategoria: obiad
 Źródło: czat
@@ -111,11 +111,11 @@ Jedno-dwa zdania opisu (opcjonalnie).
 - olej rzepakowy
 
 ## Przygotowanie
-### Przygotowanie (15 min)
+### Przygotowanie (10 min)
 1. Mięso: osusz i pokrój w kostkę 3 cm.
-2. Cebula: obierz i pokrój w kostkę (ok. 1 cm).
 ### Obsmażanie (15 min)
 1. Mięso: obsmaż w dwóch partiach na średnio-dużym ogniu, 3–4 min z każdej strony.
+2. Cebula: w tym czasie, między obracaniem, obierz ją i pokrój w kostkę (ok. 1 cm).
 ### Duszenie (40 min)
 1. Duszenie: dodaj cebulę, wlej bulion, przykryj i duś na małym ogniu 40 min, aż mięso będzie miękkie.
 2. Papryka: w tym czasie, na spokojnie, pokrój ją w kawałki 2 cm.
@@ -132,7 +132,7 @@ Zasady:
 - Składniki: jeden na linię, NAJPIERW ilość i jednostka, potem nazwa, np. "- 200 g spaghetti", "- 2 ząbki czosnku", "- sól do smaku". Jednostki po polsku: g, kg, ml, l, łyżka, łyżeczka, szklanka, szt., szczypta, ząbek, garść – nigdy angielskie skróty (tbsp, tsp, pcs, cup). Liczby po polsku (przecinek). Opcjonalne oznacz „(opcjonalnie)”.
 - Lista zakupów: osobna lista tego, co faktycznie kupić w sklepie, nie kopia składników. Gdy ilość ma znaczenie przy zakupie, podaj ją w wygodnej formie (np. "- karkówka wieprzowa – ok. 600 g", "- cebula – 2 szt.", "- kasza gryczana – 1 opakowanie"). Przyprawy i produkty z szafki podawaj bez ilości, za to z rodzajem (np. "- olej rzepakowy", "- sól", "- papryka słodka mielona"). Pomiń wodę i to, co się nie kupuje. Ten sam produkt użyty kilka razy – raz, z łączną ilością. Woda w składnikach tylko wtedy, gdy jej ilość jest ważna dla przepisu.
 - Przygotowanie: podziel na etapy (kamienie milowe, np. Przygotowanie, Obsmażanie, Duszenie, Podanie) – tyle, ile naturalnie ma danie, bez sztywnej liczby: szybka sałatka może mieć jeden czy dwa, długi gulasz więcej. Nie wymyślaj etapów na siłę. Każdy etap to linia "### Nazwa etapu (czas)", a pod nią jego własne numerowane podkroki od 1.
-- Kolejność: prowadź mnie przez gotowanie w czasie rzeczywistym, w spokojnym tempie. Przed krótkim smażeniem wszystko, czego ten etap potrzebuje, ma być już pokrojone i odmierzone – nie łącz krojenia ze smażeniem, które trwa kilka minut. Krojenie w trakcie gotowania tylko w długich przerwach, gdy nic nie trzeba mieszać (gotowanie ryżu albo wody, duszenie, pieczenie – ok. 10 min i więcej), np. "Papryka: w tym czasie, na spokojnie, pokrój…". Nie każ robić naraz dwóch rzeczy, które wymagają ciągłego mieszania.
+- Kolejność: prowadź mnie przez gotowanie w czasie rzeczywistym, o krok do przodu. Przed włączeniem ognia pokrój tylko to, co idzie na patelnię jako pierwsze (np. cebula, marchewka); kolejny składnik kroję, kiedy poprzednie się smażą ("Cebula: smaż 3 min. W tym czasie zacznij kroić paprykę"). Gdy składnik nie jest gotowy na czas, zmniejsz ogień – patelnia czeka, nie ja. Czasy smażenia zostają normalne, nie wydłużaj ich pod krojenie. Nie każ robić naraz dwóch rzeczy, które wymagają ciągłego mieszania.
 - Ogień opisuj słownie (najmniejszy, mały, średni, średnio-duży, duży), nigdy liczbą w skali – gotuję na gazie.
 - Każdy podkrok zaczyna się od tego, czego dotyczy, i dwukropka (składnik albo czynność: "Cebula:", "Przyprawy:", "Duszenie:") i jest konkretny: ilości, ogień słownie, czas, po czym poznać, że gotowe. Drobne czynności łącz w jeden krok (np. "Kasza: przepłucz na sitku i wsyp do osobnego garnka" to jeden krok, nie dwa). Podkroków tyle, ile etap naprawdę potrzebuje – nie mniej i nie więcej.
 - Czas to realny czas całkowity razem z myciem, obieraniem i krojeniem, np. "45 min" albo "1 h 15 min". Licz go dla domowego kucharza, który gotuje bez pośpiechu, a nie optymistycznie jak w książce kucharskiej; zwykle wychodzi więcej niż suma samego smażenia i pieczenia. Jeśli w rozmowie padł mój faktyczny czas albo realny czas dla mnie, użyj go. Czasy etapów mają się sumować do czasu całkowitego. Porcje to liczba.
