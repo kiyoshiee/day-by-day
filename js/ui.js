@@ -226,7 +226,8 @@ export function openModal(html, { onMount, wide = false } = {}) {
   if (h) { h.id ||= `mh-${Date.now().toString(36)}`; modal.setAttribute('aria-labelledby', h.id); }
   hydrateImages(modal);
   onMount?.(modal);
-  const first = modal.querySelector('input:not([type=hidden]):not([type=file]), textarea, select');
+  // pole z autofocus ma pierwszeństwo (np. minuty w nowej sesji – data jest już dzisiejsza)
+  const first = modal.querySelector('[autofocus]') || modal.querySelector('input:not([type=hidden]):not([type=file]), textarea, select');
   if (first && window.matchMedia('(min-width: 820px)').matches) first.focus();
   else if (!modal.contains(document.activeElement)) { try { modal.focus({ preventScroll: true }); } catch { /* brak */ } }
   return modal;

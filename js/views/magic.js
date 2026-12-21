@@ -98,7 +98,7 @@ export function sessionForm(s = {}, ctx) {
   const sel = new Set(s.tricks || []);
   openModal(`<h2>${s.id ? L('Edytuj sesję', 'Edit session') : L('Nowa sesja', 'New session')}</h2><form class="form">
     <div class="row2"><label>${L('Data', 'Date')}<input type="date" name="date" value="${s.date || today()}" required></label>
-    <label>${L('Ile minut', 'Minutes')}<input name="minutes" inputmode="numeric" value="${s.minutes || ''}" required placeholder="30"></label></div>
+    <label>${L('Ile minut', 'Minutes')}<input name="minutes" inputmode="numeric" enterkeyhint="done" value="${s.minutes || ''}" required placeholder="30"${s.id ? '' : ' autofocus'}></label></div>
     ${tricks.length ? `<label>${L('Co było ćwiczone', 'Practised')}</label><div class="check-pills">${tricks.map((x) => `<label class="pill${sel.has(x.id) ? ' on' : ''}"><input type="checkbox" name="tricks" value="${x.id}"${sel.has(x.id) ? ' checked' : ''} hidden>${esc(x.data.name)}</label>`).join('')}</div>` : ''}
     <label>${L('Notatki', 'Notes')}<textarea name="learned" rows="3" placeholder="${L('np. pass wreszcie czysty z prawej strony, popracować nad kątami', 'e.g. pass finally clean from the right, work on angles')}">${esc(s.learned || '')}</textarea></label>
     <label>${L('Linki (filmy, źródła), oddziel spacją', 'Links (videos, sources), separated by spaces')}<input name="links" value="${esc(s.links || '')}" placeholder="https://…"></label>
