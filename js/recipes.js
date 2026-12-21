@@ -56,12 +56,11 @@ One or two sentences of description (optional).
 - rapeseed oil
 
 ## Method
-### Prep (10–15 min)
-1. Onion: peel and dice (about 1 cm).
-2. Garlic: peel and chop finely.
-### Cooking (40 min)
-1. Meat: brown in two batches over high heat, 3–4 min per side.
-2. Stew: add the stock, cover and simmer gently for 40 min, until the meat is soft.
+### Browning (20 min)
+1. Meat: cut into 3 cm cubes and brown in two batches over high heat, 3–4 min per side.
+2. Onion: meanwhile peel and dice (about 1 cm).
+### Stewing (40 min)
+1. Stew: add the onion and the stock, cover and simmer gently for 40 min, until the meat is soft.
 
 ## Notes
 - Frying: short tip.
@@ -75,7 +74,8 @@ Rules:
 - Use the final version we agreed on (with all changes from the conversation), not the first draft.
 - Ingredients: one per line, amount and unit FIRST, then the ingredient name, e.g. "- 200 g spaghetti", "- 2 cloves garlic", "- salt to taste". Units in the language of the recipe: in Polish write "łyżka, łyżeczka, szklanka, szt., szczypta, ząbek, garść" (never tbsp, tsp, pcs or cup); in English g, kg, ml, l, tbsp, tsp, pcs. Mark optional ones with "(optional)" in the recipe’s language (Polish: "(opcjonalnie)").
 - Shopping list: a separate list of what to actually buy in a shop, not a copy of the ingredients. When the amount matters for buying, give it in a practical form (e.g. "- pork neck – about 600 g", "- onions – 2", "- buckwheat – 1 pack"). Spices and pantry items without amounts but with the kind (e.g. "- rapeseed oil", "- salt", "- sweet paprika"). Leave out water and anything you don’t buy. The same product used several times – once, with the total amount. Water in the ingredients only when its amount matters for the recipe.
-- Method: split into stages (milestones such as Prep, Browning, Stewing, Serving) – as many as the dish naturally has, no fixed number: a quick salad may need one or two, a slow stew more. Do not invent stages just to have them. Each stage is a "### Stage name (time)" line followed by its own numbered sub-steps starting from 1.
+- Method: split into stages (milestones such as Browning, Stewing, Serving) – as many as the dish naturally has, no fixed number: a quick salad may need one or two, a slow stew more. Do not invent stages just to have them. Each stage is a "### Stage name (time)" line followed by its own numbered sub-steps starting from 1.
+- Order: lead me through the cooking in real time. Fit chopping and measuring into the waiting time where they are needed ("Onion: meanwhile peel and dice…"), instead of collecting all of it in a separate prep stage at the start. Before heating the pan, prepare only what goes in first and what there is no time for later (e.g. in quick stir-frying). Never ask for two things that need constant stirring at the same time.
 - Each sub-step begins with what it is about and a colon (an ingredient or action: "Onion:", "Spices:", "Stewing:") and is concrete: amounts, heat level, time, how to tell it is done. Merge trivial micro-steps into one (e.g. "Buckwheat: rinse in a sieve and put in a separate pot" is one step, not two). Use as many sub-steps as the stage really needs – no fewer, no more.
 - Time is the realistic total time including washing, peeling and chopping, e.g. "45 min" or "1 h 15 min". Count it for a home cook working without hurry, not the optimistic cookbook figure; it is usually more than the frying and baking alone. If the conversation mentioned my actual time or a realistic time for me, use that. Servings is a number.
 - Category is exactly one of: breakfast, lunch, dinner, dessert, snack, other. Tags: 2–5 short words (cuisine, main ingredient, e.g. vegetarian).
@@ -107,12 +107,11 @@ Jedno-dwa zdania opisu (opcjonalnie).
 - olej rzepakowy
 
 ## Przygotowanie
-### Przygotowanie składników (10–15 min)
-1. Cebula: obierz i pokrój w kostkę (ok. 1 cm).
-2. Czosnek: obierz i drobno posiekaj.
-### Gotowanie (40 min)
-1. Mięso: obsmaż w dwóch partiach na dużym ogniu, 3–4 min z każdej strony.
-2. Duszenie: wlej bulion, przykryj i duś na małym ogniu 40 min, aż mięso będzie miękkie.
+### Obsmażanie (20 min)
+1. Mięso: pokrój w kostkę 3 cm i obsmaż w dwóch partiach na dużym ogniu, 3–4 min z każdej strony.
+2. Cebula: w tym czasie obierz i pokrój w kostkę (ok. 1 cm).
+### Duszenie (40 min)
+1. Duszenie: dodaj cebulę, wlej bulion, przykryj i duś na małym ogniu 40 min, aż mięso będzie miękkie.
 
 ## Notatki
 - Smażenie: krótka wskazówka.
@@ -125,7 +124,8 @@ Zasady:
 - Użyj ostatecznej wersji, na którą się umówiliśmy (ze wszystkimi zmianami z rozmowy), nie pierwszego szkicu.
 - Składniki: jeden na linię, NAJPIERW ilość i jednostka, potem nazwa, np. "- 200 g spaghetti", "- 2 ząbki czosnku", "- sól do smaku". Jednostki po polsku: g, kg, ml, l, łyżka, łyżeczka, szklanka, szt., szczypta, ząbek, garść – nigdy angielskie skróty (tbsp, tsp, pcs, cup). Liczby po polsku (przecinek). Opcjonalne oznacz „(opcjonalnie)”.
 - Lista zakupów: osobna lista tego, co faktycznie kupić w sklepie, nie kopia składników. Gdy ilość ma znaczenie przy zakupie, podaj ją w wygodnej formie (np. "- karkówka wieprzowa – ok. 600 g", "- cebula – 2 szt.", "- kasza gryczana – 1 opakowanie"). Przyprawy i produkty z szafki podawaj bez ilości, za to z rodzajem (np. "- olej rzepakowy", "- sól", "- papryka słodka mielona"). Pomiń wodę i to, co się nie kupuje. Ten sam produkt użyty kilka razy – raz, z łączną ilością. Woda w składnikach tylko wtedy, gdy jej ilość jest ważna dla przepisu.
-- Przygotowanie: podziel na etapy (kamienie milowe, np. Przygotowanie składników, Obsmażanie, Duszenie, Podanie) – tyle, ile naturalnie ma danie, bez sztywnej liczby: szybka sałatka może mieć jeden czy dwa, długi gulasz więcej. Nie wymyślaj etapów na siłę. Każdy etap to linia "### Nazwa etapu (czas)", a pod nią jego własne numerowane podkroki od 1.
+- Przygotowanie: podziel na etapy (kamienie milowe, np. Obsmażanie, Duszenie, Podanie) – tyle, ile naturalnie ma danie, bez sztywnej liczby: szybka sałatka może mieć jeden czy dwa, długi gulasz więcej. Nie wymyślaj etapów na siłę. Każdy etap to linia "### Nazwa etapu (czas)", a pod nią jego własne numerowane podkroki od 1.
+- Kolejność: prowadź mnie przez gotowanie w czasie rzeczywistym. Krojenie i odmierzanie wplataj tam, gdzie da się je zrobić w czasie czekania ("Cebula: w tym czasie obierz i pokrój…"), zamiast zbierać wszystko w osobnym etapie przygotowania na początku. Przed rozgrzaniem patelni przygotuj tylko to, co wchodzi na nią jako pierwsze, i to, na co później nie będzie czasu (np. przy szybkim smażeniu). Nie każ robić naraz dwóch rzeczy, które wymagają ciągłego mieszania.
 - Każdy podkrok zaczyna się od tego, czego dotyczy, i dwukropka (składnik albo czynność: "Cebula:", "Przyprawy:", "Duszenie:") i jest konkretny: ilości, moc ognia, czas, po czym poznać, że gotowe. Drobne czynności łącz w jeden krok (np. "Kasza: przepłucz na sitku i wsyp do osobnego garnka" to jeden krok, nie dwa). Podkroków tyle, ile etap naprawdę potrzebuje – nie mniej i nie więcej.
 - Czas to realny czas całkowity razem z myciem, obieraniem i krojeniem, np. "45 min" albo "1 h 15 min". Licz go dla domowego kucharza, który gotuje bez pośpiechu, a nie optymistycznie jak w książce kucharskiej; zwykle wychodzi więcej niż suma samego smażenia i pieczenia. Jeśli w rozmowie padł mój faktyczny czas albo realny czas dla mnie, użyj go. Porcje to liczba.
 - Kategoria to dokładnie jedno z: śniadanie, obiad, kolacja, deser, przekąska, inne. Tagi: 2–5 krótkich słów (kuchnia, główny składnik, np. wege).
