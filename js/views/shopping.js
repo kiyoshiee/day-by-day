@@ -374,9 +374,9 @@ export function render(p = {}) {
   <section class="card shop-card">${open.length ? `<ul class="shop-list" data-sortable>${open.map((r) => row(r, open.length > 1)).join('')}</ul>`
     : emptyState(list.main ? L('Lista jest pusta. Składniki można też dodać z przepisu w Kuchni.', 'The list is empty. Ingredients can also be added from a recipe in Kitchen.') : L(`Lista „${esc(list.name)}” jest pusta.`, `“${esc(list.name)}” is empty.`))}</section>
   ${done.length ? `<details class="card shop-done"><summary class="row-between"><h3>${L('Kupione', 'Bought')} <span class="muted">${done.length}</span></h3></summary>
+    <div class="form-actions"><button class="btn ghost danger" data-action="clear">${icon('trash', 16)} ${L(`Wyczyść kupione (${done.length})`, `Clear bought (${done.length})`)}</button></div>
     <p class="muted small">${L('Odznaczone pozycje wracają na listę.', 'Unticked items go back on the list.')}</p>
-    <ul class="shop-list">${done.slice(0, 100).map((r) => row(r, false)).join('')}</ul>
-    <div class="form-actions"><button class="btn ghost danger" data-action="clear">${icon('trash', 16)} ${L(`Wyczyść kupione (${done.length})`, `Clear bought (${done.length})`)}</button></div></details>` : ''}`;
+    <ul class="shop-list">${done.slice(0, 100).map((r) => row(r, false)).join('')}</ul></details>` : ''}`;
 }
 
 function editModal(r, ctx) {

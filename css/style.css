@@ -1603,6 +1603,7 @@ textarea.grow { resize: none; overflow: hidden; min-height: 42px; line-height: 1
 .fin-budgets .fb-row input { width: 120px; text-align: right; }
 .view-finanse .fab { background: var(--emerald); box-shadow: 0 12px 28px -10px rgba(16, 185, 129, .8); }
 /* Finanse – grupy, oczekujące, import */
+.fin-cats li > details { flex: 1; min-width: 0; } /* pasek na całą szerokość wiersza, nie tylko pod napisem */
 .fin-cats details > summary { list-style: none; display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
 .fin-cats details > summary::-webkit-details-marker { display: none; }
 .fc-sub { list-style: none; margin: 12px 0 2px 46px; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
@@ -2245,7 +2246,7 @@ details:is(.ms-month, .month-group) > summary span { margin-left: auto; }
 /* Długie nazwy (linki, tytuły bez spacji) zawijają się zamiast poszerzać stronę */
 .shop-name { min-width: 0; overflow-wrap: anywhere; }
 .shop-done > p.muted { margin: 12px 0 8px; }
-.shop-done .form-actions { margin-top: 16px; }
+.shop-done .form-actions { margin: 12px 0 4px; justify-content: flex-start; }
 .meal-body b, .trick b, .plan-main b, .recipe-title, .wod-word, .wod-tr, .rv-word, .lightbox .center b { overflow-wrap: anywhere; }
 .plan-actions { flex-wrap: wrap; }
 .trick-notes, .run-main > span { overflow-wrap: anywhere; }
