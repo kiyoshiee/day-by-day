@@ -112,13 +112,31 @@ export const getSettings = (defaults) => {
 };
 // Przed zapisem zachowujemy poprzednią wersję ustawień (jedna kopia na dzień, synchronizowana),
 // żeby dało się je przywrócić w Ustawieniach → Kopia zapasowa.
+// _ts: { klucz: czas zmiany } – przy synchronizacji ustawienia łączą się klucz po kluczu (mergeSettings),
+// więc urządzenie ze starą kopią, które zapisze np. tylko muzykę, nie cofa reszty zmian z innych urządzeń.
+// Klucz nieobecny w zapisanych danych (np. dopisany z domyślnych) nie dostaje czasu – nie wygra z chmurą.
 export async function saveSettings(data) {
   const prev = get('settings');
   if (prev) {
     const id = `settingsbak:${new Date(prev.updated_at).toISOString().slice(0, 10)}`;
     if (!get(id)) await save('settingsbak', { ...prev.data, savedAt: prev.updated_at }, id);
   }
-  return save('settings', data, 'settings');
+  const old = prev?.data || {}, ts = { ...(old._ts || {}) }, now = Date.now();
+  for (const k of Object.keys(data)) if (k !== '_ts' && k in old && JSON.stringify(data[k]) !== JSON.stringify(old[k])) ts[k] = now;
+  return save('settings', { ...data, _ts: ts }, 'settings');
+}
+// Zwraca { data, changed }: changed = któryś lokalny klucz jest nowszy i inny niż w chmurze
+export function mergeSettings(local, remote) {
+  const lt = local._ts || {}, rt = remote._ts || {}, out = {}, ts = {};
+  let changed = false;
+  for (const k of new Set([...Object.keys(remote), ...Object.keys(local)])) {
+    if (k === '_ts') continue;
+    const useLocal = !(k in remote) || (lt[k] || 0) > (rt[k] || 0);
+    out[k] = useLocal ? local[k] : remote[k];
+    if (useLocal && JSON.stringify(local[k]) !== JSON.stringify(remote[k])) changed = true;
+    const t = Math.max(lt[k] || 0, rt[k] || 0); if (t) ts[k] = t;
+  }
+  return { data: { ...out, _ts: ts }, changed };
 }
 export const settingsHistory = () => list('settingsbak').sort((a, b) => b.id.localeCompare(a.id));
 
@@ -321,6 +339,16 @@ async function pull(userId) {
       // gdy ma niewysłane zmiany i jest nowsza.
       // Pierwsza synchronizacja konta na tym urządzeniu: wygrywa chmura. Inaczej np. domyślne
       // ustawienia kliknięte na nowym telefonie przed zalogowaniem nadpisałyby prawdziwe dane.
+      // Ustawienia: łączenie klucz po kluczu; gdy lokalnie są nowsze klucze, wynik wraca do chmury
+      if (row.id === 'settings' && local && !firstSync && !row.deleted) {
+        const m = mergeSettings(local.data, row.data);
+        const rec = m.changed
+          ? { ...local, data: m.data, updated_at: Math.max(Date.now(), Number(row.updated_at) + 1), dirty: 1 }
+          : { id: row.id, kind: row.kind, date: row.date, data: row.data, updated_at: Number(row.updated_at), deleted: false, dirty: 0 };
+        if (local.updated_at !== rec.updated_at) pulled++;
+        mem.set(rec.id, rec); tx.objectStore('records').put(rec);
+        continue;
+      }
       const newer = !local || !local.dirty || firstSync || Number(row.updated_at) > local.updated_at;
       if (newer) {
         const rec = { id: row.id, kind: row.kind, date: row.date, data: row.data, updated_at: Number(row.updated_at), deleted: row.deleted, dirty: 0 };
