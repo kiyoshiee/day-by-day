@@ -302,22 +302,24 @@ async function start() {
   refreshOwner().then((ch) => ch && render()); // zakładka Admin pojawia się tylko u właściciela
   setTimeout(() => import('./extras.js').then((x) => x.autoBackupCheck()), 4000); // cotygodniowa kopia (jeśli włączona)
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
-    // Gdy nowa wersja service workera przejmie stronę, przeładuj raz, żeby od razu załadować nowy kod.
-    // Nie w trakcie pracy (okno, wpisany tekst, timer) – wtedy przy następnym zamknięciu okna albo powrocie do aplikacji.
-    const hadController = !!navigator.serviceWorker.controller;
-    let stale = false, reloaded = false;
-    const reloadIfIdle = () => {
-      if (!stale || reloaded || current.busy || document.querySelector('.modal-wrap')) return;
-      if ([...document.querySelectorAll('#view input:not([type=checkbox]):not([type=radio]), #view textarea')].some((i) => i === document.activeElement || i.value !== i.defaultValue)) return;
-      reloaded = true; location.reload();
+    // Przy otwarciu aplikacji kod i tak przychodzi świeży z sieci (sw.js: „najpierw sieć”), więc wersja znaleziona
+    // na starcie nie wymaga przeładowania. Potrzebuje go tylko aplikacja otwarta od dawna: szukamy nowej wersji
+    // po powrocie i co pół godziny, a przeładowujemy dopiero, gdy zejdzie z ekranu – nigdy w trakcie używania.
+    const sw = navigator.serviceWorker;
+    let boot = null, stale = false;
+    const reloadIfHidden = () => {
+      if (!stale || document.visibilityState !== 'hidden' || current.busy || document.querySelector('.modal-wrap')) return;
+      if ([...document.querySelectorAll('#view input:not([type=checkbox]):not([type=radio]), #view textarea')].some((i) => i.value !== i.defaultValue)) return;
+      stale = false; location.reload();
     };
-    navigator.serviceWorker.addEventListener('controllerchange', () => { stale = hadController; reloadIfIdle(); });
-    document.addEventListener('dpd:modalclose', () => setTimeout(reloadIfIdle, 300));
-    // Aplikacja bywa otwarta całymi dniami: szukaj nowej wersji także po powrocie do niej i co pół godziny.
-    const check = () => { reloadIfIdle(); navigator.serviceWorker.getRegistration().then((r) => r?.update()).catch(() => {}); };
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+    sw.addEventListener('controllerchange', () => { if (boot && sw.controller !== boot) { stale = true; reloadIfHidden(); } });
+    const check = () => { sw.getRegistration().then((r) => r?.update()).catch(() => {}); };
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); else reloadIfHidden(); });
     setInterval(check, 30 * 60_000);
-    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => r.update()).catch(() => {});
+    sw.register('sw.js', { updateViaCache: 'none' }).then(async (r) => {
+      try { await r.update(); } catch { /* offline */ }
+      boot = r.installing || r.waiting || r.active;
+    }).catch(() => {});
   }
 }
 
