@@ -130,16 +130,15 @@ const mergeTop = (list) => MU.mergeSongs(list.map((x) => ({ t: x.name, a: x.arti
 const PERIOD_DAYS = { week: 7, month: 30, year: 365, all_time: 100000 };
 function localTop(per) {
   const from = per === 'all_time' ? '' : addDays(today(), -PERIOD_DAYS[per] + 1);
-  const A = new Map(), T = new Map();
+  const A = new Map(), T = new Map(), credits = MU.creditMap();
   for (const r of db.list('music')) {
     const x = r.data; if (!x.date || x.date < from) continue;
     for (const tr of x.tracks || []) {
       const tk = `${tr.a}\u0000${tr.t}`;
       const tt = T.get(tk) || { name: tr.t, artist: tr.a, playcount: 0, img: tr.img || '', url: tr.url || '' }; tt.playcount += tr.n; if (!tt.img && tr.img) tt.img = tr.img; if (!tt.url && tr.url) tt.url = tr.url; T.set(tk, tt);
-      if (!x.arts) for (const a of MU.splitArtists(tr.a)) { const aa = A.get(a) || { name: a, playcount: 0 }; aa.playcount += tr.n; A.set(a, aa); }
     }
-    // dokładny licznik wykonawców dnia (nowsze dane) – liczy też utwory spoza 8 najczęstszych
-    if (x.arts) for (const [a, n] of Object.entries(x.arts)) { const aa = A.get(a) || { name: a, playcount: 0 }; aa.playcount += n; A.set(a, aa); }
+    // licznik wykonawców dnia: dokładny (nowsze dane, też utwory spoza 8 najczęstszych) albo z zapisanych utworów
+    for (const [a, n] of Object.entries(MU.dayArts(x, credits))) { const aa = A.get(a) || { name: a, playcount: 0 }; aa.playcount += n; A.set(a, aa); }
   }
   const top = (m) => [...m.values()].sort((p, q) => q.playcount - p.playcount).slice(0, 8);
   return { a: top(A), t: mergeTop([...T.values()]) };

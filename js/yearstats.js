@@ -5,6 +5,7 @@ import { today, addDays, sum } from './util.js';
 import { outsBetween, brandOf } from './stats.js';
 import { catInfo, canon, isSpecial, isPayback } from './fincats.js';
 import { sportInfo } from './views/activities.js';
+import { creditMap, dayArts } from './music.js';
 const studied = (x) => !!(x && (x.anki || Number(x.minutes) > 0 || x.acts?.length));
 
 const inY = (y) => (d) => !!d && d.slice(0, 4) === String(y);
@@ -97,7 +98,7 @@ export function yearSummary(y) {
   // Muzyka
   const mus = db.list('music').filter((r) => ok(r.data.date));
   S.plays = sum(mus.map((r) => Number(r.data.plays) || 0));
-  const arts = {}; for (const r of mus) for (const [a, n] of Object.entries(r.data.arts || {})) arts[a] = (arts[a] || 0) + n;
+  const credits = creditMap(); const arts = {}; for (const r of mus) if (r.data.arts) for (const [a, n] of Object.entries(dayArts(r.data, credits))) arts[a] = (arts[a] || 0) + n;
   const ta = top(arts); S.topArtist = ta ? { name: ta[0], n: ta[1] } : null;
   // Finanse
   const outs = outsBetween(from, to);

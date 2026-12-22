@@ -8,6 +8,7 @@ import { iso, esc } from './util.js';
 import { icon } from './ui.js';
 
 export const cfg = () => M.settings().musicCfg || {};
+const rawRec = (d) => db.get(`music:${d}`)?.data || null; // zapis bez łączenia (do ponownego zapisu)
 export const dayRec = (d) => { const r = db.get(`music:${d}`)?.data; return r ? { ...r, tracks: mergeSongs(r.tracks) } : null; };
 // Piosenka dnia: wybrana ręcznie, inaczej najczęściej słuchana
 export const songOf = (r) => (r ? r.pick || mergeSongs(r.tracks)[0] || null : null); // piosenka dnia: najczęściej słuchana (albo wybrana)
@@ -89,10 +90,10 @@ export function sync(onProgress) {
       maxTs = oldest;
     }
     // do oceny: utwór jeszcze nieoceniony (patrz pickRnd); gdy wszystkie z tego dnia już oceniono – nic
-    const used = ratedKeys(), ratedAt = ratedDates();
+    const used = ratedKeys(), ratedAt = ratedDates(), credits = creditMap(Object.values(days).flatMap((v) => Object.values(v.map)));
     const items = Object.entries(days).sort(([a], [b]) => a.localeCompare(b)).map(([d, v]) => {
       const old = dayRec(d) || {};
-      const all = mergeSongs(Object.values(v.map)), tracks = all.slice(0, 8);
+      const all = mergeSongs(creditDay(v, credits)), tracks = all.slice(0, 8);
       return { kind: 'music', id: `music:${d}`, data: { ...old, date: d, plays: v.plays, tracks, arts: topArts(v.arts), rnd: pickRnd(d, old, all, used, ratedAt) } };
     });
     for (let i = 0; i < items.length; i += 400) await db.saveMany(items.slice(i, i + 400));
@@ -105,11 +106,11 @@ export function sync(onProgress) {
 export const syncIfStale = () => (ready() && Date.now() - (cfg().syncedAt || 0) > 20 * 60000 ? sync().catch(() => 0) : Promise.resolve(0));
 
 export async function rate(d, rating) {
-  const r = dayRec(d) || { date: d, plays: 0, tracks: [] };
+  const r = rawRec(d) || { date: d, plays: 0, tracks: [] };
   await db.save('music', { ...r, rating: r.rating === rating ? null : rating }, `music:${d}`);
 }
 export async function pick(d, track) {
-  const r = dayRec(d) || { date: d, plays: 0, tracks: [] };
+  const r = rawRec(d) || { date: d, plays: 0, tracks: [] };
   await db.save('music', { ...r, pick: track || null }, `music:${d}`);
 }
 // Wszystkie utwory danego dnia prosto z ListenBrainz (w zapisie dnia trzymamy tylko 8 najczęstszych)
@@ -197,7 +198,7 @@ export const rateOf = (r) => {
 // Wybór piosenki do oceny: raz wylosowana zostaje (chyba że oceniono ją innego dnia, a ten dzień jeszcze nie);
 // nowa – tylko spośród nieocenionych, najlepiej niewylosowanych jeszcze w tej partii; brak takich = nic do oceny
 function pickRnd(d, old, all, used, ratedAt) {
-  if (old?.rnd && old.rating) return old.rnd; // oceniona zostaje, nawet gdy import zapisał wykonawców inaczej
+  if (old?.rnd && old.rating) return all.find((x) => sameSong(x, old.rnd)) || old.rnd; // oceniona zostaje (z pełniejszym zapisem wykonawców)
   const keep = old?.rnd && all.find((x) => sameSong(x, old.rnd));
   if (keep && (old.rating || !ratedElsewhere(keep, d, ratedAt))) return keep;
   return drawFrom(all.filter((x) => !ratedElsewhere(x, d, ratedAt)), used);
@@ -244,12 +245,12 @@ export async function importSpotify(files) {
       const e = (day.map[k] ||= { a, t, n: 0, img: '', url: id ? `https://open.spotify.com/track/${id}` : '' }); e.n++;
     }
   }
-  const used = ratedKeys(), ratedAt = ratedDates();
+  const used = ratedKeys(), ratedAt = ratedDates(), credits = creditMap(Object.values(days).flatMap((v) => Object.values(v.map)));
   const items = [];
   for (const [d, v] of Object.entries(days).sort(([a], [b]) => a.localeCompare(b))) {
     const old = dayRec(d);
     if (old && (old.plays || 0) >= v.plays) continue; // ten dzień już jest (np. z ListenBrainz) i nie ma tu więcej
-    const all = mergeSongs(Object.values(v.map)), tracks = all.slice(0, 8);
+    const all = mergeSongs(creditDay(v, credits)), tracks = all.slice(0, 8);
     // okładki z ListenBrainz zostają, jeśli utwór się powtarza
     for (const tr of tracks) { const o = old?.tracks?.find((z) => sameSong(z, tr)); if (o?.img) tr.img = o.img; }
     items.push({ kind: 'music', id: `music:${d}`, data: { ...(old || {}), date: d, plays: v.plays, tracks, arts: topArts(v.arts), rnd: pickRnd(d, old, all, used, ratedAt) } });
@@ -260,6 +261,37 @@ export async function importSpotify(files) {
 
 // Wykonawcy z zapisu typu „A, B feat. C” (osobno liczony każdy)
 export const splitArtists = (s) => String(s || '').split(/,\s*|\s+&\s+|\s+(?:feat\.?|ft\.?|x)\s+/i).map((x) => x.trim()).filter(Boolean);
+// Pominięci współautorzy: gdy ta sama piosenka ma gdzie indziej w historii pełniejszą listę wykonawców („Grant” → „Grant, ellis”),
+// jej odsłuchy liczą się też brakującym. Zasada zapisu dnia: wykonawcy wpisani przy utworze są już policzeni w arts.
+export function creditMap(extra = []) {
+  const m = new Map();
+  const add = (x) => { if (!x || splitArtists(x.a).length < 2) return; for (const k of songKeys(x)) if (splitArtists(m.get(k)).length < splitArtists(x.a).length) m.set(k, x.a); };
+  for (const { data: r } of db.list('music')) { (r.tracks || []).forEach(add); add(r.pick); add(r.rnd); }
+  extra.forEach(add);
+  return m;
+}
+// Pełniejszy zapis wykonawców (musi zawierać wszystkich z obecnego) i lista brakujących
+function fuller(x, credits) {
+  const own = splitArtists(x.a).map((a) => a.toLowerCase());
+  for (const k of songKeys(x)) {
+    const full = splitArtists(credits.get(k)), low = full.map((a) => a.toLowerCase());
+    if (full.length > own.length && own.every((a) => low.includes(a))) return { a: credits.get(k), miss: full.filter((_, i) => !own.includes(low[i])) };
+  }
+  return { a: x.a, miss: [] };
+}
+// Przy pobieraniu: dolicza brakujących do licznika dnia i zwraca utwory z pełnym zapisem
+function creditDay(v, credits) {
+  return Object.values(v.map).map((x) => { const f = fuller(x, credits); for (const a of f.miss) v.arts[a] = (v.arts[a] || 0) + x.n; return { ...x, a: f.a }; });
+}
+// Licznik wykonawców zapisanego dnia razem ze współautorami, których poznaliśmy później
+export function dayArts(r, credits) {
+  const out = { ...(r.arts || {}) }, add = (a, n) => { out[a] = (out[a] || 0) + n; };
+  const tr = r.tracks || [];
+  if (!r.arts) for (const x of tr) for (const a of splitArtists(x.a)) add(a, x.n);
+  const known = r.arts && r.rnd?.n && !tr.some((x) => sameSong(x, r.rnd)) ? [...tr, r.rnd] : tr;
+  for (const x of known) for (const a of fuller(x, credits).miss) add(a, x.n);
+  return out;
+}
 // Licznik wykonawców dnia – najwyżej 40 najczęstszych, żeby rekord dnia był mały
 const topArts = (m) => Object.fromEntries(Object.entries(m || {}).sort((x, y) => y[1] - x[1]).slice(0, 40));
 
