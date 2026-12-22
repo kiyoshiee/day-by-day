@@ -5,7 +5,7 @@ import * as M from '../model.js';
 import * as db from '../db.js';
 import { yearHeatmap, barChart } from '../charts.js';
 import { icon, toast, emptyState, todayBtn } from '../ui.js';
-import { today, esc, fmtNum, fmtMinutes, fmtDate, MONTHS, MONTHS_SHORT, DOW_FULL, cap } from '../util.js';
+import { today, esc, fmtNum, fmtMinutes, fmtDate, MONTHS, MONTHS_GEN, MONTHS_SHORT, DOW_FULL, cap } from '../util.js';
 import { L, plural, isPL } from '../i18n.js';
 import { money } from '../stats.js';
 import { yearSummary, yearsWithData } from '../yearstats.js';
@@ -61,7 +61,7 @@ function slides(S) {
   if (on('geo') && S.finds) add('#84cc16', '📦', 'Geocaching', `${S.finds}`, L(plural(S.finds, 'znaleziona skrytka', 'znalezione skrytki', 'znalezionych skrytek'), 'caches found'));
   if (on('podroze') && (S.cities || S.newCountries.length)) add('#06b6d4', '✈️', L('Podróże', 'Travel'), `${S.cities} ${L(plural(S.cities, 'miasto', 'miasta', 'miast'), S.cities === 1 ? 'city' : 'cities')}`, S.newCountries.length ? L(`nowe kraje: ${S.newCountries.length}`, `new countries: ${S.newCountries.length}`) : '');
   if (on('muzyka') && S.plays) add('#e11d48', '🎧', L('Muzyka', 'Music'), `${fmtNum(S.plays, 0)}`, `${L(plural(S.plays, 'odsłuch', 'odsłuchy', 'odsłuchań'), S.plays === 1 ? 'play' : 'plays')}${S.topArtist ? ` · ${L('najwięcej', 'most')}: ${esc(S.topArtist.name)}` : ''}`);
-  if (on('finanse') && S.spend) add('#10b981', '💸', L('Wydatki', 'Spending'), money(S.spend), [S.spendFrom && S.spendFrom > `${S.y}-01-31` ? L(`od ${fmtDate(S.spendFrom, false)} (wtedy zaczynają się dane)`, `since ${fmtDate(S.spendFrom, false)} (when the data starts)`) : '', S.topGroup ? L(`najwięcej: ${esc(S.topGroup.name)}`, `most: ${esc(S.topGroup.name)}`) : '', S.topPayee ? L(`najczęstsze miejsce: ${esc(S.topPayee.name)} (${S.topPayee.n}×)`, `most visited: ${esc(S.topPayee.name)} (${S.topPayee.n}×)`) : ''].filter(Boolean).join('<br>'));
+  if (on('finanse') && S.spend) add('#10b981', '💸', L('Wydatki', 'Spending'), money(S.spend), [S.spendFrom && S.spendFrom > `${S.y}-01-31` ? L(`od ${MONTHS_GEN[Number(S.spendFrom.slice(5, 7)) - 1]}`, `since ${MONTHS_GEN[Number(S.spendFrom.slice(5, 7)) - 1]}`) : '', S.topGroup ? L(`najwięcej: ${esc(S.topGroup.name)}`, `most: ${esc(S.topGroup.name)}`) : '', S.topPayee ? L(`najczęstsze miejsce: ${esc(S.topPayee.name)} (${S.topPayee.n}×)`, `most visited: ${esc(S.topPayee.name)} (${S.topPayee.n}×)`) : ''].filter(Boolean).join('<br>'));
   if (on('sekunda') && S.frames) add('#ec4899', '📸', L('Migawki', 'Snapshots'), `${S.frames}`, L(plural(S.frames, 'dzień uwieczniony', 'dni uwiecznione', 'dni uwiecznionych'), S.frames === 1 ? 'day captured' : 'days captured'));
   if (on('zadania') && S.tasks) add('#6366f1', '✅', L('Zadania', 'Tasks'), `${S.tasks}`, L(plural(S.tasks, 'zrobione', 'zrobione', 'zrobionych'), 'done'));
   if (S.bestMonth !== null) add('#7c6cf2', '📅', L('Najlepszy miesiąc', 'Best month'), cap(MONTHS[S.bestMonth]), S.bestWeekday === null ? '' : L(`a najlepszy dzień tygodnia to ${DOW_FULL[S.bestWeekday]}`, `and your best weekday: ${DOW_FULL[S.bestWeekday]}`));

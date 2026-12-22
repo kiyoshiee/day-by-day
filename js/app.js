@@ -303,9 +303,20 @@ async function start() {
   setTimeout(() => import('./extras.js').then((x) => x.autoBackupCheck()), 4000); // cotygodniowa kopia (jeśli włączona)
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     // Gdy nowa wersja service workera przejmie stronę, przeładuj raz, żeby od razu załadować nowy kod.
+    // Nie w trakcie pracy (okno, wpisany tekst, timer) – wtedy przy następnym zamknięciu okna albo powrocie do aplikacji.
     const hadController = !!navigator.serviceWorker.controller;
-    let reloaded = false;
-    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController && !reloaded && !document.querySelector('.modal-wrap')) { reloaded = true; location.reload(); } });
+    let stale = false, reloaded = false;
+    const reloadIfIdle = () => {
+      if (!stale || reloaded || current.busy || document.querySelector('.modal-wrap')) return;
+      if ([...document.querySelectorAll('#view input:not([type=checkbox]):not([type=radio]), #view textarea')].some((i) => i === document.activeElement || i.value !== i.defaultValue)) return;
+      reloaded = true; location.reload();
+    };
+    navigator.serviceWorker.addEventListener('controllerchange', () => { stale = hadController; reloadIfIdle(); });
+    document.addEventListener('dpd:modalclose', () => setTimeout(reloadIfIdle, 300));
+    // Aplikacja bywa otwarta całymi dniami: szukaj nowej wersji także po powrocie do niej i co pół godziny.
+    const check = () => { reloadIfIdle(); navigator.serviceWorker.getRegistration().then((r) => r?.update()).catch(() => {}); };
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+    setInterval(check, 30 * 60_000);
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => r.update()).catch(() => {});
   }
 }
