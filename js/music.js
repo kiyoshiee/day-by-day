@@ -165,13 +165,15 @@ export function bindRating(el, after) {
 // Piosenka do oceny: losowa spośród słuchanych tego dnia (wylosowana raz przy pobieraniu)
 // Nieoceniony dzień nie podsuwa utworu ocenionego już innego dnia (np. po północy słuchana ta sama piosenka).
 const tkey = (x) => `${x.a}\u0000${x.t}`;
+// Ta sama piosenka = ten sam tytuł i choć jeden wspólny wykonawca („Grant” i „Grant, ellis” to raz podany, raz pominięty współautor)
+const songKeys = (x) => splitArtists(x.a).map((a) => `${a}\u0000${x.t}`.toLowerCase());
 const ratedDates = () => {
   const m = new Map();
-  for (const { data: r } of db.list('music')) if (r.rating && r.rnd) m.set(tkey(r.rnd), [...(m.get(tkey(r.rnd)) || []), r.date]);
+  for (const { data: r } of db.list('music')) if (r.rating && r.rnd) for (const k of songKeys(r.rnd)) m.set(k, [...(m.get(k) || []), r.date]);
   return m;
 };
 const ratedKeys = () => new Set(ratedDates().keys());
-const ratedElsewhere = (x, d, ratedAt) => (ratedAt.get(tkey(x)) || []).some((dd) => dd !== d);
+const ratedElsewhere = (x, d, ratedAt) => songKeys(x).some((k) => (ratedAt.get(k) || []).some((dd) => dd !== d));
 export const rateOf = (r) => {
   if (!r?.rnd) return null;
   return r.rating || !ratedElsewhere(r.rnd, r.date, ratedDates()) ? r.rnd : null;
@@ -185,10 +187,10 @@ function pickRnd(d, old, all, used, ratedAt) {
   return drawFrom(all.filter((x) => !ratedElsewhere(x, d, ratedAt)), used);
 }
 function drawFrom(pool0, used) {
-  const fresh = pool0.filter((x) => !used.has(tkey(x)));
+  const fresh = pool0.filter((x) => !songKeys(x).some((k) => used.has(k)));
   const pool = fresh.length ? fresh : pool0;
   const pick = pool[Math.floor(Math.random() * pool.length)] || null;
-  if (pick) used.add(tkey(pick));
+  if (pick) songKeys(pick).forEach((k) => used.add(k));
   return pick;
 }
 // Link do Spotify: bezpośredni, jeśli ListenBrainz go zna (odsłuchy ze Spotify), inaczej wyszukiwanie w Spotify
