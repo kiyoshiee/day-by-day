@@ -45,7 +45,7 @@ export function render(p) {
   const years = [...new Set(recs.map((r) => r.date.slice(0, 4)))].sort().reverse();
   const rated = recs.filter((r) => r.rating && MU.rateOf(r)); // kolejność ustawia sortowanie tabeli (klik w nagłówek)
   const dist = [...Array(10)].map((_, i) => rated.filter((r) => r.rating === i + 1).length);
-  const r = byDate[d];
+  const r = MU.dayRec(d);
   const syncedAt = MU.cfg().syncedAt;
   return `${head}
   <div class="toolbar mu-daynav"><a class="icon-btn" href="#/muzyka?d=${addDays(d, -1)}" aria-label="${L('Poprzedni dzień', 'Previous day')}">${icon('left')}</a><span class="mu-dpick"><b>${d === t ? L('Dziś', 'Today') : fmtDate(d)}</b><label class="icon-btn date-pick" aria-label="${L('Wybierz dzień', 'Pick a day')}">${icon('calendar', 18)}<input type="date" value="${d}" max="${t}" data-mu-date></label></span><a class="icon-btn${d >= t ? ' disabled' : ''}" href="#/muzyka?d=${addDays(d, 1)}" aria-label="${L('Następny dzień', 'Next day')}">${icon('right')}</a>${todayBtn('#/muzyka', d === t)}</div>
@@ -125,6 +125,8 @@ async function runSync(ctx) {
 const topCache = {};
 // Najczęściej słuchani: z ListenBrainz (dokładne) albo z własnych danych dziennych (np. po imporcie ze Spotify) –
 // bierzemy to źródło, które ma więcej odsłuchań w danym okresie.
+// Utwory z rankingu: różne zapisy wykonawców tej samej piosenki razem (MU.mergeSongs), 8 pierwszych
+const mergeTop = (list) => MU.mergeSongs(list.map((x) => ({ t: x.name, a: x.artist, n: Number(x.playcount) || 0, img: x.img, url: x.url }))).slice(0, 8).map((x) => ({ name: x.t, artist: x.a, playcount: x.n, img: x.img, url: x.url }));
 const PERIOD_DAYS = { week: 7, month: 30, year: 365, all_time: 100000 };
 function localTop(per) {
   const from = per === 'all_time' ? '' : addDays(today(), -PERIOD_DAYS[per] + 1);
@@ -140,7 +142,7 @@ function localTop(per) {
     if (x.arts) for (const [a, n] of Object.entries(x.arts)) { const aa = A.get(a) || { name: a, playcount: 0 }; aa.playcount += n; A.set(a, aa); }
   }
   const top = (m) => [...m.values()].sort((p, q) => q.playcount - p.playcount).slice(0, 8);
-  return { a: top(A), t: top(T) };
+  return { a: top(A), t: mergeTop([...T.values()]) };
 }
 const hue = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 const initials = (s) => String(s).split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
@@ -169,8 +171,8 @@ async function loadTop(el, per) {
   if (MU.ready()) {
     try {
       if (!topCache[per]) {
-        const [a, t] = await Promise.all([MU.top('artists', per), MU.top('recordings', per)]);
-        topCache[per] = { a: a.map((x) => ({ name: x.artist_name, playcount: x.listen_count })), t: t.map((x) => ({ name: x.track_name, artist: x.artist_name, playcount: x.listen_count, img: MU.coverUrl(x.caa_release_mbid, x.caa_id) })) };
+        const [a, t] = await Promise.all([MU.top('artists', per), MU.top('recordings', per, 100)]);
+        topCache[per] = { a: a.map((x) => ({ name: x.artist_name, playcount: x.listen_count })), t: mergeTop(t.map((x) => ({ name: x.track_name, artist: x.artist_name, playcount: x.listen_count, img: MU.coverUrl(x.caa_release_mbid, x.caa_id) }))) };
       }
       lb = topCache[per];
     } catch (e) { err = e; }
@@ -287,7 +289,7 @@ function chooseSong(d, ctx) {
   const qIn = m.querySelector('[data-q]'), list = m.querySelector('[data-list]');
   const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const cur = MU.songOf(r);
-  const row = (s, i, from) => `<li><button type="button" data-from="${from}" data-i="${i}"${cur && cur.a === s.a && cur.t === s.t ? ' class="on"' : ''}>${MU.coverHtml(s, 38)}<span class="mu-meta"><b>${esc(s.t)}</b><small class="muted">${esc(s.a)}</small></span>${s.n ? `<small class="mu-cnt">${s.n}×</small>` : ''}</button></li>`;
+  const row = (s, i, from) => `<li><button type="button" data-from="${from}" data-i="${i}"${cur && MU.sameSong(cur, s) ? ' class="on"' : ''}>${MU.coverHtml(s, 38)}<span class="mu-meta"><b>${esc(s.t)}</b><small class="muted">${esc(s.a)}</small></span>${s.n ? `<small class="mu-cnt">${s.n}×</small>` : ''}</button></li>`;
   let shownDay = [], shownKnown = [];
   const draw = () => {
     const q = norm(qIn.value.trim());

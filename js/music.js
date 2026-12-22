@@ -8,9 +8,9 @@ import { iso, esc } from './util.js';
 import { icon } from './ui.js';
 
 export const cfg = () => M.settings().musicCfg || {};
-export const dayRec = (d) => db.get(`music:${d}`)?.data || null;
+export const dayRec = (d) => { const r = db.get(`music:${d}`)?.data; return r ? { ...r, tracks: mergeSongs(r.tracks) } : null; };
 // Piosenka dnia: wybrana ręcznie, inaczej najczęściej słuchana
-export const songOf = (r) => (r ? r.pick || r.tracks?.[0] || null : null); // piosenka dnia: najczęściej słuchana (albo wybrana)
+export const songOf = (r) => (r ? r.pick || mergeSongs(r.tracks)[0] || null : null); // piosenka dnia: najczęściej słuchana (albo wybrana)
 
 export const ready = () => !!cfg().user;
 
@@ -92,7 +92,7 @@ export function sync(onProgress) {
     const used = ratedKeys(), ratedAt = ratedDates();
     const items = Object.entries(days).sort(([a], [b]) => a.localeCompare(b)).map(([d, v]) => {
       const old = dayRec(d) || {};
-      const all = Object.values(v.map), tracks = [...all].sort((x, y) => y.n - x.n).slice(0, 8);
+      const all = mergeSongs(Object.values(v.map)), tracks = all.slice(0, 8);
       return { kind: 'music', id: `music:${d}`, data: { ...old, date: d, plays: v.plays, tracks, arts: topArts(v.arts), rnd: pickRnd(d, old, all, used, ratedAt) } };
     });
     for (let i = 0; i < items.length; i += 400) await db.saveMany(items.slice(i, i + 400));
@@ -131,7 +131,7 @@ export async function dayTracks(d) {
     if (ls.length < 1000 || oldest < start) break;
     maxTs = oldest;
   }
-  return Object.values(map).sort((x, y) => y.n - x.n);
+  return mergeSongs(Object.values(map));
 }
 // Utwory znane z innych dni (do wyszukania piosenki, której tego dnia nie ma w odsłuchach)
 export function knownTracks() {
@@ -140,7 +140,7 @@ export function knownTracks() {
     const k = tkey(s); if (!map.has(k)) map.set(k, { a: s.a, t: s.t, img: s.img || '', url: s.url || '' });
     else if (!map.get(k).img && s.img) map.get(k).img = s.img;
   }
-  return [...map.values()];
+  return mergeSongs([...map.values()]);
 }
 
 export const starsHtml = (d, rating) => `<span class="mu-score" role="group" aria-label="${L('Ocena 1–10', 'Rating 1–10')}">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => `<button type="button" class="mu-sc${rating >= i ? ' on' : ''}${rating === i ? ' cur' : ''}" data-mrate="${i}" data-d="${d}" aria-label="${i}">${i}</button>`).join('')}</span>`;
@@ -153,7 +153,7 @@ export function songCard(d, { link = false, choose = false } = {}) {
   if (!s) return `<section class="card mu-day">${head}<p class="muted small">${L('Jeszcze nic tego dnia nie słuchane.', 'Nothing played on this day yet.')}${choose ? ` <button class="link-btn small" data-action="song-choose">${L('wybierz piosenkę', 'pick a song')}</button>` : ''}</p></section>`;
   const q = rateOf(r); // losowa piosenka z tego dnia – do oceny
   return `<section class="card mu-day">${head}<div class="mu-song">${coverHtml(s)}<div class="mu-meta"><b>${esc(s.t)}</b><span class="muted small">${esc(s.a)}</span></div>${spotifyHtml(s)}</div>
-    <p class="muted small mu-foot">${r.pick ? L('wybrana przez Ciebie', 'picked by you') : L('najczęściej słuchana tego dnia', 'most played that day')}${s.n && r.plays ? ` – ${L(`${s.n} z ${r.plays} ${plural(r.plays, 'odsłuchu', 'odsłuchań', 'odsłuchań')}`, `${s.n} of ${r.plays} ${r.plays === 1 ? 'play' : 'plays'}`)}` : ''}${choose ? ` · <button class="link-btn small" data-action="song-choose">${L('zmień', 'change')}</button>` : ''}</p>${q ? `<div class="mu-rate"><h4 class="mu-h">${q.t === s.t && q.a === s.a ? L('Oceń tę piosenkę', 'Rate this song') : L('Oceń też inną piosenkę z tego dnia', 'Also rate another song from this day')}</h4><div class="mu-song">${coverHtml(q, 44)}<div class="mu-meta"><b>${esc(q.t)}</b><span class="muted small">${esc(q.a)}${q.n ? ` · ${q.n}×` : ''}</span></div>${spotifyHtml(q)}</div>${starsHtml(d, r?.rating || 0)}</div>` : ''}</section>`;
+    <p class="muted small mu-foot">${r.pick ? L('wybrana przez Ciebie', 'picked by you') : L('najczęściej słuchana tego dnia', 'most played that day')}${s.n && r.plays ? ` – ${L(`${s.n} z ${r.plays} ${plural(r.plays, 'odsłuchu', 'odsłuchań', 'odsłuchań')}`, `${s.n} of ${r.plays} ${r.plays === 1 ? 'play' : 'plays'}`)}` : ''}${choose ? ` · <button class="link-btn small" data-action="song-choose">${L('zmień', 'change')}</button>` : ''}</p>${q ? `<div class="mu-rate"><h4 class="mu-h">${sameSong(q, s) ? L('Oceń tę piosenkę', 'Rate this song') : L('Oceń też inną piosenkę z tego dnia', 'Also rate another song from this day')}</h4><div class="mu-song">${coverHtml(q, 44)}<div class="mu-meta"><b>${esc(q.t)}</b><span class="muted small">${esc(q.a)}${q.n ? ` · ${q.n}×` : ''}</span></div>${spotifyHtml(q)}</div>${starsHtml(d, r?.rating || 0)}</div>` : ''}</section>`;
 }
 // Obsługa kliknięć gwiazdek (wspólna dla widoków)
 export function bindRating(el, after) {
@@ -167,6 +167,22 @@ export function bindRating(el, after) {
 const tkey = (x) => `${x.a}\u0000${x.t}`;
 // Ta sama piosenka = ten sam tytuł i choć jeden wspólny wykonawca („Grant” i „Grant, ellis” to raz podany, raz pominięty współautor)
 const songKeys = (x) => splitArtists(x.a).map((a) => `${a}\u0000${x.t}`.toLowerCase());
+export const sameSong = (x, y) => tkey(x) === tkey(y) || songKeys(x).some((k) => songKeys(y).includes(k));
+// Łączy różne zapisy tej samej piosenki: odsłuchy się sumują, zostaje zapis z pełniejszą listą wykonawców. Od najczęstszych.
+export function mergeSongs(list) {
+  const byKey = new Map(), out = new Set();
+  for (const x of list || []) {
+    let g = { ...x, keys: songKeys(x) };
+    for (const h of new Set(g.keys.map((k) => byKey.get(k)).filter(Boolean))) {
+      const [full, other] = splitArtists(g.a).length > splitArtists(h.a).length ? [g, h] : [h, g];
+      out.delete(h);
+      g = { ...full, img: full.img || other.img || '', url: full.url || other.url || '', keys: [...new Set([...h.keys, ...g.keys])] };
+      if (full.n || other.n) g.n = (full.n || 0) + (other.n || 0);
+    }
+    out.add(g); g.keys.forEach((k) => byKey.set(k, g));
+  }
+  return [...out].map(({ keys, ...x }) => x).sort((x, y) => (y.n || 0) - (x.n || 0));
+}
 const ratedDates = () => {
   const m = new Map();
   for (const { data: r } of db.list('music')) if (r.rating && r.rnd) for (const k of songKeys(r.rnd)) m.set(k, [...(m.get(k) || []), r.date]);
@@ -182,7 +198,7 @@ export const rateOf = (r) => {
 // nowa – tylko spośród nieocenionych, najlepiej niewylosowanych jeszcze w tej partii; brak takich = nic do oceny
 function pickRnd(d, old, all, used, ratedAt) {
   if (old?.rnd && old.rating) return old.rnd; // oceniona zostaje, nawet gdy import zapisał wykonawców inaczej
-  const keep = old?.rnd && all.find((x) => tkey(x) === tkey(old.rnd));
+  const keep = old?.rnd && all.find((x) => sameSong(x, old.rnd));
   if (keep && (old.rating || !ratedElsewhere(keep, d, ratedAt))) return keep;
   return drawFrom(all.filter((x) => !ratedElsewhere(x, d, ratedAt)), used);
 }
@@ -233,9 +249,9 @@ export async function importSpotify(files) {
   for (const [d, v] of Object.entries(days).sort(([a], [b]) => a.localeCompare(b))) {
     const old = dayRec(d);
     if (old && (old.plays || 0) >= v.plays) continue; // ten dzień już jest (np. z ListenBrainz) i nie ma tu więcej
-    const all = Object.values(v.map), tracks = [...all].sort((x, y) => y.n - x.n).slice(0, 8);
+    const all = mergeSongs(Object.values(v.map)), tracks = all.slice(0, 8);
     // okładki z ListenBrainz zostają, jeśli utwór się powtarza
-    for (const tr of tracks) { const o = old?.tracks?.find((z) => z.a === tr.a && z.t === tr.t); if (o?.img) tr.img = o.img; }
+    for (const tr of tracks) { const o = old?.tracks?.find((z) => sameSong(z, tr)); if (o?.img) tr.img = o.img; }
     items.push({ kind: 'music', id: `music:${d}`, data: { ...(old || {}), date: d, plays: v.plays, tracks, arts: topArts(v.arts), rnd: pickRnd(d, old, all, used, ratedAt) } });
   }
   for (let i = 0; i < items.length; i += 400) await db.saveMany(items.slice(i, i + 400));
