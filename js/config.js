@@ -14,3 +14,6 @@ export const OWNER_EMAIL_SHA256 = 'dd30865cb73ca0e70215d2c3f599cedbae1a15b8c6060
 // Kalendarz Google: identyfikator klienta OAuth (Client ID) z console.cloud.google.com.
 // Nie jest tajny. Puste = każdy wpisuje własny w zakładce Kalendarz → "ustawienia połączenia".
 export const GOOGLE_CLIENT_ID = '454413866956-f52orrm77o1tc5npd7j0air1hc1q5e1f.apps.googleusercontent.com';
+
+// Plik APK wersji na Androida (limity czasu). Pusty = instrukcji nie widać.
+export const APK_URL = '';

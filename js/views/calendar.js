@@ -14,6 +14,7 @@ import { today, addDays, fmtDate, fmtDow, esc, itemTitle, cap, parseISO, pad, we
 import { L, locale, plural } from '../i18n.js';
 const fmtTime = (ts) => { const d = new Date(ts); const opt = { hour: '2-digit', minute: '2-digit' }; return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString(locale(), opt) : d.toLocaleString(locale(), { day: 'numeric', month: 'short', ...opt }); };
 import { GOOGLE_CLIENT_ID } from '../config.js';
+import { inApk } from '../start.js';
 import * as tasksView from './tasks.js';
 
 const SCOPE = 'https://www.googleapis.com/auth/calendar.events';
@@ -421,7 +422,7 @@ export function mount(el, p, ctx) {
     else if (a === 'task-done' && p.v !== 'tasks') { const r = db.get(t.dataset.id); if (r) { const done = !r.data.done; db.save('task', { ...r.data, done, doneAt: done ? today() : null }, r.id).then(() => { if (done) toast(L('Zrobione ✓', 'Done ✓')); ctx.rerender(); }); } }
     else if (a === 'task-edit') { const r = db.get(t.dataset.id); if (r) tasksView.editModal(r, ctx); }
     else if (a === 'setup') setupModal(ctx);
-    else if (a === 'connect') { if (ls.get('dpd.gcal.hint') || connected() || wasOn()) connect(ctx); else connectHelp(ctx); }
+    else if (a === 'connect') { if (inApk()) toast(L('Podłącz Kalendarz Google raz w Chrome, na tym samym koncie. Tutaj Google blokuje logowanie.', 'Connect Google Calendar once in Chrome, with the same account. Google blocks sign-in here.')); else if (ls.get('dpd.gcal.hint') || connected() || wasOn()) connect(ctx); else connectHelp(ctx); }
     else if (a === 'refresh') fetchGoogle(ctx);
     else if (a === 'disconnect') {
       if (!confirm(L('Rozłączyć Kalendarz Google?', 'Disconnect Google Calendar?'))) return;

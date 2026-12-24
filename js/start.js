@@ -6,6 +6,7 @@ import * as M from './model.js';
 import { icon, toast } from './ui.js';
 import { esc } from './util.js';
 import { L, APP_NAME } from './i18n.js';
+import { APK_URL } from './config.js';
 
 // ---------- Instalacja (PWA) ----------
 // Chrome / Edge / Opera / Samsung Internet zgłaszają "beforeinstallprompt" – wtedy jest przycisk „Zainstaluj”.
@@ -14,7 +15,9 @@ let installEvt = null;
 const readyFns = new Set();
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; readyFns.forEach((f) => f()); });
 export const onInstallReady = (fn) => readyFns.add(fn);
-export const installed = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+// Wersja na Androida z limitami czasu (WebView) dopisuje się do user agenta
+export const inApk = () => / DayByDayAndroid\//.test(navigator.userAgent);
+export const installed = () => inApk() || window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 export const appUrl = () => location.origin + location.pathname;
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
 
@@ -26,9 +29,24 @@ export async function promptInstall() {
 }
 export const copyAppUrl = () => navigator.clipboard?.writeText(appUrl()).then(() => toast(L('Skopiowano adres', 'Address copied')), () => {});
 
+// Wersja na Androida: w niej samej skrót do limitów, w przeglądarce instrukcja pobrania (gdy jest APK_URL)
+function apkHtml() {
+  if (inApk()) return `<div class="form-actions left"><a class="btn sm" href="daybyday://limits">${L('Limity czasu w aplikacjach', 'App time limits')}</a></div>
+    <p class="muted small">${L('Kalendarz Google podłącz raz w Chrome, na tym samym koncie. Dyktowanie i powiadomienia o nawykach też działają tylko w Chrome.', 'Connect Google Calendar once in Chrome, with the same account. Dictation and habit notifications also work only in Chrome.')}</p>`;
+  if (!APK_URL || isIOS()) return '';
+  return `<details class="install-more"><summary class="small"><b>${L('Wersja na Androida z limitami czasu', 'Android version with time limits')}</b></summary>
+    <p class="muted small">${L('To samo Day by Day, a do tego limity na wybrane aplikacje, na przykład 5 minut Instagrama dziennie. Potrzebny Android 9 lub nowszy.', 'The same Day by Day plus limits for apps you choose, for example 5 minutes of Instagram a day. Needs Android 9 or newer.')}</p>
+    <ol class="steps-list small install-steps">
+      <li>${L('Na telefonie pobierz', 'On your phone, download')} <a href="${esc(APK_URL)}" target="_blank" rel="noopener"><b>${L('plik APK', 'the APK file')}</b></a>.</li>
+      <li>${L('Otwórz go i zezwól przeglądarce na instalowanie aplikacji. Play Protect może ostrzec, bo aplikacja nie jest ze Sklepu Play.', 'Open it and allow your browser to install apps. Play Protect may warn you, because the app is not from the Play Store.')}</li>
+      <li>${L('Zaloguj się tym samym adresem e-mail. Bez konta wcześniej przenieś dane kopią zapasową.', 'Sign in with the same email. Without an account, move your data with a backup first.')}</li>
+      <li>${L('Otwórz ikonę <b>Limity czasu</b>, włącz zgody z listy i dodaj pierwszy limit.', 'Open the <b>Time limits</b> icon, turn on the permissions listed there and add your first limit.')}</li>
+    </ol></details>`;
+}
+
 // Zwijana instrukcja (potrzebna raz). title – nagłówek w <summary>.
 export function installHtml(title = L('Jak zainstalować na telefonie', 'How to install on your phone')) {
-  if (installed()) return `<p class="muted small">${L('Korzystasz z zainstalowanej aplikacji. Nowe wersje wczytują się same po uruchomieniu.', 'You are in the installed app. New versions load by themselves when you open it.')}</p>`;
+  if (installed()) return `<p class="muted small">${L('Korzystasz z zainstalowanej aplikacji. Nowe wersje wczytują się same po uruchomieniu.', 'You are in the installed app. New versions load by themselves when you open it.')}</p>${apkHtml()}`;
   return `${installEvt ? `<div class="form-actions left"><button class="btn sm" data-action="install">${icon('download', 16)} ${L('Zainstaluj na tym urządzeniu', 'Install on this device')}</button></div>` : ''}
     <details class="install-more"><summary class="small"><b>${title}</b></summary>
     <p class="muted small">${L('Instaluje się jak zwykła aplikacja: ikona na ekranie, pełny ekran bez paska przeglądarki, działa offline.', 'Installs like a normal app: an icon on your home screen, full screen without the browser bar, works offline.')}</p>
@@ -39,7 +57,7 @@ export function installHtml(title = L('Jak zainstalować na telefonie', 'How to 
       <li>${L('Otwórz aplikację z ikony. Z kontem zaloguj się tym samym adresem e-mail, a dane pojawią się same.', 'Open the app from the icon. With an account, sign in with the same email and your data shows up by itself.')}</li>
     </ol>
     ${isIOS() ? `<p class="muted small">${L('Na iPhonie zainstaluj z Safari – z innych przeglądarek nie da się.', 'On iPhone install from Safari – other browsers can’t do it.')}</p>` : ''}
-    </details>`;
+    </details>${apkHtml()}`;
 }
 
 // ---------- Karta „Zacznij” ----------
