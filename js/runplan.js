@@ -3,7 +3,7 @@
 // Ustawienia w settings.run = { goalKm, race: { name, date, km, note } }.
 import * as M from './model.js';
 import * as db from './db.js';
-import { icon, ico, openModal, closeModal, savedToast, formData } from './ui.js';
+import { icon, ico, openModal, closeModal, savedToast, deletedToast, formData } from './ui.js';
 import { today, addDays, weekStart, parseISO, esc, num, fmtNum, fmtDuration, fmtPace, sum, fmtDate, dm } from './util.js';
 import { L, plural } from './i18n.js';
 
@@ -101,7 +101,7 @@ export function raceModal(ctx) {
     onMount(m) {
       const f = m.querySelector('form');
       f.onsubmit = async (e) => { e.preventDefault(); const d = formData(f); await save({ race: { name: d.name.trim(), date: d.date, km: num(d.km) || 21.0975, note: d.note.trim() } }); closeModal(); ctx.rerender(); savedToast(); };
-      m.querySelector('[data-del]')?.addEventListener('click', async () => { await save({ race: null }); closeModal(); ctx.rerender(); });
+      m.querySelector('[data-del]')?.addEventListener('click', async () => { await save({ race: null }); closeModal(); ctx.rerender(); deletedToast(); });
     },
   });
 }

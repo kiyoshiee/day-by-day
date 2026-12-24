@@ -527,8 +527,8 @@ function placeModal(id, ctx) {
       closeModal(); ctx.rerender();
     };
   };
-  m.querySelector('[data-add]').onclick = async () => { const v = m.querySelector('[name=date]').value; if (!v) return; await save({ visits: [...new Set([...visits, v])].sort() }); placeModal(id, ctx); ctx.rerender(); };
-  m.querySelectorAll('[data-rm]').forEach((b) => { b.onclick = async () => { if (!confirm(L('Usunąć ten pobyt?', 'Delete this stay?'))) return; await save({ visits: visits.filter((_, i) => i !== Number(b.dataset.rm)) }); placeModal(id, ctx); ctx.rerender(); }; });
+  m.querySelector('[data-add]').onclick = async () => { const v = m.querySelector('[name=date]').value; if (!v) return; await save({ visits: [...new Set([...visits, v])].sort() }); placeModal(id, ctx); ctx.rerender(); savedToast(L('Dodano pobyt', 'Stay added')); };
+  m.querySelectorAll('[data-rm]').forEach((b) => { b.onclick = async () => { if (!confirm(L('Usunąć ten pobyt?', 'Delete this stay?'))) return; await save({ visits: visits.filter((_, i) => i !== Number(b.dataset.rm)) }); placeModal(id, ctx); ctx.rerender(); deletedToast(); }; });
   m.querySelector('[data-del]').onclick = async () => { if (!confirm(L(`Usunąć „${p.name}”?`, `Delete “${p.name}”?`))) return; await db.remove(id); closeModal(); ctx.rerender(); deletedToast(); };
   m.querySelector('[data-home]').onclick = async () => { await db.saveSettings({ ...M.settings(), travel: { ...cfg(), home: { name: p.name, lat: p.lat, lon: p.lon, cc: p.cc } } }); toast(L(`Dom: ${p.name}`, `Home: ${p.name}`)); closeModal(); ctx.rerender(); };
   m.querySelector('.tv-edit form').onsubmit = async (e) => { e.preventDefault(); await save({ note: e.target.note.value.trim() }); closeModal(); ctx.rerender(); savedToast(); };
