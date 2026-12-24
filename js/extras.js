@@ -28,7 +28,7 @@ const QUICK = () => [
 ];
 export const quickAddButton = () => `<button class="btn quick-add-btn" data-action="quick-add" aria-label="${L('Szybkie dodawanie', 'Quick add')}">${icon('plus', 18)}<span>${L('Dodaj', 'Add')}</span></button>`;
 
-export function quickAddModal(ctx) {
+export function quickAddModal(ctx, text = '') {
   const items = QUICK().filter(([mod]) => M.moduleOn(mod));
   const hasT = M.moduleOn('zadania'), hasN = M.moduleOn('notatki');
   // Jedno pole, dwa rodzaje: zadanie (termin, #lista, !) albo notatka („złap myśl”). Ostatni wybór zapamiętany.
@@ -40,6 +40,7 @@ export function quickAddModal(ctx) {
     <div class="quick-grid">${items.filter(([, , , href]) => href !== 'task').map(([, ic, label, href]) => `<a class="quick-item" href="${href}" data-close><span class="qi-ic">${icon(ic, 20)}</span><span>${esc(label)}</span></a>`).join('')}</div></div>`, {
     onMount(m) {
       const f = m.querySelector('[data-qt]'), inp = f.elements.namedItem('t');
+      if (text) inp.value = text; // tekst z „Udostępnij” w wersji na Androida
       f.querySelectorAll('[data-kind]').forEach((a) => a.addEventListener('click', (e) => {
         e.preventDefault(); kind = a.dataset.kind; localStorage.setItem('dpd.qaKind', kind);
         f.querySelectorAll('[data-kind]').forEach((x) => x.classList.toggle('on', x === a)); inp.placeholder = PH[kind]; inp.focus();

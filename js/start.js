@@ -32,7 +32,7 @@ export const copyAppUrl = () => navigator.clipboard?.writeText(appUrl()).then(()
 // Wersja na Androida: w niej samej skrót do limitów, w przeglądarce instrukcja pobrania (gdy jest APK_URL)
 function apkHtml() {
   if (inApk()) return `<div class="form-actions left"><a class="btn sm" href="daybyday://limits">${L('Limity czasu w aplikacjach', 'App time limits')}</a></div>
-    <p class="muted small">${L('Kalendarz Google podłącz raz w Chrome, na tym samym koncie. Dyktowanie i powiadomienia o nawykach też działają tylko w Chrome.', 'Connect Google Calendar once in Chrome, with the same account. Dictation and habit notifications also work only in Chrome.')}</p>`;
+    <p class="muted small">${L('Kalendarz Google podłącz raz w Chrome, na tym samym koncie. Dyktowanie też działa tylko w Chrome.', 'Connect Google Calendar once in Chrome, with the same account. Dictation also works only in Chrome.')}</p>`;
   if (!APK_URL || isIOS()) return '';
   return `<details class="install-more"><summary class="small"><b>${L('Wersja na Androida z limitami czasu', 'Android version with time limits')}</b></summary>
     <p class="muted small">${L('To samo Day by Day, a do tego limity na wybrane aplikacje, na przykład 5 minut Instagrama dziennie. Potrzebny Android 9 lub nowszy.', 'The same Day by Day plus limits for apps you choose, for example 5 minutes of Instagram a day. Needs Android 9 or newer.')}</p>

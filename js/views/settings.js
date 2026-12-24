@@ -11,6 +11,7 @@ import { isOwner } from '../owner.js';
 import { rerender, navMode } from '../app.js';
 import { GOALS, setupReminderSync } from '../extras.js';
 import { lastDataDate } from '../imports.js';
+import * as NA from '../native.js';
 import { installHtml, onInstallReady, promptInstall, copyAppUrl, startHidden, resetStart } from '../start.js';
 import { findPlace, setPlace, setWeatherMode, placeName, placeSource } from '../weather.js';
 
@@ -120,6 +121,13 @@ function settingsHistoryHtml() {
     <button class="btn ghost sm" data-action="hist-restore">${L('Przywróć', 'Restore')}</button></div></details>`;
 }
 
+// Przypomnienia w wersji na Androida: wysyła je telefon, więc działają też przy zamkniętej aplikacji
+const nativeRem = (r) => `${M.moduleOn('kalendarz') ? `<label class="inline opt-check"><input type="checkbox" data-action="rem-events" ${r.events ? 'checked' : ''}> ${L('Przypomnij pół godziny przed wydarzeniem', 'Remind me half an hour before an event')}</label>` : ''}
+    <label class="inline opt-check"><input type="checkbox" data-action="rem-week" ${r.week ? 'checked' : ''}> ${L('W niedzielę o 19:00 przypomnij o uzupełnieniu tygodnia', 'On Sunday at 19:00, remind me to complete the week')}</label>
+    ${M.activeHabits().some((h) => h.id === 'telefon') ? `<label class="inline opt-check"><input type="checkbox" data-action="nat-screen" ${NA.screenOn() ? 'checked' : ''}> ${L('Wpisuj czas ekranowy z tego telefonu (tylko puste dni)', 'Fill in screen time from this phone (empty days only)')}</label>` : ''}
+    <p class="muted small">${L('Powiadomienia przychodzą też przy zamkniętej aplikacji, czasem z kilkuminutowym opóźnieniem. Wydarzenia z Kalendarza Google przypomina sam Google.', 'Notifications arrive even when the app is closed, sometimes a few minutes late. Google Calendar events are left to Google.')}
+      ${NA.state.notify === false ? `<button class="link-btn" data-action="nat-notify">${L('Zezwól na powiadomienia', 'Allow notifications')}</button>` : ''} ${NA.screenOn() && NA.state.usage === false ? `<button class="link-btn" data-action="nat-usage">${L('Włącz dostęp do użycia', 'Turn on usage access')}</button>` : ''}</p>`;
+
 // Przypomnienie o nawykach + opcjonalne cele roczne
 function extrasCard() {
   const s = M.settings();
@@ -127,8 +135,8 @@ function extrasCard() {
   const notif = 'Notification' in window ? Notification.permission : 'unsupported';
   return `<div class="rem-set"><h4 class="small">${icon('calendar', 16)} ${L('Przypomnienia', 'Reminders')}</h4>
     <div class="opt-check"><label class="inline"><input type="checkbox" data-action="rem-on" ${r.on ? 'checked' : ''}> ${L('Przypomnij o nieodhaczonych nawykach po', 'Remind me about unticked habits after')}</label> <input type="time" class="time-sm" data-action="rem-time" value="${esc(r.time || '21:00')}" aria-label="${L('Godzina przypomnienia', 'Reminder time')}"></div>${M.moduleOn('zadania') ? `<label class="inline opt-check"><input type="checkbox" data-action="rem-tasks" ${r.tasks ? 'checked' : ''}> ${L('Rano przypomnij o zaległych i dzisiejszych zadaniach (po 8:00)', 'In the morning, remind me about overdue and today’s tasks (after 8:00)')}</label>` : ''}
-    <p class="muted small">${L('Baner na stronie „Dziś”; w zainstalowanej aplikacji (Chrome na Androidzie) także powiadomienie, z opóźnieniem do kilku godzin.', 'A banner on “Today”; in the installed app (Chrome on Android) also a notification, up to a few hours late.')}
-      ${(r.on || r.tasks) && notif === 'default' ? `<button class="link-btn" data-action="rem-perm">${L('Zezwól na powiadomienia', 'Allow notifications')}</button>` : ''}${(r.on || r.tasks) && notif === 'denied' ? L(' Powiadomienia są zablokowane w przeglądarce.', ' Notifications are blocked in the browser.') : ''}</p>
+    ${NA.native() ? nativeRem(r) : `<p class="muted small">${L('Baner na stronie „Dziś”; w zainstalowanej aplikacji (Chrome na Androidzie) także powiadomienie, z opóźnieniem do kilku godzin.', 'A banner on “Today”; in the installed app (Chrome on Android) also a notification, up to a few hours late.')}
+      ${(r.on || r.tasks) && notif === 'default' ? `<button class="link-btn" data-action="rem-perm">${L('Zezwól na powiadomienia', 'Allow notifications')}</button>` : ''}${(r.on || r.tasks) && notif === 'denied' ? L(' Powiadomienia są zablokowane w przeglądarce.', ' Notifications are blocked in the browser.') : ''}</p>`}
   </div>`;
 }
 
@@ -385,6 +393,8 @@ export function mount(el, p, ctx) {
     } else if (a === 'rem-perm') {
       if ('Notification' in window) await Notification.requestPermission();
       setupReminderSync(true); ctx.rerender();
+    } else if (a === 'nat-notify') { NA.askNotify();
+    } else if (a === 'nat-usage') { NA.askUsage();
     } else if (a === 'hist-restore') {
       const r = db.get(el.querySelector('[data-hist]').value);
       if (r && confirm(L('Przywrócić ustawienia z tego dnia? Obecne trafią do historii.', 'Restore settings from that day? The current ones go to the history.'))) {
@@ -405,11 +415,14 @@ export function mount(el, p, ctx) {
       const s = M.settings();
       await db.saveSettings({ ...s, goals: { ...(s.goals || {}), [t.dataset.goal]: num(t.value) || null } }); toast(L('Zapisano cel', 'Goal saved')); return;
     }
-    if (t.dataset.action === 'rem-on' || t.dataset.action === 'rem-time' || t.dataset.action === 'rem-tasks') {
+    if (t.dataset.action === 'nat-screen') { NA.setScreen(t.checked); if (t.checked && NA.state.usage === false) NA.askUsage(); ctx.rerender(); return; }
+    if (['rem-on', 'rem-time', 'rem-tasks', 'rem-events', 'rem-week'].includes(t.dataset.action)) {
       const s = M.settings(); const box = el.querySelector('[data-action="rem-on"]');
-      const reminder = { on: box.checked, time: el.querySelector('[data-action="rem-time"]').value || '21:00', tasks: !!el.querySelector('[data-action="rem-tasks"]')?.checked };
+      const extra = (k) => { const b = el.querySelector(`[data-action="rem-${k}"]`); return b ? { [k]: b.checked } : {}; }; // są tylko na Androidzie, gdzie indziej zostają bez zmian
+      const reminder = { ...s.reminder, ...extra('events'), ...extra('week'), on: box.checked, time: el.querySelector('[data-action="rem-time"]').value || '21:00', tasks: !!el.querySelector('[data-action="rem-tasks"]')?.checked };
       await db.saveSettings({ ...s, reminder });
       if ((reminder.on || reminder.tasks) && 'Notification' in window && Notification.permission === 'default') await Notification.requestPermission();
+      if (NA.native() && t.checked !== false) NA.askNotify();
       setupReminderSync(reminder.on || reminder.tasks);
       ctx.rerender(); return;
     }
