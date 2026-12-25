@@ -114,7 +114,7 @@ export function startNative({ add, rerender }) {
     clearTimeout(timer);
     timer = setTimeout(() => {
       send({ t: 'day', day: dayState() }); send({ t: 'remind', items: reminders() });
-      if (fresh() && !ticks.length && !db.unsyncedCount()) send({ t: 'idle' }); // synchronizacja w tle może się zakończyć
+      if (fresh() && !ticks.length && (!db.sync.user || !db.unsyncedCount())) send({ t: 'idle' }); // synchronizacja w tle może się zakończyć
     }, 1500);
   };
   const wake = () => { send({ t: 'status' }); if (screenOn()) send({ t: 'screen' }); if (runsOn()) send({ t: 'runs' }); plan(); };
