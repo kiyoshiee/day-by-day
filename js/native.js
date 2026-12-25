@@ -149,6 +149,10 @@ export async function applyAdds(l = adds) {
 const RUNS_KEY = 'dpd.native.runs';
 export const runsOn = () => localStorage.getItem(RUNS_KEY) === '1';
 export const setRuns = (on) => { localStorage.setItem(RUNS_KEY, on ? '1' : '0'); if (on) send({ t: 'runs', ask: true }); };
+// Co telefon ostatnio przysłał z Health Connect: { n, last } albo null, gdy jeszcze nie pytaliśmy
+const RUNS_INFO = 'dpd.native.runsInfo';
+export const runsInfo = () => { try { return JSON.parse(localStorage.getItem(RUNS_INFO)); } catch { return null; } };
+const noteRuns = (l) => localStorage.setItem(RUNS_INFO, JSON.stringify({ n: l.length, last: l.length ? iso(new Date(Math.max(...l.map((x) => x.at)))) : null }));
 let runs = null;
 export async function addRuns(l = runs) {
   runs = l;
@@ -188,7 +192,7 @@ export function startNative({ add, rerender, refresh }) {
     if (m.t === 'screen') fillScreen(m.days);
     if (m.t === 'ticks') applyTicks(m.items);
     if (m.t === 'adds') applyAdds(m.items);
-    if (m.t === 'runs') addRuns(m.items);
+    if (m.t === 'runs') { noteRuns(m.items); addRuns(m.items); if (location.hash.startsWith('#/ustawienia?s=polaczenia')) rerender(); }
     if (m.t === 'status') { const ch = state.notify !== m.notify || state.usage !== m.usage || state.health !== m.health || state.healthOk !== (m.healthOk ?? null) || state.limits !== (m.limits ?? null) || state.version !== (m.version ?? null); Object.assign(state, m); document.dispatchEvent(new Event('dbd-status')); if (ch && location.hash.startsWith('#/ustawienia')) rerender(); }
     if (m.t === 'update') document.dispatchEvent(new CustomEvent('dbd-update', { detail: m }));
   };

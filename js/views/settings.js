@@ -179,10 +179,25 @@ function limitsCard() {
     ${NA.screenOn() && NA.state.usage === false ? setRow(L('Dostęp do użycia', 'Usage access'), L('Bez tej zgody telefon nie poda czasu.', 'Without it the phone can’t share the time.'), `<button class="btn ghost sm" data-action="nat-usage">${L('Włącz', 'Turn on')}</button>`) : ''}
   </section>`;
 }
-const healthCard = () => (NA.native() && NA.state.health && (M.moduleOn('bieganie') || M.moduleOn('rower')) ? `<section class="card">${switchRow('Health Connect', L('Dodaje biegi i jazdy zapisane w telefonie, na przykład ze Stravy.', 'Adds runs and rides saved on the phone, for example from Strava.'), 'nat-runs', NA.runsOn())}
-    ${NA.runsOn() && NA.state.healthOk === false ? setRow(L('Brakuje zgody', 'Permission needed'), L('Bez niej telefon nie pokaże nam treningów.', 'Without it the phone can’t show us your workouts.'), `<button class="btn sm" data-action="nat-health-ask">${L('Zezwól', 'Allow')}</button>`) : ''}
-    ${NA.runsOn() && NA.state.healthOk ? setRow(L('Połączone', 'Connected'), L('Treningi z ostatnich 30 dni dodają się po otwarciu aplikacji.', 'Workouts from the last 30 days are added when you open the app.'), `<button class="btn ghost sm" data-action="nat-health">${L('Zgody', 'Permissions')}</button>`) : ''}
-    ${NA.runsOn() ? `<div class="set-row"><span class="set-txt"><b>${L('Biegi ze Stravy', 'Runs from Strava')}</b><small>${L('Strava musi najpierw wysyłać je do Health Connect. Włącz to raz w jej aplikacji:', 'Strava has to send them to Health Connect first. Turn it on once in its app:')}</small><ol class="hc-steps"><li>${L('Otwórz kartę „Ty” i dotknij koła zębatego.', 'Open the “You” tab and tap the gear icon.')}</li><li>${L('Wejdź w „Zarządzaj aplikacjami i urządzeniami”.', 'Go to “Manage Apps and Devices”.')}</li><li>${L('Wybierz „Health Connect” i zezwól na zapis.', 'Choose “Health Connect” and allow writing.')}</li></ol></span></div>` : ''}</section>` : '');
+// Health Connect: na wierzchu stan, reszta zwinięta. Zgoda to jeszcze nie treningi: te musi wysłać np. Strava.
+function healthCard() {
+  if (!NA.native() || !NA.state.health || !(M.moduleOn('bieganie') || M.moduleOn('rower'))) return '';
+  const on = NA.runsOn(), ok = NA.state.healthOk, got = NA.runsInfo();
+  const [dot, txt] = !on ? ['', L('Niepołączony. Dodaje biegi i jazdy zapisane w telefonie, na przykład ze Stravy.', 'Not connected. It adds runs and rides saved on the phone, for example from Strava.')]
+    : ok === false ? ['old', L('Brakuje zgody na odczyt treningów.', 'It needs permission to read your workouts.')]
+      : got?.n ? ['ok', L(`Połączony. Ostatni trening w telefonie: ${fmtDateShort(got.last)}.`, `Connected. Latest workout on the phone: ${fmtDateShort(got.last)}.`)]
+        : ok && got ? ['old', L('Zgoda jest, ale w telefonie nie ma treningów z ostatnich 30 dni. Połącz jeszcze Stravę.', 'Permission is on, but the phone has no workouts from the last 30 days. Connect Strava too.')]
+          : ['', L('Czekam na dane z telefonu.', 'Waiting for data from the phone.')];
+  const btn = !on ? L('Połącz', 'Connect') : ok === false ? L('Zezwól', 'Allow') : '';
+  return `<section class="card ag-set">
+    <div class="set-row"><span class="src-dot ${dot}"></span><span class="set-txt"><b>Health Connect</b><small>${txt}</small></span>${btn ? `<button type="button" class="btn sm" data-action="nat-health-ask">${btn}</button>` : ''}</div>
+    ${on ? `<details class="settings-hist ag-more"${ok && got && !got.n ? ' open' : ''}><summary>${L('Jak połączyć Stravę', 'How to connect Strava')}</summary>
+      <ol class="hc-steps"><li>${L('W aplikacji Strava otwórz kartę „Ty” i dotknij koła zębatego.', 'In the Strava app, open the “You” tab and tap the gear icon.')}</li><li>${L('Wejdź w „Zarządzaj aplikacjami i urządzeniami”.', 'Go to “Manage Apps and Devices”.')}</li><li>${L('Wybierz „Health Connect” i zezwól na zapis.', 'Choose “Health Connect” and allow writing.')}</li></ol></details>
+    <details class="settings-hist ag-more"><summary>${L('Zarządzaj połączeniem', 'Manage connection')}</summary>
+      ${ok ? setRow(L('Zgody w telefonie', 'Phone permissions'), L('Day by day tylko odczytuje ćwiczenia i dystans.', 'Day by day only reads exercise and distance.'), `<button type="button" class="btn ghost sm" data-action="nat-health">${L('Otwórz', 'Open')}</button>`) : ''}
+      ${setRow(L('Odłącz Health Connect', 'Disconnect Health Connect'), L('Nowe treningi przestaną się dodawać, a dodane zostaną.', 'New workouts stop being added, the ones you have stay.'), `<button type="button" class="btn ghost sm" data-action="nat-health-off">${L('Odłącz', 'Disconnect')}</button>`)}</details>` : ''}
+  </section>`;
+}
 
 // Cele roczne – wszystkie opcjonalne; puste pole = brak celu
 function goalsCard() {
@@ -451,7 +466,8 @@ export function mount(el, p, ctx) {
       setupReminderSync(true); ctx.rerender();
     } else if (a === 'nat-notify') { NA.askNotify(true);
     } else if (a === 'nat-health') { NA.openHealth();
-    } else if (a === 'nat-health-ask') { NA.setRuns(true);
+    } else if (a === 'nat-health-off') { NA.setRuns(false); ctx.rerender();
+    } else if (a === 'nat-health-ask') { NA.setRuns(true); ctx.rerender();
     } else if (a === 'nat-usage') { NA.askUsage();
     } else if (a === 'hist-restore') {
       const r = db.get(el.querySelector('[data-hist]').value);
@@ -473,7 +489,6 @@ export function mount(el, p, ctx) {
       const s = M.settings();
       await db.saveSettings({ ...s, goals: { ...(s.goals || {}), [t.dataset.goal]: num(t.value) || null } }); toast(L('Zapisano cel', 'Goal saved')); return;
     }
-    if (t.dataset.action === 'nat-runs') { NA.setRuns(t.checked); ctx.rerender(); return; }
     if (t.dataset.action === 'nat-screen') { NA.setScreen(t.checked); if (t.checked && NA.state.usage === false) NA.askUsage(); ctx.rerender(); return; }
     if (['rem-on', 'rem-time', 'rem-tasks', 'rem-events', 'rem-week'].includes(t.dataset.action)) {
       const s = M.settings(); const box = el.querySelector('[data-action="rem-on"]');
@@ -610,7 +625,7 @@ function agentCard() {
   </section>`;
 }
 function bindAgent(el) {
-  const card = el.querySelector('.ag-set'); if (!card) return;
+  const card = el.querySelector('#claude'); if (!card) return;
   const st = card.querySelector('.ag-state'), dot = card.querySelector('.src-dot'), bNew = card.querySelector('[data-ag="new"]'), manage = card.querySelector('[data-ag-manage]');
   const show = (info) => {
     const day = (iso) => { const d = new Date(iso), now = new Date(); return d.toDateString() === now.toDateString() ? L('dziś', 'today') : d.toLocaleDateString(locale(), { day: 'numeric', month: 'long', ...(d.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }) }); };
