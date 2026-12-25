@@ -280,6 +280,15 @@ function rerenderSafely() {
 }
 // Odłożone przerysowanie (zmiany z innego urządzenia) – po wyjściu z pola, zamknięciu okna albo końcu pracy
 const flushPending = () => setTimeout(() => { if (pendingRerender) { pendingRerender = false; rerenderSafely(); } }, 50);
+// Dotknięcie pola, w którym coś już jest: kursor na koniec, żeby dało się to od razu skasować. Drugie dotknięcie stawia kursor tam, gdzie palec.
+let freshField = null;
+document.addEventListener('focusin', (e) => { freshField = e.target; });
+document.addEventListener('click', (e) => {
+  const t = e.target, fresh = t === freshField; freshField = null;
+  if (!fresh || t.tagName !== 'INPUT' || !t.value || t.readOnly || !matchMedia('(pointer: coarse)').matches) return;
+  if (t.type === 'number' || t.type === 'email') { const v = t.value; t.value = ''; t.value = v; } // te typy nie znają setSelectionRange
+  else if (['text', 'search', 'tel', 'url', 'password'].includes(t.type)) t.setSelectionRange(t.value.length, t.value.length);
+});
 document.addEventListener('focusout', flushPending);
 document.addEventListener('dpd:modalclose', flushPending);
 export const setBusy = (b) => { current.busy = b; if (!b) flushPending(); };
