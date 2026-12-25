@@ -289,7 +289,7 @@ async function start() {
     const prev = current.route, prevS = current.params.s, y = window.scrollY;
     closeModal(); render();
     // działy Ustawień to osobne strony, więc też zaczynają się od góry
-    window.scrollTo(0, current.route === prev && !(prev === 'ustawienia' && prevS !== current.params.s) ? y : 0);
+    window.scrollTo(0, current.route === prev && !((prev === 'ustawienia' || prev === 'admin') && prevS !== current.params.s) ? y : 0);
   });
   db.onChange((src) => {
     if (src === 'remote') rerenderSafely();
@@ -370,3 +370,6 @@ function addWeatherChip(el) {
   put();
   if (!el.querySelector('.wx-chip')) syncWeather().then(() => { if (el.isConnected) put(); }).catch(() => {});
 }
+
+// Telefon: pływający przycisk po przewinięciu strony zwija się do ikony, żeby nie zasłaniać treści
+window.addEventListener('scroll', () => document.body.classList.toggle('fab-mini', window.scrollY > 40), { passive: true });

@@ -101,7 +101,7 @@ function monthView(m) {
     ${todayBtn('#/nawyki?v=miesiac', m === today().slice(0, 7))}
   </div>
   <div class="grid-4 kpis">
-    <div class="card kpi"><small>${L('Średnio dziennie', 'Daily average')}</small><strong>${Math.round(avg * 100)}%</strong>${progressBar(avg)}</div>
+    <div class="card kpi"><small>${L('Średnio dziennie', 'Daily average')}</small><strong>${Math.round(avg * 100)}%</strong>${progressBar(avg, avg >= 0.8 ? 'var(--green)' : avg >= 0.5 ? 'var(--amber)' : 'var(--red)')}</div>
     <div class="card kpi"><small>${L('Najmocniejszy nawyk', 'Strongest habit')}</small><strong class="kpi-txt">${top ? esc(top.h.name) : '–'}</strong><span class="muted small">${top ? Math.round(top.rate * 100) + '%' : ''}</span></div>
     <div class="card kpi"><small>${L('Najdłuższa seria', 'Longest streak')}</small><strong>${streakTop?.best || 0} <span class="unit-s">${plural(streakTop?.best || 0, 'dzień', 'dni', 'dni', ['day', 'days'])}</span></strong><span class="muted small">${streakTop?.best ? esc(streakTop.h.name) : ''}</span></div>
     <div class="card kpi"><small>${L('Pełne dni (100%)', 'Full days (100%)')}</small><strong>${dayPcts.filter((p) => p === 1).length}</strong><span class="muted small">${L(`z ${past.length}`, `of ${past.length}`)}</span></div>

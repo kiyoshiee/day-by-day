@@ -109,7 +109,7 @@ export function render(p, base = '#/rok?') {
     <p class="muted small">${fullnessNote()}</p></section>
   ${moodHeat(y)}
   <div class="grid-2">
-    <section class="card"><h3>${L('Miesiąc po miesiącu', 'Month by month')}</h3>${barChart({ values: S.monthAvg.map((v) => (v === null ? 0 : Math.round(v * 100))), labels: MONTHS_SHORT, color: '#7c6cf2', fmt: (v) => `${v}%`, height: 160 })}<p class="muted small">${L('średnia „pełność” dnia', 'average day fullness')}</p></section>
+    <section class="card"><h3>${L('Miesiąc po miesiącu', 'Month by month')}</h3>${barChart({ values: S.monthAvg.map((v) => (v === null ? 0 : Math.round(v * 100))), labels: MONTHS_SHORT, color: '#7c6cf2', fmt: (v) => `${v}%`, height: 160, denseVals: true })}<p class="muted small">${L('średnia „pełność” dnia', 'average day fullness')}</p></section>
     <section class="card yr-tiles-card"><h3>${L('W liczbach', 'In numbers')}</h3><div class="yr-tiles">${tiles.map((s) => `<div class="yr-tile" style="--c:${s.c}"><span class="yt-e">${ei(s.e)}</span><small>${s.h}</small><b>${s.big}</b>${s.sub ? `<span class="muted small">${s.sub}</span>` : ''}</div>`).join('') || emptyState(L('Za mało danych z tego roku.', 'Not enough data for this year.'))}</div></section>
   </div>`;
 }

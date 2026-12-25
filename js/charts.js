@@ -61,7 +61,7 @@ const lbl = (x, y, text, anchor = 'middle', cls = '') =>
   `<span class="clbl ${anchor} ${cls}" style="left:${((x / W) * 100).toFixed(2)}%;top:${y.toFixed(1)}px">${esc(text)}</span>`;
 
 // tips: [tekst podpowiedzi dla słupka i] (domyślnie etykieta + wartość)
-export function barChart({ values, labels = [], height = 150, color = 'var(--accent)', fmt = (v) => v, highlightLast = false, labelEvery = 1, tips = null }) {
+export function barChart({ values, labels = [], height = 150, color = 'var(--accent)', fmt = (v) => v, highlightLast = false, labelEvery = 1, tips = null, denseVals = false }) { // denseVals: na telefonie wartości tylko po dotknięciu słupka
   const max = Math.max(1, ...values.map((v) => v || 0));
   const pad = { l: 6, r: 6, t: 18, b: 22 };
   const n = values.length, iw = W - pad.l - pad.r, ih = height - pad.t - pad.b;
@@ -75,7 +75,7 @@ export function barChart({ values, labels = [], height = 150, color = 'var(--acc
     out += `<rect x="${x}" y="${pad.t + ih - h}" width="${bw * 0.7}" height="${Math.max(h, v ? 2 : 0)}" rx="3" fill="${typeof color === 'function' ? color(v, i) : color}" opacity="${op}"/>`; // color może być funkcją (v, i) – np. skala gorzej→lepiej
     // cała kolumna reaguje na najechanie (też gdy słupek jest pusty)
     out += `<rect class="hit" x="${pad.l + i * bw}" y="${pad.t}" width="${bw}" height="${ih}" fill="rgba(0,0,0,0)" data-tip="${esc(tips?.[i] ?? `${labels[i] || ''}: ${fmt(v || 0)}`)}"/>`;
-    if (v && n <= 16) html += lbl(x + bw * 0.35, pad.t + ih - h - 9, fmt(v), 'middle', 'val');
+    if (v && n <= 16) html += lbl(x + bw * 0.35, pad.t + ih - h - 9, fmt(v), 'middle', denseVals ? 'val dense' : 'val');
     if (labels[i] && i % labelEvery === 0) html += lbl(x + bw * 0.35, height - 9, labels[i], 'middle');
   });
   return `<div class="chart-wrap" style="height:${height}px">${out}</svg>${html}</div>`;

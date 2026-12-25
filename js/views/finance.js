@@ -53,12 +53,12 @@ export function render(p) {
 }
 
 // Wykres kołowy (pierścień) z podziałem wydatków; items: [{ v, c, label, emoji }]
-function ringChart(items, total, key) {
+function ringChart(items, total, key, withLegend = true) {
   if (items.length > 6) { const rest = items.slice(5); items = [...items.slice(0, 5), { v: rest.reduce((a, x) => a + x.v, 0), c: 'var(--muted-2)', label: L(`Pozostałe (${rest.length})`, `Other (${rest.length})`), emoji: ico('more') }]; }
   const R = 54, C = 2 * Math.PI * R, sum0 = items.reduce((a, x) => a + x.v, 0) || 1; let off = 0;
   const segs = items.map((x, i) => { const len = (x.v / sum0) * C, gap = items.length > 1 ? Math.min(2, len / 3) : 0; const s = `<circle r="${R}" cx="70" cy="70" fill="none" stroke="${x.c}" stroke-width="20" stroke-dasharray="${Math.max(0, len - gap)} ${C}" stroke-dashoffset="${-off}" data-ri="${i}"><title>${esc(x.label)}: ${money(x.v)} (${Math.round((x.v / sum0) * 100)}%)</title></circle>`; off += len; return s; }).join('');
   const legend = items.map((x, i) => `<li data-ri="${i}"><i style="--c:${x.c}"></i><span class="rl-n"><span>${x.emoji} ${esc(x.label)}</span><small class="muted">${money(x.v)}</small></span><b>${Math.round((x.v / sum0) * 100)}%</b></li>`).join('');
-  return `<div class="ring-wrap" data-ring="${key}"><svg viewBox="0 0 140 140" class="ring"><g transform="rotate(-90 70 70)"><circle r="${R}" cx="70" cy="70" fill="none" stroke="var(--track)" stroke-width="20"/>${segs}</g><text x="70" y="66" text-anchor="middle" class="ring-v">${money(total)}</text><text x="70" y="84" text-anchor="middle" class="ring-s">${L('wydatki', 'spent')}</text></svg><ul class="ring-legend">${legend}</ul></div>`;
+  return `<div class="ring-wrap${withLegend ? '' : ' solo'}" data-ring="${key}"><svg viewBox="0 0 140 140" class="ring"><g transform="rotate(-90 70 70)"><circle r="${R}" cx="70" cy="70" fill="none" stroke="var(--track)" stroke-width="20"/>${segs}</g><text x="70" y="66" text-anchor="middle" class="ring-v">${money(total)}</text><text x="70" y="84" text-anchor="middle" class="ring-s">${L('wydatki', 'spent')}</text></svg>${withLegend ? `<ul class="ring-legend">${legend}</ul>` : ''}</div>`;
 }
 // Odbiorcy: łączenie wariantów nazwy po pierwszym słowie („IKEA RETAIL”, „IKEA KRAKOW” → IKEA)
 // nazwa grupy = wspólny początek nazw (IKEA RETAIL + IKEA KRAKOW → IKEA)
@@ -89,7 +89,7 @@ function yearTab(p) {
   const idxC = idx.filter((i) => months[i] !== t.slice(0, 7)), lo = idxC.length ? idxC.reduce((a, i) => (mOut[i] < mOut[a] ? i : a), idxC[0]) : -1;
   // grupy i kategorie w roku
   const gs = GROUPS.map((g) => { const l = outs.filter((x) => catInfo('out', x.cat).group === g[0]); return { g, v: Math.max(0, sum(l.map((x) => x.amount))), cats: OUT.filter((c) => c[1] === g[0]).map((c) => ({ c, v: sum(l.filter((x) => x.cat === c[0]).map((x) => x.amount)) })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v) }; }).filter((x) => x.v > 0).sort((a, b) => b.v - a.v);
-  const ring = ringChart(gs.map(({ g, v }) => ({ v, c: g[4], label: L(g[2], g[3]), emoji: fcIcon(g[0]) })), out, 'y');
+  const ring = ringChart(gs.map(({ g, v }) => ({ v, c: g[4], label: L(g[2], g[3]), emoji: fcIcon(g[0]) })), out, 'y', false);
   const cats = gs.flatMap(({ g, cats: cs }) => cs.map((x) => ({ ...x, g }))).sort((a, b) => b.v - a.v).slice(0, 8);
   const maxC = Math.max(1, ...cats.map((x) => x.v));
   const payees = topPayees(outs, 8);
@@ -109,7 +109,7 @@ function yearTab(p) {
   </section>
   <div class="grid-2 fin-grid">
     <section class="card"><h3>${L('Na co poszło w tym roku', 'Where it went this year')}</h3>${gs.length ? `${ring}
-      <ul class="yr-groups">${gs.map(({ g, v }) => `<li><span>${fcIcon(g[0])} ${esc(L(g[2], g[3]))}</span><b>${money(v)}</b><small class="muted">${money(v / nAct)} / ${L('mies.', 'mo')}</small></li>`).join('')}</ul>` : `<p class="muted small">${L('Brak wydatków w tym roku.', 'No expenses this year.')}</p>`}</section>
+      <ul class="yr-groups">${gs.map(({ g, v }) => `<li><span class="yg-n"><i style="--c:${g[4]}"></i>${esc(L(g[2], g[3]))} <small class="muted">${Math.round((v / Math.max(1, out)) * 100)}%</small></span><b>${money(v)}</b><small class="muted">${money(v / nAct)} / ${L('mies.', 'mo')}</small></li>`).join('')}</ul>` : `<p class="muted small">${L('Brak wydatków w tym roku.', 'No expenses this year.')}</p>`}</section>
     <section class="card"><h3>${L('Największe kategorie', 'Top categories')}</h3>
       ${cats.length ? `<ul class="fc-sub yr-cats">${cats.map(({ c, g, v }) => `<li><span>${fcIcon(c[0])} ${esc(L(c[3], c[4]))}</span><span class="fc-subbar"><span style="width:${Math.round((v / maxC) * 100)}%;background:${g[4]}"></span></span><b>${money(v)}</b></li>`).join('')}</ul>` : `<p class="muted small">–</p>`}</section>
   </div>
@@ -185,15 +185,16 @@ function overviewTab(p) {
       const byGroup = gs.map(({ g, v }) => ({ v, c: g[4], label: L(g[2], g[3]), emoji: fcIcon(g[0]) }));
       const byCat = gs.flatMap(({ g, cats }) => cats.filter((x) => x.v > 0).map(({ c, v }, i) => ({ v, c: `color-mix(in srgb, ${g[4]} ${Math.max(35, 100 - i * 22)}%, var(--card))`, label: L(c[3], c[4]), emoji: fcIcon(c[0]) }))).sort((a, b) => b.v - a.v);
       const tot = gs.reduce((a, x) => a + x.v, 0);
-      return `<div class="ring-card"><div class="pills sm ring-tabs"><button class="pill on" data-ringtab="g">${L('Grupy', 'Groups')}</button><button class="pill" data-ringtab="c">${L('Kategorie', 'Categories')}</button></div>${ringChart(byGroup, tot, 'g')}${ringChart(byCat, tot, 'c').replace('class="ring-wrap"', 'class="ring-wrap" hidden')}</div>`;
-    })() : ''}
-      ${groups.length ? `<ul class="fin-cats">${groups.map(({ g, v, b, cats }) => `<li style="--c:${g[4]}"><details><summary><span class="fc-ic">${fcIcon(g[0])}</span><span class="fc-main"><span class="row-between"><b>${esc(L(g[2], g[3]))}</b><span class="fc-v">${money(v)}${b ? ` <small class="muted">/ ${money(b)}</small>` : ''}</span></span>
+      return `<div class="ring-card"><div class="pills sm ring-tabs"><button class="pill on" data-ringtab="g">${L('Grupy', 'Groups')}</button><button class="pill" data-ringtab="c">${L('Kategorie', 'Categories')}</button></div>${ringChart(byGroup, tot, 'g', false)}${ringChart(byCat, tot, 'c').replace('class="ring-wrap"', 'class="ring-wrap" hidden')}`;
+    })() : '<div class="ring-card">'}
+      ${groups.length ? `<ul class="fin-cats" data-ring="g">${groups.map(({ g, v, b, cats }) => `<li style="--c:${g[4]}"><details><summary><span class="fc-ic">${fcIcon(g[0])}</span><span class="fc-main"><span class="row-between"><b>${esc(L(g[2], g[3]))}</b><span class="fc-v">${v > 0 && out > 0 ? `<small class="muted">${Math.round((v / out) * 100)}%</small> ` : ''}${money(v)}${b ? ` <small class="muted">/ ${money(b)}</small>` : ''}</span></span>
         <span class="fc-bar"><span style="width:${Math.round((v / maxG) * 100)}%"></span>${b ? `<i style="left:${Math.min(100, Math.round((b / maxG) * 100))}%"></i>` : ''}</span>${b && v > b ? `<small class="late">${L(`ponad budżet o ${money(v - b)}`, `${money(v - b)} over budget`)}</small>` : ''}</span></summary>
-        ${cats.length ? `<ul class="fc-sub">${cats.map(({ c, v: cv }) => `<li><span>${fcIcon(c[0])} ${esc(L(c[3], c[4]))}</span><span class="fc-subbar"><span style="width:${Math.round((cv / Math.max(1, v)) * 100)}%"></span></span><b>${money(cv)}</b></li>`).join('')}</ul>` : ''}</details></li>`).join('')}</ul>` : `<p class="muted small">${L('Brak wydatków w tym miesiącu.', 'No expenses this month.')}</p>`}
+        ${cats.length ? `<ul class="fc-sub">${cats.map(({ c, v: cv }) => `<li><span>${fcIcon(c[0])} ${esc(L(c[3], c[4]))}</span><span class="fc-subbar"><span style="width:${Math.round((cv / Math.max(1, v)) * 100)}%"></span></span><b>${money(cv)}</b></li>`).join('')}</ul>` : ''}</details></li>`).join('')}</ul>` : `<p class="muted small">${L('Brak wydatków w tym miesiącu.', 'No expenses this month.')}</p>`}</div>
     </section>
     <div class="stack">
       <section class="card"><h3>${L('Wydatki dzień po dniu', 'Spending day by day')}</h3>${barChart({ values: daily, labels: days.map((d) => String(Number(d.slice(8)))), color: '#ef4444', fmt: (v) => (v ? Math.round(v) : ''), height: 150, labelEvery: 5, tips: daily.map((v, i) => `${dm(days[i])}: ${money(v)}`) })}</section>
-      <section class="card"><h3>${L('Największe wydatki', 'Biggest expenses')}</h3>${big.length ? `<ul class="fin-list">${big.map((x) => txRow(x, true)).join('')}</ul>` : `<p class="muted small">–</p>`}</section>
+      <section class="card" data-tops><div class="row-between"><h3>${L('Gdzie płacisz najwięcej', 'Where you pay the most')}</h3><div class="pills sm"><button class="pill on" data-top="m" aria-pressed="true">${L('Miejsca', 'Places')}</button><button class="pill" data-top="t" aria-pressed="false">${L('Transakcje', 'Transactions')}</button></div></div>
+        <div data-top-list="m">${topMerch.length ? `<ul class="fin-rank">${topMerch.map((e) => `<li><span class="fr-ic">${e.emoji}</span><span class="fr-n">${esc(e.name)}<small class="muted">${e.n}× ${L('w tym miesiącu', 'this month')}</small></span><b>${money(e.v)}</b></li>`).join('')}</ul>` : `<p class="muted small">–</p>`}</div><div data-top-list="t" hidden>${big.length ? `<ul class="fin-list">${big.map((x) => txRow(x, true)).join('')}</ul>` : '<p class="muted small">–</p>'}</div></section>
     </div>
   </div>
   <div class="grid-2 fin-grid">
@@ -205,16 +206,13 @@ function overviewTab(p) {
       <div class="legend sb-legend">${GROUPS.filter((g) => stack.some((s) => s.parts.some((p) => p.g === g))).map((g) => `<span><i style="--c:${g[4]}"></i>${esc(L(g[2], g[3]))}</span>`).join('')}</div></section>
   </div>
   <div class="grid-2 fin-grid">
-    <section class="card"><h3>${L('Gdzie płacisz najwięcej', 'Where you pay the most')}</h3>${topMerch.length ? `<ul class="fin-rank">${topMerch.map((e) => `<li><span class="fr-ic">${e.emoji}</span><span class="fr-n">${esc(e.name)}<small class="muted">${e.n}× ${L('w tym miesiącu', 'this month')}</small></span><b>${money(e.v)}</b></li>`).join('')}</ul>` : `<p class="muted small">–</p>`}</section>
     <section class="card"><h3>${L('Co się zmieniło vs poprzedni miesiąc', 'What changed vs last month')}</h3>${changes.length ? `<ul class="fin-rank">${changes.map((x) => { const c = catInfo('out', x.k); return `<li><span class="fr-ic">${c.emoji}</span><span class="fr-n">${esc(c.name)}<small class="muted">${money(x.prev)} → ${money(x.now)}</small></span><b class="${x.d > 0 ? 'late' : 'ok-txt'}">${x.d > 0 ? '▲ +' : '▼ −'}${money(Math.abs(x.d))}</b></li>`; }).join('')}</ul>` : `<p class="muted small">${L('Bez dużych zmian.', 'No big changes.')}</p>`}</section>
-  </div>
-  <div class="fin-grid fin-row-wd">
-      <section class="card"><h3>${L('Dni tygodnia', 'Days of the week')}</h3><p class="muted small fin-sub">${L('średnie wydatki z 3 miesięcy', 'average spending, last 3 months')}</p>${barChart({ values: wdAvg, labels: L(DOW_SHORT, ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']), color: '#f97316', fmt: (v) => (v ? Math.round(v) : ''), height: 120, labelEvery: 1, tips: wdAvg.map((v, i) => `${L(DOW_SHORT, ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])[i]}: ${money(v)}`) })}
+    <section class="card"><h3>${L('Dni tygodnia', 'Days of the week')}</h3><p class="muted small fin-sub">${L('średnie wydatki z 3 miesięcy', 'average spending, last 3 months')}</p>${barChart({ values: wdAvg, labels: L(DOW_SHORT, ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']), color: '#f97316', fmt: (v) => (v ? Math.round(v) : ''), height: 120, labelEvery: 1, tips: wdAvg.map((v, i) => `${L(DOW_SHORT, ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])[i]}: ${money(v)}`) })}
         ${Math.max(...wdAvg) > 0 ? `<p class="muted small fin-note">${L(`Najwięcej wydajesz <b>${L(['w poniedziałki', 'we wtorki', 'w środy', 'w czwartki', 'w piątki', 'w soboty', 'w niedziele'][wdTop], ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'][wdTop])}</b> – średnio ${money(wdAvg[wdTop])} dziennie w ostatnich 3 miesiącach.`, `You spend the most on <b>${L(['poniedziałki', 'wtorki', 'środy', 'czwartki', 'piątki', 'soboty', 'niedziele'][wdTop], ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'][wdTop])}</b> – ${money(wdAvg[wdTop])} a day on average over the last 3 months.`)}</p>` : ''}</section>
+  </div>
   <section class="card"><div class="row-between"><h3>${L('Przychody i wydatki', 'Income and expenses')}</h3><span class="legend"><i style="--c:#22c55e"></i>${L('przychody', 'income')} <i style="--c:#ef4444"></i>${L('wydatki', 'expenses')}</span></div>
     ${lineChart({ series: [{ values: mIn2, color: '#22c55e', area: true }, { values: mOut2, color: '#ef4444', area: true }], labels: ms2.map((k) => MONTHS_SHORT[Number(k.slice(5)) - 1]), height: 180, showDots: true, labelEvery: 1, yFmt: (v) => (v >= 1000 ? `${Math.round(v / 100) / 10}k` : v), tips: ms2.map((k, i) => `${monthLabel(k)}: +${money(mIn2[i])} / −${money(mOut2[i])}`) })}
   </section>
-  </div>
   ${subsCard()}`;
 }
 
@@ -573,6 +571,7 @@ export function mount(el, p, ctx) {
   bindSubs(el, ctx);
   if (p.sub) { history.replaceState(null, "", location.hash.replace(/[&?]sub=1/, "")); setTimeout(() => el.querySelector(".subs-card")?.scrollIntoView({ block: "start", behavior: "smooth" }), 80); } // po przewinięciu strony na górę przez router
   migrateFin(ctx);
+  el.addEventListener('click', (e) => { const b = e.target.closest('[data-top]'); if (!b) return; const c = b.closest('[data-tops]'); c.querySelectorAll('[data-top]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); c.querySelectorAll('[data-top-list]').forEach((x) => { x.hidden = x.dataset.topList !== b.dataset.top; }); });
   el.addEventListener('click', (e) => { const b = e.target.closest('[data-ringtab]'); if (!b) return; const card = b.closest('.ring-card'); card.querySelectorAll('[data-ringtab]').forEach((x) => x.classList.toggle('on', x === b)); card.querySelectorAll('[data-ring]').forEach((r) => (r.hidden = r.dataset.ring !== b.dataset.ringtab)); });
   bindPending(el, ctx);
   el.addEventListener('click', (e) => {
