@@ -18,4 +18,4 @@ export const GOOGLE_CLIENT_ID = '454413866956-f52orrm77o1tc5npd7j0air1hc1q5e1f.a
 // Plik APK wersji na Androida (limity czasu). Pusty = instrukcji nie widać.
 export const APK_URL = 'https://github.com/kiyoshiee/day-by-day/releases/latest/download/day-by-day.apk';
 // Najnowsza wydana wersja. Zmieniaj dopiero, gdy plik jest już w Releases: od tego zależy pasek „Jest nowa wersja”.
-export const APK = { code: 8, name: '0.8', note: { pl: 'Biegi ze Stravy mogą się dodawać same przez Health Connect.', en: 'Strava runs can be added automatically through Health Connect.' } };
+export const APK = { code: 9, name: '0.9', note: { pl: 'Limity czasu: działa wyszukiwarka i widać najczęściej używane aplikacje.', en: 'Time limits: search works and your most used apps are on top.' } };
