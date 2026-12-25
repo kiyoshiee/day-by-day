@@ -12,7 +12,8 @@ import { rerender, navMode, routeIcon } from '../app.js';
 import { GOALS, setupReminderSync } from '../extras.js';
 import { lastDataDate } from '../imports.js';
 import * as NA from '../native.js';
-import { installHtml, apkHtml, inApk, installed, onInstallReady, promptInstall, copyAppUrl, startHidden, resetStart, markNew, here } from '../start.js';
+import { installHtml, apkHtml, hasApk, inApk, installed, onInstallReady, promptInstall, copyAppUrl, startHidden, resetStart, markNew, here } from '../start.js';
+import { updateReady, updateBtn, updateNote, versionName } from '../update.js';
 import { findPlace, setPlace, setWeatherMode, placeName, placeSource } from '../weather.js';
 
 // Wiersz ustawienia: nazwa i opis po lewej, przełącznik albo pole po prawej
@@ -120,13 +121,19 @@ const langPills = (v) => `<div class="pills"><input type="hidden" name="lang" va
 
 // ---------- O aplikacji + instalacja na telefonie (instrukcja wspólna z kartą „Zacznij”, js/start.js) ----------
 onInstallReady(() => { if (location.hash.startsWith('#/ustawienia')) rerender(); });
+function apkCard() {
+  const v = versionName(), nw = updateReady();
+  return `<section class="card" id="wersja">${setRow(nw ? L('Jest nowa wersja aplikacji', 'A new app version is out') : L('Wersja aplikacji', 'App version'), nw ? `${L('Masz', 'You have')} ${esc(v)}. ${esc(updateNote())}` : L('Masz najnowszą.', 'You have the latest.'), nw ? updateBtn() : `<b>${esc(v)}</b>`)}
+    <p class="muted small">${L('Zakładki i ustawienia odświeżają się same. Aktualizacji wymagają tylko widżety, limity i powiadomienia.', 'Tabs and settings refresh by themselves. Only widgets, limits and notifications need an update.')}</p>
+    <p class="muted small">${L('Kalendarz Google podłącz raz w Chrome, na tym samym koncie. Dyktować możesz z widżetu Zakupy, a w pozostałych miejscach w Chrome.', 'Connect Google Calendar once in Chrome, with the same account. You can dictate from the Shopping widget, elsewhere only in Chrome.')}</p></section>`;
+}
 function appCard() {
   const n = db.allRecords().filter((r) => !r.deleted && !/^settings/.test(r.kind || r.id)).length; // bez rekordu ustawień
   const again = !db.sync.user && startHidden() ? setRow(L('Karta „Zacznij tutaj”', '“Start here” card'), L('Szybkie ustawienie zakładek i nawyków na Dziś.', 'Quick setup of tabs and habits on Today.'), `<button class="btn sm ghost" data-action="start-again">${L('Pokaż', 'Show')}</button>`) : '';
   return `<section class="card about">
     <p>${L(`„${APP_NAME()}” to prywatny dziennik nawyków, sportu i codziennych drobiazgów. Działa też bez internetu.`, `“${APP_NAME()}” is a private log of habits, sport and everyday bits. It works offline too.`)}</p>
     ${setRow(L('Twoje wpisy', 'Your entries'), '', `<b>${n}</b>`)}${again}</section>
-    <section class="card"><h3>${L('Aplikacja na telefonie', 'App on your phone')}</h3>${installHtml()}</section>`;
+    ${inApk() ? apkCard() : `<section class="card"><h3>${L('Aplikacja na telefonie', 'App on your phone')}</h3>${installHtml()}</section>`}`;
 }
 
 // Poprzednie wersje ustawień (nazwy, kolejność zakładek, nawyki, limity) – zapisywane automatycznie raz dziennie
@@ -159,7 +166,7 @@ function remindersCard() {
 const hasPhoneHabit = () => M.activeHabits().some((h) => h.id === 'telefon');
 function limitsCard() {
   if (!inApk()) {
-    return `<section class="card"><p>${L('Ustawiasz na przykład 5 minut Instagrama dziennie, a po tym czasie aplikację przykrywa zasłona. Do tego jest potrzebna wersja na Androida, bo przeglądarka nie widzi innych aplikacji.', 'Set, say, 5 minutes of Instagram a day and a cover hides the app once the time is up. This needs the Android version, because a browser can’t see other apps.')}</p>${apkHtml() || `<p class="muted small">${L('Na iPhonie podobnie działa wbudowany Czas przed ekranem.', 'On iPhone the built-in Screen Time does something similar.')}</p>`}</section>`;
+    return `<section class="card"><p>${L('Ustawiasz na przykład 5 minut Instagrama dziennie, a po tym czasie aplikację przykrywa zasłona. Do tego jest potrzebna wersja na Androida, bo przeglądarka nie widzi innych aplikacji.', 'Set, say, 5 minutes of Instagram a day and a cover hides the app once the time is up. This needs the Android version, because a browser can’t see other apps.')}</p>${hasApk() ? `<a class="btn sm" href="#/ustawienia?s=android">${L('Aplikacja na Androida', 'Android app')}</a>` : `<p class="muted small">${L('Na iPhonie podobnie działa wbudowany Czas przed ekranem.', 'On iPhone the built-in Screen Time does something similar.')}</p>`}</section>`;
   }
   const n = NA.state.limits;
   return `<section class="card">
@@ -251,6 +258,7 @@ const SECTIONS = () => {
   let exp = null; try { exp = localStorage.getItem('dpd.lastExport'); } catch { /* brak */ }
   return [
     { k: 'konto', ic: 'users', label: L('Konto', 'Account'), sub: db.sync.user ? db.sync.user.email : L('Załóż konto albo zaloguj się', 'Create an account or sign in'), body: syncCard },
+    ...(hasApk() ? [{ k: 'android', ic: 'phone', label: L('Aplikacja na Androida', 'Android app'), sub: L('Widżety i limity czasu', 'Widgets and time limits'), body: apkHtml }] : []),
     { k: 'zakladki', ic: 'grid', label: L('Zakładki', 'Tabs'), sub: L(`${tabs} ${plural(tabs, 'włączona', 'włączone', 'włączonych')}`, `${tabs} on`), body: modulesCard, sep: true },
     { k: 'nawyki', ic: 'check', label: L('Nawyki i cele', 'Habits and goals'), sub: L(`${act} ${plural(act, 'aktywny nawyk', 'aktywne nawyki', 'aktywnych nawyków')}`, `${act} active ${act === 1 ? 'habit' : 'habits'}`), body: () => habitsCard() + goalsCard() },
     { k: 'wyglad', ic: 'today', label: L('Wygląd i język', 'Appearance and language'), sub: L('Motyw, menu, pogoda', 'Theme, menu, weather'), body: looksCard },
@@ -258,7 +266,7 @@ const SECTIONS = () => {
     { k: 'limity', ic: 'clock', label: L('Limity czasu', 'Time limits'), sub: inApk() ? L('Ile minut na którą aplikację', 'How many minutes for each app') : L('W wersji na Androida', 'In the Android version'), body: limitsCard },
     { k: 'polaczenia', ic: 'link', label: L('Połączenia', 'Connections'), sub: db.sync.user ? L('Strava, kalendarz, Claude', 'Strava, calendar, Claude') : L('Strava, kalendarz, muzyka', 'Strava, calendar, music'), body: () => healthCard() + sourcesCard() + agentCard(), sep: true },
     { k: 'kopia', ic: 'download', label: L('Kopia zapasowa', 'Backup'), sub: exp ? `${L('Ostatnia', 'Last')}: ${fmtDateShort(exp)}` : L('Jeszcze nie pobrana', 'Not downloaded yet'), body: backupCard },
-    { k: 'o', ic: 'book', label: L('O aplikacji', 'About'), sub: installed() ? L('Zainstalowana', 'Installed') : L('Instalacja na telefonie', 'Install on your phone'), body: appCard },
+    { k: 'o', ic: 'book', label: L('O aplikacji', 'About'), dot: updateReady(), sub: updateReady() ? L('Jest nowa wersja', 'New version available') : inApk() ? L(`Wersja ${versionName()}`, `Version ${versionName()}`) : installed() ? L('Zainstalowana', 'Installed') : L('Instalacja na telefonie', 'Install on your phone'), body: appCard },
   ];
 };
 const ALIAS = { pogoda: 'wyglad', cele: 'nawyki' }; // linki do konkretnej karty w dziale
@@ -268,7 +276,7 @@ export function render(p = {}) {
   if ((arranging === 'tabs' && cur.k !== 'zakladki') || (arranging === 'habits' && cur.k !== 'nawyki')) arranging = '';
   return `<header class="page-head set-head${open ? ' in' : ''}"><div><h1>${L('Ustawienia', 'Settings')}</h1></div></header>
   <div class="set-layout${open ? ' in' : ''}">
-    <nav class="set-nav" aria-label="${L('Działy ustawień', 'Settings sections')}">${all.map((x) => `<a href="#/ustawienia?s=${x.k}" class="${x === cur ? 'on' : ''}${x.sep ? ' sep' : ''}"${x === cur && open ? ' aria-current="page"' : ''}><span class="set-ic">${icon(x.ic, 18)}</span><span class="set-txt"><b>${x.label}</b><small>${esc(x.sub)}</small></span><span class="set-go">${icon('right', 16)}</span></a>`).join('')}</nav>
+    <nav class="set-nav" aria-label="${L('Działy ustawień', 'Settings sections')}">${all.map((x) => `<a href="#/ustawienia?s=${x.k}" class="${x === cur ? 'on' : ''}${x.sep ? ' sep' : ''}"${x === cur && open ? ' aria-current="page"' : ''}><span class="set-ic">${icon(x.ic, 18)}</span><span class="set-txt"><b>${x.label}</b><small>${esc(x.sub)}</small></span>${x.dot ? '<span class="set-dot"></span>' : ''}<span class="set-go">${icon('right', 16)}</span></a>`).join('')}</nav>
     <div class="set-body"><a class="set-back" href="#/ustawienia">${icon('left', 18)} ${L('Ustawienia', 'Settings')}</a><h2>${cur.label}</h2>${cur.body(p)}</div>
   </div>`;
 }

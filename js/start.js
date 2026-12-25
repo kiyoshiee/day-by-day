@@ -6,7 +6,7 @@ import * as M from './model.js';
 import { icon, toast } from './ui.js';
 import { esc } from './util.js';
 import { L, APP_NAME } from './i18n.js';
-import { APK_URL } from './config.js';
+import { APK_URL, APK } from './config.js';
 
 // ---------- Instalacja (PWA) ----------
 // Chrome / Edge / Opera / Samsung Internet zgłaszają "beforeinstallprompt" – wtedy jest przycisk „Zainstaluj”.
@@ -31,23 +31,25 @@ export async function promptInstall() {
 }
 export const copyAppUrl = () => navigator.clipboard?.writeText(appUrl()).then(() => toast(L('Skopiowano adres', 'Address copied')), () => {});
 
-// Wersja na Androida: w niej samej skrót do limitów, w przeglądarce instrukcja pobrania (gdy jest APK_URL)
+// Wersja na Androida (dział w Ustawieniach, tylko w przeglądarce): na telefonie przycisk, na komputerze kod QR
+export const hasApk = () => !!APK_URL && !inApk() && !isIOS();
+export const apkLink = () => (hasApk() ? `<p class="small apk-link"><a href="#/ustawienia?s=android">${L('Wersja na Androida: widżety i limity czasu', 'Android version: widgets and time limits')}</a></p>` : '');
 export function apkHtml() {
-  if (inApk()) return `<p class="muted small">${L('Kalendarz Google podłącz raz w Chrome, na tym samym koncie. Dyktować możesz z widżetu Zakupy, a w pozostałych miejscach w Chrome.', 'Connect Google Calendar once in Chrome, with the same account. You can dictate from the Shopping widget, elsewhere only in Chrome.')}</p>`;
-  if (!APK_URL || isIOS()) return '';
-  return `<details class="install-more"><summary class="small"><b>${L('Wersja na Androida z limitami czasu', 'Android version with time limits')}</b></summary>
-    <p class="muted small">${L('To samo Day by Day, a do tego limity na wybrane aplikacje, na przykład 5 minut Instagrama dziennie, i widżety na ekran główny. Potrzebny Android 9 lub nowszy.', 'The same Day by Day plus limits for apps you choose, for example 5 minutes of Instagram a day, and home screen widgets. Needs Android 9 or newer.')}</p>
-    <ol class="steps-list small install-steps">
-      <li>${L('Na telefonie pobierz', 'On your phone, download')} <a href="${esc(APK_URL)}" target="_blank" rel="noopener"><b>${L('plik APK', 'the APK file')}</b></a>.</li>
-      <li>${L('Otwórz go i zezwól przeglądarce na instalowanie aplikacji. Play Protect może ostrzec, bo aplikacja nie jest ze Sklepu Play.', 'Open it and allow your browser to install apps. Play Protect may warn you, because the app is not from the Play Store.')}</li>
+  const phone = /android/i.test(navigator.userAgent), file = `href="${esc(APK_URL)}" target="_blank" rel="noopener"`;
+  return `<section class="card apk-card"><div><p>${L('To samo Day by Day, a do tego widżety na ekran główny, powiadomienia przy zamkniętej aplikacji i limity czasu na wybrane aplikacje.', 'The same Day by Day plus home screen widgets, notifications when the app is closed and time limits for apps you choose.')}</p>
+      <p class="muted small">${L(`Wersja ${APK.name}, Android 9 lub nowszy.`, `Version ${APK.name}, Android 9 or newer.`)}</p>
+      ${phone ? `<a class="btn" ${file}>${icon('download', 18)} ${L('Pobierz', 'Download')}</a>` : `<p>${L('Zeskanuj kod telefonem.', 'Scan the code with your phone.')} <a class="small" ${file}>${L('Pobierz tutaj', 'Download here')}</a></p>`}</div>
+      ${phone ? '' : `<img src="icons/apk-qr.svg" width="148" height="148" alt="${L('Kod QR do pobrania aplikacji', 'QR code to download the app')}">`}</section>
+    <section class="card"><h3>${L('Instalacja', 'Installation')}</h3><ol class="steps-list small install-steps">
+      <li>${L('Otwórz pobrany plik i zezwól przeglądarce na instalowanie aplikacji.', 'Open the downloaded file and allow your browser to install apps.')}</li>
+      <li>${L('Gdy Play Protect ostrzeże, wybierz <b>Więcej szczegółów</b>, potem <b>Zainstaluj mimo to</b>. Aplikacja nie jest ze Sklepu Play.', 'If Play Protect warns you, choose <b>More details</b>, then <b>Install anyway</b>. The app is not from the Play Store.')}</li>
       <li>${L('Zaloguj się tym samym adresem e-mail. Bez konta wcześniej przenieś dane kopią zapasową.', 'Sign in with the same email. Without an account, move your data with a backup first.')}</li>
-      <li>${L('Otwórz ikonę <b>Limity czasu</b>, włącz zgody z listy i dodaj pierwszy limit.', 'Open the <b>Time limits</b> icon, turn on the permissions listed there and add your first limit.')}</li>
-    </ol></details>`;
+    </ol></section>`;
 }
 
 // Zwijana instrukcja (potrzebna raz). title – nagłówek w <summary>.
 export function installHtml(title = L('Jak zainstalować na telefonie', 'How to install on your phone')) {
-  if (installed()) return `<p class="muted small">${L('Korzystasz z zainstalowanej aplikacji. Nowe wersje wczytują się same po uruchomieniu.', 'You are in the installed app. New versions load by themselves when you open it.')}</p>${apkHtml()}`;
+  if (installed()) return `<p class="muted small">${L('Korzystasz z zainstalowanej aplikacji. Nowe wersje wczytują się same po uruchomieniu.', 'You are in the installed app. New versions load by themselves when you open it.')}</p>${apkLink()}`;
   return `${installEvt ? `<div class="form-actions left"><button class="btn sm" data-action="install">${icon('download', 16)} ${L('Zainstaluj na tym urządzeniu', 'Install on this device')}</button></div>` : ''}
     <details class="install-more"><summary class="small"><b>${title}</b></summary>
     <p class="muted small">${L('Instaluje się jak zwykła aplikacja: ikona na ekranie, pełny ekran bez paska przeglądarki, działa offline.', 'Installs like a normal app: an icon on your home screen, full screen without the browser bar, works offline.')}</p>
@@ -58,7 +60,7 @@ export function installHtml(title = L('Jak zainstalować na telefonie', 'How to 
       <li>${L('Otwórz aplikację z ikony. Z kontem zaloguj się tym samym adresem e-mail, a dane pojawią się same.', 'Open the app from the icon. With an account, sign in with the same email and your data shows up by itself.')}</li>
     </ol>
     ${isIOS() ? `<p class="muted small">${L('Na iPhonie zainstaluj z Safari – z innych przeglądarek nie da się.', 'On iPhone install from Safari – other browsers can’t do it.')}</p>` : ''}
-    </details>${apkHtml()}`;
+    </details>${apkLink()}`;
 }
 
 // ---------- Karta „Zacznij” ----------

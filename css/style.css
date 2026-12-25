@@ -3096,3 +3096,14 @@ label.set-row { cursor: pointer; }
   .set-row select, .set-row .time-sm { min-height: 40px; }
   .set-row .btn, .set-bar .btn { min-height: 40px; }
 }
+
+/* Nowa wersja aplikacji na Androida (js/update.js) */
+.apk-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; padding: 12px 8px 12px 16px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
+.apk-bar p { flex: 1; min-width: 0; margin: 0; line-height: 1.35; }
+.apk-bar small { display: block; margin-top: 2px; color: var(--muted); }
+.apk-bar .btn { flex: none; min-height: 40px; }
+.set-dot { flex: none; width: 8px; height: 8px; margin-left: auto; border-radius: 50%; background: var(--accent); }
+.apk-card { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.apk-card > div > :last-child { margin-bottom: 0; }
+.apk-card img { flex: none; border-radius: 12px; }
+#wersja .set-row + p { margin-top: 14px; }
