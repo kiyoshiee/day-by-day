@@ -43,11 +43,18 @@ export function reminders(now = Date.now()) {
   return out.filter((x) => x.at > now);
 }
 
+// Zapis z telefonu dopiero na świeżych danych: dzień to jeden rekord, więc dopisek do starej lokalnej kopii
+// nadpisałby to, co w międzyczasie uzupełniono na innym urządzeniu. Bez konta nie ma na co czekać.
+export const fresh = () => (db.sync.user ? db.sync.status === 'ok' && Date.now() - db.sync.lastSync < 90_000 : !localStorage.getItem('dpd.localOwner'));
+
 // Czas ekranowy z telefonu → nawyk „telefon”, tylko w dni bez wpisu
-export async function fillScreen(days) {
-  const h = M.activeHabits().find((x) => x.id === 'telefon');
+let days = null;
+export async function fillScreen(d = days) {
+  days = d;
+  if (!days || !fresh()) return;
+  const h = M.activeHabits().find((x) => x.id === 'telefon'), l = days; days = null;
   if (!h || !screenOn()) return;
-  for (const [d, min] of Object.entries(days)) if (d < today() && db.getDay(d).h?.telefon === undefined) await db.updateDay(d, { h: { telefon: min } });
+  for (const [d, min] of Object.entries(l)) if (d < today() && db.getDay(d).h?.telefon === undefined) await db.updateDay(d, { h: { telefon: min } });
 }
 
 export function startNative({ add, rerender }) {
@@ -62,7 +69,7 @@ export function startNative({ add, rerender }) {
     if (m.t === 'status') { const ch = state.notify !== m.notify || state.usage !== m.usage; Object.assign(state, m); if (ch && location.hash.startsWith('#/ustawienia')) rerender(); }
   };
   send({ t: 'hello' });
-  db.onChange(plan);
+  db.onChange(() => { plan(); fillScreen(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake(); });
   wake();
 }
