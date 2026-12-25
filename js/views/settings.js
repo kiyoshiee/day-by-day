@@ -13,6 +13,7 @@ import { GOALS, setupReminderSync } from '../extras.js';
 import { lastDataDate } from '../imports.js';
 import * as NA from '../native.js';
 import { phoneAppHtml, apkHtml, hasApk, inApk, installed, onInstallReady, promptInstall, copyAppUrl, startHidden, resetStart, markNew, here } from '../start.js';
+import { NEWS } from '../news.js';
 import { updateReady, updateBtn, updateNote, versionName } from '../update.js';
 import { findPlace, setPlace, setWeatherMode, placeName, placeSource } from '../weather.js';
 
@@ -133,7 +134,8 @@ function appCard() {
   return `<section class="card about">
     <p>${L(`„${APP_NAME()}” to prywatny dziennik: nawyki, sport, finanse, przepisy i wspomnienia. Działa też bez internetu.`, `“${APP_NAME()}” is a private log of your habits, sport, finances, recipes and memories. It works without internet too.`)}</p>
     ${setRow(L('Twoje wpisy', 'Your entries'), '', `<b>${n}</b>`)}${again}</section>
-    ${inApk() ? apkCard() : `<section class="card"><h3>${L('Aplikacja na telefonie', 'App on your phone')}</h3>${phoneAppHtml()}</section>`}`;
+    ${inApk() ? apkCard() : `<section class="card"><h3>${L('Aplikacja na telefonie', 'App on your phone')}</h3>${phoneAppHtml()}</section>`}
+    <section class="card"><details class="settings-hist news"><summary>${L('Co nowego', 'What’s new')}<span class="muted">${fmtDateShort(NEWS[0].d)}</span></summary>${NEWS.map((x) => `<h4>${fmtDateShort(x.d)}</h4><ul>${L(x.pl, x.en).map((i) => `<li>${esc(i)}</li>`).join('')}</ul>`).join('')}</details></section>`;
 }
 
 // Poprzednie wersje ustawień (nazwy, kolejność zakładek, nawyki, limity) – zapisywane automatycznie raz dziennie
@@ -150,8 +152,10 @@ function settingsHistoryHtml() {
 function remindersCard() {
   const r = M.settings().reminder || {}, nat = NA.native();
   const notif = 'Notification' in window ? Notification.permission : 'unsupported';
-  const warn = nat ? NA.state.notify === false : (r.on || r.tasks) && notif === 'default';
-  return `${warn ? `<section class="card set-warn"><p>${L('Masz wyłączone powiadomienia, więc przypomnienia nie przyjdą.', 'Your notifications are off, so reminders won’t arrive.')}</p><button class="btn sm" data-action="${nat ? 'nat-notify' : 'rem-perm'}">${L('Zezwól', 'Allow')}</button></section>` : ''}
+  const warn = !nat && (r.on || r.tasks) && notif === 'default';
+  const allow = nat && NA.state.notify !== null ? `<section class="card">${setRow(L('Powiadomienia z aplikacji', 'App notifications'), NA.state.notify ? L('Włączone w telefonie.', 'Turned on for this phone.') : L('Wyłączone w telefonie, więc przypomnienia nie przyjdą.', 'Turned off on this phone, so reminders won’t arrive.'),
+    NA.state.notify ? (NA.state.version >= 8 ? `<button class="btn ghost sm" data-action="nat-notify">${L('Zmień', 'Change')}</button>` : icon('check', 20)) : `<button class="btn sm" data-action="nat-notify">${L('Włącz', 'Turn on')}</button>`)}</section>` : '';
+  return `${allow}${warn ? `<section class="card set-warn"><p>${L('Masz wyłączone powiadomienia, więc przypomnienia nie przyjdą.', 'Your notifications are off, so reminders won’t arrive.')}</p><button class="btn sm" data-action="rem-perm">${L('Zezwól', 'Allow')}</button></section>` : ''}
   <section class="card">
     ${switchRow(L('Nieodhaczone nawyki', 'Unticked habits'), L('Wieczorem, jeśli coś zostało na dziś.', 'In the evening, if anything is left for today.'), 'rem-on', r.on)}
     ${setRow(L('Godzina', 'Time'), '', `<input type="time" class="time-sm" data-action="rem-time" value="${esc(r.time || '21:00')}" ${r.on ? '' : 'disabled'} aria-label="${L('Godzina przypomnienia', 'Reminder time')}">`)}
@@ -175,7 +179,9 @@ function limitsCard() {
     ${NA.screenOn() && NA.state.usage === false ? setRow(L('Dostęp do użycia', 'Usage access'), L('Bez tej zgody telefon nie poda czasu.', 'Without it the phone can’t share the time.'), `<button class="btn ghost sm" data-action="nat-usage">${L('Włącz', 'Turn on')}</button>`) : ''}
   </section>`;
 }
-const healthCard = () => (NA.native() && NA.state.health && (M.moduleOn('bieganie') || M.moduleOn('rower')) ? `<section class="card">${switchRow('Health Connect', L('Dodaje biegi i jazdy zapisane w telefonie, na przykład ze Stravy.', 'Adds runs and rides saved on the phone, for example from Strava.'), 'nat-runs', NA.runsOn())}</section>` : '');
+const healthCard = () => (NA.native() && NA.state.health && (M.moduleOn('bieganie') || M.moduleOn('rower')) ? `<section class="card">${switchRow('Health Connect', L('Dodaje biegi i jazdy zapisane w telefonie, na przykład ze Stravy.', 'Adds runs and rides saved on the phone, for example from Strava.'), 'nat-runs', NA.runsOn())}
+    ${NA.runsOn() && NA.state.healthOk === false ? setRow(L('Brakuje zgody', 'Permission needed'), L('Bez niej telefon nie pokaże nam treningów.', 'Without it the phone can’t show us your workouts.'), `<button class="btn sm" data-action="nat-health-ask">${L('Zezwól', 'Allow')}</button>`) : ''}
+    ${NA.runsOn() && NA.state.healthOk ? setRow(L('Połączone', 'Connected'), L('Treningi z ostatnich 30 dni dodają się po otwarciu aplikacji. W Stravie też trzeba to włączyć: Ty → koło zębate → Zarządzaj aplikacjami i urządzeniami → Health Connect.', 'Workouts from the last 30 days are added when you open the app. Turn it on in Strava too: You → gear icon → Manage Apps and Devices → Health Connect.'), `<button class="btn ghost sm" data-action="nat-health">${L('Zgody', 'Permissions')}</button>`) : ''}</section>` : '');
 
 // Cele roczne – wszystkie opcjonalne; puste pole = brak celu
 function goalsCard() {
@@ -442,7 +448,9 @@ export function mount(el, p, ctx) {
     } else if (a === 'rem-perm') {
       if ('Notification' in window) await Notification.requestPermission();
       setupReminderSync(true); ctx.rerender();
-    } else if (a === 'nat-notify') { NA.askNotify();
+    } else if (a === 'nat-notify') { NA.askNotify(true);
+    } else if (a === 'nat-health') { NA.openHealth();
+    } else if (a === 'nat-health-ask') { NA.setRuns(true);
     } else if (a === 'nat-usage') { NA.askUsage();
     } else if (a === 'hist-restore') {
       const r = db.get(el.querySelector('[data-hist]').value);
@@ -464,7 +472,7 @@ export function mount(el, p, ctx) {
       const s = M.settings();
       await db.saveSettings({ ...s, goals: { ...(s.goals || {}), [t.dataset.goal]: num(t.value) || null } }); toast(L('Zapisano cel', 'Goal saved')); return;
     }
-    if (t.dataset.action === 'nat-runs') { NA.setRuns(t.checked); return; }
+    if (t.dataset.action === 'nat-runs') { NA.setRuns(t.checked); ctx.rerender(); return; }
     if (t.dataset.action === 'nat-screen') { NA.setScreen(t.checked); if (t.checked && NA.state.usage === false) NA.askUsage(); ctx.rerender(); return; }
     if (['rem-on', 'rem-time', 'rem-tasks', 'rem-events', 'rem-week'].includes(t.dataset.action)) {
       const s = M.settings(); const box = el.querySelector('[data-action="rem-on"]');
@@ -587,40 +595,44 @@ function agentCard() {
   if (!db.sync.user) return '';
   const logs = db.list('agentlog').sort((a, b) => String(b.data.at).localeCompare(String(a.data.at))).slice(0, 8);
   const when = (iso) => new Date(iso).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-  return `<section class="card ag-set" id="claude"><h3>Claude</h3>
-    <p class="muted small">${L('Stały dostęp Claude’a do aplikacji: czytanie, dodawanie i zmiany, bez usuwania. Każdą zmianę da się cofnąć.', 'Lasting Claude access to the app: reading, adding and editing, no deleting. Every change can be undone.')}</p>
-    <p class="small ag-state">${L('Sprawdzam…', 'Checking…')}</p>
+  return `<section class="card ag-set" id="claude">
+    <div class="set-row"><span class="src-dot"></span><span class="set-txt"><b>Claude</b><small class="ag-state">${L('Sprawdzam…', 'Checking…')}</small></span><button type="button" class="btn sm" data-ag="new" hidden>${L('Połącz', 'Connect')}</button></div>
     <div class="ag-new" hidden>
       <div class="row gap"><input class="ag-url" readonly aria-label="${L('Adres konektora', 'Connector address')}"><button type="button" class="btn sm" data-ag="copy">${L('Kopiuj', 'Copy')}</button></div>
       <p class="muted small">${L('Widać go tylko teraz. Wklej w claude.ai → Ustawienia → Konektory → Dodaj własny konektor. Nikomu go nie pokazuj.', 'Shown only now. Paste it in claude.ai → Settings → Connectors → Add custom connector. Don’t show it to anyone.')}</p>
     </div>
-    <div class="form-actions left"><button type="button" class="btn sm" data-ag="new">${L('Utwórz adres', 'Create address')}</button><button type="button" class="btn ghost sm" data-ag="revoke" hidden>${L('Unieważnij', 'Revoke')}</button></div>
-    ${logs.length ? `<details class="settings-hist ag-hist"><summary class="small"><b>${L('Ostatnie zmiany Claude’a', 'Claude’s recent changes')}</b> <span class="muted">(${logs.length})</span></summary><ul class="ag-log small">${logs.map((r) => `<li><span class="muted">${when(r.data.at)}</span> ${esc(r.data.summary || r.data.target)}${r.data.undone ? ` <span class="muted">(${L('cofnięte', 'undone')})</span>` : ''}</li>`).join('')}</ul></details>` : ''}
+    ${logs.length ? `<details class="settings-hist ag-more"><summary>${L('Ostatnie zmiany Claude’a', 'Claude’s recent changes')}</summary><ul class="ag-log small">${logs.map((r) => `<li><span class="muted">${when(r.data.at)}</span> ${esc(r.data.summary || r.data.target)}${r.data.undone ? ` <span class="muted">(${L('cofnięte', 'undone')})</span>` : ''}</li>`).join('')}</ul></details>` : ''}
+    <details class="settings-hist ag-more" data-ag-manage hidden><summary>${L('Zarządzaj połączeniem', 'Manage connection')}</summary>
+      ${setRow(L('Nowy adres', 'New address'), L('Gdy podłączasz Claude’a od nowa. Stary przestanie działać.', 'For connecting Claude again. The old one stops working.'), `<button type="button" class="btn ghost sm" data-ag="renew">${L('Utwórz', 'Create')}</button>`)}
+      ${setRow(L('Odłącz Claude’a', 'Disconnect Claude'), L('Straci dostęp do aplikacji, a wpisy zostaną.', 'It loses access to the app, your entries stay.'), `<button type="button" class="btn ghost sm" data-ag="revoke">${L('Odłącz', 'Disconnect')}</button>`)}
+    </details>
   </section>`;
 }
 function bindAgent(el) {
   const card = el.querySelector('.ag-set'); if (!card) return;
-  const st = card.querySelector('.ag-state'), bNew = card.querySelector('[data-ag="new"]'), bRev = card.querySelector('[data-ag="revoke"]');
+  const st = card.querySelector('.ag-state'), dot = card.querySelector('.src-dot'), bNew = card.querySelector('[data-ag="new"]'), manage = card.querySelector('[data-ag-manage]');
   const show = (info) => {
-    const day = (iso) => new Date(iso).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' });
-    if (info) {
-      st.innerHTML = `${L('Adres działa od', 'Address active since')} <b>${day(info.created_at)}</b> · ${info.last_used ? `${L('ostatnio użyty', 'last used')} ${day(info.last_used)}` : L('jeszcze nieużyty', 'not used yet')}`;
-      bNew.textContent = L('Nowy adres (stary przestanie działać)', 'New address (the old one stops working)'); bRev.hidden = false;
-    } else { st.textContent = L('Brak adresu: Claude nie ma dostępu.', 'No address: Claude has no access.'); bNew.textContent = L('Utwórz adres', 'Create address'); bRev.hidden = true; }
+    const day = (iso) => { const d = new Date(iso), now = new Date(); return d.toDateString() === now.toDateString() ? L('dziś', 'today') : d.toLocaleDateString(locale(), { day: 'numeric', month: 'long', ...(d.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }) }); };
+    dot.className = `src-dot ${info ? (info.last_used ? 'ok' : 'old') : ''}`;
+    st.textContent = !info ? L('Niepołączony. Może czytać, dodawać i zmieniać wpisy, ale nie usuwa.', 'Not connected. It can read, add and edit entries, but never deletes.')
+      : info.last_used ? L(`Połączony na stałe. Ostatnio używany: ${day(info.last_used)}.`, `Connected for good. Last used: ${day(info.last_used)}.`)
+        : L('Adres jest gotowy, wklej go w Claude.', 'The address is ready, paste it into Claude.');
+    bNew.hidden = !!info; manage.hidden = !info;
   };
-  db.rpc('agent_token_info').then((r) => show(r?.[0] || null)).catch(() => { st.textContent = L('Konektor nie jest jeszcze włączony na serwerze.', 'The connector isn’t set up on the server yet.'); bNew.hidden = true; });
-  bNew.addEventListener('click', async () => {
-    if (!bRev.hidden && !confirm(L('Stary adres przestanie działać. Utworzyć nowy?', 'The old address will stop working. Create a new one?'))) return;
+  db.rpc('agent_token_info').then((r) => show(r?.[0] || null)).catch(() => { st.textContent = L('Nie udało się sprawdzić połączenia.', 'Couldn’t check the connection.'); });
+  const create = async () => {
     try {
       const t = await db.rpc('agent_token_new');
       card.querySelector('.ag-url').value = `${SUPABASE_URL}/functions/v1/mcp/${t}`;
-      card.querySelector('.ag-new').hidden = false;
+      card.querySelector('.ag-new').hidden = false; manage.open = false;
       show({ created_at: new Date().toISOString(), last_used: null });
     } catch { toast(L('Nie udało się utworzyć adresu', 'Couldn’t create the address')); }
-  });
-  bRev.addEventListener('click', async () => {
-    if (!confirm(L('Claude straci dostęp do aplikacji. Unieważnić adres?', 'Claude will lose access to the app. Revoke the address?'))) return;
-    try { await db.rpc('agent_token_revoke'); card.querySelector('.ag-new').hidden = true; show(null); toast(L('Unieważniono', 'Revoked')); } catch { toast(L('Nie udało się', 'Failed')); }
+  };
+  bNew.addEventListener('click', create);
+  card.querySelector('[data-ag="renew"]').addEventListener('click', () => { if (confirm(L('Stary adres przestanie działać. Utworzyć nowy?', 'The old address will stop working. Create a new one?'))) create(); });
+  card.querySelector('[data-ag="revoke"]').addEventListener('click', async () => {
+    if (!confirm(L('Claude straci dostęp do aplikacji. Odłączyć?', 'Claude will lose access to the app. Disconnect?'))) return;
+    try { await db.rpc('agent_token_revoke'); card.querySelector('.ag-new').hidden = true; show(null); toast(L('Odłączono', 'Disconnected')); } catch { toast(L('Nie udało się', 'Failed')); }
   });
   card.querySelector('[data-ag="copy"]').addEventListener('click', async () => {
     const u = card.querySelector('.ag-url'); try { await navigator.clipboard.writeText(u.value); toast(L('Skopiowano', 'Copied')); } catch { u.select(); }

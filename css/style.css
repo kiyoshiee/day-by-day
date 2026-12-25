@@ -2926,10 +2926,16 @@ th[data-sort] { height: 32px; } /* nagłówek sortowania tabeli */
 /* v207: Ustawienia → Claude (konektor) */
 .ag-set .ag-new .row { display: flex; gap: 8px; align-items: center; }
 .ag-set .ag-url { flex: 1; min-width: 0; font-size: 12px; }
-.ag-set h4 { margin: 14px 0 4px; }
-.ag-log { margin: 0; padding-left: 18px; display: grid; gap: 2px; }
-.ag-hist { margin-top: 12px; }
-.ag-hist .ag-log { margin-top: 6px; }
+.ag-set > .set-row > .set-txt { flex: 1; }
+.ag-set .ag-new { padding: 16px 0; border-bottom: 1px solid var(--line); }
+.ag-set .ag-new p { margin: 8px 0 0; }
+.set-body .ag-more:not(:last-child) { border-bottom: 1px solid var(--line); }
+.ag-more > summary { min-height: 52px; font-size: 14px; font-weight: 600; }
+.set-body details.ag-more[open] > summary { margin-bottom: 0; }
+.set-body .ag-more:last-child:not([open]) > summary { margin-bottom: -12px; }
+.ag-more .set-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.ag-log { margin: 0 0 16px; padding: 0; list-style: none; display: grid; gap: 8px; }
+.ag-more:last-child .ag-log { margin-bottom: 0; }
 /* v209: pogoda jako jeden pasek w karcie wyglądu */
 /* v210: Zakładki i moduły – nazwa i przyciski w jednej linii, opis pod spodem w jednej linii */
 /* v212: Finanse → Coś nie gra? */
@@ -2974,7 +2980,7 @@ th[data-sort] { height: 32px; } /* nagłówek sortowania tabeli */
 .set-row[hidden] { display: none; }
 label.set-row { cursor: pointer; }
 .set-body .card > .set-row:first-child { padding-top: 0; min-height: 46px; }
-.set-body .card > .set-row:last-child, .set-row:has(+ [hidden]:last-child) { border-bottom: 0; padding-bottom: 0; min-height: 46px; }
+.set-body .card > .set-row:last-child, .set-row:has(+ [hidden]:last-child), .ag-set > .set-row:not(:has(~ :not([hidden]))) { border-bottom: 0; padding-bottom: 0; min-height: 46px; }
 .set-body .card > .set-row:only-child { min-height: 0; }
 .set-row > .btn, .set-row > select, .set-row > input, .set-row .bk-acts { flex: none; }
 .set-row .bk-acts { display: flex; gap: 8px; }
@@ -3017,6 +3023,11 @@ label.set-row { cursor: pointer; }
 .wx-set .wx-res { flex-basis: 100%; }
 .wx-set .wx-res:empty { display: none; }
 .set-body .settings-hist { margin: 0; }
+.news > summary { font-weight: 600; }
+.news > summary .muted { margin-left: auto; font-size: 13px; font-weight: 400; }
+.news > summary::after { margin-left: 0 !important; }
+.news h4 { margin: 16px 0 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.news ul { margin: 0; padding-left: 18px; display: grid; gap: 8px; font-size: 14px; line-height: 1.45; }
 @media (max-width: 1000px) {
   .set-layout { grid-template-columns: minmax(0, 640px); justify-content: center; }
   .set-layout:not(.in) .set-body, .set-layout.in .set-nav, .set-head.in { display: none; }
@@ -3213,3 +3224,10 @@ button.dist-tile:hover { border-color: color-mix(in srgb, var(--c) 60%, var(--li
 .pull-refresh.ready { color: var(--accent); }
 .pull-refresh.spin .ic { animation: pull-spin .8s linear infinite; }
 @keyframes pull-spin { to { transform: rotate(360deg); } }
+
+/* Krótkie filtry na telefonie: cały zestaw w jednym rzędzie, bez jednego zawieszonego pod spodem */
+@media (min-width: 356px) and (max-width: 560px) {
+  .chips.one-row { flex-wrap: nowrap; gap: 4px; width: 100%; }
+  .chips.one-row .chip { flex: 1 1 auto; justify-content: center; padding-left: 8px; padding-right: 8px; white-space: nowrap; }
+  .chips.one-row .ic { display: none; }
+}

@@ -15,10 +15,11 @@ import { L } from './i18n.js';
 const N = () => window.DbdNative;
 const send = (m) => N()?.postMessage(JSON.stringify(m));
 export const native = () => !!N();
-export const askNotify = () => send({ t: 'notify' });
+export const askNotify = (open = false) => send({ t: 'notify', open }); // open: gdy zgoda już jest, otwórz ustawienia powiadomień (od 0.8)
+export const openHealth = () => send({ t: 'health' });
 export const updateApp = () => send({ t: 'update' });
 export const askUsage = () => send({ t: 'usage' });
-export const state = { notify: null, usage: null, health: null, limits: null, version: null, versionName: '' }; // health: czy telefon ma Health Connect; null = jeszcze nie wiadomo
+export const state = { notify: null, usage: null, health: null, healthOk: null, limits: null, version: null, versionName: '' }; // health: czy telefon ma Health Connect, healthOk: czy jest zgoda (od 0.8); null = jeszcze nie wiadomo
 
 const SCREEN_KEY = 'dpd.native.screen'; // na tym telefonie, nie na koncie: drugi telefon ma własny czas
 export const screenOn = () => localStorage.getItem(SCREEN_KEY) === '1';
@@ -188,7 +189,7 @@ export function startNative({ add, rerender, refresh }) {
     if (m.t === 'ticks') applyTicks(m.items);
     if (m.t === 'adds') applyAdds(m.items);
     if (m.t === 'runs') addRuns(m.items);
-    if (m.t === 'status') { const ch = state.notify !== m.notify || state.usage !== m.usage || state.health !== m.health || state.limits !== (m.limits ?? null) || state.version !== (m.version ?? null); Object.assign(state, m); document.dispatchEvent(new Event('dbd-status')); if (ch && location.hash.startsWith('#/ustawienia')) rerender(); }
+    if (m.t === 'status') { const ch = state.notify !== m.notify || state.usage !== m.usage || state.health !== m.health || state.healthOk !== (m.healthOk ?? null) || state.limits !== (m.limits ?? null) || state.version !== (m.version ?? null); Object.assign(state, m); document.dispatchEvent(new Event('dbd-status')); if (ch && location.hash.startsWith('#/ustawienia')) rerender(); }
     if (m.t === 'update') document.dispatchEvent(new CustomEvent('dbd-update', { detail: m }));
   };
   send({ t: 'hello' });
