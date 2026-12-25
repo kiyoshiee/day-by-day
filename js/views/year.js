@@ -35,7 +35,7 @@ const MIN_STORY_DAYS = 14; // od tylu aktywnych dni w roku jest co pokazać w po
 export function wrapCard(d = today()) {
   const y = wrapYear(d); if (!y || d !== today()) return '';
   if (yearSummary(y).activeDays < MIN_STORY_DAYS) return ''; // nowa osoba bez wpisów nie dostaje pustej historii
-  return `<a class="card yr-wrap-card" href="#/migawki?tab=podsumowanie&y=${y}&story=1"><span class="ywc-glow"></span><span class="ywc-txt"><small>${L('Podsumowanie roku', 'Year in review')}</small><b>${L(`Twój ${y}`, `Your ${y}`)}</b><span>${L('Kilometry, nawyki, dania, wydatki i najlepsze dni – w kilku kartach.', 'Kilometres, habits, dishes, spending and your best days – in a few cards.')}</span></span><span class="btn sm">▶ ${L('Zobacz', 'Watch')}</span></a>`;
+  return `<a class="card yr-wrap-card" href="#/migawki?tab=podsumowanie&y=${y}&story=1"><span class="ywc-glow"></span><span class="ywc-txt"><small>${L('Podsumowanie roku', 'Year in review')}</small><b>${L(`Twój ${y}`, `Your ${y}`)}</b><span>${L('Kilometry, nawyki, dania, wydatki i najlepsze dni w kilku kartach.', 'Kilometres, habits, dishes, spending and your best days in a few cards.')}</span></span><span class="btn sm">▶ ${L('Zobacz', 'Watch')}</span></a>`;
 }
 
 // Na stronie ikony liniowe zamiast emoji (emoji zostają tylko w obrazku do zapisania – canvas)

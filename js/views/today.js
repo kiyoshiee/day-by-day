@@ -104,7 +104,7 @@ function onThisDay(d, mmdd, frames) {
   const pics = frames.length ? `<div class="mini-frames">${frames.map((f) => `<figure><img data-blob="${esc(f.data.path)}" alt=""><figcaption>${f.date.slice(0, 4)}</figcaption></figure>`).join('')}</div>` : '';
   const songLines = songs.map((r) => { const s = MU.songOf(r); return `<li><b>${r.date.slice(0, 4)}</b><span>${ico('music')} ${esc(s.t)}<small>${esc(s.a)}${r.plays ? ` · ${r.plays}×` : ''}</small></span></li>`; }).join('');
   const lines = notes.length || songLines ? `<ul class="otd-notes">${songLines}${notes.map((r) => `<li><b>${r.data.date.slice(0, 4)}</b><span>${r.data.note ? esc(r.data.note) : ''}${r.data.gratitude ? `<small>${ico('heart')} ${esc(r.data.gratitude)}</small>` : ''}</span></li>`).join('')}</ul>` : '';
-  const empty = !pics && !lines ? `<p class="muted small">${L('Tu pojawią się Twoje zdjęcia i wpisy z tego dnia w poprzednich latach.', 'Your photos and entries from this day in past years will show up here.')}</p>` : '';
+  const empty = !pics && !lines ? `<p class="muted small">${L('Tu zobaczysz swoje zdjęcia i wpisy z tego samego dnia w poprzednich latach.', 'You’ll see your photos and entries from this same day in past years here.')}</p>` : '';
   return sec ? `<a class="card history-card" href="#/migawki?d=${mmdd}">${head}${pics}${lines}${empty}</a>` : `<div class="card history-card">${head}${lines}</div>`;
 }
 
@@ -150,7 +150,7 @@ function groupHead(key, label, list, d, idx) {
 }
 function habitsHtml(habits, d, idx) {
   const daily = habits.filter((h) => !h.perWeek), weekly = habits.filter((h) => h.perWeek);
-  if (!habits.length) return `<p class="muted">${L('Brak aktywnych nawyków. Dodaj je w Ustawieniach.', 'No active habits. Add some in Settings.')}</p>`;
+  if (!habits.length) return `<p class="muted">${L('Nie masz włączonych nawyków. Dodasz je w Ustawieniach.', 'You have no habits turned on. Add them in Settings.')}</p>`;
   const group = (key, label, list) => (list.length ? `<div class="hgroup" data-group="${key}">${daily.length && weekly.length ? groupHead(key, label, list, d, idx) : ''}${list.map((h) => habitRow(h, d, idx)).join('')}</div>` : '');
   return group('day', L('Codziennie', 'Every day'), daily) + group('week', L('Kilka razy w tygodniu', 'A few times a week'), weekly);
 }

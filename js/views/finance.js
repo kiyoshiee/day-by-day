@@ -124,7 +124,7 @@ function overviewTab(p) {
   const t = today();
   const m = /^\d{4}-\d{2}$/.test(p.m || '') ? p.m : t.slice(0, 7);
   const all = txs().map(net);
-  if (!all.length) return `<div class="card">${emptyState(L('Zapisuj wydatki i przychody albo zaimportuj historię z banku – tu zobaczysz, na co idą pieniądze, bilans miesiąca, budżety i trendy.', 'Log expenses and income or import your bank history – here you’ll see where the money goes, the monthly balance, budgets and trends.'), `<button class="btn ghost" data-action="import-bank">${icon('upload', 18)} ${L('Import z banku', 'Bank import')}</button><button class="btn" data-action="add-out">${icon('plus', 18)} ${L('Pierwszy wydatek', 'First expense')}</button>`)}</div>${subsCard()}`;
+  if (!all.length) return `<div class="card">${emptyState(L('Dodaj wydatek albo wczytaj historię z banku. Zobaczysz, na co idą pieniądze, jak wypada miesiąc i czy mieścisz się w budżecie.', 'Add an expense or load your bank history. You’ll see where your money goes, how the month looks and whether you’re within budget.'), `<button class="btn ghost" data-action="import-bank">${icon('upload', 18)} ${L('Import z banku', 'Bank import')}</button><button class="btn" data-action="add-out">${icon('plus', 18)} ${L('Pierwszy wydatek', 'First expense')}</button>`)}</div>${subsCard()}`;
   const cur = all.filter((x) => monthKey(x.date) === m && real(x)), prev = all.filter((x) => monthKey(x.date) === shiftMonth(m, -1) && real(x));
   const tot = (list, type) => sum(list.filter((x) => x.type === type).map((x) => x.amount));
   const inc = tot(cur, 'in'), out = tot(cur, 'out'), bal = inc - out, pOut = tot(prev, 'out');
@@ -245,14 +245,14 @@ function listTab(p) {
     <input class="search" type="search" placeholder="${L('Szukaj w opisach…', 'Search descriptions…')}" aria-label="${L('Szukaj w opisach', 'Search descriptions')}" value="${esc(p.q || '')}" data-action="search"></div>
   ${usedCats.length > 1 ? `<div class="cat-panel"><span class="cat-lbl">${L('Kategorie', 'Categories')}</span><div class="chips cat-chips">${usedCats.map((k) => { const [t, cc] = k.split(':'); const ci = catInfo(t, cc); const on = cs.includes(cc), nx = on ? cs.filter((y) => y !== cc) : [...cs, cc]; return `<a class="chip sm${on ? ' on' : ''}" href="${href({ c: nx.join(',') })}">${ci.emoji} ${esc(ci.name)}</a>`; }).join('')}${cs.length ? `<a class="cat-clear" href="${href({ c: '' })}">✕ ${L('Wyczyść', 'Clear')}${cs.length > 1 ? ` (${cs.length})` : ''}</a>` : ''}</div></div>` : ''}
   ${groups.length ? groups.map((g, i) => { const r = g.list.filter(real).map(net), o = sum(r.filter((x) => x.type === 'out').map((x) => x.amount)), n = sum(r.filter((x) => x.type === 'in').map((x) => x.amount)); return `<details class="month-group"${i === 0 || q || c ? ' open' : ''}><summary><b>${monthLabel(g.k)}</b><small class="muted fl-n">${g.list.length}</small><span class="muted small">${n ? `<span class="ok-txt">+${money(n)}</span>` : ""}${n && o > 0 ? " · " : ""}${o > 0 ? `<span class="late">−${money(o)}</span>` : ""}</span></summary>${monthBody(g)}</details>`; }).join('')
-    : `<div class="card">${emptyState(all.length ? L('Nic nie pasuje do filtra.', 'Nothing matches this filter.') : L('Jeszcze nic tu nie ma – dodaj pierwszy wydatek albo zaimportuj historię z banku.', 'Nothing here yet – add your first expense or import your bank history.'))}</div>`}`;
+    : `<div class="card">${emptyState(all.length ? L('Nic nie pasuje do filtra.', 'Nothing matches this filter.') : L('Na razie pusto. Dodaj pierwszy wydatek albo wczytaj historię z banku.', 'Nothing here yet. Add your first expense or load your bank history.'))}</div>`}`;
 }
 
 // ---------- Oczekujące: propozycje z importów do zatwierdzenia ----------
 function pendingTab(p) {
   const f = p.f || '';
   const all = db.list('txp').map((r) => ({ id: r.id, ...r.data })).sort((a, b) => b.date.localeCompare(a.date));
-  if (!all.length) return `<div class="card">${emptyState(L('Nic nie czeka. Zaimportuj historię z banku (plik CSV) albo zrób zdjęcie paragonu – pozycje pojawią się tu z propozycją kategorii do zatwierdzenia.', 'Nothing waiting. Import your bank history (CSV) or snap a receipt – items show up here with a suggested category to confirm.'), `<button class="btn ghost" data-action="import-receipt">${icon('camera', 18)} ${L('Paragon', 'Receipt')}</button><button class="btn" data-action="import-bank">${icon('upload', 18)} ${L('Import z banku', 'Bank import')}</button>`)}</div>`;
+  if (!all.length) return `<div class="card">${emptyState(L('Nic nie czeka. Wczytaj plik CSV z banku albo zrób zdjęcie paragonu, a pozycje pojawią się tu z podpowiedzianą kategorią.', 'Nothing waiting. Load a CSV from your bank or take a photo of a receipt, and the items will show up here with a suggested category.'), `<button class="btn ghost" data-action="import-receipt">${icon('camera', 18)} ${L('Paragon', 'Receipt')}</button><button class="btn" data-action="import-bank">${icon('upload', 18)} ${L('Import z banku', 'Bank import')}</button>`)}</div>`;
   const list = all.filter((x) => (f === 'none' ? !x.cat : f === 'sug' ? x.cat : f === 'cov' ? x.covered : true));
   const n = { none: all.filter((x) => !x.cat).length, sug: all.filter((x) => x.cat).length, cov: all.filter((x) => x.covered).length };
   const chip = (k, l, c) => `<a class="chip sm${f === k ? ' on' : ''}" href="#/finanse?tab=oczekujace${k ? `&f=${k}` : ''}">${l} <b>${c}</b></a>`;
@@ -365,7 +365,7 @@ function bankModal(ctx) {
     <li>${L('W serwisie banku (PKO: iPKO → <b>Historia</b>) wybierz okres i pobierz historię jako <b>CSV</b>.', 'In your bank (PKO: iPKO → <b>History</b>) pick the period and download it as <b>CSV</b>.')}</li>
     <li>${L('Wybierz tu ten plik. Rozpoznawane: PKO BP, mBank, ING, Revolut; w innych bankach kolumny zwykle wykrywają się same.', 'Pick that file here. Recognised: PKO BP, mBank, ING, Revolut; other banks’ columns are usually detected too.')}</li>
   </ol>
-  <p class="muted small">${ico('lock')} ${L('Plik jest czytany tylko w Twojej przeglądarce i nigdzie nie jest wysyłany. Zapisywane są tylko data, kwota i opis każdej operacji – bez numerów kont i kart.', 'The file is read only in your browser and is never uploaded. Only the date, amount and description of each transaction are saved – no account or card numbers.')}</p>
+  <p class="muted small">${ico('lock')} ${L('Plik czyta tylko Twoja przeglądarka, nigdzie go nie wysyłamy. Zapisuje się data, kwota i opis każdej operacji, bez numerów kont i kart.', 'Only your browser reads the file, we don’t send it anywhere. It saves the date, amount and description of each transaction, without account or card numbers.')}</p>
   <label class="btn file-btn">${icon('upload', 18)} ${L('Wybierz plik CSV', 'Choose CSV file')}<input type="file" accept=".csv,text/csv,.txt" hidden></label>
   <div data-bprev></div>`, {
     wide: true,
@@ -433,7 +433,7 @@ function receiptModal(ctx) {
 function investTab() {
   const assets = db.list('asset').map((r) => ({ id: r.id, ...r.data, value: Number(r.data.value) || 0 }));
   const ops = db.list('invop').map((r) => ({ id: r.id, ...r.data, amount: Number(r.data.amount) || 0 })).sort((a, b) => b.date.localeCompare(a.date));
-  if (!assets.length) return `<div class="card">${emptyState(L('Dodaj pozycje (np. ETF na świat, obligacje, lokata), wpisuj wpłaty i co jakiś czas aktualną wartość – zobaczysz zysk, podział portfela i postęp planu.', 'Add holdings (e.g. world ETF, bonds, savings), log contributions and update the value now and then – you’ll see profit, allocation and plan progress.'), `<button class="btn" data-action="new-asset">${icon('plus', 18)} ${L('Pierwsza pozycja', 'First holding')}</button>`)}</div>`;
+  if (!assets.length) return `<div class="card">${emptyState(L('Dodaj swoje inwestycje (np. ETF, obligacje, lokatę) i wpisuj wpłaty. Raz na jakiś czas zaktualizuj wartość, a zobaczysz zysk, podział i jak idzie plan.', 'Add your investments (e.g. an ETF, bonds, a deposit) and log what you pay in. Update the value now and then to see your gain, the split and how the plan is going.'), `<button class="btn" data-action="new-asset">${icon('plus', 18)} ${L('Pierwsza pozycja', 'First holding')}</button>`)}</div>`;
   const invested = (id) => sum(ops.filter((o) => o.asset === id).map((o) => o.amount));
   const rows = assets.map((a) => ({ ...a, inv: invested(a.id) })).map((a) => ({ ...a, gain: a.value - a.inv })).sort((a, b) => b.value - a.value);
   const totV = sum(rows.map((a) => a.value)), totI = sum(rows.map((a) => a.inv)), gain = totV - totI;

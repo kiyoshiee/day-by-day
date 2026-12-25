@@ -275,7 +275,7 @@ function statsHtml(vis, pl) {
 }
 
 function citiesHtml(pl) {
-  if (!pl.length) return `<div class="card">${emptyState(L('Dodaj pierwsze miasto – wpisz nazwę, a współrzędne i kraj uzupełnią się same.', 'Add your first city – type its name and the coordinates and country fill in by themselves.'), `<button class="btn" data-action="add">${icon('plus', 18)} ${L('Dodaj miasto', 'Add city')}</button>${db.list('find').length ? ` <button class="btn" data-action="geo-cities">${icon('geo', 18)} ${L('Ze skrytek', 'From caches')}</button>` : ''}`)}</div>`;
+  if (!pl.length) return `<div class="card">${emptyState(L('Dodaj pierwsze miasto. Wystarczy nazwa, kraj i miejsce na mapie uzupełnią się same.', 'Add your first city. The name is enough, the country and map position fill in by themselves.'), `<button class="btn" data-action="add">${icon('plus', 18)} ${L('Dodaj miasto', 'Add city')}</button>${db.list('find').length ? ` <button class="btn" data-action="geo-cities">${icon('geo', 18)} ${L('Ze skrytek', 'From caches')}</button>` : ''}`)}</div>`;
   const years = [...new Set(pl.flatMap((p) => p.visits.map((v) => v.slice(0, 4))))].sort().reverse();
   return `<div class="card tv-filters" data-filters="cities">
       <input type="search" data-f="q" placeholder="${L('Szukaj miasta…', 'Search cities…')}" aria-label="${L('Szukaj miasta', 'Search cities')}" value="${esc(FL.cq)}">

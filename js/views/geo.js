@@ -76,7 +76,7 @@ export function render(p) {
       ${o.data.photos?.length ? `<span class="out-thumb"><img data-blob="${esc(o.data.photos[0])}" alt=""></span>` : ''}</button></li>`).join('')}</ul>`
     : emptyState(imported.length
       ? L(`Historia z importu (${imported.length} ${plural(imported.length, 'skrytka', 'skrytki', 'skrytek')}) jest w statystykach i na mapie. Tu zapisuj nowe wyjścia: ile, gdzie, zdjęcia.`, `Your imported history (${imported.length} ${imported.length === 1 ? 'cache' : 'caches'}) is in Stats and on the Map. Log new outings here: how many, where, photos.`)
-      : L('Zapisz pierwsze wyjście: ile skrytek, gdzie, kilka zdjęć. Albo zaimportuj całą historię z geocaching.com (przycisk Import).', 'Log your first outing: how many caches, where, a few photos. Or import your whole history from geocaching.com (Import button).'));
+      : L('Zapisz pierwsze wyjście: gdzie, ile skrytek, parę zdjęć. Możesz też wczytać całą historię z geocaching.com (przycisk Import).', 'Log your first outing: where, how many caches, a few photos. You can also load your whole history from geocaching.com (Import button).'));
 
   // Skrytki: zapamiętane + zaimportowane ulubione, których jeszcze nie zapamiętałeś
   const cacheGc = new Set(caches.map((c) => (c.data.gc || '').toUpperCase()).filter(Boolean));
@@ -117,7 +117,7 @@ export function render(p) {
       <a class="chip${onlyFav ? ' on' : ''}" href="${fHref(selTypes, !onlyFav)}">★ FP <b>${items.filter((c) => c.fav).length}</b></a>
       ${usedTypes.map((k) => `<a class="chip${selTypes.has(k) ? ' on' : ''}" style="--c:${types[k][1]}" href="${fHref(toggle(k), onlyFav)}">${tIco(k, 16)}${types[k][0]} <b>${items.filter((c) => c.type === k).length}</b></a>`).join('')}</div>
     ${shown.length ? (view === 'grid' ? `<div class="card sort-card">${sortBar}</div>${grid}` : list)
-      : `<div class="card">${emptyState(items.length ? L('Nic nie pasuje do filtra.', 'Nothing matches this filter.') : L('Tu zapisuj skrytki, które warto zapamiętać: ulubione (FP), najładniejsze miejsca, sprytne pojemniki. Ze zdjęciem i linkiem.', 'Save the caches worth remembering here: favourites (FP), beautiful spots, clever containers. With a photo and a link.'))}</div>`}`;
+      : `<div class="card">${emptyState(items.length ? L('Nic nie pasuje do filtra.', 'Nothing matches this filter.') : L('Tu trzymaj skrytki, które chcesz zapamiętać: ulubione (FP), w ładnych miejscach albo ze sprytnym pojemnikiem.', 'Keep the caches you want to remember here: favourites (FP), lovely spots or clever containers.'))}</div>`}`;
 
   const tabLink = (k, l) => `<a href="#/geo?tab=${k}" class="${tab === k ? 'on' : ''}">${l}</a>`;
   let body;

@@ -38,7 +38,7 @@ function syncCard(p) {
     const login = p.tryb === 'login';
     return `<section class="card acc-card">
       <div class="seg block acc-seg"><a href="#/ustawienia?s=konto" class="${login ? '' : 'on'}"${login ? '' : ' aria-current="true"'}>${L('Załóż konto', 'Create account')}</a><a href="#/ustawienia?s=konto&tryb=login" class="${login ? 'on' : ''}"${login ? ' aria-current="true"' : ''}>${L('Zaloguj się', 'Sign in')}</a></div>
-      <p class="muted">${login ? L('Twoje dane pojawią się tu same.', 'Your data will show up here by itself.') : L('Te same dane na telefonie i komputerze. Zostają też po zmianie telefonu.', 'The same data on your phone and computer, and it stays when you change phones.')}</p>
+      <p class="muted">${login ? L('Twoje dane pojawią się tu same.', 'Your data will show up here by itself.') : L('Z kontem masz to samo na telefonie i komputerze, a po zmianie telefonu nic nie zginie.', 'With an account you have the same things on your phone and computer, and nothing gets lost when you change phones.')}</p>
       <form class="form" data-form="${login ? 'login' : 'signup'}">
         <label>${L('E-mail', 'Email')}<input name="email" type="email" autocomplete="username" value="${esc(lastEmail)}" placeholder="${L('ty@przyklad.pl', 'you@example.com')}" required></label>
         <label>${L('Hasło', 'Password')}<input name="password" type="password" autocomplete="${login ? 'current-password' : 'new-password'}" minlength="6" placeholder="${L('min. 6 znaków', 'at least 6 characters')}" required></label>
@@ -55,7 +55,7 @@ function syncCard(p) {
     ${setRow(esc(s.user.email), `${esc(status)}${s.lastSync ? ` · ${L('ostatnio', 'last')} ${new Date(s.lastSync).toLocaleTimeString(getLang() === 'pl' ? 'pl-PL' : 'en-GB', { hour: '2-digit', minute: '2-digit' })}` : ''}${s.pending ? ` · ${L('plików w kolejce', 'files queued')}: ${s.pending}` : ''}`, `<button class="btn sm" data-action="sync">${icon('sync', 16)} ${L('Synchronizuj', 'Sync now')}</button>`)}
     ${setRow(L('Zajęte miejsce', 'Used space'), `<span data-usage>${L('Obliczanie…', 'Counting…')}</span>`, '')}
     ${setRow(L('Hasło', 'Password'), '', `<button class="btn ghost sm" data-action="newpass">${L('Zmień', 'Change')}</button>`)}
-    ${setRow(L('Wylogowanie', 'Sign out'), L('Dane znikną z tego urządzenia, w chmurze zostają.', 'Data leaves this device and stays in the cloud.'), `<button class="btn ghost sm" data-action="logout">${L('Wyloguj', 'Sign out')}</button>`)}
+    ${setRow(L('Wylogowanie', 'Sign out'), L('Wpisy znikną z tego urządzenia, ale zostaną w chmurze.', 'Your entries will be removed from this device but stay in the cloud.'), `<button class="btn ghost sm" data-action="logout">${L('Wyloguj', 'Sign out')}</button>`)}
   </section>`;
 }
 
@@ -85,7 +85,7 @@ function modulesCard() {
     const body = `<span class="set-ic">${icon(routeIcon(k), 18)}</span><span class="set-txt"><b>${esc(name)}</b><small>${(m && lastEntry(k)) || esc(cap(desc[k] || (m ? m.desc : '')))}</small></span>`;
     return m ? `<li class="${off ? 'off' : ''}"><label>${body}${sw('module', !off, `data-key="${k}" aria-label="${esc(name)}"`)}</label></li>` : `<li><div>${body}<small class="muted">${L('zawsze', 'always on')}</small></div></li>`;
   };
-  return `<div class="set-bar"><p class="muted small">${edit ? L('Puste pole to nazwa domyślna.', 'An empty field means the default name.') : L('Wyłączona zakładka znika z menu, a jej wpisy zostają.', 'A tab you turn off leaves the menu; its entries stay.')}</p>${arrangeBtn('tabs', L('Nazwy i kolejność', 'Names and order'))}</div>
+  return `<div class="set-bar"><p class="muted small">${edit ? L('Puste pole to nazwa domyślna.', 'An empty field means the default name.') : L('Gdy wyłączysz zakładkę, zniknie z menu, ale wpisy zostaną.', 'When you turn a tab off, it leaves the menu but its entries stay.')}</p>${arrangeBtn('tabs', L('Nazwy i kolejność', 'Names and order'))}</div>
     ${groups.map((g) => `<section class="card"><h3>${esc(M.NAV_GROUPS()[g.g].label)}</h3><ul class="set-list">${g.items.map(li).join('')}</ul></section>`).join('')}`;
 }
 
@@ -110,7 +110,7 @@ function habitsCard() {
     return edit ? `<li class="${h.active ? '' : 'off'}">${body}<span class="he-actions">${arrows('habit', i, i > 0, i < hs.length - 1, h.name)}</span></li>`
       : `<li class="${h.active ? '' : 'off'}"><button type="button" class="set-open" data-action="habit-edit" data-i="${i}" aria-label="${esc(`${L('Edytuj', 'Edit')}: ${h.name}`)}">${body}</button><label class="set-sw">${sw('habit-active', h.active, `data-i="${i}" aria-label="${esc(h.name)}"`)}</label></li>`;
   }).join('')}</ul>
-    <p class="muted small">${L('Dotknij nawyku, żeby zmienić cel, typ albo kolor. Wyłączony znika z list, a jego historia zostaje.', 'Tap a habit to change its goal, type or colour. A habit you turn off is hidden; its history stays.')} <button type="button" class="link-btn" data-action="habit-import">${L('Wczytaj z pliku CSV', 'Import from CSV')}</button></p></section>`;
+    <p class="muted small">${L('Dotknij nawyku, żeby zmienić cel, typ albo kolor. Po wyłączeniu zniknie z listy, ale historia zostanie.', 'Tap a habit to change its goal, type or colour. Turn it off and it leaves the list, but its history stays.')} <button type="button" class="link-btn" data-action="habit-import">${L('Wczytaj z pliku CSV', 'Import from CSV')}</button></p></section>`;
 }
 
 const FLAGS = {
@@ -131,7 +131,7 @@ function appCard() {
   const n = db.allRecords().filter((r) => !r.deleted && !/^settings/.test(r.kind || r.id)).length; // bez rekordu ustawień
   const again = !db.sync.user && startHidden() ? setRow(L('Karta „Zacznij tutaj”', '“Start here” card'), L('Szybkie ustawienie zakładek i nawyków na Dziś.', 'Quick setup of tabs and habits on Today.'), `<button class="btn sm ghost" data-action="start-again">${L('Pokaż', 'Show')}</button>`) : '';
   return `<section class="card about">
-    <p>${L(`„${APP_NAME()}” to prywatny dziennik nawyków, sportu i codziennych drobiazgów. Działa też bez internetu.`, `“${APP_NAME()}” is a private log of habits, sport and everyday bits. It works offline too.`)}</p>
+    <p>${L(`„${APP_NAME()}” to prywatny dziennik: nawyki, sport, finanse, przepisy i wspomnienia. Działa też bez internetu.`, `“${APP_NAME()}” is a private log of your habits, sport, finances, recipes and memories. It works without internet too.`)}</p>
     ${setRow(L('Twoje wpisy', 'Your entries'), '', `<b>${n}</b>`)}${again}</section>
     ${inApk() ? apkCard() : `<section class="card"><h3>${L('Aplikacja na telefonie', 'App on your phone')}</h3>${phoneAppHtml()}</section>`}`;
 }
@@ -141,7 +141,7 @@ function settingsHistoryHtml() {
   const h = db.settingsHistory();
   if (!h.length) return '';
   return `<details class="settings-hist"><summary class="small"><b>${L('Poprzednie wersje ustawień', 'Previous settings versions')}</b> <span class="muted">(${h.length})</span></summary>
-    <p class="muted small">${L('Nazwy i kolejność zakładek, nawyki, cele i limity. Przywrócenie nie zmienia wpisów.', 'Tab names and order, habits, goals and limits. Restoring doesn’t change your entries.')}</p>
+    <p class="muted small">${L('Możesz wrócić do wcześniejszych nawyków, zakładek, celów i limitów. Wpisy się nie zmienią.', 'You can go back to your earlier habits, tabs, goals and limits. Your entries won’t change.')}</p>
     <div class="form-actions left"><select data-hist aria-label="${L('Wersja ustawień', 'Settings version')}">${h.map((r) => `<option value="${r.id}">${fmtDateShort(r.id.slice(12))} · ${(r.data.habits || []).length} ${plural((r.data.habits || []).length, 'nawyk', 'nawyki', 'nawyków', ['habit', 'habits'])}</option>`).join('')}</select>
     <button class="btn ghost sm" data-action="hist-restore">${L('Przywróć', 'Restore')}</button></div></details>`;
 }
@@ -151,12 +151,12 @@ function remindersCard() {
   const r = M.settings().reminder || {}, nat = NA.native();
   const notif = 'Notification' in window ? Notification.permission : 'unsupported';
   const warn = nat ? NA.state.notify === false : (r.on || r.tasks) && notif === 'default';
-  return `${warn ? `<section class="card set-warn"><p>${L('Powiadomienia są wyłączone, więc przypomnienia nie dojdą.', 'Notifications are off, so reminders won’t arrive.')}</p><button class="btn sm" data-action="${nat ? 'nat-notify' : 'rem-perm'}">${L('Zezwól', 'Allow')}</button></section>` : ''}
+  return `${warn ? `<section class="card set-warn"><p>${L('Masz wyłączone powiadomienia, więc przypomnienia nie przyjdą.', 'Your notifications are off, so reminders won’t arrive.')}</p><button class="btn sm" data-action="${nat ? 'nat-notify' : 'rem-perm'}">${L('Zezwól', 'Allow')}</button></section>` : ''}
   <section class="card">
     ${switchRow(L('Nieodhaczone nawyki', 'Unticked habits'), L('Wieczorem, jeśli coś zostało na dziś.', 'In the evening, if anything is left for today.'), 'rem-on', r.on)}
     ${setRow(L('Godzina', 'Time'), '', `<input type="time" class="time-sm" data-action="rem-time" value="${esc(r.time || '21:00')}" ${r.on ? '' : 'disabled'} aria-label="${L('Godzina przypomnienia', 'Reminder time')}">`)}
     ${M.moduleOn('zadania') ? switchRow(L('Zadania na dziś i zaległe', 'Today’s and overdue tasks'), L('Rano, po 8:00.', 'In the morning, after 8:00.'), 'rem-tasks', r.tasks) : ''}
-    ${nat && M.moduleOn('kalendarz') ? switchRow(L('Wydarzenia', 'Events'), L('Pół godziny przed. O tych z Kalendarza Google przypomina Google.', 'Half an hour before. Google reminds you about Google Calendar events.'), 'rem-events', r.events) : ''}
+    ${nat && M.moduleOn('kalendarz') ? switchRow(L('Wydarzenia', 'Events'), L('Pół godziny wcześniej. O wydarzeniach z Kalendarza Google przypomina sam Google.', 'Half an hour before. Google itself reminds you about Google Calendar events.'), 'rem-events', r.events) : ''}
     ${nat ? switchRow(L('Podsumowanie tygodnia', 'Weekly wrap-up'), L('W niedzielę o 19:00.', 'On Sunday at 19:00.'), 'rem-week', r.week) : ''}
   </section>
   <p class="muted small set-foot">${nat ? L('Przychodzą też przy zamkniętej aplikacji, czasem kilka minut później.', 'They arrive even when the app is closed, sometimes a few minutes late.') : `${L('W przeglądarce przypomnienie to baner na „Dziś”. W aplikacji zainstalowanej z Chrome przychodzi też powiadomienie, nawet kilka godzin później.', 'In the browser a reminder is a banner on “Today”. In the app installed from Chrome you also get a notification, up to a few hours late.')}${notif === 'denied' ? ` ${L('Powiadomienia są zablokowane w przeglądarce.', 'Notifications are blocked in the browser.')}` : ''}`}</p>`;
@@ -166,12 +166,12 @@ function remindersCard() {
 const hasPhoneHabit = () => M.activeHabits().some((h) => h.id === 'telefon');
 function limitsCard() {
   if (!inApk()) {
-    return `<section class="card"><p>${L('Ustawiasz na przykład 5 minut Instagrama dziennie, a po tym czasie aplikację przykrywa zasłona. Do tego jest potrzebna wersja na Androida, bo przeglądarka nie widzi innych aplikacji.', 'Set, say, 5 minutes of Instagram a day and a cover hides the app once the time is up. This needs the Android version, because a browser can’t see other apps.')}</p>${hasApk() ? `<a class="btn sm" href="#/ustawienia?s=android">${L('Aplikacja na Androida', 'Android app')}</a>` : `<p class="muted small">${L('Na iPhonie podobnie działa wbudowany Czas przed ekranem.', 'On iPhone the built-in Screen Time does something similar.')}</p>`}</section>`;
+    return `<section class="card"><p>${L('Ustawiasz na przykład 5 minut Instagrama dziennie, a gdy się skończą, ekran się zasłania. Potrzebujesz do tego aplikacji na Androida, bo przeglądarka nie widzi innych aplikacji.', 'Set, say, 5 minutes of Instagram a day, and once they’re up the app gets covered. You need the Android app for this, because a browser can’t see other apps.')}</p>${hasApk() ? `<a class="btn sm" href="#/ustawienia?s=android">${L('Aplikacja na Androida', 'Android app')}</a>` : `<p class="muted small">${L('Na iPhonie podobnie działa wbudowany Czas przed ekranem.', 'On iPhone the built-in Screen Time does something similar.')}</p>`}</section>`;
   }
   const n = NA.state.limits;
   return `<section class="card">
     ${setRow(L('Limity na aplikacje', 'App limits'), n > 0 ? L(`${n} ${plural(n, 'ustawiony limit', 'ustawione limity', 'ustawionych limitów')}`, `${n} ${n === 1 ? 'limit' : 'limits'} set`) : L('Na przykład 5 minut Instagrama dziennie.', 'For example 5 minutes of Instagram a day.'), `<a class="btn sm" href="daybyday://limits">${n > 0 ? L('Otwórz', 'Open') : L('Ustaw', 'Set up')}</a>`)}
-    ${hasPhoneHabit() ? switchRow(L('Czas ekranowy do nawyku', 'Screen time to the habit'), L('Wpisuje się sam z tego telefonu, tylko w puste dni.', 'Filled in from this phone, empty days only.'), 'nat-screen', NA.screenOn()) : ''}
+    ${hasPhoneHabit() ? switchRow(L('Czas ekranowy do nawyku', 'Screen time to the habit'), L('Zapisuje się sam z tego telefonu, ale nie nadpisze tego, co wpiszesz ręcznie.', 'It fills in from this phone, but never overwrites what you typed in.'), 'nat-screen', NA.screenOn()) : ''}
     ${NA.screenOn() && NA.state.usage === false ? setRow(L('Dostęp do użycia', 'Usage access'), L('Bez tej zgody telefon nie poda czasu.', 'Without it the phone can’t share the time.'), `<button class="btn ghost sm" data-action="nat-usage">${L('Włącz', 'Turn on')}</button>`) : ''}
   </section>`;
 }
@@ -229,7 +229,7 @@ function backupCard() {
   let on = false, d = '7'; try { on = localStorage.getItem('dpd.autoBackup') === '1'; d = localStorage.getItem('dpd.autoBackupDays') === '1' ? '1' : '7'; } catch { /* brak */ }
   return `<section class="card bk-card">
     ${backupInfo()}
-    <p class="muted small">${L('Plik ze wszystkimi wpisami, bez zdjęć. Przydaje się na wypadek awarii, także gdy masz konto.', 'A file with all entries, without photos. Useful if something breaks, even when you have an account.')}</p>
+    <p class="muted small">${L('Plik ze wszystkimi wpisami, ale bez zdjęć. Warto go mieć na wszelki wypadek, nawet z kontem.', 'A file with all your entries, but without photos. Good to have just in case, even with an account.')}</p>
     <div class="form-actions left bk-main"><button class="btn sm" data-action="export">${icon('download', 16)} ${L('Pobierz', 'Download')}</button>
       <label class="btn ghost sm" tabindex="0" role="button" data-filebtn>${icon('upload', 16)} ${L('Wczytaj', 'Restore')}<input type="file" accept=".json,application/json" hidden data-action="import"></label></div>
   </section>
@@ -290,7 +290,7 @@ function habitForm(i, ctx) {
     <div class="only-auto"><label>${L('Źródło', 'Source')}</label>${pills('source', M.SOURCES, h.source || 'run', { toggleable: false })}</div>
     <label>${L('Jak często', 'How often')}</label>${pills('freq', { daily: L('Codziennie', 'Every day'), weekly: L('Kilka razy w tygodniu', 'A few times a week') }, h.perWeek ? 'weekly' : 'daily', { toggleable: false })}
     <div class="only-weekly"><label>${L('Ile razy w tygodniu', 'Times per week')}<input name="perWeek" inputmode="numeric" value="${h.perWeek || ''}" placeholder="${L('np. 3', 'e.g. 3')}"></label>
-      <p class="muted small">${L('Liczy się cały tydzień (pon–nd): dni bez tego nawyku nie obniżają dziennego wyniku, a tydzień jest zaliczony, gdy uzbiera się tyle razy.', 'The whole week (Mon–Sun) counts: days without it don’t lower your daily score, and the week is met once you reach this many.')}</p></div>
+      <p class="muted small">${L('Liczy się cały tydzień, od poniedziałku do niedzieli. Dzień bez tego nawyku nie psuje wyniku, jeśli w tygodniu uzbiera się tyle razy.', 'The whole week counts, Monday to Sunday. A day without this habit doesn’t hurt your score, and the week counts once you reach this number.')}</p></div>
     <div class="row2 only-num"><label>${L('Jednostka', 'Unit')}<input name="unit" value="${esc(h.unit || '')}" placeholder="${L('min, str., h, km', 'min, pages, h, km')}"></label>
     <label><span class="goal-label">${L('Cel', 'Goal')}</span><input name="goal" inputmode="decimal" value="${h.goal ?? ''}" placeholder="${L('np. 20', 'e.g. 20')}"></label></div>
     <label>${L('Kolor', 'Colour')}</label><div class="pills colors"><input type="hidden" name="color" value="${h.color}">${M.PALETTE.map((c) => `<button type="button" class="swatch${c === h.color ? ' on' : ''}" style="--c:${c}" data-pill="color" data-value="${c}" aria-label="${c}"></button>`).join('')}</div>
@@ -322,7 +322,7 @@ function habitForm(i, ctx) {
         closeModal(); ctx.rerender(); savedToast();
       };
       m.querySelector('[data-del]')?.addEventListener('click', async () => {
-        if (!confirm(L(`Usunąć „${h.name}” z listy? Zapisane wartości zostaną w bazie, ale nie będą widoczne. Zamiast tego możesz go po prostu wyłączyć.`, `Remove “${h.name}” from the list? Saved values stay in the database but won’t be shown. You can also just turn it off instead.`))) return;
+        if (!confirm(L(`Usunąć „${h.name}” z listy? Wartości zostaną zapisane, ale ich nie zobaczysz. Możesz też po prostu wyłączyć ten nawyk.`, `Remove “${h.name}” from the list? Its values stay saved, but you won’t see them. You can also just turn this habit off.`))) return;
         await db.saveSettings({ ...s, habits: s.habits.filter((_, j) => j !== i) });
         closeModal(); ctx.rerender(); deletedToast();
       });
@@ -393,7 +393,7 @@ export function mount(el, p, ctx) {
       await db.saveSettings({ ...s, order }); ctx.rerender();
     } else if (a === 'sync') { db.syncNow().then(() => ctx.rerender()); toast(L('Synchronizacja…', 'Syncing…')); }
     else if (a === 'logout') {
-      if (!confirm(L('Wylogować? Dane zostaną usunięte z tego urządzenia (są bezpieczne w chmurze i wrócą po zalogowaniu).', 'Sign out? Your data will be removed from this device (it’s safe in the cloud and comes back when you sign in).'))) return;
+      if (!confirm(L('Wylogować? Wpisy znikną z tego urządzenia, ale są w chmurze i wrócą po zalogowaniu.', 'Sign out? Your entries will leave this device, but they’re in the cloud and come back when you sign in.'))) return;
       try { await db.signOut(); }
       catch (err) {
         if (err.message !== 'unsynced') { toast(err.message, 5000); return; }
@@ -407,12 +407,12 @@ export function mount(el, p, ctx) {
       localStorage.removeItem('dpd.sbUrl'); localStorage.removeItem('dpd.sbKey'); location.reload(); }
     else if (a === 'forgot') {
       const m = openModal(`<h2>${L('Reset hasła', 'Reset password')}</h2><form class="form">
-        <p class="muted small">${L('Na ten adres zostanie wysłany link do ustawienia nowego hasła.', 'A link to set a new password will be sent to this address.')}</p>
+        <p class="muted small">${L('Wyślemy tam link do ustawienia nowego hasła.', 'We’ll send a link there to set a new password.')}</p>
         <label>${L('E-mail', 'Email')}<input name="email" type="email" required value="${esc(el.querySelector('.acc-card [name=email]')?.value || '')}" placeholder="${L('ty@przyklad.pl', 'you@example.com')}"></label>
         <div class="form-actions"><button class="btn">${L('Wyślij link', 'Send link')}</button></div></form>`);
       m.querySelector('form').onsubmit = async (e) => {
         e.preventDefault();
-        try { await db.resetPassword(e.target.email.value.trim()); closeModal(); toast(L('Sprawdź skrzynkę – link przyjdzie za chwilę (zajrzyj też do spamu).', 'Check your inbox – the link is on its way (also check spam).'), 7000); }
+        try { await db.resetPassword(e.target.email.value.trim()); closeModal(); toast(L('Link zaraz przyjdzie na maila. Jeśli go nie widzisz, sprawdź spam.', 'The link will be in your inbox shortly. If you can’t see it, check spam.'), 7000); }
         catch (err) { toast(authMsg(err), 6000); }
       };
     } else if (a === 'newpass') newPassModal();
@@ -524,7 +524,7 @@ export function mount(el, p, ctx) {
         const res = await db.signUp(lastEmail, f.password.value);
         markNew();
         if (res.session) { toast(L('Konto założone', 'Account created'), 5000); location.hash = '#/dzis'; }
-        else { toast(L('Kliknij link w mailu, który właśnie idzie, a potem zaloguj się tutaj. Zajrzyj też do spamu.', 'Click the link in the email we’re sending, then sign in here. Check spam too.'), 9000); location.hash = '#/ustawienia?s=konto&tryb=login'; }
+        else { toast(L('Wysłaliśmy Ci maila z linkiem. Kliknij go, a potem zaloguj się tutaj. Jeśli go nie widzisz, sprawdź spam.', 'We’ve sent you an email with a link. Click it, then sign in here. If you can’t see it, check spam.'), 9000); location.hash = '#/ustawienia?s=konto&tryb=login'; }
       } catch (err) { b.disabled = false; toast(authMsg(err), 6000); }
     }
   });
@@ -550,10 +550,10 @@ function authMsg(err) {
   const map = [
     [/different from the old password/i, L('Nowe hasło musi się różnić od dotychczasowego.', 'The new password must differ from the old one.')],
     [/invalid login credentials/i, L('Nieprawidłowy e-mail lub hasło.', 'Wrong email or password.')],
-    [/email not confirmed/i, L('Najpierw potwierdź adres e-mail – link jest w wiadomości od „Day by day” (sprawdź też spam).', 'Confirm your email first – the link is in the “Day by day” message (check spam too).')],
-    [/user already registered/i, L('To konto już istnieje – zaloguj się albo zresetuj hasło.', 'This account already exists – sign in or reset your password.')],
-    [/password should be at least|weak password/i, L('Hasło jest za krótkie lub za słabe (min. 6 znaków).', 'The password is too short or too weak (at least 6 characters).')],
-    [/rate limit|too many requests|security purposes/i, L('Za dużo prób – odczekaj chwilę i spróbuj ponownie.', 'Too many attempts – wait a moment and try again.')],
+    [/email not confirmed/i, L('Najpierw potwierdź adres e-mail. Link jest w mailu od „Day by day”, czasem ląduje w spamie.', 'Confirm your email first. The link is in the email from “Day by day”, which sometimes lands in spam.')],
+    [/user already registered/i, L('Na ten adres jest już konto. Zaloguj się albo zresetuj hasło.', 'There’s already an account for this email. Sign in or reset your password.')],
+    [/password should be at least|weak password/i, L('Hasło jest za krótkie albo za proste (co najmniej 6 znaków).', 'The password is too short or too simple (at least 6 characters).')],
+    [/rate limit|too many requests|security purposes/i, L('Za dużo prób. Odczekaj chwilę i spróbuj jeszcze raz.', 'Too many attempts. Wait a moment and try again.')],
     [/unable to validate email|invalid email/i, L('Nieprawidłowy adres e-mail.', 'Invalid email address.')],
   ];
   return (map.find(([re]) => re.test(m)) || [null, m])[1];

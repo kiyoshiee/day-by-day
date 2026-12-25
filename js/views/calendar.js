@@ -439,7 +439,7 @@ export function mount(el, p, ctx) {
 function connectHelp(ctx) {
   loadGis().catch(() => {}); // wczytane zawczasu, żeby okienko Google otworzyło się od razu po kliknięciu (inaczej telefon je blokuje)
   const m = openModal(`<h2>${L('Łączenie z Kalendarzem Google', 'Connecting Google Calendar')}</h2>
-    <p class="muted small">${L('„Day by day” to prywatna aplikacja, której Google nie weryfikował, więc po drodze pokaże ostrzeżenie. To normalne i trzeba je przeklikać tylko raz.', '“Day by day” is a private app that Google hasn’t verified, so it will show a warning along the way. That’s normal and you only go through it once.')}</p>
+    <p class="muted small">${L('„Day by day” to mała, prywatna aplikacja i Google jej nie sprawdzał, dlatego zobaczysz ostrzeżenie. Przeklikujesz je tylko raz.', '“Day by day” is a small private app that Google hasn’t reviewed, so you’ll see a warning. You only click through it once.')}</p>
     <ol class="steps-list small">
       <li>${L('Wybierz swoje konto Google.', 'Choose your Google account.')}</li>
       <li>${L('Na ekranie <b>„Google nie zweryfikował tej aplikacji”</b> kliknij <b>Zaawansowane</b>, a potem <b>Otwórz: ${location.host} (niebezpieczne)</b>.', 'On the <b>“Google hasn’t verified this app”</b> screen click <b>Advanced</b>, then <b>Go to ${location.host} (unsafe)</b>.')}</li>

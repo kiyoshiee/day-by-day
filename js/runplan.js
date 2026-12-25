@@ -8,7 +8,7 @@ import { today, addDays, weekStart, parseISO, esc, num, fmtNum, fmtDuration, fmt
 import { L, plural } from './i18n.js';
 
 const cfg = () => M.settings().run || {};
-const DIST = [[5, '5 km'], [10, '10 km'], [21.0975, () => L('Półmaraton', 'Half marathon')], [42.195, () => L('Maraton', 'Marathon')]];
+const DIST = [[1, '1 km'], [5, '5 km'], [10, '10 km'], [15, '15 km'], [21.0975, () => L('Półmaraton', 'Half marathon')], [30, '30 km'], [42.195, () => L('Maraton', 'Marathon')]];
 const lbl = (x) => (typeof x === 'function' ? x() : x);
 
 const runs = () => db.list('run').map((r) => ({ ...r.data, km: Number(r.data.km) || 0, sec: Number(r.data.sec) || 0 }))
@@ -22,16 +22,18 @@ const kmIn = (all, from, to) => sum(all.filter((r) => r.date >= from && r.date <
 export function predictions(all = runs(), from = addDays(today(), -120)) {
   const efforts = [];
   for (const r of all.filter((x) => x.date >= from && okPace(x))) {
-    if (r.km >= 3) efforts.push({ km: r.km, sec: r.sec });
-    for (const [d, s] of Object.entries(r.be || {})) if (Number(d) >= 3 && s > 0) efforts.push({ km: Number(d), sec: Number(s) });
+    if (r.km >= 3) efforts.push({ km: r.km, sec: r.sec, run: r });
+    for (const [d, s] of Object.entries(r.be || {})) if (s > 0) efforts.push({ km: Number(d), sec: Number(s), run: r });
   }
-  if (!efforts.length) return [];
+  const solid = efforts.filter((e) => e.km >= 3); // prognoza z wysiłków od 3 km; krótszy odcinek liczy się tylko dla swojego dystansu
+  if (!solid.length) return [];
   const longest = Math.max(...all.filter((x) => x.date >= from).map((x) => x.km));
   return DIST.map(([d, l]) => {
     if (d > longest * 1.25) return { d, label: lbl(l), sec: null, longest };
-    const near = efforts.filter((e) => e.km >= d / 3);
-    const pool = near.length ? near : efforts;
-    return { d, label: lbl(l), sec: Math.min(...pool.map((e) => e.sec * Math.pow(d / e.km, 1.08))), longest };
+    const near = efforts.filter((e) => (e.km >= 3 && e.km >= d / 3) || e.km === d);
+    const pool = near.length ? near : solid;
+    const best = pool.map((e) => ({ e, sec: e.sec * Math.pow(d / e.km, 1.08) })).sort((a, b) => a.sec - b.sec)[0];
+    return { d, label: lbl(l), sec: best.sec, src: best.e, longest }; // src: bieg albo odcinek, z którego liczona jest prognoza
   });
 }
 const farTxt = (p) => L(`najdłuższy bieg: ${fmtNum(p.longest, 1)} km`, `longest run: ${fmtNum(p.longest, 1)} km`);
@@ -74,10 +76,7 @@ export function runPanel() {
         ${rp ? `<p class="small rp-pred1">${rp.sec ? `${L('Dziś przewidywany czas', 'Predicted time today')}: <b>${fmtDuration(Math.round(rp.sec))}</b>` : `${ico('skull')} ${L('Na dziś jeszcze za daleko', 'Too far for today')} <span class="muted">· ${farTxt(rp)}</span>`}</p>` : ''}`
         : `<p class="muted small">${L('Dodaj zawody, żeby widzieć odliczanie i przewidywany czas.', 'Add a race to see a countdown and a predicted time.')}</p>`}
     </section>
-  </div>
-  ${pred.length ? `<section class="card rp-predict"><h3>${L('Przewidywane czasy', 'Predicted times')} <span class="muted small">${L('z najlepszych biegów ostatnich 4 miesięcy', 'from your best runs of the last 4 months')}</span></h3>
-    <div class="rp-preds">${pred.map((p) => p.sec ? `<div><small>${esc(p.label)}</small><b>${fmtDuration(Math.round(p.sec))}</b><span class="muted small">${fmtPace(p.sec / p.d)}</span></div>` : `<div class="far"><small>${esc(p.label)}</small><b>${ico('skull')}</b><span class="muted small">${L('jeszcze za daleko', 'too far for now')}</span></div>`).join('')}</div>
-    <p class="muted small">${L(`Wzór Riegla, ostrożna wersja. Prognoza tylko do 1,25 × najdłuższego biegu z 4 miesięcy (${farTxt(pred[0])}) – dalej to już zgadywanie.`, `Riegel's formula, cautious version. Only up to 1.25 × your longest run of the last 4 months (${farTxt(pred[0])}) – beyond that it's guessing.`)}</p></section>` : ''}`;
+  </div>`;
 }
 
 const save = (patch) => db.saveSettings({ ...M.settings(), run: { ...cfg(), ...patch } });

@@ -52,7 +52,7 @@ export function render(p) {
   const sorted = [...shown].sort((a, b) => a.x.name.localeCompare(b.x.name, 'pl'));
   const head = `<header class="page-head"><div><p class="eyebrow">${L('Bliscy', 'Close ones')}</p><h1>${esc(M.pageTitle('ludzie', L('Ludzie', 'People')))}</h1></div>
     <div class="head-actions"><button class="btn" data-action="new">${icon('plus', 18)} ${L('Dodaj osobę', 'Add person')}</button></div></header>`;
-  if (!list.length) return `${head}<div class="card">${emptyState(L('Dodaj bliskich: urodziny z odliczaniem i pomysły na prezent – w jednym miejscu.', 'Add the people close to you: birthday countdowns and gift ideas – in one place.'))}</div>`;
+  if (!list.length) return `${head}<div class="card">${emptyState(L('Dodaj bliskich, a zobaczysz, kto ma niedługo urodziny. Zapiszesz też pomysły na prezent.', 'Add the people close to you and see whose birthday is coming up. You can save gift ideas too.'))}</div>`;
   const row = (r) => `<li class="pp-row${r.due ? ' due' : ''}"><button class="pp-main" data-action="edit" data-id="${r.x.id}">
       <span class="pp-av" style="--c:${colorOf(r.x.name)}">${esc(initials(r.x.name))}</span>
       <span class="pp-txt"><b>${esc(r.x.name)}</b><small>${[

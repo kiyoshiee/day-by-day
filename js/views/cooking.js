@@ -152,7 +152,7 @@ function recipesTab(p, recipes, meals) {
     <div class="chips">${stChip('new', L('Jeszcze niegotowane', 'Not cooked yet'))}${stChip('fav', '★ 4+')}${stChip('plan', L('Zaplanowane', 'Planned'))}</div>
     <label class="sort-sel">${L('Sortuj', 'Sort')}<select data-action="sort">${[['az', L('A–Z', 'A–Z')], ['most', L('Najczęściej gotowane', 'Most cooked')], ['recent', L('Ostatnio gotowane', 'Cooked recently')], ['rating', L('Najwyżej oceniane', 'Best rated')], ['fast', L('Najszybsze', 'Quickest')]].map(([k, l]) => `<option value="${k}"${so === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
   </div>
-  ${list.length ? `<div class="meal-grid">${cards}</div>` : `<div class="card">${emptyState(recipes.length ? L('Nic nie pasuje do filtra.', 'Nothing matches this filter.') : L('Brak przepisów. Można je zaimportować z pliku .md albo dodać ręcznie.', 'No recipes yet. Import them from a .md file or add one by hand.'), recipes.length ? '' : `<button class="btn ghost" data-action="import">${icon('upload', 18)} ${L('Import', 'Import')}</button><button class="btn" data-action="new-recipe">${icon('plus', 18)} ${L('Dodaj przepis', 'Add recipe')}</button>`)}</div>`}`;
+  ${list.length ? `<div class="meal-grid">${cards}</div>` : `<div class="card">${emptyState(recipes.length ? L('Nic nie pasuje do filtra.', 'Nothing matches this filter.') : L('Nie masz jeszcze przepisów. Dodaj pierwszy albo wczytaj je z pliku .md.', 'No recipes yet. Add your first one or load them from an .md file.'), recipes.length ? '' : `<button class="btn ghost" data-action="import">${icon('upload', 18)} ${L('Import', 'Import')}</button><button class="btn" data-action="new-recipe">${icon('plus', 18)} ${L('Dodaj przepis', 'Add recipe')}</button>`)}</div>`}`;
 }
 
 // Zaplanowane: przepisy do ugotowania (z datą albo „kiedyś”); „Ugotowane” zapisuje danie i zdejmuje z planu
@@ -160,7 +160,7 @@ function planTab(planned, meals) {
   const t = today();
   const when = (d) => (!d ? L('kiedyś', 'someday') : d === t ? L('dziś', 'today') : d === addDays(t, 1) ? L('jutro', 'tomorrow') : d < t ? `${fmtDate(d, false)} · ${L('zaległe', 'overdue')}` : fmtDate(d, false));
   const list = [...planned].sort((a, b) => (planOf(a).date || '9999').localeCompare(planOf(b).date || '9999'));
-  if (!list.length) return `<div class="card">${emptyState(L('Nic nie jest zaplanowane. Przepisy dodane przez „Zaplanuj” pojawiają się tutaj.', 'Nothing planned. Recipes added with “Plan” appear here.'))}</div>`;
+  if (!list.length) return `<div class="card">${emptyState(L('Nic nie planujesz. Kliknij „Zaplanuj” w przepisie, a pojawi się tutaj.', 'Nothing planned. Click “Plan” in a recipe and it will show up here.'))}</div>`;
   return `<div class="plan-list">${list.map((r) => { const d = planOf(r).date; const ms = mealsOf(r, meals); return `<div class="card plan-item${d && d < t ? ' late' : ''}">
       <button class="plan-main" data-action="recipe" data-id="${r.id}"><span class="plan-when">${icon('calendar', 14)} ${when(d)}</span><b>${esc(r.data.title)}</b><span class="tm-row">${timeChips(r, ms)}</span></button>
       <div class="plan-actions"><button class="btn ghost sm" data-action="unplan" data-id="${r.id}">${L('Usuń z planu', 'Remove from plan')}</button><button class="btn sm" data-action="cook-planned" data-id="${r.id}">${icon('check', 16)} ${L('Ugotowane', 'Cooked')}</button></div>

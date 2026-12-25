@@ -15,7 +15,7 @@ export function vacationModal(ctx) {
   const list = [...M.vacations()].sort((a, b) => b.from.localeCompare(a.from));
   const t = today();
   openModal(`<h2>${ico('umbrella')} ${L('Urlop od nawyków', 'Habit break')}</h2>
-    <p class="muted small">${L('Dni urlopu nie obniżają procentów i nie przerywają serii. Nawyk zrobiony mimo urlopu liczy się na plus.', 'Break days don’t lower percentages or break streaks. A habit done during a break still counts.')}</p>
+    <p class="muted small">${L('Urlop nie psuje procentów ani serii. Jeśli mimo to zrobisz nawyk, liczy się na plus.', 'Days off don’t hurt your percentages or streaks. If you do a habit anyway, it counts in your favour.')}</p>
     <form class="form"><div class="row2"><label>${L('Od', 'From')}<input type="date" name="from" value="${t}" required></label><label>${L('Do', 'Until')}<input type="date" name="to" value="${addDays(t, 6)}" min="${t}" required></label></div>
       <div class="form-actions"><button class="btn">${icon('plus', 16)} ${L('Dodaj urlop', 'Add break')}</button></div></form>
     ${list.length ? `<h3 class="vac-h">${L('Zapisane', 'Saved')}</h3><ul class="vac-list">${list.map((v) => `<li class="${v.to < t ? 'past' : v.from <= t ? 'now' : ''}"><span><b>${range(v)}</b><small class="muted">${days(v)} ${plural(days(v), 'dzień', 'dni', 'dni', ['day', 'days'])}${v.from <= t && v.to >= t ? ` · ${L('trwa', 'now')}` : ''}</small></span><button type="button" class="icon-btn sm" data-del="${esc(v.from)}|${esc(v.to)}" aria-label="${L('Usuń urlop', 'Delete break')}" title="${L('Usuń urlop', 'Delete break')}">${icon('trash', 16)}</button></li>`).join('')}</ul>` : ''}`, {

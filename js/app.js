@@ -30,6 +30,7 @@ import * as notesView from './views/notes.js';
 import * as peopleView from './views/people.js';
 import { isOwner, refreshOwner } from './owner.js';
 import { weatherChip, weatherOn, syncWeather } from './weather.js';
+import { navMode } from './start.js';
 // Link „zresetuj hasło” z e-maila wraca z #...type=recovery – po zalogowaniu pokażemy okno nowego hasła
 let RECOVERY = /type=recovery/.test(location.hash);
 
@@ -117,7 +118,7 @@ function syncBadge() {
 }
 
 // Telefon: menu wysuwane z lewej (domyślnie) albo pasek na dole (wybór w Ustawieniach, zapamiętany na urządzeniu)
-export const navMode = () => { try { return localStorage.getItem('dpd.nav') === 'bottom' ? 'bottom' : 'drawer'; } catch { return 'drawer'; } };
+export { navMode };
 // Otwarty panel ma własny wpis w historii, żeby „wstecz” na Androidzie go zamykało zamiast cofać stronę
 const setDrawer = (open) => {
   const was = document.body.classList.contains('drawer-open');

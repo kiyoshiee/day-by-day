@@ -16,7 +16,7 @@ const bar = (v, max, color) => `<span class="gl-bar"><span style="width:${Math.m
 
 export function render() {
   const p = plan();
-  if (!p) return `<header class="page-head"><div><p class="eyebrow">${L('Plan', 'Plan')}</p><h1>${L('Cele', 'Goals')}</h1></div></header>${emptyState(L('Nie ma jeszcze planu. Roczne cele, np. kilometry, godziny ruchu albo ugotowane dania, ustawisz w Ustawieniach, a postęp zobaczysz na Dziś.', 'No plan yet. Set yearly goals, like kilometres, hours of exercise or dishes cooked, in Settings and see the progress on Today.'), `<a class="btn sm" href="#/ustawienia?s=cele">${icon('trophy', 16)} ${L('Ustaw cele roczne', 'Set yearly goals')}</a>`)}`;
+  if (!p) return `<header class="page-head"><div><p class="eyebrow">${L('Plan', 'Plan')}</p><h1>${L('Cele', 'Goals')}</h1></div></header>${emptyState(L('Nie masz jeszcze planu. Cele na rok, np. kilometry albo liczbę ugotowanych dań, wpiszesz w Ustawieniach, a postęp zobaczysz na Dziś.', 'You don’t have a plan yet. Set yearly goals in Settings, such as kilometres or dishes cooked, and follow them on Today.'), `<a class="btn sm" href="#/ustawienia?s=cele">${icon('trophy', 16)} ${L('Ustaw cele roczne', 'Set yearly goals')}</a>`)}`;
   const t = today(), wi = Math.min(weekIdx(p, t), (p.weeks || 12) - 1), started = t >= p.start;
   const weeks = [...Array(p.weeks || 12)].map((_, i) => addDays(p.start, i * 7));
   const curW = weekStart(t);
@@ -85,7 +85,7 @@ export function render() {
   // --- przeglądy ---
   const revs = db.list('planrev').map((r) => r.data).filter((r) => r.done).sort((a, b) => b.week.localeCompare(a.week));
   const revHtml = revs.length ? `<ul class="gl-revs">${revs.map((r) => `<li><b>${dm(r.week)} – ${dm(addDays(r.week, 6))}</b>${r.win ? `<p>${icon('trophy', 14)} ${esc(r.win)}</p>` : ''}${r.moved ? `<p><small>${L('Poszło', 'Moved')}</small>${esc(r.moved)}</p>` : ''}${r.notMoved ? `<p><small>${L('Nie poszło', 'Didn’t')}</small>${esc(r.notMoved)}</p>` : ''}${r.top?.length ? `<p><small>${L('Priorytety na kolejny tydzień', 'Priorities for next week')}</small>${r.top.map((x, i) => `${r.topDone?.[i] ? '✓' : '○'} ${esc(x)}`).join('<br>')}</p>` : ''}</li>`).join('')}</ul>`
-    : `<p class="muted small">${L('Pierwszy przegląd pojawi się na karcie w Dziś w niedzielę.', 'The first review shows up on the Today card on Sunday.')}</p>`;
+    : `<p class="muted small">${L('Pierwszy przegląd zrobisz w niedzielę, na karcie w Dziś.', 'You’ll do your first review on Sunday, on the card on Today.')}</p>`;
   const st = streak(p, t);
   const cyc = started ? Math.min(1, (Math.floor((parseISO(t) - parseISO(p.start)) / 864e5) + 1) / ((p.weeks || 12) * 7)) : 0;
   return `<header class="page-head"><div><p class="eyebrow">${esc(p.title || 'Plan')}</p><h1>${L('Cele', 'Goals')}</h1></div>${st ? `<span class="pc-streak">${icon('flame', 16)} ${st}</span>` : ''}</header>
