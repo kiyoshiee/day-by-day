@@ -301,6 +301,7 @@ async function start() {
     if (a.getAttribute('href') === location.hash) setDrawer(false); else location.replace(a.href);
   });
   setupDrawerSwipe();
+  setupPullRefresh();
   window.addEventListener('hashchange', () => {
     setDrawer(false);
     const prev = current.route, prevS = current.params.s, y = window.scrollY;
@@ -329,7 +330,7 @@ async function start() {
     let boot = null, stale = false;
     const reloadIfHidden = () => {
       if (!stale || document.visibilityState !== 'hidden' || current.busy || document.querySelector('.modal-wrap')) return;
-      if ([...document.querySelectorAll('#view input:not([type=checkbox]):not([type=radio]), #view textarea')].some((i) => i.value !== i.defaultValue)) return;
+      if (unsavedText()) return;
       stale = false; location.reload();
     };
     sw.addEventListener('controllerchange', () => { if (boot && sw.controller !== boot) { stale = true; reloadIfHidden(); } });
@@ -346,6 +347,45 @@ async function start() {
 start().catch((e) => {
   document.getElementById('view').innerHTML = `<div class="card pad"><h2>${L('Nie udało się uruchomić', 'Could not start')}</h2><p>${esc(e.message)}</p></div>`;
 });
+
+const unsavedText = () => [...document.querySelectorAll('#view input:not([type=checkbox]):not([type=radio]), #view textarea')].some((i) => i.value !== i.defaultValue);
+
+// Pociągnięcie w dół na samej górze strony wczytuje aplikację od nowa: świeże dane i ewentualna nowa wersja.
+// Tylko tam, gdzie nie robi tego przeglądarka: aplikacja na Androida i ikona z ekranu początkowego iPhone'a.
+function setupPullRefresh() {
+  const NEED = 80, el = document.createElement('div');
+  el.className = 'pull-refresh'; el.setAttribute('aria-hidden', 'true'); el.innerHTML = icon('sync', 20);
+  let x0 = null, y0 = 0, d = 0, vert = null;
+  const show = (px) => { if (!el.isConnected) document.body.append(el); el.style.transform = `translate(-50%, ${px}px) rotate(${px * 3}deg)`; el.style.opacity = Math.min(1, px / NEED); el.classList.toggle('ready', px >= NEED); };
+  const blocked = (e) => {
+    if (e.touches.length !== 1 || window.scrollY > 0 || current.busy || unsavedText()) return true;
+    if (document.body.classList.contains('drawer-open') || document.querySelector('.modal-wrap, .story')) return true;
+    // mapy, przeciąganie i listy z własnym przewijaniem mają pierwszeństwo
+    for (let n = e.target; n && n !== document.body; n = n.parentElement) {
+      if (n.matches('input, textarea, select, .leaflet-container, [draggable=true]') || n.scrollTop > 0 || getComputedStyle(n).touchAction === 'none') return true;
+    }
+    return false;
+  };
+  const end = (go) => {
+    if (x0 === null) return;
+    x0 = null;
+    if (go && vert && d >= NEED) { el.classList.add('spin'); location.reload(); return; }
+    el.remove();
+  };
+  document.addEventListener('touchstart', (e) => {
+    if (!(window.DbdNative || navigator.standalone) || blocked(e)) { end(false); return; }
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; d = 0; vert = null;
+  }, { passive: true });
+  document.addEventListener('touchmove', (e) => {
+    if (x0 === null) return;
+    const dx = e.touches[0].clientX - x0, dy = e.touches[0].clientY - y0;
+    if (vert === null && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) vert = dy > 0 && dy > Math.abs(dx);
+    if (vert === false || window.scrollY > 0) { end(false); return; }
+    if (vert) { d = Math.min(110, dy * 0.5); show(Math.max(0, d)); }
+  }, { passive: true });
+  document.addEventListener('touchend', () => end(true));
+  document.addEventListener('touchcancel', () => end(false));
+}
 
 // Menu boczne: przeciągnięcie od lewej krawędzi otwiera, przeciągnięcie w lewo zamyka.
 function setupDrawerSwipe() {
