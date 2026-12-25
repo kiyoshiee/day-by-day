@@ -118,7 +118,7 @@ function monthView(m) {
     </div>
     <div class="card"><h3>${L('Nawyki w tym miesiącu', 'Habits this month')}</h3><div class="rate-list">${rates.map((r) => `<div class="rate"><span class="dot" style="--c:${r.h.color}"></span><a class="rate-link" href="#/nawyki?v=historia&h=${r.h.id}">${esc(r.h.name)}</a>${progressBar(r.rate, r.h.color)}<b>${M.hasEntries(r.h, idx) ? Math.round(r.rate * 100) + '%' : '–'}</b></div>`).join('')}</div></div>
   </div>
-  ${trends ? `<h2 class="section-title">${L('Trendy', 'Trends')}</h2><div class="grid-2">${trends}</div>` : ''}`;
+  ${trends ? `<h2 class="section-title">${L('Trendy', 'Trends')}</h2><div class="grid-2 trends">${trends}</div>` : ''}`;
 }
 
 function yearView(y, sel) {

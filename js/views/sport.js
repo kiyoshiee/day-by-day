@@ -61,12 +61,12 @@ const plausible = (cfg, r) => (cfg.speed === 'pace' ? pace(r) >= 150 && pace(r) 
 
 // Rekordy: ogólne (najdłuższy, najszybszy, przewyższenie, czas, najlepszy tydzień i miesiąc) i najlepsze czasy na dystansach.
 // value = liczba, unit = jednostka (mniejsza, obok), ic = ikona kafelka.
-function records(cfg, all0) {
+function records(cfg, all0, yr) { // yr: czy pisać rok (niepotrzebny, gdy wybrany jest jeden)
   const all = all0.filter((r) => !r.noRec); // „pomiń w rekordach” (np. błąd GPS)
   const out = [], dist = [];
   const run = cfg.kind === 'run';
   const longest = [...all].sort((a, b) => b.km - a.km)[0];
-  if (longest) out.push({ ic: 'route', label: run ? L('Najdłuższy bieg', 'Longest run') : L('Najdłuższa jazda', 'Longest ride'), value: fmtNum(longest.km, run ? 2 : 1), unit: 'km', item: longest, sub: `${longest.sec ? `${fmtDuration(longest.sec)} · ` : ''}${fmtDate(longest.date)}` });
+  if (longest) out.push({ ic: 'route', label: run ? L('Najdłuższy bieg', 'Longest run') : L('Najdłuższa jazda', 'Longest ride'), value: fmtNum(longest.km, run ? 2 : 1), unit: 'km', item: longest, sub: `${longest.sec ? `${fmtDuration(longest.sec)} · ` : ''}${fmtDate(longest.date, yr)}` });
   const items = all.filter((r) => plausible(cfg, r));
   const cand = items.filter((r) => r.km >= cfg.fastMinKm && pace(r));
   const fast = cand.sort((a, b) => pace(a) - pace(b))[0];
@@ -85,9 +85,9 @@ function records(cfg, all0) {
     return Object.entries(m).sort((a, b) => b[1].km - a[1].km)[0];
   };
   const bw = best((d) => weekStart(d));
-  if (bw && all.length > 1) out.push({ ic: 'calendar', label: L('Najlepszy tydzień', 'Best week'), value: fmtNum(bw[1].km, run ? 1 : 0), unit: 'km', sub: `${L('od', 'from')} ${fmtDate(bw[0])} · ${bw[1].n} ${countNoun(cfg, bw[1].n)}` });
+  if (bw && all.length > 1) out.push({ ic: 'calendar', label: L('Najlepszy tydzień', 'Best week'), value: fmtNum(bw[1].km, run ? 1 : 0), unit: 'km', sub: `${L('od', 'from')} ${fmtDate(bw[0], yr)} · ${bw[1].n} ${countNoun(cfg, bw[1].n)}` });
   const bm = best((d) => d.slice(0, 7));
-  if (bm && all.length > 1) out.push({ ic: 'trophy', label: L('Najlepszy miesiąc', 'Best month'), value: fmtNum(bm[1].km, run ? 1 : 0), unit: 'km', sub: `${MONTHS[Number(bm[0].slice(5)) - 1]} ${bm[0].slice(0, 4)} · ${bm[1].n} ${countNoun(cfg, bm[1].n)}` });
+  if (bm && all.length > 1) out.push({ ic: 'trophy', label: L('Najlepszy miesiąc', 'Best month'), value: fmtNum(bm[1].km, run ? 1 : 0), unit: 'km', sub: `${MONTHS[Number(bm[0].slice(5)) - 1]}${yr ? ` ${bm[0].slice(0, 4)}` : ''} · ${bm[1].n} ${countNoun(cfg, bm[1].n)}` });
   for (const [d, label] of cfg.distances) {
     // prawdziwy najszybszy odcinek z trasy (be), a gdy go nie ma – średnia z całego treningu (szacunek)
     let c = null, cs = Infinity, fromTrack = false;
@@ -113,10 +113,10 @@ function records(cfg, all0) {
 const speedText = (cfg, r) => (cfg.speed === 'pace' ? fmtPace(pace(r)) : fmtKmh(kmh(r)));
 
 // Kafelek rekordu: z treningiem (klik otwiera) albo bez (np. najlepszy tydzień). Kolor = kolor sportu.
-const recTile = (cfg) => (r) => {
+const recTile = (cfg, yr) => (r) => {
   const est = r.est ? `<sup title="${L('szacunek z tempa dłuższego treningu', 'estimated from the pace of a longer workout')}">*</sup>` : '';
   const head = r.dist ? `<span class="rec-dist">${r.dist}</span>` : `<span class="rec-ic">${icon(r.ic, 18)}</span><small>${r.label}</small>`;
-  const inner = `${head}<strong>${r.value}${r.unit ? `<span class="rec-u">${r.unit}</span>` : ''}${est}</strong><span class="rec-sub">${r.sub || fmtDate(r.item.date)}</span>`;
+  const inner = `${head}<strong>${r.value}${r.unit ? `<span class="rec-u">${r.unit}</span>` : ''}${est}</strong><span class="rec-sub">${r.sub || fmtDate(r.item.date, yr)}</span>`;
   const st = `style="--c:${cfg.color}"`;
   return r.item ? `<button class="card rec${r.dist ? ' dist' : ''}" ${st} data-action="open" data-id="${r.item.id}">${inner}</button>` : `<div class="card rec" ${st}>${inner}</div>`;
 };
@@ -166,8 +166,8 @@ function distTiles(cfg, drecs, pred, allYears) {
     const rec = drecs.find((x) => x.d === d), p = pred.find((x) => x.d === d);
     if (!rec && !p?.sec) { if (!p || far || d === 15 || d === 30) continue; far = true; }
     const date = rec && fmtDate(rec.item.date, allYears), km = rec && `${fmtNum(rec.item.km, run ? 2 : 1)} km`;
-    const from = rec ? (rec.est ? L(`${date}, ze średniej ${km}`, `${date}, average of ${km}`) : rec.item.km > d * 1.03 ? L(`${date}, w trakcie ${km}`, `${date}, within ${km}`) : date) : L('jeszcze za daleko', 'too far for now');
-    const body = `<span class="rec-dist">${name}</span><strong>${rec ? `${rec.est ? `<span class="rec-u">${L('ok.', 'about')}</span>` : ''}${rec.value}` : ico('skull', 28)}</strong><span class="rec-sub">${rec && !(run && d === 1) ? `${rec.sub.split(' · ')[0]}<br>` : ''}${from}</span>`;
+    const from = rec ? (rec.est ? L(`${date}, ze średniej ${km}`, `${date}, average of ${km}`) : rec.item.km > d * 1.03 ? L(`${date}, w trakcie ${km}`, `${date}, within ${km}`) : date) : p.sec ? L('jeszcze bez wyniku', 'no result yet') : L('jeszcze za daleko', 'too far for now');
+    const body = `<span class="rec-dist">${name}</span><span class="dist-time"><strong>${rec ? `${rec.est ? `<span class="rec-u">${L('ok.', 'about')}</span>` : ''}${rec.value}` : p.sec ? '–' : ico('skull', 28)}</strong>${rec && !(run && d === 1) ? `<span class="dist-pace">${rec.sub.split(' · ')[0]}</span>` : ''}</span><span class="rec-sub">${from}</span>`;
     const next = p ? `<span class="dist-pred"><small>${L('Prognoza na dziś', 'Predicted today')}</small>${p.sec ? `<b>${fmtDuration(Math.round(p.sec))}</b>` : `<span>${L(`po biegu na ${Math.ceil(d / 1.25)} km`, `after a ${Math.ceil(d / 1.25)} km run`)}</span>`}</span>` : '';
     tiles.push(rec ? `<button type="button" class="card dist-tile" data-action="open" data-id="${rec.item.id}">${body}${next}</button>` : `<div class="card dist-tile">${body}${next}</div>`);
   }
@@ -194,8 +194,8 @@ function yearStats(cfg, items) {
   const st = (label, value, sub = '') => `<div class="ystat"><small>${label}</small><b>${value}</b>${sub ? `<span class="muted small">${sub}</span>` : ''}</div>`;
   return `<div class="ystats">
     ${st(L('Średnio na trening', 'Average per workout'), `${fmtNum(km / items.length, 1)} km`, fmtDuration(sec / items.length))}
-    ${st(L('Na aktywny tydzień', 'Per active week'), `${fmtNum(km / weeks.length, 1)} km`, L(`${weeks.length} ${plural(weeks.length, 'tydzień', 'tygodnie', 'tygodni')} z treningiem`, `${weeks.length} ${weeks.length === 1 ? 'week' : 'weeks'} with a workout`))}
-    ${st(L('Seria tygodni', 'Week streak'), `${bestStreak}`, L('najdłuższa, tydzień po tygodniu', 'longest, week after week'))}
+    ${st(L('Na aktywny tydzień', 'Per active week'), `${fmtNum(km / weeks.length, 1)} km`, L(`${weeks.length} tyg. z treningiem`, `${weeks.length} ${weeks.length === 1 ? 'week' : 'weeks'} with a workout`))}
+    ${st(L('Seria tygodni', 'Week streak'), `${bestStreak}`, L('najdłuższa', 'longest'))}
     ${st(L('Czas w ruchu', 'Moving time'), fmtMinutes(sec / 60))}
     ${st(L('Przewyższenie', 'Climbing'), `${fmtNum(elev, 0)} m`, elev > 8848 ? `${fmtNum(elev / 8848, 1)}× Mount Everest` : '')}
     ${st(L('Ulubiony dzień', 'Favourite day'), DOWF[topDow], `${dow[topDow]} ${countNoun(cfg, dow[topDow])}`)}
@@ -245,7 +245,7 @@ export function makeSport(cfg) {
     const yrKm = sum(items.map((r) => r.km)), yrSec = sum(items.map((r) => r.sec));
     const okKm = sum(ok.map((r) => r.km)), okSec = sum(ok.map((r) => r.sec));
     const avgSpeed = okKm && okSec ? (cfg.speed === 'pace' ? fmtPace(okSec / okKm) : fmtKmh(okKm / (okSec / 3600))) : '–';
-    const { out: recs, dist: drecs } = records(cfg, items);
+    const { out: recs, dist: drecs } = records(cfg, items, sel === 'all');
     const run1 = cfg.kind === 'run' && isCur;
     // tempo rysujemy z minusem: szybsze (mniej s/km) jest wyżej – tak samo jak prędkość na rowerze
     const speedVals = recent.map((r) => (cfg.speed === 'pace' ? -Math.round(pace(r)) : Math.round(kmh(r) * 10) / 10));
@@ -264,7 +264,7 @@ export function makeSport(cfg) {
     </div>
     ${cfg.kind === 'run' && isCur ? runPanel() : ''}
     <section class="sport-recs"><h2 class="section-title">${icon('trophy', 20)} ${L('Rekordy', 'Records')}${sel !== 'all' ? ` ${sel}` : ''}</h2>
-      ${recs.length ? `<div class="recs">${recs.map(recTile(cfg)).join('')}</div>
+      ${recs.length ? `<div class="recs">${recs.map(recTile(cfg, sel === 'all')).join('')}</div>
       ${distTiles(cfg, drecs, run1 ? predictions() : [], sel === 'all')}
       ${bad.length ? `<p class="muted small">${L(`Pominięto w tempie, średnich i rekordach: ${bad.length} ${plural(bad.length, 'trening', 'treningi', 'treningów')} z niemożliwym wynikiem (błąd GPS albo zapomniany stoper)`, `Left out of pace, averages and records: ${bad.length} ${bad.length === 1 ? 'workout' : 'workouts'} with an impossible result (GPS glitch or a forgotten stopwatch)`)}: ${bad.slice(0, 5).map((r) => `<button class="link-btn" data-action="open" data-id="${r.id}">${fmtDate(r.date)} (${speedText(cfg, r)})</button>`).join(', ')}${bad.length > 5 ? '…' : ''}</p>` : ''}` : `<div class="card">${emptyState(L('Rekordy pojawią się po pierwszych treningach.', 'Records will show up after your first workouts.'))}</div>`}
     </section>
