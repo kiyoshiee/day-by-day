@@ -136,7 +136,7 @@ async function fetchGoogle(ctx) {
   if (!connected() || loading) return;
   loading = true;
   try {
-    await pushLocal();
+    if (!ctx.quiet) await pushLocal();
     const q = new URLSearchParams({ timeMin: new Date(Date.now() - 62 * 86400000).toISOString(), timeMax: new Date(Date.now() + 186 * 86400000).toISOString(), singleEvents: 'true', orderBy: 'startTime', maxResults: '250' });
     const j = await gapi(`${API}?${q}`);
     gEvents = (j.items || []).filter((e) => e.status !== 'cancelled').map((e) => ({
@@ -452,6 +452,18 @@ function connectHelp(ctx) {
 
 // Wydarzenia z Kalendarza Google z jednego dnia (np. do podglądu dnia w Sekundach).
 // null = brak połączenia z Google; ukryte (np. urodziny schowane w kalendarzu aplikacji) pomijamy.
+// Widżet na Androidzie: najbliższe wydarzenia z aplikacji i z ostatnio pobranych z Google
+export function upcoming(n = 30) {
+  const t = today(), hid = hidden();
+  return [...db.list('event').filter((r) => !r.data.gid).map((r) => r.data), ...(gEvents || []).filter((e) => !hid.has(e.gid) && !['workingLocation', 'focusTime', 'outOfOffice'].includes(e.kind))]
+    .filter((e) => e.date >= t).sort(evSort).slice(0, n)
+    .map((e) => ({ title: e.title, date: e.date, time: e.allDay ? '' : e.time || '', place: e.location || '' }));
+}
+export async function refreshGoogle() {
+  if (loading || !db.sync.user || !clientId() || Date.now() - gAt < 30 * 60e3 || Date.now() - serverTriedAt < 5 * 60e3) return;
+  if (connected() || await serverRenew()) await fetchGoogle({ quiet: true, rerender() {} });
+}
+
 export async function googleEventsOn(date) {
   if (!clientId()) return null;
   if (!connected()) await serverRenew();

@@ -79,6 +79,7 @@ function mdToHtml(body = '') {
 const htmlOf = (n) => (n.html != null ? clean(n.html) : mdToHtml(n.body || ''));
 
 const notes = () => db.list('note').filter((r) => (r.data.title || r.data.body || '').trim() || (r.data.tags || []).length);
+export const noteList = () => notes().sort(sortNotes).map((r) => ({ id: r.id, name: noteTitle(r.data) })); // widżet na Androidzie
 const sortNotes = (a, b) => (b.data.pinned ? 1 : 0) - (a.data.pinned ? 1 : 0) || (b.data.updated || '').localeCompare(a.data.updated || '');
 const wide = () => window.matchMedia('(min-width: 820px)').matches;
 const preview = (n) => { const ls = (n.body || '').split('\n').map((l) => l.replace(/^([-*•]\s(\[[ x]\]\s)?|#{1,3}\s)/i, '').replace(/\*+/g, '').trim()).filter((l) => l && !TAGS_ONLY.test(l)); return ((n.title || '').trim() ? ls[0] : ls[1]) || ''; };

@@ -4,7 +4,11 @@
 import * as db from './db.js';
 import * as M from './model.js';
 import { undoneHabits } from './extras.js';
-import { today, addDays, parseISO, iso, pad } from './util.js';
+import { plan as yearPlan, weekIdx } from './plan.js';
+import { shopLists, splitItems, addItems } from './views/shopping.js';
+import { noteList } from './views/notes.js';
+import { upcoming, refreshGoogle } from './views/calendar.js';
+import { today, addDays, weekStart, parseISO, iso, pad, fmtNum } from './util.js';
 import { toast } from './ui.js';
 import { L } from './i18n.js';
 
@@ -59,14 +63,36 @@ export async function fillScreen(d = days) {
   for (const [d, min] of Object.entries(l)) if (d < today() && db.getDay(d).h?.telefon === undefined) await db.updateDay(d, { h: { telefon: min } });
 }
 
-// Stan dla widżetów: nawyki codzienne, zadania na najbliższy tydzień i lista zakupów
+// Bieganie na ten i następny tydzień: długi bieg z planu roku, a bez planu same kilometry
+function runState() {
+  const t = today(), race = M.settings().run?.race?.date, p = yearPlan();
+  const weeks = [0, 7].map((n) => {
+    const from = addDays(weekStart(t), n), wi = p ? weekIdx(p, from) : 0;
+    const long = Number(p && (wi < 0 ? p.warmup : p.weeksPlan?.[wi])?.long) || 0;
+    const km = db.list('run').filter((r) => r.data.date >= from && r.data.date <= addDays(from, 6)).map((r) => Number(r.data.km) || 0);
+    const best = Math.max(0, ...km), total = km.reduce((a, b) => a + b, 0);
+    if (!long) return { from, title: L(`${fmtNum(total, 1)} km w tym tygodniu`, `${fmtNum(total, 1)} km this week`), sub: L(`biegi: ${km.length}`, `runs: ${km.length}`) };
+    return { from, title: best >= long ? L('Długi bieg zrobiony', 'Long run done') : L(`Długi bieg: ${fmtNum(long, 1)} km`, `Long run: ${fmtNum(long, 1)} km`), sub: L(`biegi ${km.length} z 3`, `runs ${km.length} of 3`) };
+  });
+  return { weeks, race: race >= t ? race : '' };
+}
+function weekState(idx) {
+  const t = today(), from = weekStart(t);
+  return { from, pct: Math.round(M.weekScore(t, idx).pct * 100), days: [...Array(7)].map((_, i) => (addDays(from, i) > t ? 0 : Math.round(M.dayScore(addDays(from, i), idx).pct * 100))) };
+}
+
+// Stan dla widżetów: nawyki codzienne, zadania na najbliższy tydzień, nazwy list zakupów, notatki, wydarzenia, bieganie i tydzień
 export function dayState() {
   const d = today(), idx = M.buildIndex(), until = addDays(d, 7);
   return {
     date: d,
     habits: M.isOff(d) ? [] : M.activeHabits().filter((h) => !h.perWeek && h.type !== 'auto' && !(h.id === 'telefon' && screenOn())).map((h) => ({ id: h.id, name: h.name, tick: tickable(h), done: M.isDone(h, M.habitValue(h, d, idx)) })),
     tasks: M.moduleOn('zadania') ? db.list('task').filter((x) => !x.data.done && x.data.due && x.data.due <= until).sort((a, b) => a.data.due.localeCompare(b.data.due)).slice(0, 60).map((x) => ({ id: x.id, name: x.data.title, due: x.data.due })) : [],
-    shop: M.moduleOn('zakupy') ? db.list('shop').filter((x) => !x.data.done).sort((a, b) => (a.data.order || 0) - (b.data.order || 0)).slice(0, 100).map((x) => ({ id: x.id, name: x.data.name + ((x.data.qty || 1) > 1 ? ` ×${x.data.qty}` : '') })) : [],
+    lists: M.moduleOn('zakupy') ? shopLists().map((x) => ({ id: x.id, name: x.name })) : [],
+    notes: M.moduleOn('notatki') ? noteList().slice(0, 300) : [],
+    events: M.moduleOn('kalendarz') ? upcoming() : [],
+    run: M.moduleOn('bieganie') ? runState() : null,
+    week: weekState(idx),
   };
 }
 
@@ -83,6 +109,31 @@ export async function applyTicks(l = ticks) {
     await db.save(r.kind, { ...r.data, done: true, doneAt: x.k === 't' ? x.d : new Date().toISOString() }, r.id);
   }
   send({ t: 'ticked', items: todo });
+}
+
+// Dopisane z widżetów: [{ id, k: 'shop' | 'note', list, text, at }]. Ślad po id chroni przed podwójnym dodaniem,
+// gdyby telefon nie dostał potwierdzenia.
+const ADDED_KEY = 'dpd.native.added';
+let adds = [], adding = false;
+export async function applyAdds(l = adds) {
+  adds = l;
+  if (!adds.length || adding || !fresh()) return;
+  adding = true;
+  const todo = adds; adds = [];
+  const seen = () => JSON.parse(localStorage.getItem(ADDED_KEY) || '[]');
+  const ok = [];
+  for (const x of todo) {
+    if (!seen().includes(x.id)) {
+      localStorage.setItem(ADDED_KEY, JSON.stringify([...seen(), x.id].slice(-100)));
+      try {
+        if (x.k === 'shop') { const list = shopLists().some((s) => s.id === x.list) ? x.list : 'main'; await addItems(splitItems(x.text, list), '', list); }
+        else { const now = new Date(x.at || Date.now()).toISOString(); await db.save('note', { title: '', body: x.text, pinned: false, created: now, updated: now }); }
+      } catch { localStorage.setItem(ADDED_KEY, JSON.stringify(seen().filter((i) => i !== x.id))); continue; }
+    }
+    ok.push(x.id);
+  }
+  adding = false;
+  send({ t: 'added', ids: ok });
 }
 
 // Treningi z Health Connect (Strava, Garmin…): [{ id, kind: 'run' | 'ride', at, sec, km }]. Bez duplikatów z importem i wpisami ręcznymi.
@@ -109,25 +160,28 @@ export async function addRuns(l = runs) {
 
 export function startNative({ add, rerender }) {
   if (!native()) return;
-  let timer = null;
+  let timer = null, loadingEvents = false;
   const plan = () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
       send({ t: 'day', day: dayState() }); send({ t: 'remind', items: reminders() });
-      if (fresh() && !ticks.length && (!db.sync.user || !db.unsyncedCount())) send({ t: 'idle' }); // synchronizacja w tle może się zakończyć
+      if (fresh() && !ticks.length && !adds.length && !adding && !loadingEvents && (!db.sync.user || !db.unsyncedCount())) send({ t: 'idle' }); // synchronizacja w tle może się zakończyć
     }, 1500);
   };
-  const wake = () => { send({ t: 'status' }); if (screenOn()) send({ t: 'screen' }); if (runsOn()) send({ t: 'runs' }); plan(); };
+  const wake = () => { send({ t: 'status' }); if (screenOn()) send({ t: 'screen' }); if (runsOn()) send({ t: 'runs' }); events(); plan(); };
+  // wydarzenia z Google odświeża zwykle zakładka Kalendarz; dla widżetu robimy to też bez niej
+  const events = async () => { if (loadingEvents || !M.moduleOn('kalendarz')) return; loadingEvents = true; try { await refreshGoogle(); } finally { loadingEvents = false; plan(); } };
   N().onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.t === 'add') add(m.text);
     if (m.t === 'screen') fillScreen(m.days);
     if (m.t === 'ticks') applyTicks(m.items);
+    if (m.t === 'adds') applyAdds(m.items);
     if (m.t === 'runs') addRuns(m.items);
     if (m.t === 'status') { const ch = state.notify !== m.notify || state.usage !== m.usage || state.health !== m.health; Object.assign(state, m); if (ch && location.hash.startsWith('#/ustawienia')) rerender(); }
   };
   send({ t: 'hello' });
-  db.onChange(() => { plan(); fillScreen(); applyTicks(); addRuns(); });
+  db.onChange(() => { plan(); fillScreen(); applyTicks(); applyAdds(); addRuns(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake(); });
   wake();
 }
