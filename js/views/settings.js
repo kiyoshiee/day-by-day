@@ -153,8 +153,13 @@ function remindersCard() {
   const r = M.settings().reminder || {}, nat = NA.native();
   const notif = 'Notification' in window ? Notification.permission : 'unsupported';
   const warn = !nat && (r.on || r.tasks) && notif === 'default';
-  const allow = nat && NA.state.notify !== null ? `<section class="card">${setRow(L('Powiadomienia z aplikacji', 'App notifications'), NA.state.notify ? L('Włączone w telefonie.', 'Turned on for this phone.') : L('Wyłączone w telefonie, więc przypomnienia nie przyjdą.', 'Turned off on this phone, so reminders won’t arrive.'),
-    NA.state.notify ? (NA.state.version >= 8 ? `<button class="btn ghost sm" data-action="nat-notify">${L('Zmień', 'Change')}</button>` : icon('check', 20)) : `<button class="btn sm" data-action="nat-notify">${L('Włącz', 'Turn on')}</button>`)}</section>` : '';
+  // zielona dopiero wtedy, gdy telefon pozwala i jest co wysłać
+  const any = r.on || (r.tasks && M.moduleOn('zadania')) || (r.events && M.moduleOn('kalendarz')) || r.week, ok = NA.state.notify;
+  const [dot, txt] = !ok ? ['old', L('Wyłączone w telefonie, więc przypomnienia nie przyjdą.', 'Turned off on this phone, so reminders won’t arrive.')]
+    : any ? ['ok', L('Włączone, przypomnienia będą przychodzić.', 'On, your reminders will arrive.')]
+      : ['', L('Telefon na nie pozwala. Włącz poniżej, o czym przypominać.', 'Your phone allows them. Choose below what to be reminded about.')];
+  const btn = !ok ? `<button class="btn sm" data-action="nat-notify">${L('Włącz', 'Turn on')}</button>` : NA.state.version >= 8 ? `<button class="btn ghost sm" data-action="nat-notify">${L('Zmień', 'Change')}</button>` : '';
+  const allow = nat && ok !== null ? `<section class="card ag-set"><div class="set-row"><span class="src-dot ${dot}"></span><span class="set-txt"><b>${L('Powiadomienia z aplikacji', 'App notifications')}</b><small>${txt}</small></span>${btn}</div></section>` : '';
   return `${allow}${warn ? `<section class="card set-warn"><p>${L('Masz wyłączone powiadomienia, więc przypomnienia nie przyjdą.', 'Your notifications are off, so reminders won’t arrive.')}</p><button class="btn sm" data-action="rem-perm">${L('Zezwól', 'Allow')}</button></section>` : ''}
   <section class="card">
     ${switchRow(L('Nieodhaczone nawyki', 'Unticked habits'), L('Wieczorem, jeśli coś zostało na dziś.', 'In the evening, if anything is left for today.'), 'rem-on', r.on)}
