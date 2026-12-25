@@ -18,4 +18,4 @@ export const GOOGLE_CLIENT_ID = '454413866956-f52orrm77o1tc5npd7j0air1hc1q5e1f.a
 // Plik APK wersji na Androida (limity czasu). Pusty = instrukcji nie widać.
 export const APK_URL = 'https://github.com/kiyoshiee/day-by-day/releases/latest/download/day-by-day.apk';
 // Najnowsza wydana wersja. Zmieniaj dopiero, gdy plik jest już w Releases: od tego zależy pasek „Jest nowa wersja”.
-export const APK = { code: 12, name: '0.9.3', note: { pl: 'Poprawka podwójnego powiadomienia limitów czasu.', en: 'Fix for the doubled time limits notification.' } };
+export const APK = { code: 13, name: '0.9.4', note: { pl: 'Krótszy tekst w wąskim pasku limitów, czas się nie ucina.', en: 'Shorter text in the narrow limits strip, so the time is not cut off.' } };
