@@ -3231,3 +3231,4 @@ button.dist-tile:hover { border-color: color-mix(in srgb, var(--c) 60%, var(--li
   .chips.one-row .chip { flex: 1 1 auto; justify-content: center; padding-left: 8px; padding-right: 8px; white-space: nowrap; }
   .chips.one-row .ic { display: none; }
 }
+.hc-steps { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; line-height: 1.45; }
