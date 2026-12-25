@@ -834,7 +834,8 @@ small.up, .up { color: var(--good-txt); } small.down { color: var(--accent-txt);
   body.nav-drawer .mobile-top .sync-slot { margin-left: auto; }
   body.nav-drawer .bottom-nav { display: none; }
   body.nav-drawer .content { padding-bottom: calc(32px + env(safe-area-inset-bottom)); }
-  body.nav-drawer .sidebar { display: flex; width: min(280px, 82vw); z-index: 60; transform: translateX(-105%); transition: transform .22s ease; box-shadow: 0 0 40px rgba(0, 0, 0, .35); overflow-y: auto; padding-top: calc(20px + env(safe-area-inset-top)); }
+  body.nav-drawer .sidebar { display: flex; width: min(280px, 82vw); z-index: 60; transform: translateX(-105%); visibility: hidden; transition: transform .22s ease, visibility .22s; box-shadow: 0 0 40px rgba(0, 0, 0, .35); overflow-y: auto; padding-top: calc(20px + env(safe-area-inset-top)); }
+  body.nav-drawer.drawer-open .sidebar, body.nav-drawer .sidebar.dragging { visibility: visible; }
   body.nav-drawer.drawer-open .sidebar { transform: none; }
   body.nav-drawer.drawer-open .drawer-backdrop { display: block; position: fixed; inset: 0; z-index: 55; background: rgba(0, 0, 0, .45); }
   /* Dziś na telefonie: nagłówek z przyciskami w jednym rzędzie, dzień i tydzień obok siebie */
@@ -3054,9 +3055,6 @@ label.set-row { cursor: pointer; }
 .start-step .pills { display: flex; flex-wrap: wrap; gap: 8px; }
 .start-step .pill { padding: 6px 12px; font-size: 13px; min-height: 36px; color: var(--muted); }
 .start-step .pill.on { background: color-mix(in srgb, var(--text) 12%, transparent); border-color: transparent; color: var(--text); }
-.start-install { margin-top: 24px; padding-top: 8px; border-top: 1px solid var(--line); }
-.start-install .install-more { margin-top: 0; }
-.start-install summary { min-height: 44px; }
 .start-card .form-actions { margin-top: 24px; }
 @media (max-width: 720px) {
   .start-steps { grid-template-columns: minmax(0, 1fr); }
@@ -3138,3 +3136,15 @@ label.set-row { cursor: pointer; }
 .fr-n, .fr-n small { display: block; }
 .sb-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .yg-n i { display: inline-block; width: 10px; height: 10px; margin-right: 10px; border-radius: 4px; background: var(--c); }
+
+/* Aplikacja na telefon: karta „Zacznij” i Ustawienia */
+.start-app { padding: 20px; margin-bottom: 24px; border: 1px solid var(--line); border-radius: 12px; }
+.start-app h4 { color: var(--text); margin: 0 0 4px; font: 600 17px/1.3 var(--display); }
+.get-app { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.get-app p { margin: 0; max-width: 60ch; }
+.get-app p + p { margin-top: 8px; }
+.get-app img { flex: none; border-radius: 12px; }
+.get-btns { display: flex; margin: 16px 0 12px; }
+.start-app .install-more summary { min-height: 44px; }
+@media (max-width: 820px) { .start-app { padding: 16px; } }
+.get-app a:not(.btn) { white-space: nowrap; }

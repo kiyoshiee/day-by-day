@@ -116,9 +116,16 @@ function syncBadge() {
   return `<a href="#/ustawienia?s=konto" class="sync-badge ${cls}" title="${esc(s.error || '')}">● ${txt}${s.pending > 0 ? ` (${s.pending})` : ''}</a>`;
 }
 
-// Telefon: menu jako pasek na dole albo wysuwane z lewej (wybór w Ustawieniach, zapamiętany na urządzeniu)
-export const navMode = () => { try { return localStorage.getItem('dpd.nav') === 'drawer' ? 'drawer' : 'bottom'; } catch { return 'bottom'; } };
-const setDrawer = (open) => document.body.classList.toggle('drawer-open', open);
+// Telefon: menu wysuwane z lewej (domyślnie) albo pasek na dole (wybór w Ustawieniach, zapamiętany na urządzeniu)
+export const navMode = () => { try { return localStorage.getItem('dpd.nav') === 'bottom' ? 'bottom' : 'drawer'; } catch { return 'drawer'; } };
+// Otwarty panel ma własny wpis w historii, żeby „wstecz” na Androidzie go zamykało zamiast cofać stronę
+const setDrawer = (open) => {
+  const was = document.body.classList.contains('drawer-open');
+  document.body.classList.toggle('drawer-open', open);
+  document.getElementById('menu-btn')?.setAttribute('aria-expanded', String(open));
+  if (open && !was) history.pushState({ drawer: 1 }, '');
+  else if (!open && was && history.state?.drawer) history.back();
+};
 
 // Liczniki przy pozycjach menu: Kalendarz – zadania na dziś i zaległe (czerwone, gdy są zaległe), Zakupy – rzeczy do kupienia
 function navCounts() {
@@ -283,6 +290,15 @@ async function start() {
   document.getElementById('menu-btn')?.addEventListener('click', () => setDrawer(!document.body.classList.contains('drawer-open')));
   document.getElementById('drawer-bg')?.addEventListener('click', () => setDrawer(false));
   document.getElementById('drawer-handle')?.addEventListener('click', () => setDrawer(true));
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('drawer-open')) { setDrawer(false); document.getElementById('menu-btn')?.focus(); } });
+  addEventListener('popstate', (e) => { if (!e.state?.drawer) setDrawer(false); });
+  // wybór z panelu zastępuje jego wpis w historii, inaczej „wstecz” trzeba by nacisnąć dwa razy
+  document.querySelector('.sidebar').addEventListener('click', (e) => {
+    const a = e.target.closest('a[href^="#"]');
+    if (!a || !history.state?.drawer) return;
+    e.preventDefault();
+    if (a.getAttribute('href') === location.hash) setDrawer(false); else location.replace(a.href);
+  });
   setupDrawerSwipe();
   window.addEventListener('hashchange', () => {
     setDrawer(false);

@@ -12,7 +12,7 @@ import { rerender, navMode, routeIcon } from '../app.js';
 import { GOALS, setupReminderSync } from '../extras.js';
 import { lastDataDate } from '../imports.js';
 import * as NA from '../native.js';
-import { installHtml, apkHtml, hasApk, inApk, installed, onInstallReady, promptInstall, copyAppUrl, startHidden, resetStart, markNew, here } from '../start.js';
+import { phoneAppHtml, apkHtml, hasApk, inApk, installed, onInstallReady, promptInstall, copyAppUrl, startHidden, resetStart, markNew, here } from '../start.js';
 import { updateReady, updateBtn, updateNote, versionName } from '../update.js';
 import { findPlace, setPlace, setWeatherMode, placeName, placeSource } from '../weather.js';
 
@@ -133,7 +133,7 @@ function appCard() {
   return `<section class="card about">
     <p>${L(`„${APP_NAME()}” to prywatny dziennik nawyków, sportu i codziennych drobiazgów. Działa też bez internetu.`, `“${APP_NAME()}” is a private log of habits, sport and everyday bits. It works offline too.`)}</p>
     ${setRow(L('Twoje wpisy', 'Your entries'), '', `<b>${n}</b>`)}${again}</section>
-    ${inApk() ? apkCard() : `<section class="card"><h3>${L('Aplikacja na telefonie', 'App on your phone')}</h3>${installHtml()}</section>`}`;
+    ${inApk() ? apkCard() : `<section class="card"><h3>${L('Aplikacja na telefonie', 'App on your phone')}</h3>${phoneAppHtml()}</section>`}`;
 }
 
 // Poprzednie wersje ustawień (nazwy, kolejność zakładek, nawyki, limity) – zapisywane automatycznie raz dziennie
@@ -245,7 +245,7 @@ function looksCard() {
   return `<section class="card">
     ${setRow(L('Motyw', 'Theme'), '', pills('theme', { auto: L('Jak system', 'System'), light: L('Jasny', 'Light'), dark: L('Ciemny', 'Dark') }, s.theme, { toggleable: false }))}
     ${setRow(L('Język', 'Language'), '', langPills(s.lang || 'en'))}
-    ${setRow(L('Menu w telefonie', 'Phone menu'), '', pills('nav', { bottom: L('Na dole', 'Bottom'), drawer: L('Z boku', 'Side') }, navMode(), { toggleable: false }))}
+    ${setRow(L('Menu w telefonie', 'Phone menu'), '', pills('nav', { drawer: L('Z boku', 'Side'), bottom: L('Na dole', 'Bottom') }, navMode(), { toggleable: false }))}
     ${switchRow(L('Zdanie pod tytułem strony', 'Line under the page title'), L('Krótko mówi, do czego jest zakładka.', 'Says briefly what the tab is for.'), 'page-subs', s.pageSubs !== false)}
   </section>
   <section class="card">${weatherSetCard()}</section>`;
