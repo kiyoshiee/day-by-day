@@ -71,8 +71,8 @@ function runState() {
     const long = Number(p && (wi < 0 ? p.warmup : p.weeksPlan?.[wi])?.long) || 0;
     const km = db.list('run').filter((r) => r.data.date >= from && r.data.date <= addDays(from, 6)).map((r) => Number(r.data.km) || 0);
     const best = Math.max(0, ...km), total = km.reduce((a, b) => a + b, 0);
-    if (!long) return { from, title: L(`${fmtNum(total, 1)} km w tym tygodniu`, `${fmtNum(total, 1)} km this week`), sub: L(`biegi: ${km.length}`, `runs: ${km.length}`) };
-    return { from, title: best >= long ? L('Długi bieg zrobiony', 'Long run done') : L(`Długi bieg: ${fmtNum(long, 1)} km`, `Long run: ${fmtNum(long, 1)} km`), sub: L(`biegi ${km.length} z 3`, `runs ${km.length} of 3`) };
+    if (!long) return { from, title: L(`${fmtNum(total, 1)} km w tym tygodniu`, `${fmtNum(total, 1)} km this week`), sub: L(`biegi: ${km.length}`, `runs: ${km.length}`), n: km.length };
+    return { from, title: best >= long ? L('Długi bieg zrobiony', 'Long run done') : L(`Długi bieg: ${fmtNum(long, 1)} km`, `Long run: ${fmtNum(long, 1)} km`), sub: L(`biegi ${km.length} z 3`, `runs ${km.length} of 3`), n: km.length, of: 3 };
   });
   return { weeks, race: race >= t ? race : '' };
 }
@@ -86,7 +86,7 @@ export function dayState() {
   const d = today(), idx = M.buildIndex(), until = addDays(d, 7);
   return {
     date: d,
-    habits: M.isOff(d) ? [] : M.activeHabits().filter((h) => !h.perWeek && h.type !== 'auto' && !(h.id === 'telefon' && screenOn())).map((h) => ({ id: h.id, name: h.name, tick: tickable(h), done: M.isDone(h, M.habitValue(h, d, idx)) })),
+    habits: M.isOff(d) ? [] : M.activeHabits().filter((h) => !h.perWeek && h.type !== 'auto' && !(h.id === 'telefon' && screenOn())).map((h) => ({ id: h.id, name: h.name, tick: tickable(h), color: h.color, done: M.isDone(h, M.habitValue(h, d, idx)) })),
     tasks: M.moduleOn('zadania') ? db.list('task').filter((x) => !x.data.done && x.data.due && x.data.due <= until).sort((a, b) => a.data.due.localeCompare(b.data.due)).slice(0, 60).map((x) => ({ id: x.id, name: x.data.title, due: x.data.due })) : [],
     lists: M.moduleOn('zakupy') ? shopLists().map((x) => ({ id: x.id, name: x.name })) : [],
     notes: M.moduleOn('notatki') ? noteList().slice(0, 300) : [],
