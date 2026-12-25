@@ -59,6 +59,7 @@ const ROUTES = {
   ustawienia: { label: 'Ustawienia', icon: 'settings', view: settingsView },
   admin: { label: 'Admin', icon: 'shield', view: adminView },
 };
+export const routeIcon = (k) => ROUTES[k]?.icon || 'grid';
 // Zakładki z wyłączonych modułów znikają z menu.
 // Kolejność i nazwy zakładek ustawia się w Ustawieniach; Ustawienia zawsze na końcu, a za nimi Admin (tylko właściciel, nie da się go wyłączyć).
 const enabledRoutes = () => {
@@ -108,11 +109,11 @@ function applyTheme() {
 
 function syncBadge() {
   const s = db.sync;
-  if (s.mode === 'local') return `<a href="#/ustawienia" class="sync-badge local" title="${L('Dane tylko na tym urządzeniu', 'Data only on this device')}">● ${L('tylko lokalnie', 'local only')}</a>`;
-  if (!s.user) return `<a href="#/ustawienia" class="sync-badge warn">● ${L('zaloguj się', 'sign in')}</a>`;
+  if (s.mode === 'local') return `<a href="#/ustawienia?s=konto" class="sync-badge local" title="${L('Dane tylko na tym urządzeniu', 'Data only on this device')}">● ${L('tylko lokalnie', 'local only')}</a>`;
+  if (!s.user) return `<a href="#/ustawienia?s=konto&tryb=login" class="sync-badge warn">● ${L('zaloguj się', 'sign in')}</a>`;
   const map = { syncing: ['busy', L('synchronizacja…', 'syncing…')], ok: ['ok', L('zsynchronizowano', 'synced')], error: ['err', L('błąd synchronizacji', 'sync error')], offline: ['warn', L('brak internetu', 'offline')], idle: ['ok', L('połączono', 'connected')] };
   const [cls, txt] = map[s.status] || map.idle;
-  return `<a href="#/ustawienia" class="sync-badge ${cls}" title="${esc(s.error || '')}">● ${txt}${s.pending > 0 ? ` (${s.pending})` : ''}</a>`;
+  return `<a href="#/ustawienia?s=konto" class="sync-badge ${cls}" title="${esc(s.error || '')}">● ${txt}${s.pending > 0 ? ` (${s.pending})` : ''}</a>`;
 }
 
 // Telefon: menu jako pasek na dole albo wysuwane z lewej (wybór w Ustawieniach, zapamiętany na urządzeniu)
@@ -238,7 +239,7 @@ function render() {
   let ok = true;
   try {
     el.innerHTML = off
-      ? `<div class="card"><h2>${esc(label(current.route))}: ${L('moduł wyłączony', 'module turned off')}</h2><p class="muted">${L('Można go włączyć w ustawieniach.', 'You can turn it on in Settings.')}</p><a class="btn" href="#/ustawienia">${L('Przejdź do ustawień', 'Go to Settings')}</a></div>`
+      ? `<div class="card"><h2>${esc(label(current.route))}: ${L('moduł wyłączony', 'module turned off')}</h2><p class="muted">${L('Można go włączyć w ustawieniach.', 'You can turn it on in Settings.')}</p><a class="btn" href="#/ustawienia?s=zakladki">${L('Przejdź do ustawień', 'Go to Settings')}</a></div>`
       : view.render(current.params);
   } catch (e) { ok = false; failed(e); }
   old.replaceWith(el);
@@ -285,9 +286,10 @@ async function start() {
   setupDrawerSwipe();
   window.addEventListener('hashchange', () => {
     setDrawer(false);
-    const prev = current.route, y = window.scrollY;
+    const prev = current.route, prevS = current.params.s, y = window.scrollY;
     closeModal(); render();
-    window.scrollTo(0, current.route === prev ? y : 0);
+    // działy Ustawień to osobne strony, więc też zaczynają się od góry
+    window.scrollTo(0, current.route === prev && !(prev === 'ustawienia' && prevS !== current.params.s) ? y : 0);
   });
   db.onChange((src) => {
     if (src === 'remote') rerenderSafely();

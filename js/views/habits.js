@@ -16,7 +16,7 @@ const tabs = (view, m, y) => `<div class="seg block">
   <a href="#/nawyki?v=historia" class="${view === 'historia' ? 'on' : ''}">${L('Historia', 'History')}</a>
   <a href="#/nawyki?v=wnioski" class="${view === 'wnioski' ? 'on' : ''}">${L('Wnioski', 'Insights')}</a></div>`;
 
-const noHabits = () => `<div class="card">${emptyState(L('Brak aktywnych nawyków.', 'No active habits.'), `<a class="btn" href="#/ustawienia">${L('Dodaj w Ustawieniach', 'Add in Settings')}</a>`)}</div>`;
+const noHabits = () => `<div class="card">${emptyState(L('Brak aktywnych nawyków.', 'No active habits.'), `<a class="btn" href="#/ustawienia?s=nawyki">${L('Dodaj w Ustawieniach', 'Add in Settings')}</a>`)}</div>`;
 const shiftMonth =(m, n) => { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo - 1 + n, 1); return iso(d).slice(0, 7); };
 
 function totalFor(h, dates, idx) {
@@ -181,7 +181,7 @@ function yearCard(h, idx, t, start) {
   return `<section class="card hist-yearcard" style="--c:${h.color}"><h3>${L(`Rok ${y}`, `Year ${y}`)}</h3>
     <div class="hist-ystats"><div><small>${L('Zrobione w tym roku', 'Done this year')}</small><b>${done} ${plural(done, 'dzień', 'dni', 'dni', ['day', 'days'])}</b></div>
     <div><small>${L('Tempo na koniec roku', 'Projected for the year')}</small><b>≈ ${proj} ${plural(proj, 'dzień', 'dni', 'dni', ['day', 'days'])}</b></div></div>
-    ${goalHtml || (gk ? `<p class="muted small">${L('Cel roczny: Ustawienia → Cele.', 'Yearly goal: Settings → Goals.')}</p>` : '')}</section>`;
+    ${goalHtml || (gk ? `<p class="muted small">${L('Cel roczny: Ustawienia → Nawyki i cele.', 'Yearly goal: Settings → Habits and goals.')}</p>` : '')}</section>`;
 }
 // Eksport historii nawyku do CSV (data, wartość, zrobione)
 function exportCsv(h) {
@@ -307,7 +307,7 @@ function historyView(sel) {
 }
 
 // Dodawanie w miejscu: nazwa + Enter = codzienny nawyk do odhaczania (więcej opcji w Ustawieniach → Nawyki)
-const habitAddForm = () => `<form class="habit-add" data-habit-add><input name="name" autocomplete="off" enterkeyhint="done" placeholder="${L('Nowy nawyk… (Enter)', 'New habit… (Enter)')}" aria-label="${L('Nowy nawyk', 'New habit')}"><button class="btn sm">${icon('plus', 16)} ${L('Dodaj', 'Add')}</button><small class="muted">${L('codzienny, do odhaczania · typ, cel i kolor zmienisz w <a href="#/ustawienia">Ustawieniach</a>', 'daily, tick-off · type, goal and colour in <a href="#/ustawienia">Settings</a>')}</small></form>`;
+const habitAddForm = () => `<form class="habit-add" data-habit-add><input name="name" autocomplete="off" enterkeyhint="done" placeholder="${L('Nowy nawyk… (Enter)', 'New habit… (Enter)')}" aria-label="${L('Nowy nawyk', 'New habit')}"><button class="btn sm">${icon('plus', 16)} ${L('Dodaj', 'Add')}</button><small class="muted">${L('codzienny, do odhaczania · typ, cel i kolor zmienisz w <a href="#/ustawienia?s=nawyki">Ustawieniach</a>', 'daily, tick-off · type, goal and colour in <a href="#/ustawienia?s=nawyki">Settings</a>')}</small></form>`;
 async function addHabit(name, ctx) {
   const s = M.settings();
   if (s.habits.some((h) => h.active && h.name.toLowerCase() === name.toLowerCase())) { toast(L('Taki nawyk już jest', 'That habit already exists')); return; }

@@ -17,7 +17,7 @@ const send = (m) => N()?.postMessage(JSON.stringify(m));
 export const native = () => !!N();
 export const askNotify = () => send({ t: 'notify' });
 export const askUsage = () => send({ t: 'usage' });
-export const state = { notify: null, usage: null, health: null }; // health: czy telefon ma Health Connect; null = jeszcze nie wiadomo
+export const state = { notify: null, usage: null, health: null, limits: null }; // health: czy telefon ma Health Connect; null = jeszcze nie wiadomo
 
 const SCREEN_KEY = 'dpd.native.screen'; // na tym telefonie, nie na koncie: drugi telefon ma własny czas
 export const screenOn = () => localStorage.getItem(SCREEN_KEY) === '1';
@@ -86,8 +86,12 @@ export function dayState() {
   const d = today(), idx = M.buildIndex(), until = addDays(d, 7);
   return {
     date: d,
-    habits: M.isOff(d) ? [] : M.activeHabits().filter((h) => !h.perWeek && h.type !== 'auto' && !(h.id === 'telefon' && screenOn())).map((h) => ({ id: h.id, name: h.name, tick: tickable(h), color: h.color, done: M.isDone(h, M.habitValue(h, d, idx)) })),
+    habits: M.isOff(d) ? [] : M.activeHabits().filter((h) => !h.perWeek && h.type !== 'auto' && !(h.id === 'telefon' && screenOn())).map((h) => {
+      const v = M.habitValue(h, d, idx), num = h.type === 'number' || h.type === 'limit', u = (n) => `${fmtNum(n, 1)} ${h.unit || ''}`.trim();
+      return { id: h.id, name: h.name, tick: tickable(h), color: h.color, done: M.isDone(h, v), ...(num ? { val: u(Number(v) || 0), zero: u(0), goal: h.goal ? `${h.type === 'limit' ? L('limit', 'limit') : L('cel', 'goal')}: ${u(h.goal)}` : '' } : {}) };
+    }),
     tasks: M.moduleOn('zadania') ? db.list('task').filter((x) => !x.data.done && x.data.due && x.data.due <= until).sort((a, b) => a.data.due.localeCompare(b.data.due)).slice(0, 60).map((x) => ({ id: x.id, name: x.data.title, due: x.data.due })) : [],
+    tasksDone: M.moduleOn('zadania') ? db.list('task').filter((x) => x.data.done && String(x.data.doneAt || '').slice(0, 10) === d).length : 0,
     lists: M.moduleOn('zakupy') ? shopLists().map((x) => ({ id: x.id, name: x.name })) : [],
     notes: M.moduleOn('notatki') ? noteList().slice(0, 300) : [],
     events: M.moduleOn('kalendarz') ? upcoming() : [],
@@ -183,7 +187,7 @@ export function startNative({ add, rerender, refresh }) {
     if (m.t === 'ticks') applyTicks(m.items);
     if (m.t === 'adds') applyAdds(m.items);
     if (m.t === 'runs') addRuns(m.items);
-    if (m.t === 'status') { const ch = state.notify !== m.notify || state.usage !== m.usage || state.health !== m.health; Object.assign(state, m); if (ch && location.hash.startsWith('#/ustawienia')) rerender(); }
+    if (m.t === 'status') { const ch = state.notify !== m.notify || state.usage !== m.usage || state.health !== m.health || state.limits !== (m.limits ?? null); Object.assign(state, m); if (ch && location.hash.startsWith('#/ustawienia')) rerender(); }
   };
   send({ t: 'hello' });
   db.onChange(() => { plan(); fillScreen(); applyTicks(); applyAdds(); addRuns(); });

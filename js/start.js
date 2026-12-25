@@ -18,6 +18,8 @@ export const onInstallReady = (fn) => readyFns.add(fn);
 // Wersja na Androida z limitami czasu (WebView) dopisuje się do user agenta
 export const inApk = () => / DayByDayAndroid\//.test(navigator.userAgent);
 export const installed = () => inApk() || window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+// Gdzie leżą dane bez konta: w aplikacji nie ma mowy o przeglądarce
+export const here = () => (inApk() ? { pl: 'na tym telefonie', en: 'on this phone' } : installed() ? { pl: 'na tym urządzeniu', en: 'on this device' } : { pl: 'w tej przeglądarce', en: 'in this browser' });
 export const appUrl = () => location.origin + location.pathname;
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
 
@@ -30,9 +32,8 @@ export async function promptInstall() {
 export const copyAppUrl = () => navigator.clipboard?.writeText(appUrl()).then(() => toast(L('Skopiowano adres', 'Address copied')), () => {});
 
 // Wersja na Androida: w niej samej skrót do limitów, w przeglądarce instrukcja pobrania (gdy jest APK_URL)
-function apkHtml() {
-  if (inApk()) return `<div class="form-actions left"><a class="btn sm" href="daybyday://limits">${L('Limity czasu w aplikacjach', 'App time limits')}</a></div>
-    <p class="muted small">${L('Kalendarz Google podłącz raz w Chrome, na tym samym koncie. Dyktować możesz z widżetu Zakupy, a w pozostałych miejscach w Chrome.', 'Connect Google Calendar once in Chrome, with the same account. You can dictate from the Shopping widget, elsewhere only in Chrome.')}</p>`;
+export function apkHtml() {
+  if (inApk()) return `<p class="muted small">${L('Kalendarz Google podłącz raz w Chrome, na tym samym koncie. Dyktować możesz z widżetu Zakupy, a w pozostałych miejscach w Chrome.', 'Connect Google Calendar once in Chrome, with the same account. You can dictate from the Shopping widget, elsewhere only in Chrome.')}</p>`;
   if (!APK_URL || isIOS()) return '';
   return `<details class="install-more"><summary class="small"><b>${L('Wersja na Androida z limitami czasu', 'Android version with time limits')}</b></summary>
     <p class="muted small">${L('To samo Day by Day, a do tego limity na wybrane aplikacje, na przykład 5 minut Instagrama dziennie, i widżety na ekran główny. Potrzebny Android 9 lub nowszy.', 'The same Day by Day plus limits for apps you choose, for example 5 minutes of Instagram a day, and home screen widgets. Needs Android 9 or newer.')}</p>
@@ -62,7 +63,10 @@ export function installHtml(title = L('Jak zainstalować na telefonie', 'How to 
 
 // ---------- Karta „Zacznij” ----------
 const START_KEY = 'dpd.startDone';
-export const showStart = () => !db.sync.user && !localStorage.getItem(START_KEY);
+const NEW_KEY = 'dpd.startNew'; // konto założone na tym urządzeniu: karta zostaje, żeby wybrać zakładki i nawyki
+export const markNew = () => { try { localStorage.setItem(NEW_KEY, '1'); } catch { /* brak */ } };
+const fresh = () => !!localStorage.getItem(NEW_KEY) && db.allRecords().filter((r) => !r.deleted && !/^settings/.test(r.kind || r.id)).length < 5;
+export const showStart = () => !localStorage.getItem(START_KEY) && (!db.sync.user || fresh());
 
 // Zakładki do wyboru na starcie (Aktywności włączają też Bieganie, Rower i Ciało – jak w Ustawieniach)
 const START_MODULES = ['kalendarz', 'zakupy', 'notatki', 'kuchnia', 'finanse', 'aktywnosci', 'sekunda', 'podroze', 'ludzie', 'jezyk', 'muzyka', 'magia', 'geo'];
@@ -76,25 +80,27 @@ export function startCard() {
   const lang = s.lang === 'pl' ? 'pl' : 'en';
   const mods = START_MODULES.map((k) => chip('data-start-mod', k, s.modules[moduleKeys(k)[0]] !== false, M.MODULES[k].label)).join('');
   const habits = s.habits.filter((h) => !M.habitModule(h)).map((h) => chip('data-start-habit', h.id, h.active !== false, h.name)).join('');
+  const user = db.sync.user, account = !user && db.hasRemoteConfig();
   return `<section class="card start-card" aria-labelledby="start-h">
-    <div class="row-between"><h3 id="start-h">${icon('flag', 18)} ${L('Zacznij tutaj', 'Start here')}</h3>
+    <div class="start-top"><h3 id="start-h">${user ? L('Konto gotowe. Wybierz, czego używasz', 'Your account is ready. Pick what you use') : L('Zacznij tutaj', 'Start here')}</h3>
+      <div class="pills start-lang" role="group" aria-label="${L('Język', 'Language')}">${[['pl', 'Polski'], ['en', 'English']].map(([k, l]) => `<button type="button" class="pill${lang === k ? ' on' : ''}" data-start-lang="${k}" aria-pressed="${lang === k}">${l}</button>`).join('')}</div>
       <button type="button" class="icon-btn sm" data-start="close" aria-label="${L('Zamknij kartę', 'Close this card')}" title="${L('Zamknij', 'Close')}">${icon('close', 16)}</button></div>
-    <p class="muted">${L(`„${APP_NAME()}” zbiera w jednym miejscu nawyki, ruch, jedzenie, pieniądze i wspomnienia. Działa bez konta: wszystko zapisuje się w tej przeglądarce. Ustaw na start, czego używasz – później zmienisz to w Ustawieniach.`, `“${APP_NAME()}” keeps habits, exercise, food, money and memories in one place. It works without an account: everything is saved in this browser. Pick what you use to start with – you can change it later in Settings.`)}</p>
+    ${account ? `<div class="start-acc">
+      <h4>${L('Załóż konto', 'Create an account')}</h4>
+      <p>${L('Nawyki, ruch, jedzenie, pieniądze i wspomnienia w jednym miejscu, te same na telefonie i komputerze. Zostają też po zmianie telefonu.', 'Habits, exercise, food, money and memories in one place, the same on your phone and computer. They stay when you change phones too.')}</p>
+      <div class="start-btns"><a class="btn" href="#/ustawienia?s=konto">${L('Załóż konto', 'Create account')}</a><a class="btn ghost" href="#/ustawienia?s=konto&tryb=login">${L('Mam już konto', 'I have an account')}</a></div>
+      <p class="muted small">${L(`Konto możesz też założyć później. Do tego czasu wpisy są tylko ${here().pl}.`, `You can also do it later. Until then your entries are only ${here().en}.`)}</p>
+    </div>` : ''}
     <div class="start-steps">
-      <div class="start-step"><h4><span class="start-n">1</span>${L('Język', 'Language')}</h4>
-        <div class="pills">${chip('data-start-lang', 'pl', lang === 'pl', 'Polski')}${chip('data-start-lang', 'en', lang === 'en', 'English')}</div></div>
-      <div class="start-step"><h4><span class="start-n">2</span>${L('Zakładki', 'Tabs')}</h4>
-        <p class="muted small">${L('Wyłączone znikają z menu, a ich nawyki z listy. Dane zostają.', 'Turned-off tabs leave the menu and their habits leave the list. Data stays.')}</p>
+      <div class="start-step"><h4>${L('Zakładki', 'Tabs')}</h4>
+        <p class="muted small">${L('Zostaw w menu tylko to, czego używasz.', 'Keep only what you use in the menu.')}</p>
         <div class="pills">${mods}</div></div>
-      <div class="start-step"><h4><span class="start-n">3</span>${L('Codzienne nawyki', 'Daily habits')}</h4>
-        <p class="muted small">${L('Odhaczasz je tutaj, na Dziś. Własne dodasz w Ustawieniach → Nawyki.', 'You tick them off here on Today. Add your own in Settings → Habits.')}</p>
+      <div class="start-step"><h4>${L('Codzienne nawyki', 'Daily habits')}</h4>
+        <p class="muted small">${L('Odhaczasz je na Dziś. Własne dodasz w <a href="#/ustawienia?s=nawyki">Ustawieniach</a>.', 'You tick them off on Today. Add your own in <a href="#/ustawienia?s=nawyki">Settings</a>.')}</p>
         <div class="pills">${habits}</div></div>
-      <div class="start-step"><h4><span class="start-n">4</span>${L('Konto', 'Account')} <span class="muted small">${L('opcjonalnie', 'optional')}</span></h4>
-        <p class="muted small">${L('Z kontem masz te same dane na telefonie i komputerze, a wyczyszczenie przeglądarki ich nie usunie.', 'With an account you get the same data on your phone and computer, and clearing the browser won’t delete it.')}</p>
-        <a class="btn sm ghost" href="#/ustawienia">${icon('sync', 16)} ${L('Załóż konto lub zaloguj się', 'Create an account or sign in')}</a></div>
     </div>
-    <div class="start-install">${installHtml(L('Aplikacja na telefonie', 'App on your phone'))}</div>
-    <div class="form-actions left"><button type="button" class="btn" data-start="done">${L('Gotowe', 'Done')}</button></div>
+    ${installed() ? '' : `<div class="start-install">${installHtml(L('Aplikacja na telefonie', 'App on your phone'))}</div>`}
+    <div class="form-actions left"><button type="button" class="btn${account ? ' ghost' : ''}" data-start="done">${L('Gotowe', 'Done')}</button></div>
   </section>`;
 }
 
@@ -106,7 +112,7 @@ export function bindStart(el, rerender) {
     const b = e.target.closest('button');
     if (!b) return;
     const s = M.settings();
-    if (b.dataset.start) { localStorage.setItem(START_KEY, '1'); if (b.dataset.start === 'done') toast(L('Gotowe. Kartę „Zacznij” znajdziesz też w Ustawieniach.', 'Done. You can bring back “Start here” in Settings.')); rerender(); return; }
+    if (b.dataset.start) { localStorage.setItem(START_KEY, '1'); if (b.dataset.start === 'done') toast(L('Gotowe. Resztę zmienisz w Ustawieniach.', 'Done. Change the rest in Settings.')); rerender(); return; }
     if (b.dataset.startLang) { await db.saveSettings({ ...s, lang: b.dataset.startLang }); db.setUserLang(b.dataset.startLang); rerender(); return; }
     if (b.dataset.startMod) {
       const keys = moduleKeys(b.dataset.startMod);

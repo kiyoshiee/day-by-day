@@ -153,7 +153,7 @@ export function goalsHtml() {
       <small class="${diff >= 0 ? 'up' : 'muted'}">${v >= target ? L('cel osiągnięty', 'goal reached') : diff >= 0 ? L(`${fmtNum(diff, 0)} przed planem`, `${fmtNum(diff, 0)} ahead of plan`) : L(`${fmtNum(-diff, 0)} za planem`, `${fmtNum(-diff, 0)} behind plan`)}</small></li>`;
   });
   if (!rows.length) return '';
-  return `<section class="card goals-card"><div class="card-head"><h3>${icon('flag', 18)} ${L(`Cele na ${y}`, `Goals for ${y}`)}</h3><a class="link-btn small" href="#/ustawienia">${L('zmień', 'edit')}</a></div><ul class="goals">${rows.join('')}</ul></section>`;
+  return `<section class="card goals-card"><div class="card-head"><h3>${icon('flag', 18)} ${L(`Cele na ${y}`, `Goals for ${y}`)}</h3><a class="link-btn small" href="#/ustawienia?s=cele">${L('zmień', 'edit')}</a></div><ul class="goals">${rows.join('')}</ul></section>`;
 }
 
 // ---------- Przypomnienie o nawykach ----------

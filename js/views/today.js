@@ -197,7 +197,7 @@ export function render(params) {
   <div class="grid-3" id="today-top">${topCards(d)}</div>
   <div class="grid-2 today-main">
     <section class="card">
-      <div class="row-between"><h3>${icon('grid', 18)} ${L('Nawyki', 'Habits')}</h3><a href="#/ustawienia" class="muted small">${L('edytuj listę', 'edit list')}</a></div>
+      <div class="row-between"><h3>${icon('grid', 18)} ${L('Nawyki', 'Habits')}</h3><a href="#/ustawienia?s=nawyki" class="muted small">${L('edytuj listę', 'edit list')}</a></div>
       <div class="habit-list">${habitsHtml(habits, d, idx)}</div>
     </section>
     <div class="stack">

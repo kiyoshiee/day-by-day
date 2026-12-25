@@ -1,5 +1,5 @@
-// Widok "Ustawienia". Góra, dwie kolumny: Synchronizacja, Kopia, Źródła | Wygląd, Przypomnienie, Cele, O aplikacji.
-// Dół: Zakładki i moduły | Nawyki.
+// Widok „Ustawienia”: działy z listą po lewej (komputer) albo listą na całą stronę i podstronami (telefon).
+// Dział jest w adresie: #/ustawienia?s=nawyki. Sam #/ustawienia: na telefonie lista, na komputerze pierwszy dział.
 
 import * as db from '../db.js';
 import * as M from '../model.js';
@@ -8,19 +8,25 @@ import { esc, num, today, weekStart } from '../util.js';
 import { L, getLang, APP_NAME, plural, locale } from '../i18n.js';
 import { SUPABASE_URL } from '../config.js';
 import { isOwner } from '../owner.js';
-import { rerender, navMode } from '../app.js';
+import { rerender, navMode, routeIcon } from '../app.js';
 import { GOALS, setupReminderSync } from '../extras.js';
 import { lastDataDate } from '../imports.js';
 import * as NA from '../native.js';
-import { installHtml, onInstallReady, promptInstall, copyAppUrl, startHidden, resetStart } from '../start.js';
+import { installHtml, apkHtml, inApk, installed, onInstallReady, promptInstall, copyAppUrl, startHidden, resetStart, markNew, here } from '../start.js';
 import { findPlace, setPlace, setWeatherMode, placeName, placeSource } from '../weather.js';
 
-function syncCard() {
+// Wiersz ustawienia: nazwa i opis po lewej, przełącznik albo pole po prawej
+const setRow = (title, desc, control, tag = 'div') => `<${tag} class="set-row"><span class="set-txt"><b>${title}</b>${desc ? `<small>${desc}</small>` : ''}</span>${control}</${tag}>`;
+const sw = (action, on, attrs = '') => `<span class="switch"><input type="checkbox" data-action="${action}" ${on ? 'checked' : ''} ${attrs}><span></span></span>`;
+const switchRow = (title, desc, action, on) => setRow(title, desc, sw(action, on), 'label');
+
+let lastEmail = ''; // po założeniu konta wpisany adres czeka w formularzu logowania
+function syncCard(p) {
   const s = db.sync;
-  const h = `<h3>${icon('sync', 18)} ${L('Synchronizacja', 'Sync')}</h3>`;
+  const h = `<h3>${L('Synchronizacja', 'Sync')}</h3>`;
   if (!db.hasRemoteConfig()) {
     return `<section class="card">${h}
-      <p>${L('Teraz dane są zapisane <b>tylko w tej przeglądarce</b>. Żeby mieć je na telefonie i komputerze naraz, podłącz darmowy projekt Supabase.', 'Your data is stored <b>only in this browser</b> right now. To use it on your phone and computer, connect a free Supabase project.')}</p>
+      <p>${L('Teraz dane są zapisane <b>tylko ${here().pl}</b>. Żeby mieć je na telefonie i komputerze naraz, podłącz darmowy projekt Supabase.', 'Your data is stored <b>only ${here().en}</b> right now. To use it on your phone and computer, connect a free Supabase project.')}</p>
       <form class="form" data-form="sbcfg">
         <label>${L('Adres projektu (Project URL)', 'Project URL')}<input name="url" type="url" inputmode="url" placeholder="https://xxxx.supabase.co" required></label>
         <label>${L('Klucz anon / publishable', 'Anon / publishable key')}<input name="key" placeholder="sb_publishable_…" required></label>
@@ -28,72 +34,82 @@ function syncCard() {
       </form></section>`;
   }
   if (!s.user) {
-    return `<section class="card">${h}
-      <p class="muted small">${L('Bez konta wszystko zapisuje się tylko w tej przeglądarce. Załóż konto albo zaloguj się, żeby mieć swoje dane na każdym urządzeniu.', 'Without an account everything is saved only in this browser. Create an account or sign in to have your data on every device.')}</p>
-      <form class="form" data-form="login">
-        <label>${L('E-mail', 'Email')}<input name="email" type="email" autocomplete="username" placeholder="${L('ty@przyklad.pl', 'you@example.com')}" required></label>
-        <label>${L('Hasło', 'Password')}<input name="password" type="password" autocomplete="current-password" minlength="6" placeholder="${L('min. 6 znaków', 'at least 6 characters')}" required></label>
-        <div class="form-actions"><button type="button" class="btn ghost" data-action="signup">${L('Załóż konto', 'Create account')}</button><button class="btn">${L('Zaloguj', 'Sign in')}</button></div>
+    const login = p.tryb === 'login';
+    return `<section class="card acc-card">
+      <div class="seg block acc-seg"><a href="#/ustawienia?s=konto" class="${login ? '' : 'on'}"${login ? '' : ' aria-current="true"'}>${L('Załóż konto', 'Create account')}</a><a href="#/ustawienia?s=konto&tryb=login" class="${login ? 'on' : ''}"${login ? ' aria-current="true"' : ''}>${L('Zaloguj się', 'Sign in')}</a></div>
+      <p class="muted">${login ? L('Twoje dane pojawią się tu same.', 'Your data will show up here by itself.') : L('Te same dane na telefonie i komputerze. Zostają też po zmianie telefonu.', 'The same data on your phone and computer, and it stays when you change phones.')}</p>
+      <form class="form" data-form="${login ? 'login' : 'signup'}">
+        <label>${L('E-mail', 'Email')}<input name="email" type="email" autocomplete="username" value="${esc(lastEmail)}" placeholder="${L('ty@przyklad.pl', 'you@example.com')}" required></label>
+        <label>${L('Hasło', 'Password')}<input name="password" type="password" autocomplete="${login ? 'current-password' : 'new-password'}" minlength="6" placeholder="${L('min. 6 znaków', 'at least 6 characters')}" required></label>
+        <button class="btn acc-go">${login ? L('Zaloguj się', 'Sign in') : L('Załóż konto', 'Create account')}</button>
       </form>
-      <button class="link-btn muted small" data-action="forgot">${L('Nie pamiętasz hasła?', 'Forgot your password?')}</button>
+      ${login ? `<button class="link-btn muted small" data-action="forgot">${L('Nie pamiętasz hasła?', 'Forgot your password?')}</button>` : `<p class="muted small acc-note">${L(`Bez konta wszystko zapisuje się tylko ${here().pl}.`, `Without an account everything is saved only ${here().en}.`)}</p>`}
       ${SUPABASE_URL && !localStorage.getItem('dpd.sbUrl') ? '' : `<button class="link-btn muted small" data-action="sb-reset">${L('Zmień projekt Supabase', 'Change Supabase project')}</button>`}</section>`;
   }
   const status = {
     ok: L('Wszystko zsynchronizowane', 'Everything is synced'), syncing: L('Synchronizacja…', 'Syncing…'), error: L('Błąd: ', 'Error: ') + (s.error || ''),
     offline: L('Brak internetu – synchronizacja później', 'Offline – will sync later'), idle: L('Połączono', 'Connected'),
   }[s.status] || L('Połączono', 'Connected');
-  return `<section class="card">${h}
-    <p class="small">${L('Zalogowano jako', 'Signed in as')} <b>${esc(s.user.email)}</b></p>
-    <p class="muted small">${esc(status)}${s.lastSync ? ` · ${L('ostatnio', 'last')} ${new Date(s.lastSync).toLocaleTimeString(getLang() === 'pl' ? 'pl-PL' : 'en-GB', { hour: '2-digit', minute: '2-digit' })}` : ''}${s.pending ? ` · ${L('plików w kolejce', 'files queued')}: ${s.pending}` : ''}</p>
-    <p class="muted small" data-usage>${L('Zajęte miejsce: obliczanie…', 'Used space: counting…')}</p>
-    <div class="form-actions left"><button class="btn sm" data-action="sync">${icon('sync', 16)} ${L('Synchronizuj', 'Sync now')}</button><button class="btn ghost sm" data-action="newpass">${L('Zmień hasło', 'Change password')}</button><button class="btn ghost sm" data-action="logout">${L('Wyloguj', 'Sign out')}</button></div>
+  return `<section class="card">
+    ${setRow(esc(s.user.email), `${esc(status)}${s.lastSync ? ` · ${L('ostatnio', 'last')} ${new Date(s.lastSync).toLocaleTimeString(getLang() === 'pl' ? 'pl-PL' : 'en-GB', { hour: '2-digit', minute: '2-digit' })}` : ''}${s.pending ? ` · ${L('plików w kolejce', 'files queued')}: ${s.pending}` : ''}`, `<button class="btn sm" data-action="sync">${icon('sync', 16)} ${L('Synchronizuj', 'Sync now')}</button>`)}
+    ${setRow(L('Zajęte miejsce', 'Used space'), `<span data-usage>${L('Obliczanie…', 'Counting…')}</span>`, '')}
+    ${setRow(L('Hasło', 'Password'), '', `<button class="btn ghost sm" data-action="newpass">${L('Zmień', 'Change')}</button>`)}
+    ${setRow(L('Wylogowanie', 'Sign out'), L('Dane znikną z tego urządzenia, w chmurze zostają.', 'Data leaves this device and stays in the cloud.'), `<button class="btn ghost sm" data-action="logout">${L('Wyloguj', 'Sign out')}</button>`)}
   </section>`;
 }
 
 const TAB_DESC = () => ({ dzis: L('podsumowanie dnia, szybkie odhaczanie', 'day summary, quick check-off'), nawyki: L('siatka miesiąca, mapa roku, statystyki', 'month grid, year map, stats') });
 
+// Kolejność i nazwy są potrzebne rzadko, więc strzałki i pola nazw pokazuje dopiero „Kolejność” ('tabs' | 'habits')
+let arranging = '';
+const arrangeBtn = (what, label) => `<button class="btn ${arranging === what ? '' : 'ghost'} sm" data-action="arrange" data-what="${what}" aria-pressed="${arranging === what}">${arranging === what ? L('Gotowe', 'Done') : label}</button>`;
+const arrows = (a, i, up, down, name) => `<button class="icon-btn sm" data-action="${a}-up" data-i="${i}" ${up ? '' : 'disabled'} aria-label="${esc(`${L('W górę', 'Up')}: ${name}`)}"><span class="ar-up">${icon('left', 16)}</span></button>
+        <button class="icon-btn sm" data-action="${a}-down" data-i="${i}" ${down ? '' : 'disabled'} aria-label="${esc(`${L('W dół', 'Down')}: ${name}`)}"><span class="ar-down">${icon('left', 16)}</span></button>`;
+
+// Bieganie i Rower to podzakładki „Aktywności” – w ustawieniach jedna pozycja, przełącznik działa na wszystkie trzy
+const tabsOrder = (s) => M.groupedTabOrder(s).filter((k) => k !== 'bieganie' && k !== 'rower' && k !== 'cialo' && (k !== 'cele' || s.plan) && (k !== 'zadania' || s.modules.kalendarz === false));
+const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+const tabOff = (k, s) => (k === 'aktywnosci' ? ['bieganie', 'rower', 'aktywnosci', 'cialo'].every((x) => s.modules[x] === false) : !!M.MODULES[k] && s.modules[k] === false);
 function modulesCard() {
-  const s = M.settings();
-  // Bieganie i Rower to podzakładki „Aktywności” – w ustawieniach jedna pozycja, przełącznik działa na wszystkie trzy
-  const order = M.groupedTabOrder(s).filter((k) => k !== 'bieganie' && k !== 'rower' && k !== 'cialo' && (k !== 'cele' || s.plan) && (k !== 'zadania' || s.modules.kalendarz === false));
-  const desc = { ...TAB_DESC(), aktywnosci: L('bieganie, rower, inne sporty i waga, wspólny import ze Stravy', 'running, cycling, other sports and weight, one Strava import') };
-  return `<section class="card"><div class="card-head"><h3>${icon('grid', 18)} ${L('Zakładki i moduły', 'Tabs and modules')}</h3></div>
-    <p class="muted small">${L('Puste = nazwa domyślna. Wyłączony moduł znika, dane zostają.', 'Empty = default name. A module you turn off is hidden; its data stays.')}</p>
-    <ul class="habit-edit-list tabs-edit">${order.map((k, i) => { const gi = M.navGroupOf(k), gHead = i === 0 || M.navGroupOf(order[i - 1]) !== gi ? `<li class="tabs-group">${esc(M.NAV_GROUPS()[gi].label)}</li>` : ""; const m = M.MODULES[k]; const off = k === 'aktywnosci' ? ['bieganie', 'rower', 'aktywnosci', 'cialo'].every((x) => s.modules[x] === false) : m && s.modules[k] === false; return `${gHead}<li class="${off ? 'off' : ''}">
-      <span class="he-name"><span class="tn-row">${M.customName(k, s) ? `<button type="button" class="icon-btn sm tn-reset" data-action="tab-name-reset" data-key="${k}" title="${esc(L(`Przywróć domyślną nazwę: ${M.TABS[k]}`, `Restore the default name: ${M.TABS[k]}`))}" aria-label="${esc(L('Przywróć domyślną nazwę', 'Restore the default name'))}">↺</button>` : ''}<input class="name-input" data-action="tab-name" data-key="${k}" value="${esc(M.customName(k, s))}" placeholder="${esc(M.TABS[k])}" aria-label="${esc(M.TABS[k])}" maxlength="24"></span><small class="muted" title="${esc(desc[k] || (m ? m.desc : ''))}">${lastEntry(k)}${esc(desc[k] || (m ? m.desc : ''))}</small></span>
-      <span class="he-actions">
-        <button class="icon-btn sm" data-action="tab-up" data-i="${i}" ${i === 0 || M.navGroupOf(order[i - 1]) !== gi ? 'disabled' : ''} aria-label="${L('W górę', 'Up')}">▲</button>
-        <button class="icon-btn sm" data-action="tab-down" data-i="${i}" ${i === order.length - 1 || M.navGroupOf(order[i + 1]) !== gi ? 'disabled' : ''} aria-label="${L('W dół', 'Down')}">▼</button>
-        ${m ? `<label class="switch" title="${L('Włączony', 'On')}"><input type="checkbox" data-action="module" data-key="${k}" ${off ? '' : 'checked'} aria-label="${esc(`${L('Włączony', 'On')}: ${M.tabName(k, s)}`)}"><span></span></label>` : '<span class="switch-ph"></span>'}
-      </span></li>`; }).join('')}</ul></section>`;
+  const s = M.settings(), order = tabsOrder(s), edit = arranging === 'tabs';
+  const desc = { ...TAB_DESC(), aktywnosci: L('bieganie, rower, inne sporty i waga', 'running, cycling, other sports and weight') };
+  const groups = [];
+  order.forEach((k, i) => { const g = M.navGroupOf(k); if (!groups.length || groups[groups.length - 1].g !== g) groups.push({ g, items: [] }); groups[groups.length - 1].items.push([k, i]); });
+  const li = ([k, i], j, items) => {
+    const m = M.MODULES[k], off = tabOff(k, s), name = M.tabName(k, s), custom = M.customName(k, s);
+    if (edit) return `<li class="${off ? 'off' : ''}"><span class="set-ic">${icon(routeIcon(k), 18)}</span>
+      <input class="name-input" data-action="tab-name" data-key="${k}" value="${esc(custom)}" placeholder="${esc(M.TABS[k])}" aria-label="${esc(M.TABS[k])}" maxlength="24">
+      <span class="he-actions">${custom ? `<button type="button" class="icon-btn sm" data-action="tab-name-reset" data-key="${k}" title="${esc(L(`Przywróć nazwę ${M.TABS[k]}`, `Restore the name ${M.TABS[k]}`))}" aria-label="${esc(L(`Przywróć nazwę ${M.TABS[k]}`, `Restore the name ${M.TABS[k]}`))}">${icon('undo', 16)}</button>` : ''}
+        ${arrows('tab', i, j > 0, j < items.length - 1, name)}</span></li>`;
+    const body = `<span class="set-ic">${icon(routeIcon(k), 18)}</span><span class="set-txt"><b>${esc(name)}</b><small>${(m && lastEntry(k)) || esc(cap(desc[k] || (m ? m.desc : '')))}</small></span>`;
+    return m ? `<li class="${off ? 'off' : ''}"><label>${body}${sw('module', !off, `data-key="${k}" aria-label="${esc(name)}"`)}</label></li>` : `<li><div>${body}<small class="muted">${L('zawsze', 'always on')}</small></div></li>`;
+  };
+  return `<div class="set-bar"><p class="muted small">${edit ? L('Puste pole to nazwa domyślna.', 'An empty field means the default name.') : L('Wyłączona zakładka znika z menu, a jej wpisy zostają.', 'A tab you turn off leaves the menu; its entries stay.')}</p>${arrangeBtn('tabs', L('Nazwy i kolejność', 'Names and order'))}</div>
+    ${groups.map((g) => `<section class="card"><h3>${esc(M.NAV_GROUPS()[g.g].label)}</h3><ul class="set-list">${g.items.map(li).join('')}</ul></section>`).join('')}`;
 }
 
-// „Ostatni wpis: …” przy module – widać, czego się nie używa (najnowsza zmiana w rekordach tego modułu)
+// „Ostatni wpis: …” zamiast opisu modułu, gdy są już wpisy – widać, czego się nie używa (najnowsza zmiana w rekordach tego modułu)
 const MOD_KINDS = { bieganie: ['run'], rower: ['ride'], aktywnosci: ['act'], cialo: ['body'], magia: ['magic', 'trick'], kuchnia: ['meal', 'recipe'], zadania: ['task'], zakupy: ['shop'], notatki: ['note'], ludzie: ['person'], kalendarz: ['event'], jezyk: ['lang', 'word'], geo: ['geo', 'cache'], podroze: ['place', 'country'], finanse: ['tx', 'sub', 'asset'], muzyka: ['music'], sekunda: ['frame'] };
 let lastCache = null;
 function lastEntry(k) {
   if (!MOD_KINDS[k]) return '';
   if (!lastCache) { lastCache = {}; for (const r of db.allRecords()) { if (r.deleted) continue; const kind = r.kind || r.id.split(':')[0]; const u = r.updated_at ? new Date(r.updated_at) : null, at = u && !Number.isNaN(u.getTime()) ? u.toISOString().slice(0, 10) : r.date || ''; if (at && (!lastCache[kind] || at > lastCache[kind])) lastCache[kind] = at; } setTimeout(() => { lastCache = null; }, 2000); }
   const at = MOD_KINDS[k].map((x) => lastCache[x]).filter(Boolean).sort().pop();
-  if (!at) return `<span class="le none">${L('brak wpisów', 'no entries')}</span> · `;
+  if (!at) return '';
   const d = Math.max(0, Math.round((new Date(today()) - new Date(at)) / 864e5));
-  return `<span class="le${d > 60 ? ' old' : ''}">${L('ostatni wpis', 'last entry')}: ${d === 0 ? L('dziś', 'today') : d === 1 ? L('wczoraj', 'yesterday') : L(`${d} dni temu`, `${d} days ago`)}</span> · `;
+  return `<span class="le${d > 60 ? ' old' : ''}">${L('Ostatni wpis', 'Last entry')}: ${d === 0 ? L('dziś', 'today') : d === 1 ? L('wczoraj', 'yesterday') : L(`${d} dni temu`, `${d} days ago`)}</span>`;
 }
 
 function habitsCard() {
-  const s0 = M.settings();
-  const hs = s0.habits;
-  return `<section class="card"><div class="card-head"><h3>${icon('check', 18)} ${L('Nawyki', 'Habits')}</h3><span class="head-btns"><button class="btn ghost sm" data-action="habit-import">${icon('upload', 16)} CSV</button><button class="btn sm" data-action="habit-new">${icon('plus', 16)} ${L('Dodaj', 'Add')}</button></span></div>
-    <p class="muted small">${L('Wyłączony nawyk znika z widoków, historia zostaje.', 'A habit you turn off is hidden; its history stays.')}</p>
-    <ul class="habit-edit-list">${hs.map((h, i) => `<li class="${h.active ? '' : 'off'}">
-      <span class="dot" style="--c:${h.color}"></span>
-      <span class="he-name"><b>${esc(h.name)}</b><small class="muted">${esc(M.TYPES[h.type])}${h.type === 'auto' ? ' · ' + esc(M.SOURCES[h.source] || '') : ''}${h.goal ? ' · ' + (h.type === 'limit' ? L('limit ', 'limit ') : L('cel ', 'goal ')) + h.goal + ' ' + (h.unit || '') : ''}${h.perWeek ? ` · ${h.perWeek}×/${L('tydz.', 'wk')}` : ''}${!M.moduleOn(M.habitModule(h), s0) ? ' · ' + L('moduł wyłączony', 'module off') : ''}</small></span>
-      <span class="he-actions">
-        <button class="icon-btn sm" data-action="habit-up" data-i="${i}" ${i === 0 ? 'disabled' : ''} aria-label="${L('W górę', 'Up')}">▲</button>
-        <button class="icon-btn sm" data-action="habit-down" data-i="${i}" ${i === hs.length - 1 ? 'disabled' : ''} aria-label="${L('W dół', 'Down')}">▼</button>
-        <label class="switch" title="${L('Aktywny', 'Active')}"><input type="checkbox" data-action="habit-active" data-i="${i}" ${h.active ? 'checked' : ''} aria-label="${esc(`${L('Aktywny', 'Active')}: ${h.name}`)}"><span></span></label>
-        <button class="icon-btn sm" data-action="habit-edit" data-i="${i}" aria-label="${esc(`${L('Edytuj', 'Edit')}: ${h.name}`)}" title="${L('Edytuj', 'Edit')}">${icon('edit', 16)}</button>
-      </span></li>`).join('')}</ul></section>`;
+  const s0 = M.settings(), hs = s0.habits, edit = arranging === 'habits';
+  return `<section class="card"><div class="card-head"><h3>${L('Lista nawyków', 'Your habits')}</h3><span class="head-btns">${hs.length > 1 ? arrangeBtn('habits', L('Kolejność', 'Order')) : ''}${edit ? '' : `<button class="btn sm" data-action="habit-new">${icon('plus', 16)} ${L('Dodaj', 'Add')}</button>`}</span></div>
+    <ul class="set-list">${hs.map((h, i) => {
+    const info = `${esc(M.TYPES[h.type])}${h.type === 'auto' ? ' · ' + esc(M.SOURCES[h.source] || '') : ''}${h.goal ? ' · ' + (h.type === 'limit' ? L('limit ', 'limit ') : L('cel ', 'goal ')) + h.goal + ' ' + esc(h.unit || '') : ''}${h.perWeek ? ` · ${h.perWeek}×/${L('tydz.', 'wk')}` : ''}${!M.moduleOn(M.habitModule(h), s0) ? ' · ' + L('zakładka wyłączona', 'tab off') : ''}`;
+    const body = `<span class="dot" style="--c:${h.color}"></span><span class="set-txt"><b>${esc(h.name)}</b><small>${info}</small></span>`;
+    return edit ? `<li class="${h.active ? '' : 'off'}">${body}<span class="he-actions">${arrows('habit', i, i > 0, i < hs.length - 1, h.name)}</span></li>`
+      : `<li class="${h.active ? '' : 'off'}"><button type="button" class="set-open" data-action="habit-edit" data-i="${i}" aria-label="${esc(`${L('Edytuj', 'Edit')}: ${h.name}`)}">${body}</button><label class="set-sw">${sw('habit-active', h.active, `data-i="${i}" aria-label="${esc(h.name)}"`)}</label></li>`;
+  }).join('')}</ul>
+    <p class="muted small">${L('Dotknij nawyku, żeby zmienić cel, typ albo kolor. Wyłączony znika z list, a jego historia zostaje.', 'Tap a habit to change its goal, type or colour. A habit you turn off is hidden; its history stays.')} <button type="button" class="link-btn" data-action="habit-import">${L('Wczytaj z pliku CSV', 'Import from CSV')}</button></p></section>`;
 }
 
 const FLAGS = {
@@ -106,9 +122,11 @@ const langPills = (v) => `<div class="pills"><input type="hidden" name="lang" va
 onInstallReady(() => { if (location.hash.startsWith('#/ustawienia')) rerender(); });
 function appCard() {
   const n = db.allRecords().filter((r) => !r.deleted && !/^settings/.test(r.kind || r.id)).length; // bez rekordu ustawień
-  const about = `<p class="muted small">${L(`„${APP_NAME()}”: prywatny tracker nawyków, sportu i codziennych drobiazgów. Działa offline, dane synchronizują się po zalogowaniu.`, `“${APP_NAME()}”: a private tracker for habits, sport and everyday bits. Works offline; data syncs once you sign in.`)} ${L('Wpisów', 'Entries')}: <b>${n}</b>.</p>`;
-  const again = !db.sync.user && startHidden() ? `<div class="form-actions left"><button class="btn sm ghost" data-action="start-again">${icon('flag', 16)} ${L('Pokaż kartę „Zacznij” na Dziś', 'Show “Start here” on Today')}</button></div>` : '';
-  return `<section class="card about"><h3>${icon('book', 18)} ${L('O aplikacji', 'About')}</h3>${about}${again}${installHtml()}</section>`;
+  const again = !db.sync.user && startHidden() ? setRow(L('Karta „Zacznij tutaj”', '“Start here” card'), L('Szybkie ustawienie zakładek i nawyków na Dziś.', 'Quick setup of tabs and habits on Today.'), `<button class="btn sm ghost" data-action="start-again">${L('Pokaż', 'Show')}</button>`) : '';
+  return `<section class="card about">
+    <p>${L(`„${APP_NAME()}” to prywatny dziennik nawyków, sportu i codziennych drobiazgów. Działa też bez internetu.`, `“${APP_NAME()}” is a private log of habits, sport and everyday bits. It works offline too.`)}</p>
+    ${setRow(L('Twoje wpisy', 'Your entries'), '', `<b>${n}</b>`)}${again}</section>
+    <section class="card"><h3>${L('Aplikacja na telefonie', 'App on your phone')}</h3>${installHtml()}</section>`;
 }
 
 // Poprzednie wersje ustawień (nazwy, kolejność zakładek, nawyki, limity) – zapisywane automatycznie raz dziennie
@@ -121,34 +139,44 @@ function settingsHistoryHtml() {
     <button class="btn ghost sm" data-action="hist-restore">${L('Przywróć', 'Restore')}</button></div></details>`;
 }
 
-// Przypomnienia w wersji na Androida: wysyła je telefon, więc działają też przy zamkniętej aplikacji
-const nativeRem = (r) => `${M.moduleOn('kalendarz') ? `<label class="inline opt-check"><input type="checkbox" data-action="rem-events" ${r.events ? 'checked' : ''}> ${L('Przypomnij pół godziny przed wydarzeniem', 'Remind me half an hour before an event')}</label>` : ''}
-    <label class="inline opt-check"><input type="checkbox" data-action="rem-week" ${r.week ? 'checked' : ''}> ${L('W niedzielę o 19:00 przypomnij o uzupełnieniu tygodnia', 'On Sunday at 19:00, remind me to complete the week')}</label>
-    ${M.activeHabits().some((h) => h.id === 'telefon') ? `<label class="inline opt-check"><input type="checkbox" data-action="nat-screen" ${NA.screenOn() ? 'checked' : ''}> ${L('Wpisuj czas ekranowy z tego telefonu (tylko puste dni)', 'Fill in screen time from this phone (empty days only)')}</label>` : ''}
-    ${NA.state.health && (M.moduleOn('bieganie') || M.moduleOn('rower')) ? `<label class="inline opt-check"><input type="checkbox" data-action="nat-runs" ${NA.runsOn() ? 'checked' : ''}> ${L('Dodawaj biegi i jazdy z Health Connect (np. ze Stravy)', 'Add runs and rides from Health Connect (e.g. from Strava)')}</label>` : ''}
-    <p class="muted small">${L('Powiadomienia przychodzą też przy zamkniętej aplikacji, czasem z kilkuminutowym opóźnieniem. Wydarzenia z Kalendarza Google przypomina sam Google.', 'Notifications arrive even when the app is closed, sometimes a few minutes late. Google Calendar events are left to Google.')}
-      ${NA.state.notify === false ? `<button class="link-btn" data-action="nat-notify">${L('Zezwól na powiadomienia', 'Allow notifications')}</button>` : ''} ${NA.screenOn() && NA.state.usage === false ? `<button class="link-btn" data-action="nat-usage">${L('Włącz dostęp do użycia', 'Turn on usage access')}</button>` : ''}</p>`;
-
-// Przypomnienie o nawykach + opcjonalne cele roczne
-function extrasCard() {
-  const s = M.settings();
-  const r = s.reminder || { on: false, time: '21:00' };
+// Przypomnienia. W wersji na Androida wysyła je telefon, więc działają też przy zamkniętej aplikacji.
+function remindersCard() {
+  const r = M.settings().reminder || {}, nat = NA.native();
   const notif = 'Notification' in window ? Notification.permission : 'unsupported';
-  return `<div class="rem-set"><h4 class="small">${icon('calendar', 16)} ${L('Przypomnienia', 'Reminders')}</h4>
-    <div class="opt-check"><label class="inline"><input type="checkbox" data-action="rem-on" ${r.on ? 'checked' : ''}> ${L('Przypomnij o nieodhaczonych nawykach po', 'Remind me about unticked habits after')}</label> <input type="time" class="time-sm" data-action="rem-time" value="${esc(r.time || '21:00')}" aria-label="${L('Godzina przypomnienia', 'Reminder time')}"></div>${M.moduleOn('zadania') ? `<label class="inline opt-check"><input type="checkbox" data-action="rem-tasks" ${r.tasks ? 'checked' : ''}> ${L('Rano przypomnij o zaległych i dzisiejszych zadaniach (po 8:00)', 'In the morning, remind me about overdue and today’s tasks (after 8:00)')}</label>` : ''}
-    ${NA.native() ? nativeRem(r) : `<p class="muted small">${L('Baner na stronie „Dziś”; w zainstalowanej aplikacji (Chrome na Androidzie) także powiadomienie, z opóźnieniem do kilku godzin.', 'A banner on “Today”; in the installed app (Chrome on Android) also a notification, up to a few hours late.')}
-      ${(r.on || r.tasks) && notif === 'default' ? `<button class="link-btn" data-action="rem-perm">${L('Zezwól na powiadomienia', 'Allow notifications')}</button>` : ''}${(r.on || r.tasks) && notif === 'denied' ? L(' Powiadomienia są zablokowane w przeglądarce.', ' Notifications are blocked in the browser.') : ''}</p>`}
-  </div>`;
+  const warn = nat ? NA.state.notify === false : (r.on || r.tasks) && notif === 'default';
+  return `${warn ? `<section class="card set-warn"><p>${L('Powiadomienia są wyłączone, więc przypomnienia nie dojdą.', 'Notifications are off, so reminders won’t arrive.')}</p><button class="btn sm" data-action="${nat ? 'nat-notify' : 'rem-perm'}">${L('Zezwól', 'Allow')}</button></section>` : ''}
+  <section class="card">
+    ${switchRow(L('Nieodhaczone nawyki', 'Unticked habits'), L('Wieczorem, jeśli coś zostało na dziś.', 'In the evening, if anything is left for today.'), 'rem-on', r.on)}
+    ${setRow(L('Godzina', 'Time'), '', `<input type="time" class="time-sm" data-action="rem-time" value="${esc(r.time || '21:00')}" ${r.on ? '' : 'disabled'} aria-label="${L('Godzina przypomnienia', 'Reminder time')}">`)}
+    ${M.moduleOn('zadania') ? switchRow(L('Zadania na dziś i zaległe', 'Today’s and overdue tasks'), L('Rano, po 8:00.', 'In the morning, after 8:00.'), 'rem-tasks', r.tasks) : ''}
+    ${nat && M.moduleOn('kalendarz') ? switchRow(L('Wydarzenia', 'Events'), L('Pół godziny przed. O tych z Kalendarza Google przypomina Google.', 'Half an hour before. Google reminds you about Google Calendar events.'), 'rem-events', r.events) : ''}
+    ${nat ? switchRow(L('Podsumowanie tygodnia', 'Weekly wrap-up'), L('W niedzielę o 19:00.', 'On Sunday at 19:00.'), 'rem-week', r.week) : ''}
+  </section>
+  <p class="muted small set-foot">${nat ? L('Przychodzą też przy zamkniętej aplikacji, czasem kilka minut później.', 'They arrive even when the app is closed, sometimes a few minutes late.') : `${L('W przeglądarce przypomnienie to baner na „Dziś”. W aplikacji zainstalowanej z Chrome przychodzi też powiadomienie, nawet kilka godzin później.', 'In the browser a reminder is a banner on “Today”. In the app installed from Chrome you also get a notification, up to a few hours late.')}${notif === 'denied' ? ` ${L('Powiadomienia są zablokowane w przeglądarce.', 'Notifications are blocked in the browser.')}` : ''}`}</p>`;
 }
+
+// Limity czasu: same limity ustawia się na ekranie w aplikacji na Androida (LimitsActivity)
+const hasPhoneHabit = () => M.activeHabits().some((h) => h.id === 'telefon');
+function limitsCard() {
+  if (!inApk()) {
+    return `<section class="card"><p>${L('Ustawiasz na przykład 5 minut Instagrama dziennie, a po tym czasie aplikację przykrywa zasłona. Do tego jest potrzebna wersja na Androida, bo przeglądarka nie widzi innych aplikacji.', 'Set, say, 5 minutes of Instagram a day and a cover hides the app once the time is up. This needs the Android version, because a browser can’t see other apps.')}</p>${apkHtml() || `<p class="muted small">${L('Na iPhonie podobnie działa wbudowany Czas przed ekranem.', 'On iPhone the built-in Screen Time does something similar.')}</p>`}</section>`;
+  }
+  const n = NA.state.limits;
+  return `<section class="card">
+    ${setRow(L('Limity na aplikacje', 'App limits'), n > 0 ? L(`${n} ${plural(n, 'ustawiony limit', 'ustawione limity', 'ustawionych limitów')}`, `${n} ${n === 1 ? 'limit' : 'limits'} set`) : L('Na przykład 5 minut Instagrama dziennie.', 'For example 5 minutes of Instagram a day.'), `<a class="btn sm" href="daybyday://limits">${n > 0 ? L('Otwórz', 'Open') : L('Ustaw', 'Set up')}</a>`)}
+    ${hasPhoneHabit() ? switchRow(L('Czas ekranowy do nawyku', 'Screen time to the habit'), L('Wpisuje się sam z tego telefonu, tylko w puste dni.', 'Filled in from this phone, empty days only.'), 'nat-screen', NA.screenOn()) : ''}
+    ${NA.screenOn() && NA.state.usage === false ? setRow(L('Dostęp do użycia', 'Usage access'), L('Bez tej zgody telefon nie poda czasu.', 'Without it the phone can’t share the time.'), `<button class="btn ghost sm" data-action="nat-usage">${L('Włącz', 'Turn on')}</button>`) : ''}
+  </section>`;
+}
+const healthCard = () => (NA.native() && NA.state.health && (M.moduleOn('bieganie') || M.moduleOn('rower')) ? `<section class="card">${switchRow('Health Connect', L('Dodaje biegi i jazdy zapisane w telefonie, na przykład ze Stravy.', 'Adds runs and rides saved on the phone, for example from Strava.'), 'nat-runs', NA.runsOn())}</section>` : '');
 
 // Cele roczne – wszystkie opcjonalne; puste pole = brak celu
 function goalsCard() {
   const goals = M.settings().goals || {};
   const defs = Object.entries(GOALS()).filter(([, g]) => M.moduleOn(g.mod));
-  const any = Object.values(goals).some((v) => Number(v) > 0);
-  return `<details class="card goals-opt"${any ? ' open' : ''}><summary><h3>${icon('trophy', 18)} ${L('Cele roczne', 'Yearly goals')} <span class="muted small">${L('opcjonalnie', 'optional')}</span></h3></summary>
-    <p class="muted small">${L('Wszystkie opcjonalne; postęp widać na stronie „Dziś”.', 'All optional; progress shows on “Today”.')}</p>
-    <div class="goal-inputs">${defs.map(([k, g]) => `<label>${esc(g.label)}<input inputmode="decimal" data-goal="${k}" value="${esc(goals[k] ?? '')}" placeholder="–"></label>`).join('')}</div></details>`;
+  return `<section class="card" id="cele"><h3>${L('Cele roczne', 'Yearly goals')}</h3>
+    <p class="muted small">${L('Wpisz tylko te, które chcesz śledzić. Postęp widać na Dziś.', 'Fill in only the ones you want to track. Progress shows on Today.')}</p>
+    <div class="goal-inputs">${defs.map(([k, g]) => `<label>${esc(g.label)}<input inputmode="decimal" data-goal="${k}" value="${esc(goals[k] ?? '')}" placeholder="–"></label>`).join('')}</div></section>`;
 }
 
 function backupInfo() {
@@ -185,45 +213,63 @@ function sourcesCard() {
     return { ...r, state: r.a.d > r.max ? 'old' : 'ok', txt: r.a.txt };
   });
   if (!rows.length) return '';
-  return `<section class="card sources"><h3>${icon('upload', 18)} ${L('Źródła danych', 'Data sources')}</h3>
+  return `<section class="card sources"><h3>${L('Skąd przychodzą dane', 'Where data comes from')}</h3>
     <ul class="src-list">${rows.map((r) => `<li><a href="${r.href}"><span class="src-dot ${r.state}"></span><span class="src-name">${icon(r.icon, 15)} ${esc(r.name)}</span><span class="src-when ${r.state}">${esc(r.txt)}</span></a></li>`).join('')}</ul>
-    <p class="muted small">${L('Pomarańczowe = dawno nie było nowych danych.', 'Orange = no new data for a while.')}</p></section>`;
+    ${rows.some((r) => r.state === 'old') ? `<p class="muted small">${L('Pomarańczowe: dawno nie było nowych danych.', 'Orange: no new data for a while.')}</p>` : ''}</section>`;
 }
 
-export function render() {
+function backupCard() {
+  let on = false, d = '7'; try { on = localStorage.getItem('dpd.autoBackup') === '1'; d = localStorage.getItem('dpd.autoBackupDays') === '1' ? '1' : '7'; } catch { /* brak */ }
+  return `<section class="card bk-card">
+    ${backupInfo()}
+    <p class="muted small">${L('Plik ze wszystkimi wpisami, bez zdjęć. Przydaje się na wypadek awarii, także gdy masz konto.', 'A file with all entries, without photos. Useful if something breaks, even when you have an account.')}</p>
+    <div class="form-actions left bk-main"><button class="btn sm" data-action="export">${icon('download', 16)} ${L('Pobierz', 'Download')}</button>
+      <label class="btn ghost sm" tabindex="0" role="button" data-filebtn>${icon('upload', 16)} ${L('Wczytaj', 'Restore')}<input type="file" accept=".json,application/json" hidden data-action="import"></label></div>
+  </section>
+  <section class="card">
+    ${switchRow(L('Automatyczna kopia', 'Automatic backup'), L('Zapisuje się na tym urządzeniu.', 'Saved on this device.'), 'auto-backup', on)}
+    ${setRow(L('Jak często', 'How often'), '', `<select class="auto-bk-freq" data-action="auto-backup-freq" aria-label="${L('Jak często', 'How often')}" ${on ? '' : 'disabled'}><option value="7" ${d === '7' ? 'selected' : ''}>${L('co tydzień', 'every week')}</option><option value="1" ${d === '1' ? 'selected' : ''}>${L('codziennie', 'every day')}</option></select>`)}
+    <div class="set-row" data-bkdir hidden></div>
+  </section>
+  ${settingsHistoryHtml() ? `<section class="card">${settingsHistoryHtml()}</section>` : ''}`;
+}
+function looksCard() {
   const s = M.settings();
-  return `<header class="page-head"><div><p class="eyebrow">${L('Konfiguracja', 'Configuration')}</p><h1>${L('Ustawienia', 'Settings')}</h1></div></header>
-  <div class="settings-top">
-    <div class="st-col">
-      ${syncCard()}
-      <section class="card bk-card"><div class="bk-head"><h3>${icon('download', 18)} ${L('Kopia zapasowa', 'Backup')}</h3>${backupInfo()}</div>
-        <p class="muted small">${L('Po zalogowaniu wpisy są w chmurze. Kopia to dodatkowy plik JSON ze wszystkimi wpisami (bez zdjęć) – na wypadek awarii.', 'When signed in, entries live in the cloud. A backup is an extra JSON file with all entries (no photos), just in case.')}</p>
-        ${(() => { let on = false, d = '7'; try { on = localStorage.getItem('dpd.autoBackup') === '1'; d = localStorage.getItem('dpd.autoBackupDays') === '1' ? '1' : '7'; } catch { /* brak */ }
-          return `<div class="bk-row bk-auto"><label class="inline small"><input type="checkbox" data-action="auto-backup" ${on ? 'checked' : ''}> ${L('Automatyczna kopia na tym urządzeniu', 'Automatic backup on this device')}</label>
-          <select class="auto-bk-freq" data-action="auto-backup-freq" aria-label="${L('Jak często', 'How often')}" ${on ? '' : 'disabled'}><option value="7" ${d === '7' ? 'selected' : ''}>${L('co tydzień', 'every week')}</option><option value="1" ${d === '1' ? 'selected' : ''}>${L('codziennie', 'every day')}</option></select></div>`; })()}
-        <div class="bk-row bk-dir" data-bkdir hidden></div>
-        <div class="form-actions left bk-main"><button class="btn sm" data-action="export">${icon('download', 16)} ${L('Pobierz', 'Download')}</button>
-        <label class="btn ghost sm" tabindex="0" role="button" data-filebtn>${icon('upload', 16)} ${L('Wczytaj', 'Restore')}<input type="file" accept=".json,application/json" hidden data-action="import"></label></div>
-        ${settingsHistoryHtml()}
-      </section>
-      ${sourcesCard()}
-      ${goalsCard()}
-    </div>
-    <div class="st-col">
-      ${appCard()}
-      <section class="card"><h3>${icon('settings', 18)} ${L('Wygląd, język i przypomnienia', 'Appearance, language and reminders')}</h3>
-<label class="inline small page-subs-opt"><input type="checkbox" data-action="page-subs" ${s.pageSubs === false ? '' : 'checked'}> ${L('Krótkie zdanie pod tytułem strony (po co ona jest)', 'A short line under the page title (what it is for)')}</label>
-<div class="opt-row"><span>${L('Motyw', 'Theme')}</span>${pills('theme', { auto: L('Jak system', 'System'), light: L('Jasny', 'Light'), dark: L('Ciemny', 'Dark') }, s.theme, { toggleable: false })}</div>        <div class="opt-row"><span>${L('Język', 'Language')}</span>${langPills(s.lang || 'en')}</div>        <div class="opt-row"><span>${L('Menu w telefonie', 'Phone menu')}</span>${pills('nav', { bottom: L('Pasek na dole', 'Bottom bar'), drawer: L('Wysuwane z boku', 'Side drawer') }, navMode(), { toggleable: false })}</div>
-        ${weatherSetCard()}
-        ${extrasCard()}
-      </section>
-      ${agentCard()}
-    </div>
+  return `<section class="card">
+    ${setRow(L('Motyw', 'Theme'), '', pills('theme', { auto: L('Jak system', 'System'), light: L('Jasny', 'Light'), dark: L('Ciemny', 'Dark') }, s.theme, { toggleable: false }))}
+    ${setRow(L('Język', 'Language'), '', langPills(s.lang || 'en'))}
+    ${setRow(L('Menu w telefonie', 'Phone menu'), '', pills('nav', { bottom: L('Na dole', 'Bottom'), drawer: L('Z boku', 'Side') }, navMode(), { toggleable: false }))}
+    ${switchRow(L('Zdanie pod tytułem strony', 'Line under the page title'), L('Krótko mówi, do czego jest zakładka.', 'Says briefly what the tab is for.'), 'page-subs', s.pageSubs !== false)}
+  </section>
+  <section class="card">${weatherSetCard()}</section>`;
+}
 
-  </div>
-  <div class="grid-2 settings">
-    ${modulesCard()}
-    ${habitsCard()}
+// ---------- Działy ----------
+const SECTIONS = () => {
+  const s = M.settings(), r = s.reminder || {}, act = s.habits.filter((h) => h.active).length, tabs = tabsOrder(s).filter((k) => !tabOff(k, s)).length;
+  const rem = [r.on, r.tasks, NA.native() && r.events, NA.native() && r.week].filter(Boolean).length;
+  let exp = null; try { exp = localStorage.getItem('dpd.lastExport'); } catch { /* brak */ }
+  return [
+    { k: 'konto', ic: 'users', label: L('Konto', 'Account'), sub: db.sync.user ? db.sync.user.email : L('Załóż konto albo zaloguj się', 'Create an account or sign in'), body: syncCard },
+    { k: 'zakladki', ic: 'grid', label: L('Zakładki', 'Tabs'), sub: L(`${tabs} ${plural(tabs, 'włączona', 'włączone', 'włączonych')}`, `${tabs} on`), body: modulesCard, sep: true },
+    { k: 'nawyki', ic: 'check', label: L('Nawyki i cele', 'Habits and goals'), sub: L(`${act} ${plural(act, 'aktywny nawyk', 'aktywne nawyki', 'aktywnych nawyków')}`, `${act} active ${act === 1 ? 'habit' : 'habits'}`), body: () => habitsCard() + goalsCard() },
+    { k: 'wyglad', ic: 'today', label: L('Wygląd i język', 'Appearance and language'), sub: L('Motyw, menu, pogoda', 'Theme, menu, weather'), body: looksCard },
+    { k: 'powiadomienia', ic: 'bell', label: L('Powiadomienia', 'Notifications'), sub: rem ? L(`${rem} ${plural(rem, 'włączone', 'włączone', 'włączonych')}`, `${rem} on`) : L('Wyłączone', 'Off'), body: remindersCard, sep: true },
+    { k: 'limity', ic: 'clock', label: L('Limity czasu', 'Time limits'), sub: inApk() ? L('Ile minut na którą aplikację', 'How many minutes for each app') : L('W wersji na Androida', 'In the Android version'), body: limitsCard },
+    { k: 'polaczenia', ic: 'link', label: L('Połączenia', 'Connections'), sub: db.sync.user ? L('Strava, kalendarz, Claude', 'Strava, calendar, Claude') : L('Strava, kalendarz, muzyka', 'Strava, calendar, music'), body: () => healthCard() + sourcesCard() + agentCard(), sep: true },
+    { k: 'kopia', ic: 'download', label: L('Kopia zapasowa', 'Backup'), sub: exp ? `${L('Ostatnia', 'Last')}: ${fmtDateShort(exp)}` : L('Jeszcze nie pobrana', 'Not downloaded yet'), body: backupCard },
+    { k: 'o', ic: 'book', label: L('O aplikacji', 'About'), sub: installed() ? L('Zainstalowana', 'Installed') : L('Instalacja na telefonie', 'Install on your phone'), body: appCard },
+  ];
+};
+const ALIAS = { pogoda: 'wyglad', cele: 'nawyki' }; // linki do konkretnej karty w dziale
+
+export function render(p = {}) {
+  const all = SECTIONS(), key = ALIAS[p.s] || p.s, open = all.some((x) => x.k === key), cur = all.find((x) => x.k === key) || all[0];
+  if ((arranging === 'tabs' && cur.k !== 'zakladki') || (arranging === 'habits' && cur.k !== 'nawyki')) arranging = '';
+  return `<header class="page-head set-head${open ? ' in' : ''}"><div><h1>${L('Ustawienia', 'Settings')}</h1></div></header>
+  <div class="set-layout${open ? ' in' : ''}">
+    <nav class="set-nav" aria-label="${L('Działy ustawień', 'Settings sections')}">${all.map((x) => `<a href="#/ustawienia?s=${x.k}" class="${x === cur ? 'on' : ''}${x.sep ? ' sep' : ''}"${x === cur && open ? ' aria-current="page"' : ''}><span class="set-ic">${icon(x.ic, 18)}</span><span class="set-txt"><b>${x.label}</b><small>${esc(x.sub)}</small></span><span class="set-go">${icon('right', 16)}</span></a>`).join('')}</nav>
+    <div class="set-body"><a class="set-back" href="#/ustawienia">${icon('left', 18)} ${L('Ustawienia', 'Settings')}</a><h2>${cur.label}</h2>${cur.body(p)}</div>
   </div>`;
 }
 
@@ -279,10 +325,10 @@ function habitForm(i, ctx) {
 export function mount(el, p, ctx) {
   bindWeatherSet(el, ctx);
   bindAgent(el);
-  if (location.hash.includes('pogoda')) setTimeout(() => el.querySelector('#pogoda')?.scrollIntoView({ block: 'center' }), 50);
+  if (ALIAS[p.s]) setTimeout(() => el.querySelector(`#${p.s}`)?.scrollIntoView({ block: 'center' }), 50);
   // Zajęte miejsce w chmurze (pliki + wpisy); limit: 150 MB plików na konto, właściciel 900 MB (supabase/schema.sql, sekcja 6)
   const us = el.querySelector('[data-usage]');
-  if (us) Promise.all([db.storageUsage(), db.rpc('quota_mb', { uid: db.sync.user?.id }).catch(() => null)]).then(([u, q]) => { if (!u) { us.remove(); return; } const lim = q || (isOwner() ? 900 : 150); const mb = (b) => (b / 1048576).toLocaleString(getLang() === 'pl' ? 'pl-PL' : 'en-GB', { maximumFractionDigits: 1 }); us.innerHTML = L(`Zajęte miejsce: <b>${mb(u.bytes)} MB</b> zdjęć (${u.files}) z limitu ${lim} MB · wpisy: ${u.records} (${mb(u.recordsBytes)} MB)`, `Used space: <b>${mb(u.bytes)} MB</b> of photos (${u.files}) of the ${lim} MB limit · entries: ${u.records} (${mb(u.recordsBytes)} MB)`); }).catch(() => us.remove());
+  if (us) Promise.all([db.storageUsage(), db.rpc('quota_mb', { uid: db.sync.user?.id }).catch(() => null)]).then(([u, q]) => { if (!u) { us.closest('.set-row').remove(); return; } const lim = q || (isOwner() ? 900 : 150); const mb = (b) => (b / 1048576).toLocaleString(getLang() === 'pl' ? 'pl-PL' : 'en-GB', { maximumFractionDigits: 1 }); us.innerHTML = L(`<b>${mb(u.bytes)} MB</b> zdjęć (${u.files}) z limitu ${lim} MB · wpisy: ${u.records} (${mb(u.recordsBytes)} MB)`, `<b>${mb(u.bytes)} MB</b> of photos (${u.files}) of the ${lim} MB limit · entries: ${u.records} (${mb(u.recordsBytes)} MB)`); }).catch(() => us.closest('.set-row')?.remove());
   bindPills(el);
   // „Wczytaj” (etykieta z ukrytym polem pliku) działa też z klawiatury
   el.addEventListener('keydown', (e) => {
@@ -300,8 +346,8 @@ export function mount(el, p, ctx) {
     const ex = el.querySelector('[data-action="export"]');
     if (ex?.lastChild?.nodeType === 3) ex.lastChild.textContent = ' ' + (dir ? L('Zapisz kopię', 'Save backup') : L('Pobierz', 'Download'));
     bk.innerHTML = dir
-      ? `<span class="small">${icon('book', 14)} ${L('Folder na kopie', 'Backup folder')}: <b>${esc(dir.name)}</b></span><span class="bk-acts"><button type="button" class="btn ghost sm" data-bk="pick">${L('Zmień', 'Change')}</button><button type="button" class="btn ghost sm" data-bk="forget">${L('Bez folderu', 'No folder')}</button></span>`
-      : `<span class="muted small">${L('Bez folderu kopia trafia do „Pobranych”.', 'Without a folder the backup goes to Downloads.')}</span><span class="bk-acts"><button type="button" class="btn ghost sm" data-bk="pick">${L('Wybierz folder', 'Choose folder')}</button></span>`;
+      ? `<span class="set-txt"><b>${L('Folder', 'Folder')}</b><small>${esc(dir.name)}</small></span><span class="bk-acts"><button type="button" class="btn ghost sm" data-bk="pick">${L('Zmień', 'Change')}</button><button type="button" class="btn ghost sm" data-bk="forget">${L('Bez folderu', 'No folder')}</button></span>`
+      : `<span class="set-txt"><b>${L('Folder', 'Folder')}</b><small>${L('Teraz kopia trafia do „Pobranych”.', 'The backup goes to Downloads now.')}</small></span><span class="bk-acts"><button type="button" class="btn ghost sm" data-bk="pick">${L('Wybierz folder', 'Choose folder')}</button></span>`;
   };
   drawBk();
   bk?.addEventListener('click', async (e) => {
@@ -321,7 +367,8 @@ export function mount(el, p, ctx) {
     if (!t) return;
     const a = t.dataset.action, i = t.dataset.i !== undefined ? Number(t.dataset.i) : null;
     const s = M.settings();
-    if (a === 'habit-import') import('../habitimport.js').then((x) => x.habitImportModal(ctx));
+    if (a === 'arrange') { arranging = arranging === t.dataset.what ? '' : t.dataset.what; ctx.rerender(); }
+    else if (a === 'habit-import') import('../habitimport.js').then((x) => x.habitImportModal(ctx));
     else if (a === 'habit-new') habitForm(null, ctx);
     else if (a === 'habit-edit') habitForm(i, ctx);
     else if (a === 'habit-up' || a === 'habit-down') {
@@ -332,7 +379,7 @@ export function mount(el, p, ctx) {
       const k = t.dataset.key;
       await db.saveSettings({ ...s, habits: M.retitleModuleHabits(s, k, (s.names?.[k] || '').trim()), names: { ...(s.names || {}), [k]: '' } }); savedToast(L(`Przywrócono nazwę „${M.TABS[k]}”`, `Restored “${M.TABS[k]}”`)); ctx.rerender();
     } else if (a === 'tab-up' || a === 'tab-down') {
-      const order = M.groupedTabOrder(s).filter((k) => k !== 'bieganie' && k !== 'rower' && k !== 'cialo' && (k !== 'cele' || s.plan) && (k !== 'zadania' || s.modules.kalendarz === false)); const j = a === 'tab-up' ? i - 1 : i + 1;
+      const order = tabsOrder(s); const j = a === 'tab-up' ? i - 1 : i + 1;
       [order[i], order[j]] = [order[j], order[i]];
       order.splice(order.indexOf('aktywnosci') + 1, 0, 'bieganie', 'rower', 'cialo'); // podzakładki trzymamy przy „Aktywnościach”
       await db.saveSettings({ ...s, order }); ctx.rerender();
@@ -353,7 +400,7 @@ export function mount(el, p, ctx) {
     else if (a === 'forgot') {
       const m = openModal(`<h2>${L('Reset hasła', 'Reset password')}</h2><form class="form">
         <p class="muted small">${L('Na ten adres zostanie wysłany link do ustawienia nowego hasła.', 'A link to set a new password will be sent to this address.')}</p>
-        <label>${L('E-mail', 'Email')}<input name="email" type="email" required value="${esc(el.querySelector('[data-form="login"] [name=email]')?.value || '')}" placeholder="${L('ty@przyklad.pl', 'you@example.com')}"></label>
+        <label>${L('E-mail', 'Email')}<input name="email" type="email" required value="${esc(el.querySelector('.acc-card [name=email]')?.value || '')}" placeholder="${L('ty@przyklad.pl', 'you@example.com')}"></label>
         <div class="form-actions"><button class="btn">${L('Wyślij link', 'Send link')}</button></div></form>`);
       m.querySelector('form').onsubmit = async (e) => {
         e.preventDefault();
@@ -361,14 +408,7 @@ export function mount(el, p, ctx) {
         catch (err) { toast(authMsg(err), 6000); }
       };
     } else if (a === 'newpass') newPassModal();
-    else if (a === 'signup') {
-      const f = el.querySelector('[data-form="login"]');
-      if (!f.reportValidity()) return;
-      try {
-        const res = await db.signUp(f.email.value.trim(), f.password.value);
-        toast(res.session ? L('Konto założone, zalogowano', 'Account created, signed in') : L('Sprawdź skrzynkę i potwierdź e-mail, potem się zaloguj', 'Check your inbox, confirm your email, then sign in'), 5000);
-      } catch (err) { toast(authMsg(err), 6000); }
-    } else if (a === 'export') {
+    else if (a === 'export') {
       // Z wybranym folderem kopia trafia do niego (z datą + day-by-day-latest.json); bez folderu albo bez zgody – do „Pobranych”
       const BD = await import('../backupdir.js');
       const dir = await BD.getDir();
@@ -466,8 +506,18 @@ export function mount(el, p, ctx) {
       localStorage.setItem('dpd.sbKey', d.key.trim());
       location.reload();
     } else if (f.dataset.form === 'login') {
+      const b = f.querySelector('.acc-go'); b.disabled = true;
       try { await db.signIn(f.email.value.trim(), f.password.value); toast(L('Zalogowano', 'Signed in')); ctx.rerender(); }
-      catch (err) { toast(authMsg(err), 5000); }
+      catch (err) { b.disabled = false; toast(authMsg(err), 5000); }
+    } else if (f.dataset.form === 'signup') {
+      const b = f.querySelector('.acc-go'); b.disabled = true;
+      try {
+        lastEmail = f.email.value.trim();
+        const res = await db.signUp(lastEmail, f.password.value);
+        markNew();
+        if (res.session) { toast(L('Konto założone', 'Account created'), 5000); location.hash = '#/dzis'; }
+        else { toast(L('Kliknij link w mailu, który właśnie idzie, a potem zaloguj się tutaj. Zajrzyj też do spamu.', 'Click the link in the email we’re sending, then sign in here. Check spam too.'), 9000); location.hash = '#/ustawienia?s=konto&tryb=login'; }
+      } catch (err) { b.disabled = false; toast(authMsg(err), 6000); }
     }
   });
 }
@@ -505,8 +555,8 @@ function authMsg(err) {
 function weatherSetCard() {
   const src = placeSource(), home = M.settings().travel?.home;
   const ph = src === 'off' ? L('wyłączona', 'off') : src === 'own' ? placeName() : src === 'home' ? `${placeName()} · ${L('dom z Podróży', 'home from Travel')}` : L('Wpisz miasto', 'Type a city');
-  const tip = L('Pogoda stoi nad tytułem każdej zakładki, a we Wnioskach porównuje dni z nawykami. Bez własnego miasta bierze dom z Podróży.', 'Weather shows above every tab title and Insights compare it with your habits. Without its own city it uses your home from Travel.');
-  return `<div class="opt-row wx-set" id="pogoda" title="${esc(tip)}"><span>${L('Pogoda', 'Weather')}</span>
+  const tip = L('Widać ją nad tytułem każdej zakładki i we Wnioskach. Bez miasta bierze dom z Podróży.', 'Shown above every tab title and in Insights. Without a city it uses your home from Travel.');
+  return `<div class="set-row wx-set" id="pogoda"><span class="set-txt"><b>${L('Pogoda', 'Weather')}</b><small>${esc(tip)}</small></span>
     <form class="wx-find" data-wxfind><input name="q" placeholder="${esc(ph)}" aria-label="${L('Miasto pogody', 'Weather city')}: ${esc(ph)}" autocomplete="off"><button class="btn ghost sm icon-only" aria-label="${L('Szukaj miasta', 'Search city')}">${icon('search', 16)}</button>${src === 'own' && home ? `<button type="button" class="btn ghost sm icon-only" data-wxmode="home" aria-label="${L('Używaj domu z Podróży', 'Use home from Travel')}" title="${L('Używaj domu z Podróży', 'Use home from Travel')}">${icon('home', 16)}</button>` : ''}${src === 'off' ? `<button type="button" class="btn ghost sm" data-wxmode="home">${L('Włącz', 'Turn on')}</button>` : `<button type="button" class="btn ghost sm" data-wxmode="off">${L('Wyłącz', 'Turn off')}</button>`}</form>
     <div class="wx-res chips"></div></div>`;
 }
@@ -529,7 +579,7 @@ function agentCard() {
   if (!db.sync.user) return '';
   const logs = db.list('agentlog').sort((a, b) => String(b.data.at).localeCompare(String(a.data.at))).slice(0, 8);
   const when = (iso) => new Date(iso).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-  return `<section class="card ag-set" id="claude"><h3>${icon('key', 18)} ${L('Claude (konektor)', 'Claude (connector)')}</h3>
+  return `<section class="card ag-set" id="claude"><h3>Claude</h3>
     <p class="muted small">${L('Stały dostęp Claude’a do aplikacji: czytanie, dodawanie i zmiany, bez usuwania. Każdą zmianę da się cofnąć.', 'Lasting Claude access to the app: reading, adding and editing, no deleting. Every change can be undone.')}</p>
     <p class="small ag-state">${L('Sprawdzam…', 'Checking…')}</p>
     <div class="ag-new" hidden>
