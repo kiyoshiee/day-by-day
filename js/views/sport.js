@@ -2,7 +2,7 @@
 // Dziennik treningów, rekordy, wykresy, import ze Stravy (activities.csv – biegi i jazdy naraz).
 
 import * as db from '../db.js';
-import { pageTitle } from '../model.js';
+import { pageTitle, sameRun } from '../model.js';
 import { barChart, lineChart } from '../charts.js';
 import { icon, openModal, closeModal, toast, savedToast, deletedToast, pills, bindPills, emptyState, formData, pickYear, yearChips } from '../ui.js';
 import { today, addDays, weekStart, fmtDate, esc, num, fmtNum, fmtDuration, parseDuration, fmtPace, fmtMinutes, sum, parseCSV, iso, pad, MONTHS_SHORT, MONTHS, DOW_SHORT, cap, dm } from '../util.js';
@@ -380,9 +380,9 @@ export function importStravaCSV(text) {
     });
     counts[cls.kind]++;
   }
-  // odhaczenia z „Dziś” (bez szczegółów) z dni, które przyszły ze Stravy – do usunięcia
+  // odhaczenia z „Dziś” (bez szczegółów) i te same treningi pobrane wcześniej z telefonu (Health Connect) z dni, które przyszły ze Stravy – do usunięcia
   const got = new Set(items.map((x) => `${x.kind}|${x.data.date}`));
-  const drop = ['run', 'ride'].flatMap((k) => db.list(k).filter((r) => r.data.quick && got.has(`${k}|${r.data.date}`)).map((r) => r.id));
+  const drop = ['run', 'ride'].flatMap((k) => db.list(k).filter((r) => got.has(`${k}|${r.data.date}`) && (r.data.quick || (r.data.source === 'hc' && items.some((x) => x.kind === k && x.data.date === r.data.date && sameRun(x.data, r.data))))).map((r) => r.id));
   return { items, counts, files, drop };
 }
 

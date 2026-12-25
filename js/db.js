@@ -58,6 +58,7 @@ const emit = (source) => listeners.forEach((fn) => fn(source));
 
 // ---------- Rekordy ----------
 export const get = (id) => { const r = mem.get(id); return r && !r.deleted ? r : null; };
+export const known = (id) => mem.has(id); // także usunięte
 export const list = (kind) => [...mem.values()].filter((r) => r.kind === kind && !r.deleted);
 export const allRecords = () => [...mem.values()].filter((r) => !r.deleted);
 

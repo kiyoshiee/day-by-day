@@ -125,6 +125,7 @@ function settingsHistoryHtml() {
 const nativeRem = (r) => `${M.moduleOn('kalendarz') ? `<label class="inline opt-check"><input type="checkbox" data-action="rem-events" ${r.events ? 'checked' : ''}> ${L('Przypomnij pół godziny przed wydarzeniem', 'Remind me half an hour before an event')}</label>` : ''}
     <label class="inline opt-check"><input type="checkbox" data-action="rem-week" ${r.week ? 'checked' : ''}> ${L('W niedzielę o 19:00 przypomnij o uzupełnieniu tygodnia', 'On Sunday at 19:00, remind me to complete the week')}</label>
     ${M.activeHabits().some((h) => h.id === 'telefon') ? `<label class="inline opt-check"><input type="checkbox" data-action="nat-screen" ${NA.screenOn() ? 'checked' : ''}> ${L('Wpisuj czas ekranowy z tego telefonu (tylko puste dni)', 'Fill in screen time from this phone (empty days only)')}</label>` : ''}
+    ${NA.state.health && (M.moduleOn('bieganie') || M.moduleOn('rower')) ? `<label class="inline opt-check"><input type="checkbox" data-action="nat-runs" ${NA.runsOn() ? 'checked' : ''}> ${L('Dodawaj biegi i jazdy z Health Connect (np. ze Stravy)', 'Add runs and rides from Health Connect (e.g. from Strava)')}</label>` : ''}
     <p class="muted small">${L('Powiadomienia przychodzą też przy zamkniętej aplikacji, czasem z kilkuminutowym opóźnieniem. Wydarzenia z Kalendarza Google przypomina sam Google.', 'Notifications arrive even when the app is closed, sometimes a few minutes late. Google Calendar events are left to Google.')}
       ${NA.state.notify === false ? `<button class="link-btn" data-action="nat-notify">${L('Zezwól na powiadomienia', 'Allow notifications')}</button>` : ''} ${NA.screenOn() && NA.state.usage === false ? `<button class="link-btn" data-action="nat-usage">${L('Włącz dostęp do użycia', 'Turn on usage access')}</button>` : ''}</p>`;
 
@@ -415,6 +416,7 @@ export function mount(el, p, ctx) {
       const s = M.settings();
       await db.saveSettings({ ...s, goals: { ...(s.goals || {}), [t.dataset.goal]: num(t.value) || null } }); toast(L('Zapisano cel', 'Goal saved')); return;
     }
+    if (t.dataset.action === 'nat-runs') { NA.setRuns(t.checked); return; }
     if (t.dataset.action === 'nat-screen') { NA.setScreen(t.checked); if (t.checked && NA.state.usage === false) NA.askUsage(); ctx.rerender(); return; }
     if (['rem-on', 'rem-time', 'rem-tasks', 'rem-events', 'rem-week'].includes(t.dataset.action)) {
       const s = M.settings(); const box = el.querySelector('[data-action="rem-on"]');

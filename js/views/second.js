@@ -459,7 +459,7 @@ function dayDetails(d) {
   }).join('');
   // Nawyki „X razy w tygodniu”: liczy się cały tydzień (pon–nd) tego dnia, nie sam dzień
   const ws = M.weekOf(d);
-  const weekly = M.activeHabits().filter((h) => h.perWeek && M.started(h, d, idx)).map((h) => {
+  const weekly = M.activeHabits().filter((h) => h.perWeek && ws[ws.length - 1] >= M.goalStart(h, idx)).map((h) => {
     const n = ws.filter((x) => M.isDone(h, M.habitValue(h, x, idx))).length;
     const today_ = M.isDone(h, M.habitValue(h, d, idx));
     const pw = M.perWeekAt(h, ws[0]), met = n >= pw;
@@ -471,7 +471,9 @@ function dayDetails(d) {
     <ul class="dd-finds">${finds.map((c) => `<li><a href="https://coord.info/${esc(c.gc)}" target="_blank" rel="noopener"><b>${esc(c.name || c.gc)}</b></a> <span class="muted">${esc(c.gc)}${c.d ? ` · D${c.d}/T${c.t}` : ''}${(c.state && c.state !== 'None') || c.country ? ` · ${esc(c.state && c.state !== 'None' ? c.state : c.country)}` : ''}</span></li>`).join('')}</ul></details>` : '';
   const local = db.list('event').filter((r) => r.data.date <= d && d <= (r.data.endDate || r.data.date)).map((r) => r.data);
   const evHtml = (list) => list.map((e) => `<li>${e.birthday ? ico('cake') : `<span class="dd-time">${esc(e.time || L('cały dzień', 'all day'))}</span>`} ${esc(e.title)}${e.location ? ` <span class="muted">· ${esc(e.location)}</span>` : ''}</li>`).join('');
+  const song = M.moduleOn('muzyka') ? MU.songOf(MU.dayRec(d)) : null; // ta sama piosenka co na małej karcie
   return `<div class="day-details">
+    ${song ? `<div class="dd-sec"><h4>${L('Piosenka dnia', 'Song of the day')}</h4><div class="mu-song">${MU.coverHtml(song)}<div class="mu-meta"><b><a href="#/muzyka?d=${d}" data-close>${esc(song.t)}</a></b><span class="muted small">${esc(song.a)}</span></div>${MU.spotifyHtml(song)}</div></div>` : ''}
     ${habits.length ? `<div class="dd-sec"><h4>${L('Nawyki', 'Habits')}</h4><div class="dd-habits">${chips}</div></div>` : ''}
     ${weekly ? `<div class="dd-sec"><h4>${L('Tygodniowe (cały tydzień)', 'Weekly (whole week)')}</h4><div class="dd-habits">${weekly}</div></div>` : ''}
     ${geoHtml}

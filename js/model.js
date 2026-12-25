@@ -254,6 +254,17 @@ export function habitStart(h, idx) {
 // Nawyk bez żadnego wpisu (np. nowy albo nieużywany) – w statystykach „–” zamiast 0%.
 export const hasEntries = (h, idx) => { habitStart(h, idx); return startCache.get(idx || startCache)['?' + h.id]; };
 export const started = (h, date, idx) => date >= habitStart(h, idx);
+// Ten sam trening z dwóch źródeł (Strava, Health Connect, ręcznie): dystans różni się najwyżej o 5% (min. 200 m)
+export const sameRun = (a, b) => Math.abs((Number(a.km) || 0) - (Number(b.km) || 0)) <= Math.max(0.2, (Number(a.km) || 0) * 0.05);
+// Od kiedy liczy się cel tygodniowy: początek obecnego okresu wpisów. Import dawnych treningów sprzed długiej przerwy
+// (ponad 90 dni) nie znaczy, że już wtedy był cel, więc nie pokazujemy „0/2” wstecz.
+export function goalStart(h, idx) {
+  if (h.type !== 'auto') return habitStart(h, idx);
+  const ds = Object.keys(idx?.[h.source] || {}).sort();
+  let i = ds.length - 1;
+  while (i > 0 && (parseISO(ds[i]) - parseISO(ds[i - 1])) / 86400000 <= 90) i--;
+  return [ds[i], h.created].filter(Boolean).sort()[0] || today();
+}
 
 // Urlop: settings.vacations = [{ from, to }]. Dni urlopu nie obniżają procentów i nie przerywają serii
 // (zrobiony nawyk w czasie urlopu nadal się liczy na plus).
