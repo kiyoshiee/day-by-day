@@ -16,4 +16,4 @@ export const OWNER_EMAIL_SHA256 = 'dd30865cb73ca0e70215d2c3f599cedbae1a15b8c6060
 export const GOOGLE_CLIENT_ID = '454413866956-f52orrm77o1tc5npd7j0air1hc1q5e1f.apps.googleusercontent.com';
 
 // Plik APK wersji na Androida (limity czasu). Pusty = instrukcji nie widać.
-export const APK_URL = '';
+export const APK_URL = 'https://github.com/kiyoshiee/day-by-day/releases/latest/download/day-by-day.apk';

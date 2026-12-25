@@ -109,12 +109,13 @@ export async function applyTicks(l = ticks) {
     await db.save(r.kind, { ...r.data, done: true, doneAt: x.k === 't' ? x.d : new Date().toISOString() }, r.id);
   }
   send({ t: 'ticked', items: todo });
+  repaint();
 }
 
 // Dopisane z widżetów: [{ id, k: 'shop' | 'note', list, text, at }]. Ślad po id chroni przed podwójnym dodaniem,
 // gdyby telefon nie dostał potwierdzenia.
 const ADDED_KEY = 'dpd.native.added';
-let adds = [], adding = false;
+let adds = [], adding = false, repaint = () => {}; // odświeża otwarty widok, ale nie w trakcie pisania
 export async function applyAdds(l = adds) {
   adds = l;
   if (!adds.length || adding || !fresh()) return;
@@ -134,6 +135,8 @@ export async function applyAdds(l = adds) {
   }
   adding = false;
   send({ t: 'added', ids: ok });
+  repaint();
+  if (adds.length) applyAdds(); // przyszły w trakcie zapisu
 }
 
 // Treningi z Health Connect (Strava, Garmin…): [{ id, kind: 'run' | 'ride', at, sec, km }]. Bez duplikatów z importem i wpisami ręcznymi.
@@ -154,12 +157,14 @@ export async function addRuns(l = runs) {
     await db.save(x.kind, { date, time: `${pad(dt.getHours())}:${pad(dt.getMinutes())}`, km, sec: Math.round(x.sec), elev: null, name: '', note: '', link: '', source: 'hc' }, id);
     n++;
   }
+  if (n) repaint();
   if (n) toast(L(`Dodane treningi z telefonu: ${n}`, `Workouts added from the phone: ${n}`));
   return n;
 }
 
-export function startNative({ add, rerender }) {
+export function startNative({ add, rerender, refresh }) {
   if (!native()) return;
+  repaint = refresh;
   let timer = null, loadingEvents = false;
   const plan = () => {
     clearTimeout(timer);

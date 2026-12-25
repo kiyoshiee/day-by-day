@@ -300,7 +300,7 @@ async function start() {
   // Wejście z linku „zresetuj hasło”: sesja mogła się ustawić, zanim podpięliśmy nasłuch zdarzeń logowania
   if (RECOVERY && db.sync.user) { RECOVERY = false; db.sync.recovery = false; settingsView.newPassModal(); }
   refreshOwner().then((ch) => ch && render()); // zakładka Admin pojawia się tylko u właściciela
-  if (window.DbdNative) import('./native.js').then(async (n) => { const x = await import('./extras.js'); n.startNative({ rerender: render, add: (text) => x.quickAddModal({ rerender: render }, text) }); }); // wersja na Androida
+  if (window.DbdNative) import('./native.js').then(async (n) => { const x = await import('./extras.js'); n.startNative({ rerender: render, refresh: rerenderSafely, add: (text) => x.quickAddModal({ rerender: render }, text) }); }); // wersja na Androida
   setTimeout(() => import('./extras.js').then((x) => x.autoBackupCheck()), 4000); // cotygodniowa kopia (jeśli włączona)
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     // Przy otwarciu aplikacji kod i tak przychodzi świeży z sieci (sw.js: „najpierw sieć”), więc wersja znaleziona
