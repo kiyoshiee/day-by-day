@@ -18,4 +18,4 @@ export const GOOGLE_CLIENT_ID = '454413866956-f52orrm77o1tc5npd7j0air1hc1q5e1f.a
 // Plik APK wersji na Androida (limity czasu). Pusty = instrukcji nie widać.
 export const APK_URL = 'https://github.com/kiyoshiee/day-by-day/releases/latest/download/day-by-day.apk';
 // Najnowsza wydana wersja. Zmieniaj dopiero, gdy plik jest już w Releases: od tego zależy pasek „Jest nowa wersja”.
-export const APK = { code: 16, name: '0.9.7', note: { pl: 'Sen i strony wpiszesz prosto z widżetu, także za poprzednie dni, a widżet biegania pokazuje datę.', en: 'Enter sleep and pages right on the widget, for past days too, and the running widget shows the date.' } };
+export const APK = { code: 17, name: '0.9.8', note: { pl: 'Limity czasu otwierają się od razu w Ustawieniach, bez osobnej ikony. Twoje limity i zgody zostają.', en: 'Time limits now open right from Settings, with no separate icon. Your limits and permissions stay.' } };
