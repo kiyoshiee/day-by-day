@@ -18,4 +18,4 @@ export const GOOGLE_CLIENT_ID = '454413866956-f52orrm77o1tc5npd7j0air1hc1q5e1f.a
 // Plik APK wersji na Androida (limity czasu). Pusty = instrukcji nie widać.
 export const APK_URL = 'https://github.com/kiyoshiee/day-by-day/releases/latest/download/day-by-day.apk';
 // Najnowsza wydana wersja. Zmieniaj dopiero, gdy plik jest już w Releases: od tego zależy pasek „Jest nowa wersja”.
-export const APK = { code: 14, name: '0.9.5', note: { pl: 'Blokady po limicie nie da się już zdjąć przeciągnięciem karty ani podzielonym ekranem.', en: 'The block after a limit can no longer be dodged by dragging the app card or using split screen.' } };
+export const APK = { code: 15, name: '0.9.6', note: { pl: '„Zamknij aplikację” po limicie naprawdę ją zamyka, a karta nie pokazuje treści.', en: '“Close the app” after a limit really closes it, and its card no longer shows the content.' } };
