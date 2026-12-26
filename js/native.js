@@ -84,6 +84,8 @@ function runState() {
   });
   // biegi z planu (od APK 0.9.7); kilka tygodni naprzód, żeby widżet działał też bez otwierania aplikacji
   const longs = nextRuns(p, 4).map((x) => ({ date: x.date, title: x.kind === 'race' ? (M.settings().run.race.name || L('Start', 'Race')) : `${runName(x)}: ${fmtNum(x.km, 1)} km`, done: false }));
+  // przy biegu z planu (od APK 0.9.7) liczba biegów z tego tygodnia myliła, bo bieg bywa już z następnego
+  if (longs.length && state.version >= 16) weeks.forEach((w) => { w.sub = ''; });
   return { weeks, longs, race: race >= t ? race : '' };
 }
 function weekState(idx) {

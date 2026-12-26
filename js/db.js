@@ -41,6 +41,9 @@ export async function open() {
     const r = indexedDB.open(DB_NAME, 1);
     r.onupgradeneeded = () => {
       const db = r.result;
+      // Baza powstaje od zera, także gdy przeglądarka skasowała uszkodzoną. Zapamiętane miejsce pobierania jest wtedy
+      // nieaktualne: bez tego przyszłyby tylko nowe zmiany, a domyślne ustawienia mogłyby nadpisać te w chmurze.
+      Object.keys(localStorage).filter((k) => k.startsWith('dpd.pull.')).forEach((k) => localStorage.removeItem(k));
       db.createObjectStore('records', { keyPath: 'id' });
       db.createObjectStore('blobs');
       db.createObjectStore('queue');
