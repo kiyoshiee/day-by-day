@@ -6,7 +6,7 @@ import * as db from './db.js';
 import { icon, ico, openModal, closeModal, savedToast, deletedToast, formData } from './ui.js';
 import { today, addDays, weekStart, parseISO, esc, num, fmtNum, fmtDuration, fmtPace, sum, fmtDate, dm } from './util.js';
 import { L, plural } from './i18n.js';
-import { plan, longRun, nextRun, longDay, longChart } from './plan.js';
+import { plan, weekIdx, longRun, longDay, longChart, runDays, runFix } from './plan.js';
 
 const cfg = () => M.settings().run || {};
 const DIST = [[1, '1 km'], [5, '5 km'], [10, '10 km'], [15, '15 km'], [21.0975, () => L('Półmaraton', 'Half marathon')], [30, '30 km'], [42.195, () => L('Maraton', 'Marathon')]];
@@ -39,27 +39,88 @@ export function predictions(all = runs(), from = addDays(today(), -120)) {
 }
 const farTxt = (p) => L(`najdłuższy bieg: ${fmtNum(p.longest, 1)} km`, `longest run: ${fmtNum(p.longest, 1)} km`);
 
-// Plan długich biegów (ten sam co w Celach): najbliższy z datą, a niżej wszystkie tygodnie
+// --- Biegi tygodnia: dystans i rodzaj każdego z nich ---
+// Podstawą jest długi bieg z planu. Zwykłe to połowa długiego (najwyżej 7 km) i kilometr więcej; czwarty bieg jest krótki.
+// Mocniejszy bieg (settings.run.quality) zastępuje drugi zwykły: 4 tygodnie bez, potem interwały, a 5 ostatnich przed startem tempo.
+const QUALITY = ['intervals', 'tempo', 'sharp'];
+const paceOf = (km) => { const x = predictions().find((q) => q.d === km); return x?.sec ? x.sec / km : null; };
+// tempo startowe z celu, ale nie szybciej, niż pozwala dzisiejsza forma na 10 km: plan przyspiesza razem z wynikami
+function racePace() {
+  const r = cfg().race || {}, goal = r.goal > 0 ? r.goal / (Number(r.km) || 21.0975) : null, now = paceOf(10) || paceOf(5);
+  return goal && now ? Math.max(goal, now) : goal || now;
+}
+const raceIn = (ws) => (cfg().race?.date ? Math.round((parseISO(weekStart(cfg().race.date)) - parseISO(ws)) / 6048e5) : null);
+function quality(p, ws, long) {
+  const wi = weekIdx(p, ws), left = raceIn(ws);
+  if (!cfg().quality || wi < 3) return null;
+  if (left === null || left > 5) { const reps = Math.min(6, 4 + Math.floor((wi - 3) / 2)), km = Math.round(3 + reps * 0.8 + (reps - 1) * 0.25); return km <= long ? { kind: 'intervals', km, reps } : null; }
+  if (left < 1) return null;
+  const fast = left > 3 ? 4 : 5; return fast + 3 <= long ? { kind: 'tempo', km: fast + 3, fast } : null;
+}
+export function weekRuns(p, ws) {
+  if (!p?.start || addDays(ws, 6) < (p.warmupFrom || p.start)) return [];
+  const t = today(), race = cfg().race, days = runDays(ws), fix = runFix(ws);
+  if (raceIn(ws) === 0) { // tydzień startu: spokojnie, krótkie przetarcie i zawody
+    const before = days.filter((d) => d < addDays(race.date, -1));
+    const l = before.map((date, i) => (i === before.length - 1 && cfg().quality ? { date, kind: 'sharp', km: 5 } : { date, kind: 'light', km: Number(fix.light) || 5 }));
+    return race.date >= t ? [...l, { date: race.date, kind: 'race', km: Number(race.km) || 21.0975 }] : l;
+  }
+  const long = longRun(p, ws); if (!long) return [];
+  const at = long.done ? null : long.date;
+  const free = days.filter((d) => !at || Math.abs(parseISO(d) - parseISO(at)) > 1.5 * 864e5);
+  // biegi już zrobione w tym tygodniu zajmują pierwsze miejsca na liście
+  const did = db.list('run').filter((r) => r.data.date >= ws && r.data.date <= t).length - (long.done ? 1 : 0);
+  const easy = Math.max(2, Math.min(7, Math.round(long.km / 2))), hard = quality(p, ws, long.km);
+  const seq = [{ kind: 'easy', km: easy }, hard || { kind: 'second', km: Math.min(easy + 1, Math.max(2, Math.floor(long.km))) }];
+  const out = free.map((date, i) => ({ date, ...(seq[did + i] || { kind: 'light', km: Math.min(5, Math.max(2, easy - 1)) }) }));
+  if (at) out.push({ date: at, kind: 'long', km: long.km });
+  return out.map((x) => ({ ...x, km: Number(fix[x.kind]) || x.km })).sort((a, b) => a.date.localeCompare(b.date));
+}
+// Najbliższe biegi z kilku tygodni (karta w Bieganiu i widżet)
+export const nextRuns = (p, weeks = 3) => (p?.start ? [...Array(weeks)].flatMap((_, i) => weekRuns(p, addDays(weekStart(today()), i * 7))) : []);
+export const runName = (x) => ({ easy: L('Spokojny bieg', 'Easy run'), second: L('Spokojny bieg', 'Easy run'), light: L('Krótki bieg', 'Short run'), long: L('Długi bieg', 'Long run'), intervals: L('Interwały', 'Intervals'), tempo: L('Tempo startowe', 'Race pace'), sharp: L('Przetarcie', 'Shake-out run'), race: esc(cfg().race?.name || L('Start', 'Race')) })[x.kind];
+function runHow(x) {
+  const p5 = paceOf(5), rp = racePace(), at = (v) => (v ? L(` po ok. ${fmtPace(v)}`, ` at about ${fmtPace(v)}`) : '');
+  const ease = L('Gdy coś boli, pobiegnij całość spokojnie.', 'If anything hurts, run it all easy.');
+  return {
+    easy: L('Tempo, przy którym da się rozmawiać.', 'A pace you can talk at.'),
+    light: L('Lekko. Przy zmęczonych nogach możesz go odpuścić.', 'Light. Skip it if your legs are tired.'),
+    long: L('Spokojnie, wolniej niż zwykle. Liczy się dystans.', 'Easy, slower than usual. Distance is what counts.'),
+    intervals: L(`2 km rozgrzewki, ${x.reps} × 800 m szybko${at(p5)}, między nimi 2 min truchtu, na koniec 1 km luźno. ${ease}`, `2 km warm-up, ${x.reps} × 800 m fast${at(p5)} with 2 min of jogging in between, then 1 km easy. ${ease}`),
+    tempo: L(`2 km rozgrzewki, ${x.fast} km${at(rp) || ' tempem startowym'}, na koniec 1 km luźno. ${ease}`, `2 km warm-up, ${x.fast} km${at(rp) || ' at race pace'}, then 1 km easy. ${ease}`),
+    sharp: L(`2 km luźno, 2 km${at(rp) || ' tempem startowym'}, 1 km luźno. Nogi mają zostać świeże.`, `2 km easy, 2 km${at(rp) || ' at race pace'}, 1 km easy. Keep your legs fresh.`),
+    race: L('Powodzenia. Pierwsze kilometry spokojnie.', 'Good luck. Take the first kilometres easy.'),
+  }[x.kind === 'second' ? 'easy' : x.kind];
+}
+
+// Karta w Bieganiu: najpierw najbliższy bieg, pod nim reszta jego tygodnia, a wykres i ustawienia zwinięte
 export function planPanel(short = false) {
   const p = plan(); if (!p?.start) return '';
-  const t = today(), ws = weekStart(t), here = longRun(p, ws), long = [here, longRun(p, addDays(ws, 7)), longRun(p, addDays(ws, 14))].find((x) => x?.date && !x.done);
-  if (!long) return '';
-  const n = runs().filter((r) => r.date >= ws && r.date <= t).length, longAt = long.date < t ? t : long.date, soon = nextRun(), isLong = longAt <= soon, date = isLong ? longAt : soon;
+  const t = today(), ws = weekStart(t), all = nextRuns(p), first = all[0];
+  if (!first) return '';
+  const fw = weekStart(first.date), rest = all.slice(1).filter((x) => x.date <= addDays(fw, 6)), here = longRun(p, ws);
+  const n = db.list('run').filter((r) => r.data.date >= ws && r.data.date <= t).length, left = sum([first, ...rest].map((x) => x.km));
   const names = [...Array(7)].map((_, i) => parseISO(addDays(ws, i)).toLocaleDateString(L('pl', 'en-GB'), { weekday: 'long' }));
   const when = (x) => { const d = Math.round((parseISO(x) - parseISO(t)) / 864e5); return `${d === 0 ? L('dziś', 'today') : d === 1 ? L('jutro', 'tomorrow') : names[(parseISO(x).getDay() + 6) % 7]}, ${dm(x)}`; };
-  const day = `<label class="rp-day"><span>${L('Dzień długiego biegu', 'Long run day')}</span><select data-action="long-day"><option value="">${L('w rytmie co 2 dni', 'every 2 days')}</option>${names.map((x, i) => `<option value="${i}"${i === longDay() ? ' selected' : ''}>${x}</option>`).join('')}</select></label>`;
-  // na telefonie (short) wykres i wybór dnia są zwinięte, żeby zaraz pod spodem było widać ostatni bieg
+  const km = (x) => `${fmtNum(x.km, 1)} km`;
+  const fixIt = (x) => (['easy', 'second', 'light', 'long'].includes(x.kind) ? `<label class="rp-fix"><span>${L('Dystans', 'Distance')}</span><input type="text" inputmode="decimal" data-action="run-km" data-ws="${weekStart(x.date)}" data-kind="${x.kind}" value="${fmtNum(x.km, 1)}"><span>km</span></label>` : '');
+  const day = `<label class="rp-day"><span>${L('Dzień długiego biegu', 'Long run day')}</span><select data-action="long-day"><option value="">${L('w rytmie co 2 dni', 'every 2 days')}</option>${names.map((x, i) => `<option value="${i}"${i === longDay() ? ' selected' : ''}>${x}</option>`).join('')}</select></label>
+      <label class="rp-hard"><input type="checkbox" data-action="run-quality"${cfg().quality ? ' checked' : ''}><span><b>${L('Mocniejszy bieg raz w tygodniu', 'One harder run a week')}</b><small>${L('Interwały, a w ostatnich tygodniach przed startem tempo startowe. Pierwsze 4 tygodnie są bez niego.', 'Intervals, then race pace in the last weeks before the race. The first 4 weeks go without it.')}</small></span></label>`;
   return `<section class="card rp-plan" style="--c:var(--green)">
-    <div class="rp-next"><h3>${isLong ? L('Następny bieg: długi', 'Next run: the long one') : L('Następny bieg', 'Next run')}</h3>
-      ${isLong ? `<div class="rp-big"><b>${fmtNum(long.km, 1)}</b><span>km</span></div>` : ''}
-      <p class="rp-when">${when(date)}</p>
-      ${isLong ? '' : `<p class="small rp-then">${L(`Długi, ${fmtNum(long.km, 1)} km: ${when(longAt)}`, `Long run, ${fmtNum(long.km, 1)} km: ${when(longAt)}`)}</p>`}
-      <p class="muted small">${here?.done ? L(`W tym tygodniu długi już zrobiony: ${fmtNum(here.best, 1)} km.`, `Long run done this week: ${fmtNum(here.best, 1)} km.`) : L(`W tym tygodniu ${n} ${plural(n, 'bieg', 'biegi', 'biegów')}${here?.best ? `, najdłuższy ${fmtNum(here.best, 1)} km` : ''}.`, `${n} ${n === 1 ? 'run' : 'runs'} this week${here?.best ? `, longest ${fmtNum(here.best, 1)} km` : ''}.`)}</p>
-      ${short ? '' : day}</div>
-    ${short ? `<details class="gl-more rp-more"><summary>${L('Plan tygodni i dzień biegu', 'Weekly plan and run day')}</summary>` : ''}<div class="rp-long"><div class="row-between"><h4>${L('Długie biegi tydzień po tygodniu', 'Long runs week by week')}</h4><a class="small muted" href="#/cele">${L('Cały plan', 'Full plan')}</a></div>${longChart(p)}
-      <p class="muted small">${L('Kreska to plan, słupek to Twój najdłuższy bieg.', 'The line is the plan, the bar is your longest run.')}</p>${short ? day : ''}</div>${short ? '</details>' : ''}
+    <div class="rp-next"><h3>${L('Następny bieg', 'Next run')}</h3>
+      <div class="rp-big"><b>${fmtNum(first.km, 1)}</b><span>km</span></div>
+      <p class="rp-when">${when(first.date)}</p>
+      <p class="small rp-then"><b>${runName(first)}.</b> ${runHow(first)}</p>${fixIt(first) ? `<details class="rp-chg"><summary>${L('Zmień dystans', 'Change distance')}</summary>${fixIt(first)}</details>` : ''}</div>
+    <div class="rp-side">${rest.length ? `<div class="rp-rest"><div class="row-between"><h4>${fw === ws ? L('Potem w tym tygodniu', 'Later this week') : L('Potem w tym samym tygodniu', 'Later that week')}</h4><span class="small muted">${L(`razem ${fmtNum(left, 1)} km`, `${fmtNum(left, 1)} km in total`)}</span></div>
+      ${rest.map((x) => `<details class="gl-more rp-run"><summary><span class="rp-rd">${when(x.date)}</span><span class="rp-rn">${runName(x)}</span><b>${km(x)}</b></summary><p class="small muted">${runHow(x)}</p>${fixIt(x)}</details>`).join('')}</div>` : ''}
+      <p class="muted small rp-done">${fw === ws || n ? L(`Do dziś w tym tygodniu: ${n} ${plural(n, 'bieg', 'biegi', 'biegów')}${here?.best ? `, najdłuższy ${fmtNum(here.best, 1)} km` : ''}.`, `So far this week: ${n} ${n === 1 ? 'run' : 'runs'}${here?.best ? `, longest ${fmtNum(here.best, 1)} km` : ''}.`) : ''}</p>
+      <details class="gl-more rp-more"><summary>${L('Plan tygodni i ustawienia', 'Weekly plan and settings')}</summary><div class="rp-long"><div class="row-between"><h4>${L('Długie biegi tydzień po tygodniu', 'Long runs week by week')}</h4><a class="small muted" href="#/cele">${L('Cały plan', 'Full plan')}</a></div>${longChart(p)}
+      <p class="muted small">${L('Kreska to plan, słupek to Twój najdłuższy bieg.', 'The line is the plan, the bar is your longest run.')}</p>${day}</div></details></div>
   </section>`;
 }
+export const saveQuality = (on) => save({ quality: on });
+// pusta albo zła liczba wraca do dystansu z planu
+export const saveRunKm = (ws, kind, v) => { const km = num(v), fix = { ...(cfg().fix || {}) }, w = { ...(fix[ws] || {}) }; if (km > 0 && km <= 100) w[kind] = km; else delete w[kind]; fix[ws] = w; if (!Object.keys(w).length) delete fix[ws]; return save({ fix }); };
 export const saveLongDay = (i) => save({ longDay: i });
 
 export function runPanel() {
@@ -113,17 +174,20 @@ export function goalModal(ctx) {
   });
 }
 
+// „2:00” i „1:59:30” to godziny
+const goalSec = (v) => { const m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(String(v || '').trim()); return m ? m[1] * 3600 + m[2] * 60 + Number(m[3] || 0) : null; };
 export function raceModal(ctx) {
   const r = cfg().race || {};
   openModal(`<h2>${L('Start', 'Race')}</h2><form class="form">
     <label>${L('Nazwa', 'Name')}<input name="name" value="${esc(r.name || '')}" placeholder="${L('np. Półmaraton Poznań', 'e.g. City half marathon')}"></label>
     <div class="row2"><label>${L('Data', 'Date')}<input type="date" name="date" value="${r.date || ''}" required></label>
     <label>${L('Dystans (km)', 'Distance (km)')}<input name="km" inputmode="decimal" value="${r.km ? String(r.km).replace('.', ',') : '21,0975'}"></label></div>
+    <label>${L('Cel (czas, h:mm)', 'Goal (time, h:mm)')}<input name="goal" inputmode="numeric" value="${r.goal ? fmtDuration(r.goal) : ''}" placeholder="${L('np. 2:00', 'e.g. 2:00')}"></label>
     <label>${L('Notatka', 'Note')}<input name="note" value="${esc(r.note || '')}" placeholder="${L('np. decyzja do końca lutego', 'e.g. decide by end of February')}"></label>
     <div class="form-actions">${r.date ? `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button>` : ''}<button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {
     onMount(m) {
       const f = m.querySelector('form');
-      f.onsubmit = async (e) => { e.preventDefault(); const d = formData(f); await save({ race: { name: d.name.trim(), date: d.date, km: num(d.km) || 21.0975, note: d.note.trim() } }); closeModal(); ctx.rerender(); savedToast(); };
+      f.onsubmit = async (e) => { e.preventDefault(); const d = formData(f); await save({ race: { name: d.name.trim(), date: d.date, km: num(d.km) || 21.0975, note: d.note.trim(), goal: goalSec(d.goal) } }); closeModal(); ctx.rerender(); savedToast(); };
       m.querySelector('[data-del]')?.addEventListener('click', async () => { await save({ race: null }); closeModal(); ctx.rerender(); deletedToast(); });
     },
   });

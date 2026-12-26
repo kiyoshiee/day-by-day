@@ -4,7 +4,8 @@
 import * as db from './db.js';
 import * as M from './model.js';
 import { undoneHabits } from './extras.js';
-import { plan as yearPlan, longRun, nextRun, strengthOn, toggleStrength } from './plan.js';
+import { plan as yearPlan, longRun, strengthOn, toggleStrength } from './plan.js';
+import { nextRuns, runName } from './runplan.js';
 import { shopLists, splitItems, addItems } from './views/shopping.js';
 import { noteList } from './views/notes.js';
 import { upcoming, refreshGoogle } from './views/calendar.js';
@@ -70,13 +71,6 @@ export async function fillScreen(d = days) {
   for (const [d, min] of Object.entries(l)) if (d < today() && db.getDay(d).h?.telefon === undefined) await db.updateDay(d, { h: { telefon: min } });
 }
 
-// Zwykły bieg: środkowy dystans z pięciu ostatnich zapisanych, nie dłuższy niż najbliższy długi z planu
-function usualRun(long) {
-  const l = db.list('run').filter((r) => Number(r.data.km) > 0.5 && r.data.date <= today()).sort((a, b) => b.data.date.localeCompare(a.data.date)).slice(0, 5).map((r) => Number(r.data.km)).sort((a, b) => a - b);
-  const km = Math.round(Math.min(l[l.length >> 1] || 0, long.km));
-  if (!km) return L('Zwykły bieg', 'Regular run');
-  return state.version >= ALL_HABITS ? L(`Około ${km} km`, `About ${km} km`) : L(`Bieg: ok. ${km} km`, `Run: about ${km} km`); // nowsza karta sama pisze „Bieg”
-}
 // Bieganie na ten i następny tydzień: długi bieg z planu roku, a bez planu same kilometry
 function runState() {
   const t = today(), race = M.settings().run?.race?.date, p = yearPlan();
@@ -88,11 +82,8 @@ function runState() {
     if (!long) return { from, title: L(`${fmtNum(total, 1)} km w tym tygodniu`, `${fmtNum(total, 1)} km this week`), sub: L(`biegi: ${km.length}`, `runs: ${km.length}`), n: km.length };
     return { from, title: best >= long ? L('Długi bieg zrobiony', 'Long run done') : name(long), sub: L(`biegi ${km.length} z 3`, `runs ${km.length} of 3`), n: km.length, of: 3 };
   });
-  // dni długich biegów (od APK 0.9.7); kilka tygodni naprzód, żeby widżet działał też bez otwierania aplikacji
-  const longs = p?.start ? [0, 7, 14, 21].map((n) => longRun(p, addDays(weekStart(t), n))).filter((x) => x?.date).map((x) => ({ date: x.date, title: name(x.km), km: x.km, done: x.done })) : [];
-  // przed długim wypada zwykły bieg: widżet pokazuje pierwszy z listy. Plan nie mówi, ile ma mieć, więc podajemy typowy dystans z ostatnich biegów
-  const soon = nextRun(), first = longs.find((x) => !x.done);
-  if (first && soon < first.date) longs.unshift({ date: soon, title: usualRun(first), done: false });
+  // biegi z planu (od APK 0.9.7); kilka tygodni naprzód, żeby widżet działał też bez otwierania aplikacji
+  const longs = nextRuns(p, 4).map((x) => ({ date: x.date, title: x.kind === 'race' ? (M.settings().run.race.name || L('Start', 'Race')) : `${runName(x)}: ${fmtNum(x.km, 1)} km`, done: false }));
   return { weeks, longs, race: race >= t ? race : '' };
 }
 function weekState(idx) {

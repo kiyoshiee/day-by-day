@@ -3284,3 +3284,25 @@ button.dist-tile:hover { border-color: color-mix(in srgb, var(--c) 60%, var(--li
 }
 @media (min-width: 820px) { .nd-save { display: none; } }
 .nd-save.fab { width: 52px; height: 52px; padding: 0; justify-content: center; } .nd-save.fab span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* Karta najbliższego biegu */
+.rp-side { min-width: 0; }
+.rp-rest h4 { margin: 0 0 4px; }
+.rp-run { margin: 0; border-top: 1px solid var(--line); }
+.rp-run > summary { min-height: 48px; font-weight: 500; }
+.rp-run > summary .rp-rd { flex: 0 0 132px; color: var(--muted); font-size: 13px; }
+.rp-run > summary .rp-rn { flex: 1; min-width: 0; }
+.rp-run > summary b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rp-run > p { margin: 0 0 8px; }
+.rp-fix { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+#view .rp-fix input { width: 72px; padding: 8px 12px; font-size: 16px; }
+#view .rp-side .rp-done { margin: 12px 0 0; }
+.rp-chg > summary { display: inline-flex; align-items: center; min-height: 36px; list-style: none; cursor: pointer; font-size: 13px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.rp-chg > summary::-webkit-details-marker { display: none; }
+.rp-hard { display: flex; align-items: flex-start; gap: 12px; margin-top: 16px; cursor: pointer; }
+#view .rp-hard input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; }
+.rp-hard small { display: block; margin-top: 4px; color: var(--muted); }
+.rp-hard b { font-size: 14px; font-weight: 600; }
+@media (max-width: 690px) {
+  .rp-next .rp-chg { grid-column: 1 / -1; }
+  .rp-run > summary .rp-rd { flex-basis: 116px; }
+}

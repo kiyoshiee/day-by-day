@@ -10,7 +10,7 @@ import { L, plural, getLang } from '../i18n.js';
 import { markImported, stravaBadge } from '../imports.js';
 import { timeBtn, tpOpen } from './calendar.js'; // ten sam wybór godziny co w Kalendarzu
 import { TRK_VER, zipEntries, parseTrack, analyze, routeSvg } from '../tracks.js';
-import { runPanel, planPanel, saveLongDay, predictions, goalModal, raceModal } from '../runplan.js';
+import { runPanel, planPanel, saveLongDay, saveQuality, saveRunKm, predictions, goalModal, raceModal } from '../runplan.js';
 
 const FEEL = {
   get 1() { return L('ciężko', 'hard'); },
@@ -325,7 +325,9 @@ export function makeSport(cfg) {
   function mount(el, p, ctx) {
     el.addEventListener('toggle', (e) => { const k = e.target.dataset?.month; if (k) opened.set(k, e.target.open); }, true);
     if (p.add) { history.replaceState(null, '', `#/${cfg.route}`); form({ date: p.d || today() }, ctx); }
-    el.addEventListener('change', async (e) => { if (e.target.dataset.action === 'long-day') { await saveLongDay(e.target.value === '' ? null : Number(e.target.value)); ctx.rerender(); savedToast(); } });
+    el.addEventListener('change', async (e) => { if (e.target.dataset.action === 'long-day') { await saveLongDay(e.target.value === '' ? null : Number(e.target.value)); ctx.rerender(); savedToast(); }
+      if (e.target.dataset.action === 'run-quality') { await saveQuality(e.target.checked); ctx.rerender(); savedToast(); }
+      if (e.target.dataset.action === 'run-km') { await saveRunKm(e.target.dataset.ws, e.target.dataset.kind, e.target.value); ctx.rerender(); savedToast(); } });
     el.addEventListener('click', (e) => {
       const t = e.target.closest('[data-action]');
       if (!t) return;

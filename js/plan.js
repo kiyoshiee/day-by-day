@@ -74,7 +74,7 @@ export function weekStats(p, ws) {
   const invWeek = inv.filter((x) => x.w === wi + 1);
   return {
     wake: last.filter((x) => wakeOk(p, x)).length, days: last.length,
-    runs: runs.length, long: Math.max(0, ...runs.map((r) => Number(r.data.km) || 0)), longGoal: wp.long || null,
+    runs: runs.length, long: Math.max(0, ...runs.map((r) => Number(r.data.km) || 0)), longGoal: longKm(p, ws) || null,
     strength: strengthWeek(ws).length, strengthGoal: (wp.strength || []).length,
     magic: magicWeek(ws), magicGoal: p.magicWeek || 210,
     invest: inv.filter((x) => invD[x.id] && inWeek(ws)(invD[x.id])).length, investGoal: invWeek.length,
@@ -89,15 +89,31 @@ export function nextRun() {
   const x = last ? addDays(last, RUN_EVERY) : t;
   return x < t ? t : x;
 }
-// w rytmie: ostatni dzień biegowy tygodnia; null, gdy w tym tygodniu już żaden nie wypada
+// Dni biegowe tygodnia w rytmie co 2 dni od ostatniego biegu; urlop pomijamy
+export function runDays(ws) {
+  const from = nextRun(), end = addDays(ws, 6), skip = Math.max(0, Math.ceil(diffDays(from, ws) / RUN_EVERY)), out = [];
+  for (let d = addDays(from, skip * RUN_EVERY); d <= end; d = addDays(d, RUN_EVERY)) if (!M.isOff(d)) out.push(d);
+  return out;
+}
+// Długi: wybrany dzień tygodnia albo ostatni dzień biegowy; null, gdy w tym tygodniu już żaden nie wypada
 function longDate(ws) {
-  if (longDay() != null) return addDays(ws, longDay());
-  const from = nextRun(), gap = diffDays(from, addDays(ws, 6));
-  return gap < 0 ? null : addDays(from, gap - (gap % RUN_EVERY));
+  const days = runDays(ws), last = days[days.length - 1] || null;
+  if (longDay() == null) return last;
+  const d = addDays(ws, longDay());
+  if (M.isOff(d)) return last;
+  return d >= today() ? d : days[0] || null; // przegapiony przechodzi na najbliższy dzień biegowy
+}
+// Kilometry długiego w tygodniu: ręczna poprawka, plan, a po jego końcu tydzień zejścia z obciążenia przed startem
+export const runFix = (ws) => M.settings().run?.fix?.[ws] || {};
+export function longKm(p, ws) {
+  const wi = weekIdx(p, ws), n = p.weeks || 12, race = M.settings().run?.race?.date;
+  if (Number(runFix(ws).long) > 0) return Number(runFix(ws).long);
+  if (wi < n) return Number(weekPlan(p, wi).long) || 0;
+  return race && addDays(ws, 7) === weekStart(race) ? Math.round((Number(weekPlan(p, n - 1).long) || 0) * 0.6) : 0;
 }
 // Długi bieg tygodnia: ile km, którego dnia i czy już zrobiony; przed początkiem planu (albo rozgrzewki) nie ma żadnego
 export function longRun(p, ws) {
-  const wi = weekIdx(p, ws), km = Number((wi < (p.weeks || 12) ? weekPlan(p, wi) : {}).long) || 0;
+  const km = longKm(p, ws);
   if (!km || addDays(ws, 6) < (p.warmupFrom || p.start)) return null;
   const best = Math.max(0, ...runsWeek(ws).map((r) => Number(r.data.km) || 0));
   return { km, date: longDate(ws), best, done: best >= km };
@@ -106,7 +122,7 @@ export function longRun(p, ws) {
 export function longChart(p, stats) {
   const t = today(), cur = weekStart(t), n = p.weeks || 12, f = (v) => v.toLocaleString(L('pl', 'en'), { maximumFractionDigits: 1 });
   return `<div class="gl-weeks">${[...Array(n)].map((_, i) => {
-    const ws = addDays(p.start, i * 7), s = stats?.[i] || weekStats(p, ws), g = p.weeksPlan?.[i]?.long || 0;
+    const ws = addDays(p.start, i * 7), s = stats?.[i] || weekStats(p, ws), g = longKm(p, ws);
     const tip = `${dm(ws)}–${dm(addDays(ws, 6))}: ${s.long ? L(`${f(s.long)} z ${f(g)} km`, `${f(s.long)} of ${f(g)} km`) : L(`plan ${f(g)} km`, `plan ${f(g)} km`)}`;
     return `<span class="${ws === cur ? 'cur' : ''}${ws > t ? ' fut' : ''}" data-tip="${esc(tip)}" aria-label="${esc(tip)}" tabindex="0"><i style="height:${Math.min(100, (s.long / 21.1) * 100)}%"></i><em style="bottom:${(g / 21.1) * 100}%"></em><small>${i + 1}</small></span>`;
   }).join('')}</div>`;

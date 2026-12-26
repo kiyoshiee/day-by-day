@@ -7,7 +7,8 @@ import { icon, ico, emptyState } from '../ui.js';
 import { today, addDays, weekStart, parseISO, esc, dm } from '../util.js';
 import { L } from '../i18n.js';
 import * as M from '../model.js';
-import { plan, weekIdx, weekStats, review, streak, longChart } from '../plan.js';
+import { plan, weekIdx, weekStats, review, streak, longChart, longKm } from '../plan.js';
+import { weekRuns, runName } from '../runplan.js';
 
 const C = { wake: '#f5a524', move: '#22c55e', magic: '#e879f9', invest: '#38bdf8' };
 const toMin = (t) => { if (!t) return null; const [h, m] = t.split(':').map(Number); return h * 60 + (m || 0); };
@@ -57,6 +58,14 @@ export function render() {
   const vac = M.settings().vacations || [];
   const sName = (k) => (k === 'full' ? L('całe ciało', 'full body') : L('nogi', 'legs'));
   const meter = (v, max, c, lbl) => `<span class="gl-m" style="--c:${c}" title="${esc(lbl)}"><em>${esc(lbl.split(' ')[0].replace(':', ''))} <b>${v}/${max}</b></em><span><i style="width:${Math.min(100, (v / Math.max(1, max)) * 100).toFixed(0)}%"></i></span></span>`;
+  // przyszły tydzień: wszystkie biegi z dystansem; trwający i miniony: sam długi, bo reszta już się dzieje
+  const runChip = (p, ws, only) => {
+    const km = longKm(p, ws), l = only ? [] : weekRuns(p, ws), n = (v) => v.toLocaleString(L('pl', 'en'), { maximumFractionDigits: 1 });
+    if (!km) return '';
+    const hard = l.find((x) => ['intervals', 'tempo'].includes(x.kind));
+    const txt = l.length > 1 ? `${l.map((x) => n(x.km)).join(' + ')} km` : L(`długi ${n(km)} km`, `long ${n(km)} km`);
+    return `<span style="--c:${C.move}" title="${l.map((x) => `${runName(x)}: ${n(x.km)} km`).join('\n')}">${icon('run', 13)} ${txt}</span>${hard ? `<span style="--c:${C.move}">${runName(hard)}</span>` : ''}`;
+  };
   const weekLi = weeks.map((ws, i) => {
     const w = p.weeksPlan?.[i] || {}, s = stats[i], past = addDays(ws, 6) < t, cur = ws === curW, rv = review(ws);
     const inv = (p.invest || []).filter((x) => x.w === i + 1);
@@ -67,7 +76,7 @@ export function render() {
       <div class="gl-wbody">
         <p class="gl-wtitle">${esc(w.magic || '')}</p>
         <div class="gl-chips2">
-          ${w.long ? `<span style="--c:${C.move}">${icon('run', 13)} ${L(`długi ${w.long} km`, `long ${w.long} km`)}</span>` : ''}
+          ${runChip(p, ws, past || cur)}
           ${str.length ? `<span style="--c:${C.move}">${ico('dumbbell')} ${esc(str.join(' + '))}</span>` : ''}
           ${inv.length ? `<span style="--c:${C.invest}" title="${esc(inv.map((x) => x.t).join('\n'))}">${icon('wallet', 13)} ${esc(inv.length === 1 ? inv[0].t : L(`${inv[0].t.split(' · ')[0]} · ${inv.length} pozycji`, `${inv[0].t.split(' · ')[0]} · ${inv.length} items`))}</span>` : ''}
           ${brk ? `<span style="--c:#94a3b8">${ico('snow')} ${L('wyjazd – lżej', 'trip – lighter')}</span>` : ''}
