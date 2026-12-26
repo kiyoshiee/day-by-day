@@ -223,14 +223,38 @@ function rememberSubtab(cur) {
   } catch { /* brak localStorage */ }
 }
 
+// Zapamiętane filtry i sortowanie (na tym urządzeniu). Zmiana w obrębie podzakładki zapisuje wybór, wejście z zewnątrz go przywraca.
+// Link z własnym filtrem (np. z Celów do Magii) pokazuje swoje i niczego nie nadpisuje.
+// Bez wyszukiwanego tekstu, Zadań i Notatek: tam zapomniany filtr ukrywałby zaległe rzeczy, a nowe notatki dostawałyby starą etykietę.
+const FILTERS = { 'kuchnia:dziennik': ['f', 'tm'], 'kuchnia:przepisy': ['c', 'tm', 'st', 'so'], 'magia:triki': ['s', 'c'], 'geo:skrytki': ['f', 'fav'], 'finanse:lista': ['ty', 'c'], 'cialo:': ['r'] };
+const placeOf = (cur) => { const st = SUBTAB[cur.route]; return `${cur.route}:${st ? cur.params[st[0]] || st[1] : ''}`; };
+function rememberFilters(prev, cur, bare) {
+  const place = placeOf(cur), keys = FILTERS[place];
+  if (!keys) return;
+  const st = SUBTAB[cur.route], key = `dpd.flt.${place}`;
+  try {
+    if (!bare && !prev.params.add && !cur.params.add && placeOf(prev) === place) {
+      localStorage.setItem(key, JSON.stringify(Object.fromEntries(keys.filter((k) => cur.params[k]).map((k) => [k, cur.params[k]]))));
+    } else if (Object.keys(cur.params).every((k) => k === st?.[0])) {
+      const saved = JSON.parse(localStorage.getItem(key) || '{}'), add = keys.filter((k) => saved[k]);
+      if (!add.length) return;
+      cur.params = { ...(st ? { [st[0]]: st[1] } : {}), ...cur.params, ...Object.fromEntries(add.map((k) => [k, saved[k]])) };
+      history.replaceState(history.state, '', `#/${URL_OF[cur.route] || cur.route}?${new URLSearchParams(cur.params)}`);
+    }
+  } catch { /* brak localStorage */ }
+}
+
 function addPageSub(el, k) {
   const txt = settings().pageSubs !== false && M.PAGE_SUBS[k];
   const h = txt && el.querySelector(':scope > .page-head h1');
   if (h && !h.parentElement.querySelector('.page-sub')) h.insertAdjacentHTML('afterend', `<p class="page-sub">${esc(txt)}</p>`);
 }
 function render() {
+  const prev = current;
   current = parseHash();
+  const bare = !Object.keys(current.params).length; // samo #/kuchnia, czyli wejście z menu
   rememberSubtab(current);
+  rememberFilters(prev, current, bare);
   if (SPORT_ROUTES.includes(current.route)) { try { localStorage.setItem('dpd.sport', current.route); } catch { /* brak */ } }
   applyTheme();
   renderNav();

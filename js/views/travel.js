@@ -288,6 +288,9 @@ function citiesHtml(pl) {
 }
 // Miasta pogrupowane po krajach (zwijane), z filtrami: tekst, rok pobytu, sortowanie
 const FL = { gsort: {}, cq: '', cy: '', cs: 'recent', csrc: '', ccont: '', kq: '', kc: '', ky: '', ks: 'az', open: new Set() };
+const FL_KEEP = ['gsort', 'cy', 'cs', 'ccont', 'kc', 'ky', 'ks']; // zostają po zamknięciu aplikacji, wyszukiwany tekst nie
+try { const s = JSON.parse(localStorage.getItem('dpd.flt.podroze') || '{}'); for (const k of FL_KEEP) if (s[k]) FL[k] = s[k]; } catch { /* brak */ }
+const flSave = () => { try { localStorage.setItem('dpd.flt.podroze', JSON.stringify(Object.fromEntries(FL_KEEP.map((k) => [k, FL[k]])))); } catch { /* brak */ } };
 function cityGroups(pl) {
   const home = homeCity();
   const isHome = (p) => home && home.cc === p.cc && home.name === p.name;
@@ -338,11 +341,11 @@ function bindFilters(el) {
     box.addEventListener('input', (e) => {
       const f = e.target.dataset.f; if (!f) return;
       const key = (kind === 'cities' ? 'c' : 'k') + f;
-      FL[key] = e.target.value;
+      FL[key] = e.target.value; flSave();
       redraw();
     });
     // sortowanie w obrębie jednego kraju
-    el.addEventListener('click', (e) => { const a = e.target.closest('[data-gsort] [data-s]'); if (!a || kind !== 'cities') return; e.preventDefault(); const cc = a.parentElement.dataset.gsort; FL.gsort[cc] = a.dataset.s; a.parentElement.querySelectorAll('a').forEach((x) => x.classList.toggle('on', x === a)); const pl = places().filter((p) => p.cc === cc); const vis = el.querySelector(`[data-glist="${cc}"]`); const shown = new Set([...vis.querySelectorAll('[data-place]')].map((b) => b.dataset.place)); vis.innerHTML = groupList(pl.filter((p) => shown.has(p.id)), a.dataset.s, (p) => (FL.cy ? p.visits.filter((v) => v.startsWith(FL.cy)) : p.visits).at(-1) || ''); });
+    el.addEventListener('click', (e) => { const a = e.target.closest('[data-gsort] [data-s]'); if (!a || kind !== 'cities') return; e.preventDefault(); const cc = a.parentElement.dataset.gsort; FL.gsort[cc] = a.dataset.s; flSave(); a.parentElement.querySelectorAll('a').forEach((x) => x.classList.toggle('on', x === a)); const pl = places().filter((p) => p.cc === cc); const vis = el.querySelector(`[data-glist="${cc}"]`); const shown = new Set([...vis.querySelectorAll('[data-place]')].map((b) => b.dataset.place)); vis.innerHTML = groupList(pl.filter((p) => shown.has(p.id)), a.dataset.s, (p) => (FL.cy ? p.visits.filter((v) => v.startsWith(FL.cy)) : p.visits).at(-1) || ''); });
     box.querySelector('[data-toggle-all]')?.addEventListener('click', () => {
       const ds = [...el.querySelectorAll('.tv-group')]; const open = !ds.every((d) => d.open);
       ds.forEach((d) => { d.open = open; if (open) FL.open.add(d.dataset.gcc); else FL.open.delete(d.dataset.gcc); });
