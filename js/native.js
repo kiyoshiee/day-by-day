@@ -25,6 +25,10 @@ const SCREEN_KEY = 'dpd.native.screen'; // na tym telefonie, nie na koncie: drug
 export const screenOn = () => localStorage.getItem(SCREEN_KEY) === '1';
 export const setScreen = (on) => { localStorage.setItem(SCREEN_KEY, on ? '1' : '0'); if (on) send({ t: 'screen' }); };
 
+// Ekran limitów w aplikacji ma ten sam przełącznik czasu ekranowego (od APK 0.9.8), więc telefon zna jego stan
+const status = () => send({ t: 'status', habit: M.activeHabits().some((h) => h.id === 'telefon'), screen: screenOn() });
+const LIMITS_IN = 17; // od tej wersji limity otwierają się od razu, bez strony pośredniej
+
 const at = (d, hhmm, minus = 0) => {
   const [h, m] = (/^\d{1,2}:\d{2}$/.test(hhmm || '') ? hhmm : '21:00').split(':').map(Number);
   const x = parseISO(d); x.setHours(h, m - minus, 0, 0); return x.getTime();
@@ -207,13 +211,14 @@ export function startNative({ add, rerender, refresh }) {
       if (fresh() && !ticks.length && !adds.length && !adding && !loadingEvents && (!db.sync.user || !db.unsyncedCount())) send({ t: 'idle' }); // synchronizacja w tle może się zakończyć
     }, 1500);
   };
-  const wake = () => { send({ t: 'status' }); if (screenOn()) send({ t: 'screen' }); if (runsOn()) send({ t: 'runs' }); events(); plan(); };
+  const wake = () => { status(); if (screenOn()) send({ t: 'screen' }); if (runsOn()) send({ t: 'runs' }); events(); plan(); };
   // wydarzenia z Google odświeża zwykle zakładka Kalendarz; dla widżetu robimy to też bez niej
   const events = async () => { if (loadingEvents || !M.moduleOn('kalendarz')) return; loadingEvents = true; try { await refreshGoogle(); } finally { loadingEvents = false; plan(); } };
   N().onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.t === 'add') add(m.text);
     if (m.t === 'screen') fillScreen(m.days);
+    if (m.t === 'screenSet') { setScreen(m.on); status(); if (location.hash.startsWith('#/ustawienia')) rerender(); }
     if (m.t === 'ticks') applyTicks(m.items);
     if (m.t === 'adds') applyAdds(m.items);
     if (m.t === 'runs') { noteRuns(m); addRuns(m.items).then((n) => checked(m, n)); if (location.hash.startsWith('#/ustawienia?s=polaczenia')) rerender(); }
@@ -222,6 +227,10 @@ export function startNative({ add, rerender, refresh }) {
   };
   send({ t: 'hello', v: 2 }); // 2: przyjmujemy liczby z widżetu
   db.onChange(() => { plan(); fillScreen(); applyTicks(); applyAdds(); addRuns(); });
+  document.addEventListener('click', (e) => {
+    if (!(state.version >= LIMITS_IN) || !e.target.closest?.('a[href="#/ustawienia?s=limity"]')) return;
+    e.preventDefault(); status(); location.href = 'daybyday://limits';
+  }, true);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake(); });
   wake();
 }
