@@ -93,7 +93,7 @@ export function render(p, { embedded = false } = {}) {
   const lf = p.l && lists.includes(p.l) ? p.l : '';
   const inList = (t) => !lf || t.data.list === lf;
   const open = all.filter((t) => !t.data.done && inList(t));
-  const sortFn = (a, b) => (b.data.prio || 0) - (a.data.prio || 0) || (a.data.due || '9').localeCompare(b.data.due || '9') || (a.data.created || '').localeCompare(b.data.created || '');
+  const sortFn = (a, b) => (a.data.due || '9').localeCompare(b.data.due || '9') || (b.data.prio || 0) - (a.data.prio || 0) || (a.data.created || '').localeCompare(b.data.created || '');
   const ws = weekStart(d), we = addDays(ws, 6);
   const groups = [
     ['late', L('Zaległe', 'Overdue'), open.filter((t) => t.data.due && t.data.due < d)],
