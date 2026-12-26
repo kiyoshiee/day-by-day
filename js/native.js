@@ -4,7 +4,7 @@
 import * as db from './db.js';
 import * as M from './model.js';
 import { undoneHabits } from './extras.js';
-import { plan as yearPlan, longRun, nextRun } from './plan.js';
+import { plan as yearPlan, longRun, nextRun, strengthOn, toggleStrength } from './plan.js';
 import { shopLists, splitItems, addItems } from './views/shopping.js';
 import { noteList } from './views/notes.js';
 import { upcoming, refreshGoogle } from './views/calendar.js';
@@ -27,6 +27,7 @@ export const setScreen = (on) => { localStorage.setItem(SCREEN_KEY, on ? '1' : '
 
 // Ekran limitów w aplikacji ma ten sam przełącznik czasu ekranowego (od APK 0.9.8), więc telefon zna jego stan
 const status = () => send({ t: 'status', habit: M.activeHabits().some((h) => h.id === 'telefon'), screen: screenOn() });
+const ALL_HABITS = 18; // od tej wersji widżet zna nawyki z formularzem i czas ekranowy, który wpisuje się sam
 const LIMITS_IN = 17; // od tej wersji limity otwierają się od razu, bez strony pośredniej
 
 const at = (d, hhmm, minus = 0) => {
@@ -69,6 +70,13 @@ export async function fillScreen(d = days) {
   for (const [d, min] of Object.entries(l)) if (d < today() && db.getDay(d).h?.telefon === undefined) await db.updateDay(d, { h: { telefon: min } });
 }
 
+// Zwykły bieg: środkowy dystans z pięciu ostatnich zapisanych, nie dłuższy niż najbliższy długi z planu
+function usualRun(long) {
+  const l = db.list('run').filter((r) => Number(r.data.km) > 0.5 && r.data.date <= today()).sort((a, b) => b.data.date.localeCompare(a.data.date)).slice(0, 5).map((r) => Number(r.data.km)).sort((a, b) => a - b);
+  const km = Math.round(Math.min(l[l.length >> 1] || 0, long.km));
+  if (!km) return L('Zwykły bieg', 'Regular run');
+  return state.version >= ALL_HABITS ? L(`Około ${km} km`, `About ${km} km`) : L(`Bieg: ok. ${km} km`, `Run: about ${km} km`); // nowsza karta sama pisze „Bieg”
+}
 // Bieganie na ten i następny tydzień: długi bieg z planu roku, a bez planu same kilometry
 function runState() {
   const t = today(), race = M.settings().run?.race?.date, p = yearPlan();
@@ -81,10 +89,10 @@ function runState() {
     return { from, title: best >= long ? L('Długi bieg zrobiony', 'Long run done') : name(long), sub: L(`biegi ${km.length} z 3`, `runs ${km.length} of 3`), n: km.length, of: 3 };
   });
   // dni długich biegów (od APK 0.9.7); kilka tygodni naprzód, żeby widżet działał też bez otwierania aplikacji
-  const longs = p?.start ? [0, 7, 14, 21].map((n) => longRun(p, addDays(weekStart(t), n))).filter((x) => x?.date).map((x) => ({ date: x.date, title: name(x.km), done: x.done })) : [];
-  // przed długim wypada zwykły bieg: widżet pokazuje pierwszy z listy
+  const longs = p?.start ? [0, 7, 14, 21].map((n) => longRun(p, addDays(weekStart(t), n))).filter((x) => x?.date).map((x) => ({ date: x.date, title: name(x.km), km: x.km, done: x.done })) : [];
+  // przed długim wypada zwykły bieg: widżet pokazuje pierwszy z listy. Plan nie mówi, ile ma mieć, więc podajemy typowy dystans z ostatnich biegów
   const soon = nextRun(), first = longs.find((x) => !x.done);
-  if (first && soon < first.date) longs.unshift({ date: soon, title: L('Następny bieg', 'Next run'), done: false });
+  if (first && soon < first.date) longs.unshift({ date: soon, title: usualRun(first), done: false });
   return { weeks, longs, race: race >= t ? race : '' };
 }
 function weekState(idx) {
@@ -92,15 +100,37 @@ function weekState(idx) {
   return { from, pct: Math.round(M.weekScore(t, idx).pct * 100), days: [...Array(7)].map((_, i) => (addDays(from, i) > t ? 0 : Math.round(M.dayScore(addDays(from, i), idx).pct * 100))) };
 }
 
+// Nawyki liczone z modułów: te bez formularza widżet zapisuje sam, resztę otwiera w aplikacji
+const FORMS = { meal: 'kuchnia', act: 'aktywnosci', geo: 'geo' };
+const selfScreen = (h) => h.id === 'telefon' && screenOn();
+// Liczba przy nawyku na widżecie: minuty i strony jako liczba, formularze gotowym tekstem („2 dania”), odhaczane bez niczego
+const shown = (h, v) => (v === true ? '' : h.type !== 'auto' ? String(v) : h.source === 'magic' ? String(Math.round(v)) : FORMS[h.source] ? M.displayValue(h, v).replace('✓', '') : '');
+// Zapis takiego nawyku z widżetu, tak samo jak odhaczenie na „Dziś”. Powtórzony niczego nie dubluje.
+async function saveAuto(h, d, v) {
+  const on = db.list(h.source).filter((r) => r.data.date === d);
+  if (h.source === 'magic' && typeof v === 'number') {
+    // wpisana liczba to minuty z całego dnia: różnicę dostaje ostatnia sesja
+    const last = on[on.length - 1], rest = on.slice(0, -1).reduce((s, r) => s + (Number(r.data.minutes) || 1), 0), min = Math.round(v) - rest;
+    if (!last) { if (min > 0) await db.save('magic', { date: d, minutes: min, tricks: [], learned: '', links: '' }); } else if (min > 0) await db.save('magic', { ...last.data, minutes: min }, last.id);
+  } else if (h.source === 'lang') {
+    const id = `lang:${d}`, cur = db.get(id)?.data || { minutes: null, acts: [], note: '' };
+    if (!cur.anki) await db.save('lang', { ...cur, date: d, anki: true }, id);
+  } else if (h.source === 'gym') { if (!strengthOn(d)) await toggleStrength(d); }
+  else if ((h.source === 'run' || h.source === 'ride') && !on.length) await db.save(h.source, { date: d, km: 0, sec: 0, quick: true });
+}
+
 // Stan dla widżetów: nawyki codzienne, zadania na najbliższy tydzień, nazwy list zakupów, notatki, wydarzenia, bieganie i tydzień
 export function dayState() {
   const d = today(), idx = M.buildIndex(), until = addDays(d, 7), off = M.isOff(d);
-  const mine = M.activeHabits().filter((h) => !h.perWeek && h.type !== 'auto' && !(h.id === 'telefon' && screenOn())).map((h) => {
+  // wszystkie codzienne nawyki; te kilka razy w tygodniu zostają w aplikacji, bo zaległe byłyby na widżecie co dzień
+  const mine = M.activeHabits().filter((h) => !h.perWeek && (state.version >= ALL_HABITS || !(FORMS[h.source] || selfScreen(h)))).map((h) => {
+      if (selfScreen(h)) return { id: h.id, name: h.name, tick: false, auto: true, color: h.color, unit: h.unit || 'min', done: M.isDone(h, M.habitValue(h, d, idx)), goal: h.goal ? `limit: ${fmtNum(h.goal, 1)} ${h.unit || 'min'}` : '' };
+      if (h.type === 'auto') { const num = h.source === 'magic', v = M.habitValue(h, d, idx); return { id: h.id, name: h.name, tick: !num && !FORMS[h.source], color: h.color, done: M.isDone(h, v), ...(num ? { num: 'number', unit: 'min', target: 0, val: `${Math.round(v || 0)} min`, zero: '0 min', goal: '' } : {}), ...(FORMS[h.source] ? { open: `#/${FORMS[h.source]}` } : {}) }; }
       const v = M.habitValue(h, d, idx), num = h.type === 'number' || h.type === 'limit', u = (n) => `${fmtNum(n, 1)} ${h.unit || ''}`.trim();
       return { id: h.id, name: h.name, tick: tickable(h), color: h.color, done: M.isDone(h, v), ...(num ? { num: h.type, unit: h.unit || '', target: Number(h.goal) || 0, val: u(Number(v) || 0), zero: u(0), goal: h.goal ? `${h.type === 'limit' ? L('limit', 'limit') : L('cel', 'goal')}: ${u(h.goal)}` : '' } : {}) };
     });
   // ostatnie 7 dni do przewijania strzałkami (od APK 0.9.7): { id: [wpisana liczba, czy zrobione] }
-  const days = Object.fromEntries([...Array(7)].map((_, i) => addDays(d, -i)).map((x) => [x, M.isOff(x) ? { off: true } : { h: Object.fromEntries(M.activeHabits().filter((h) => mine.some((m) => m.id === h.id)).map((h) => [h, M.habitValue(h, x, idx)]).filter(([, v]) => v !== null && v !== '' && v !== false).map(([h, v]) => [h.id, [v === true ? '' : String(v), M.isDone(h, v)]])) }]));
+  const days = Object.fromEntries([...Array(7)].map((_, i) => addDays(d, -i)).map((x) => [x, M.isOff(x) ? { off: true } : { h: Object.fromEntries(M.activeHabits().filter((h) => mine.some((m) => m.id === h.id)).map((h) => [h, M.habitValue(h, x, idx)]).filter(([, v]) => v !== null && v !== '' && v !== false).map(([h, v]) => [h.id, [shown(h, v), M.isDone(h, v)]])) }]));
   return {
     date: d,
     habits: off ? [] : mine, ...(off ? { defs: mine } : {}), days,
@@ -121,6 +151,8 @@ export async function applyTicks(l = ticks) {
   if (!ticks.length || !fresh()) return;
   const todo = ticks; ticks = [];
   for (const x of todo) {
+    const auto = x.k === 'h' && M.settings().habits.find((h) => h.id === x.id && h.type === 'auto');
+    if (auto) { await saveAuto(auto, x.d, x.v); continue; }
     if (x.k === 'h' && typeof x.v === 'number') { if (M.settings().habits.some((h) => h.id === x.id)) await db.updateDay(x.d, { h: { [x.id]: x.v } }); continue; }
     if (x.k === 'h') { if (M.settings().habits.some((h) => h.id === x.id) && !db.getDay(x.d).h?.[x.id]) await db.updateDay(x.d, { h: { [x.id]: true } }); continue; }
     const r = db.get(x.id);
