@@ -8,7 +8,7 @@ import { plan as yearPlan, longRun } from './plan.js';
 import { shopLists, splitItems, addItems } from './views/shopping.js';
 import { noteList } from './views/notes.js';
 import { upcoming, refreshGoogle } from './views/calendar.js';
-import { today, addDays, weekStart, parseISO, iso, pad, fmtNum } from './util.js';
+import { today, addDays, weekStart, parseISO, iso, pad, fmtNum, dm } from './util.js';
 import { toast } from './ui.js';
 import { L } from './i18n.js';
 
@@ -159,6 +159,21 @@ export const setRuns = (on) => { localStorage.setItem(RUNS_KEY, on ? '1' : '0');
 const RUNS_INFO = 'dpd.native.runsInfo';
 export const runsInfo = () => { try { return JSON.parse(localStorage.getItem(RUNS_INFO)); } catch { return null; } };
 const noteRuns = ({ items: l, skipped = [], error = '' }) => localStorage.setItem(RUNS_INFO, JSON.stringify({ at: Date.now(), error, skipped: skipped.sort((a, b) => b.at - a.at).slice(0, 5), n: l.length, last: l.length ? iso(new Date(Math.max(...l.map((x) => x.at)))) : null }));
+// „Sprawdź” na karcie Health Connect: zawsze mówi, co wyszło. Starsze APK (do 0.9.6) przy błędzie nie odpowiada wcale.
+let checking = 0;
+export const checkRuns = () => {
+  clearTimeout(checking); setRuns(true); toast(L('Sprawdzam treningi w telefonie…', 'Checking workouts on the phone…'));
+  checking = setTimeout(() => { checking = 0; toast(L('Telefon nie odpowiedział. Zamknij Day by day, otwórz ponownie i spróbuj jeszcze raz.', 'The phone didn’t respond. Close Day by day, open it again and retry.')); }, 10000);
+};
+function checked(m, added) {
+  if (!checking) return;
+  clearTimeout(checking); checking = 0;
+  if (added) return; // o dodanych mówi już addRuns
+  const i = runsInfo();
+  toast(m.error ? L('Telefon nie oddał treningów. Spróbuj jeszcze raz.', 'The phone didn’t share the workouts. Try again.')
+    : i.n ? L(`Nic nowego. Ostatni trening w telefonie: ${dm(i.last)}.`, `Nothing new. Latest workout on the phone: ${dm(i.last)}.`)
+      : L('W Health Connect nie ma biegu ani jazdy z dystansem.', 'Health Connect has no run or ride with a distance.'));
+}
 let runs = null;
 export async function addRuns(l = runs) {
   runs = l;
@@ -198,7 +213,7 @@ export function startNative({ add, rerender, refresh }) {
     if (m.t === 'screen') fillScreen(m.days);
     if (m.t === 'ticks') applyTicks(m.items);
     if (m.t === 'adds') applyAdds(m.items);
-    if (m.t === 'runs') { noteRuns(m); addRuns(m.items); if (location.hash.startsWith('#/ustawienia?s=polaczenia')) rerender(); }
+    if (m.t === 'runs') { noteRuns(m); addRuns(m.items).then((n) => checked(m, n)); if (location.hash.startsWith('#/ustawienia?s=polaczenia')) rerender(); }
     if (m.t === 'status') { const ch = state.notify !== m.notify || state.usage !== m.usage || state.health !== m.health || state.healthOk !== (m.healthOk ?? null) || state.limits !== (m.limits ?? null) || state.version !== (m.version ?? null); Object.assign(state, m); document.dispatchEvent(new Event('dbd-status')); if (ch && location.hash.startsWith('#/ustawienia')) rerender(); }
     if (m.t === 'update') document.dispatchEvent(new CustomEvent('dbd-update', { detail: m }));
   };

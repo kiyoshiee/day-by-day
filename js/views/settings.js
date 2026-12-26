@@ -193,7 +193,7 @@ function healthCard() {
       : got && !got.n && got.skipped?.length ? ['old', L('Połączone, ale tych treningów nie da się dodać samych.', 'Connected, but these workouts can’t be added automatically.')]
       : got?.error ? ['old', L('Telefon nie oddał treningów. Sprawdź jeszcze raz za chwilę.', 'The phone didn’t share the workouts. Check again in a moment.')]
       : got?.n ? ['ok', L(`Połączony. Ostatni trening w telefonie: ${fmtDateShort(got.last)}.`, `Connected. Latest workout on the phone: ${fmtDateShort(got.last)}.`)]
-        : ok && got ? ['old', L('Zgoda jest, ale w telefonie nie ma treningów z ostatnich 30 dni. Połącz jeszcze Stravę.', 'Permission is on, but the phone has no workouts from the last 30 days. Connect Strava too.')]
+        : ok && got ? ['old', L('Zgoda jest, ale w Health Connect nie ma biegu ani jazdy z dystansem z ostatnich 30 dni.', 'Permission is on, but Health Connect has no run or ride with a distance from the last 30 days.')]
           : ['', L('Czekam na dane z telefonu.', 'Waiting for data from the phone.')];
   const btn = !on ? L('Połącz', 'Connect') : ok === false ? L('Zezwól', 'Allow') : '';
   // trening jest w telefonie, ale nie da się go dodać: mówimy który i dlaczego
@@ -479,7 +479,7 @@ export function mount(el, p, ctx) {
     } else if (a === 'nat-notify') { NA.askNotify(true);
     } else if (a === 'nat-health') { NA.openHealth();
     } else if (a === 'nat-health-off') { NA.setRuns(false); ctx.rerender();
-    } else if (a === 'nat-health-ask') { NA.setRuns(true); ctx.rerender();
+    } else if (a === 'nat-health-ask') { if (NA.runsOn() && NA.state.healthOk) NA.checkRuns(); else NA.setRuns(true); ctx.rerender();
     } else if (a === 'nat-usage') { NA.askUsage();
     } else if (a === 'hist-restore') {
       const r = db.get(el.querySelector('[data-hist]').value);
