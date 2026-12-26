@@ -10,7 +10,7 @@ import { L, plural, getLang } from '../i18n.js';
 import { markImported, stravaBadge } from '../imports.js';
 import { timeBtn, tpOpen } from './calendar.js'; // ten sam wybór godziny co w Kalendarzu
 import { TRK_VER, zipEntries, parseTrack, analyze, routeSvg } from '../tracks.js';
-import { runPanel, predictions, goalModal, raceModal } from '../runplan.js';
+import { runPanel, planPanel, saveLongDay, predictions, goalModal, raceModal } from '../runplan.js';
 
 const FEEL = {
   get 1() { return L('ciężko', 'hard'); },
@@ -124,9 +124,11 @@ const recTile = (cfg, yr) => (r) => {
 const MONTHS_SHOWN = 3; // tyle miesięcy widać od razu, starsze odsłania przycisk
 // Lista treningów: zwijane miesiące z sumą (otwarty najnowszy, a gdy jest krótki, także poprzedni), pasek długości
 // (względem najdłuższego na liście), tempo na tle średniej, znaczek przy treningach z rekordem, samopoczucie.
+const small = () => matchMedia('(max-width: 820px)').matches; // na telefonie najnowsze treningi są na górze, za to krócej
 const MONTH_PAGE = 5; // tyle treningów widać w miesiącu, resztę odsłania „Pokaż wszystkie”
 const opened = new Map(); // ręcznie rozwinięte i zwinięte miesiące (zostają po zapisie treningu)
 function runRows(cfg, list, recs, t) {
+  const page = small() ? 3 : MONTH_PAGE, shown = small() ? 2 : MONTHS_SHOWN;
   const run = cfg.kind === 'run';
   const maxKm = Math.max(1, ...list.map((r) => r.km));
   const ok = list.filter((r) => plausible(cfg, r));
@@ -151,11 +153,11 @@ function runRows(cfg, list, recs, t) {
   for (const r of list) { const m = r.date.slice(0, 7); if (groups[groups.length - 1]?.m !== m) groups.push({ m, items: [] }); groups[groups.length - 1].items.push(r); }
   return groups.map(({ m, items: g }, i) => {
     const key = `${cfg.kind}:${m}`, open = opened.get(key) ?? (i === 0 || (i === 1 && groups[0].items.length < 3));
-    const lim = i === 1 && groups[0].items.length < 3 ? MONTH_PAGE - groups[0].items.length : MONTH_PAGE, cut = g.length > lim + 2 ? lim : g.length;
-    return `<details class="month-group" data-month="${key}"${open ? ' open' : ''}${i >= MONTHS_SHOWN && !opened.get('older') ? ' hidden' : ''}><summary><b>${cap(MONTHS[Number(m.slice(5)) - 1])}${m.slice(0, 4) !== t.slice(0, 4) ? ` ${m.slice(0, 4)}` : ''}</b><span class="muted small">${fmtNum(sum(g.map((x) => x.km)), run ? 1 : 0)} km · ${g.length} ${countNoun(cfg, g.length)}</span></summary>
+    const lim = i === 1 && groups[0].items.length < 3 ? Math.max(1, page - groups[0].items.length) : page, cut = g.length > lim + 2 ? lim : g.length;
+    return `<details class="month-group" data-month="${key}"${open ? ' open' : ''}${i >= shown && !opened.get('older') ? ' hidden' : ''}><summary><b>${cap(MONTHS[Number(m.slice(5)) - 1])}${m.slice(0, 4) !== t.slice(0, 4) ? ` ${m.slice(0, 4)}` : ''}</b><span class="muted small">${fmtNum(sum(g.map((x) => x.km)), run ? 1 : 0)} km · ${g.length} ${countNoun(cfg, g.length)}</span></summary>
       <ul class="run-list" style="--c:${cfg.color}">${g.map((r, n) => row(r, n >= cut)).join('')}</ul>
       ${cut < g.length ? `<button type="button" class="btn ghost sm" data-action="run-more">${L(`Pokaż wszystkie (${g.length})`, `Show all (${g.length})`)}</button>` : ''}</details>`;
-  }).join('') + (groups.length > MONTHS_SHOWN && !opened.get('older') ? `<button type="button" class="btn ghost sm" data-action="run-older">${L(`Starsze miesiące (${groups.length - MONTHS_SHOWN})`, `Older months (${groups.length - MONTHS_SHOWN})`)}</button>` : '');
+  }).join('') + (groups.length > shown && !opened.get('older') ? `<button type="button" class="btn ghost sm" data-action="run-older">${L(`Starsze miesiące (${groups.length - shown})`, `Older months (${groups.length - shown})`)}</button>` : '');
 }
 
 // Najlepsze czasy na dystansach, a pod nimi prognoza na dziś (tylko w Bieganiu i tylko przy bieżącym roku)
@@ -252,9 +254,13 @@ export function makeSport(cfg) {
     const sMin = speedVals.length ? Math.min(...speedVals) : 0, sMax = speedVals.length ? Math.max(...speedVals) : 0;
     const sPad = Math.max(cfg.speed === 'pace' ? 5 : 0.5, (sMax - sMin) * 0.08);
 
+    const list = `<section class="card runs-card"><h3>${L('Treningi', 'Workouts')}${sel === 'all' ? '' : ` ${sel}`} <span class="muted">${items.length}</span></h3>
+      ${items.length ? runRows(cfg, items, recs.concat(drecs), t) : emptyState(all.length ? L(`Brak treningów w ${sel === 'all' ? 'tym okresie' : sel}.`, `No workouts in ${sel === 'all' ? 'this period' : sel}.`) : L('Nie masz jeszcze treningów. Dodaj pierwszy albo wczytaj historię ze Stravy.', 'No workouts yet. Add your first one or load your Strava history.'))}
+    </section>`, first = small(), plan = run1 ? planPanel(first) : '';
     return `<header class="page-head"><div><p class="eyebrow">${L('Aktywność', 'Activity')}</p><h1>${esc(pageTitle(cfg.route, cfg.title))}</h1></div>
       <div class="head-actions">${stravaBadge()}<button class="btn ghost" data-action="import" title="${L('Import z pliku activities.csv', 'Import from activities.csv')}">${icon('upload', 18)} ${L('Import ze Stravy', 'Import from Strava')}</button><button class="btn" data-action="add">${icon('plus', 18)} ${cfg.addLabel}</button></div></header>
     ${all.length ? yearChips(cfg.route, years, sel) : ''}
+    ${first ? plan + list : ''}
     <div class="grid-4 kpis">
       <div class="card kpi"><small>${selLabel}</small><strong>${fmtNum(yrKm, 0)} <span class="unit-s">km</span></strong><span class="muted small">${items.length} ${countNoun(cfg, items.length)}</span></div>
       ${isCur ? `<div class="card kpi"><small>${L('Ten miesiąc', 'This month')}</small><strong>${fmtNum(sum(mo.map((r) => r.km)), 1)} <span class="unit-s">km</span></strong><span class="muted small">${mo.length} ${countNoun(cfg, mo.length)}</span></div>`
@@ -262,7 +268,7 @@ export function makeSport(cfg) {
       <div class="card kpi"><small>${cfg.speed === 'pace' ? L('Średnie tempo', 'Average pace') : L('Średnia prędkość', 'Average speed')}</small><strong class="kpi-txt">${avgSpeed}</strong>${items.some((r) => r.elev) ? `<span class="muted small">${L(`${fmtNum(sum(items.map((r) => r.elev)), 0)} m w górę`, `${fmtNum(sum(items.map((r) => r.elev)), 0)} m climbed`)}</span>` : ''}</div>
       <div class="card kpi"><small>${L('Łącznie', 'All time')}</small><strong>${fmtNum(sum(all.map((r) => r.km)), 0)} <span class="unit-s">km</span></strong><span class="muted small">${L(`${fmtMinutes(sum(all.map((r) => r.sec)) / 60)} w ruchu`, `${fmtMinutes(sum(all.map((r) => r.sec)) / 60)} moving`)}</span></div>
     </div>
-    ${cfg.kind === 'run' && isCur ? runPanel() : ''}
+    ${first ? '' : plan}${run1 ? runPanel() : ''}
     <section class="sport-recs"><h2 class="section-title">${icon('trophy', 20)} ${L('Rekordy', 'Records')}${sel !== 'all' ? ` ${sel}` : ''}</h2>
       ${recs.length ? `<div class="recs">${recs.map(recTile(cfg, sel === 'all')).join('')}</div>
       ${distTiles(cfg, drecs, run1 ? predictions() : [], sel === 'all')}
@@ -274,9 +280,7 @@ export function makeSport(cfg) {
     </div>
     <div class="grid-2 year-grid">
     <section class="card year-card"><h3>${sel === 'all' ? L('Kilometry wg miesięcy (wszystkie lata)', 'Kilometres by month (all years)') : L(`Kilometry w ${sel}`, `Kilometres in ${sel}`)}</h3>${barChart({ values: monthsKm.map((v) => Math.round(v)), labels: MONTHS_SHORT, color: cfg.color, fmt: (v) => v, height: 160, tips: monthsKm.map((v, i) => `${MONTHS[i]}${sel !== 'all' ? ' ' + sel : ''}: ${fmtNum(v, 0)} km`) })}${yearStats(cfg, items)}${items.length ? dowChart(cfg, items) : ''}</section>
-    <section class="card runs-card"><h3>${L('Treningi', 'Workouts')}${sel === 'all' ? '' : ` ${sel}`} <span class="muted">${items.length}</span></h3>
-      ${items.length ? runRows(cfg, items, recs.concat(drecs), t) : emptyState(all.length ? L(`Brak treningów w ${sel === 'all' ? 'tym okresie' : sel}.`, `No workouts in ${sel === 'all' ? 'this period' : sel}.`) : L('Nie masz jeszcze treningów. Dodaj pierwszy albo wczytaj historię ze Stravy.', 'No workouts yet. Add your first one or load your Strava history.'))}
-    </section>
+    ${first ? '' : list}
     </div>`;
   }
 
@@ -321,6 +325,7 @@ export function makeSport(cfg) {
   function mount(el, p, ctx) {
     el.addEventListener('toggle', (e) => { const k = e.target.dataset?.month; if (k) opened.set(k, e.target.open); }, true);
     if (p.add) { history.replaceState(null, '', `#/${cfg.route}`); form({ date: p.d || today() }, ctx); }
+    el.addEventListener('change', async (e) => { if (e.target.dataset.action === 'long-day') { await saveLongDay(Number(e.target.value)); ctx.rerender(); savedToast(); } });
     el.addEventListener('click', (e) => {
       const t = e.target.closest('[data-action]');
       if (!t) return;

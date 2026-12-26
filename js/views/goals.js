@@ -7,7 +7,7 @@ import { icon, ico, emptyState } from '../ui.js';
 import { today, addDays, weekStart, parseISO, esc, dm } from '../util.js';
 import { L } from '../i18n.js';
 import * as M from '../model.js';
-import { plan, weekIdx, weekStats, review, streak } from '../plan.js';
+import { plan, weekIdx, weekStats, review, streak, longChart } from '../plan.js';
 
 const C = { wake: '#f5a524', move: '#22c55e', magic: '#e879f9', invest: '#38bdf8' };
 const toMin = (t) => { if (!t) return null; const [h, m] = t.split(':').map(Number); return h * 60 + (m || 0); };
@@ -35,7 +35,7 @@ export function render() {
   const moveHtml = `<div class="gl-kv"><span>${L('Najdłuższy bieg w planie', 'Longest run in the plan')}</span><b>${longest.toLocaleString('pl', { maximumFractionDigits: 1 })} / 21,1 km</b></div>${bar(longest, 21.1, C.move)}
     <div class="gl-kv"><span>${L('Wyzwanie „całe ciało”', 'Full-body challenge')}</span><b>${L(`dzień ${Math.min(fullN, 28)} / 28`, `day ${Math.min(fullN, 28)} / 28`)}</b></div>${bar(fullN, 28, C.move)}
     <h4>${L('Długi bieg: plan i wykonanie', 'Long run: plan vs done')}</h4>
-    <div class="gl-weeks">${weeks.map((ws, i) => { const s = stats[i], g = p.weeksPlan?.[i]?.long || 0; return `<span class="${ws === curW ? 'cur' : ''}${ws > t ? ' fut' : ''}" title="${L(`Tydzień ${i + 1}: ${s.long} z ${g} km`, `Week ${i + 1}: ${s.long} of ${g} km`)}"><i style="height:${Math.min(100, (s.long / 21.1) * 100)}%"></i><em style="bottom:${(g / 21.1) * 100}%"></em><small>${i + 1}</small></span>`; }).join('')}</div>`;
+    ${longChart(p, stats)}`;
   // --- magia ---
   const tricks = db.list('trick'), by = (k) => tricks.filter((x) => x.data.status === k).length;
   const magicHtml = `${!stats.some((s) => s.magic) ? '' : barChart({ values: stats.map((s) => s.magic), labels: weeks.map((_, i) => String(i + 1)), color: C.magic, height: 140, tips: stats.map((s, i) => L(`Tydzień ${i + 1}: ${s.magic} z ${s.magicGoal} min`, `Week ${i + 1}: ${s.magic} of ${s.magicGoal} min`)) })}

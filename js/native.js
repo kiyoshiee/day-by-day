@@ -4,7 +4,7 @@
 import * as db from './db.js';
 import * as M from './model.js';
 import { undoneHabits } from './extras.js';
-import { plan as yearPlan, weekIdx } from './plan.js';
+import { plan as yearPlan, longRun } from './plan.js';
 import { shopLists, splitItems, addItems } from './views/shopping.js';
 import { noteList } from './views/notes.js';
 import { upcoming, refreshGoogle } from './views/calendar.js';
@@ -68,15 +68,17 @@ export async function fillScreen(d = days) {
 // Bieganie na ten i następny tydzień: długi bieg z planu roku, a bez planu same kilometry
 function runState() {
   const t = today(), race = M.settings().run?.race?.date, p = yearPlan();
+  const name = (km) => L(`Długi bieg: ${fmtNum(km, 1)} km`, `Long run: ${fmtNum(km, 1)} km`);
   const weeks = [0, 7].map((n) => {
-    const from = addDays(weekStart(t), n), wi = p ? weekIdx(p, from) : 0;
-    const long = Number(p && (wi < 0 ? p.warmup : p.weeksPlan?.[wi])?.long) || 0;
+    const from = addDays(weekStart(t), n), long = (p?.start && longRun(p, from))?.km || 0;
     const km = db.list('run').filter((r) => r.data.date >= from && r.data.date <= addDays(from, 6)).map((r) => Number(r.data.km) || 0);
     const best = Math.max(0, ...km), total = km.reduce((a, b) => a + b, 0);
     if (!long) return { from, title: L(`${fmtNum(total, 1)} km w tym tygodniu`, `${fmtNum(total, 1)} km this week`), sub: L(`biegi: ${km.length}`, `runs: ${km.length}`), n: km.length };
-    return { from, title: best >= long ? L('Długi bieg zrobiony', 'Long run done') : L(`Długi bieg: ${fmtNum(long, 1)} km`, `Long run: ${fmtNum(long, 1)} km`), sub: L(`biegi ${km.length} z 3`, `runs ${km.length} of 3`), n: km.length, of: 3 };
+    return { from, title: best >= long ? L('Długi bieg zrobiony', 'Long run done') : name(long), sub: L(`biegi ${km.length} z 3`, `runs ${km.length} of 3`), n: km.length, of: 3 };
   });
-  return { weeks, race: race >= t ? race : '' };
+  // dni długich biegów (od APK 0.9.7); kilka tygodni naprzód, żeby widżet działał też bez otwierania aplikacji
+  const longs = p?.start ? [0, 7, 14, 21].map((n) => longRun(p, addDays(weekStart(t), n))).filter(Boolean).map((x) => ({ date: x.date, title: name(x.km), done: x.done })) : [];
+  return { weeks, longs, race: race >= t ? race : '' };
 }
 function weekState(idx) {
   const t = today(), from = weekStart(t);
@@ -85,13 +87,16 @@ function weekState(idx) {
 
 // Stan dla widżetów: nawyki codzienne, zadania na najbliższy tydzień, nazwy list zakupów, notatki, wydarzenia, bieganie i tydzień
 export function dayState() {
-  const d = today(), idx = M.buildIndex(), until = addDays(d, 7);
+  const d = today(), idx = M.buildIndex(), until = addDays(d, 7), off = M.isOff(d);
+  const mine = M.activeHabits().filter((h) => !h.perWeek && h.type !== 'auto' && !(h.id === 'telefon' && screenOn())).map((h) => {
+      const v = M.habitValue(h, d, idx), num = h.type === 'number' || h.type === 'limit', u = (n) => `${fmtNum(n, 1)} ${h.unit || ''}`.trim();
+      return { id: h.id, name: h.name, tick: tickable(h), color: h.color, done: M.isDone(h, v), ...(num ? { num: h.type, unit: h.unit || '', target: Number(h.goal) || 0, val: u(Number(v) || 0), zero: u(0), goal: h.goal ? `${h.type === 'limit' ? L('limit', 'limit') : L('cel', 'goal')}: ${u(h.goal)}` : '' } : {}) };
+    });
+  // ostatnie 7 dni do przewijania strzałkami (od APK 0.9.7): { id: [wpisana liczba, czy zrobione] }
+  const days = Object.fromEntries([...Array(7)].map((_, i) => addDays(d, -i)).map((x) => [x, M.isOff(x) ? { off: true } : { h: Object.fromEntries(M.activeHabits().filter((h) => mine.some((m) => m.id === h.id)).map((h) => [h, M.habitValue(h, x, idx)]).filter(([, v]) => v !== null && v !== '' && v !== false).map(([h, v]) => [h.id, [v === true ? '' : String(v), M.isDone(h, v)]])) }]));
   return {
     date: d,
-    habits: M.isOff(d) ? [] : M.activeHabits().filter((h) => !h.perWeek && h.type !== 'auto' && !(h.id === 'telefon' && screenOn())).map((h) => {
-      const v = M.habitValue(h, d, idx), num = h.type === 'number' || h.type === 'limit', u = (n) => `${fmtNum(n, 1)} ${h.unit || ''}`.trim();
-      return { id: h.id, name: h.name, tick: tickable(h), color: h.color, done: M.isDone(h, v), ...(num ? { val: u(Number(v) || 0), zero: u(0), goal: h.goal ? `${h.type === 'limit' ? L('limit', 'limit') : L('cel', 'goal')}: ${u(h.goal)}` : '' } : {}) };
-    }),
+    habits: off ? [] : mine, ...(off ? { defs: mine } : {}), days,
     tasks: M.moduleOn('zadania') ? db.list('task').filter((x) => !x.data.done && x.data.due && x.data.due <= until).sort((a, b) => a.data.due.localeCompare(b.data.due)).slice(0, 60).map((x) => ({ id: x.id, name: x.data.title, due: x.data.due })) : [],
     tasksDone: M.moduleOn('zadania') ? db.list('task').filter((x) => x.data.done && String(x.data.doneAt || '').slice(0, 10) === d).length : 0,
     lists: M.moduleOn('zakupy') ? shopLists().map((x) => ({ id: x.id, name: x.name })) : [],
@@ -102,13 +107,14 @@ export function dayState() {
   };
 }
 
-// Odhaczenia z widżetu i powiadomień: [{ k: 'h' | 't' | 's', id, d }]. Telefon trzyma je, dopóki nie potwierdzimy zapisu.
+// Odhaczenia z widżetu i powiadomień: [{ k: 'h' | 't' | 's', id, d, v? }]; v to liczba wpisana na widżecie (sen, strony). Telefon trzyma je, dopóki nie potwierdzimy zapisu.
 let ticks = [];
 export async function applyTicks(l = ticks) {
   ticks = l;
   if (!ticks.length || !fresh()) return;
   const todo = ticks; ticks = [];
   for (const x of todo) {
+    if (x.k === 'h' && typeof x.v === 'number') { if (M.settings().habits.some((h) => h.id === x.id)) await db.updateDay(x.d, { h: { [x.id]: x.v } }); continue; }
     if (x.k === 'h') { if (M.settings().habits.some((h) => h.id === x.id) && !db.getDay(x.d).h?.[x.id]) await db.updateDay(x.d, { h: { [x.id]: true } }); continue; }
     const r = db.get(x.id);
     if (!r || r.data.done || r.kind !== (x.k === 't' ? 'task' : 'shop')) continue;
@@ -149,10 +155,10 @@ export async function applyAdds(l = adds) {
 const RUNS_KEY = 'dpd.native.runs';
 export const runsOn = () => localStorage.getItem(RUNS_KEY) === '1';
 export const setRuns = (on) => { localStorage.setItem(RUNS_KEY, on ? '1' : '0'); if (on) send({ t: 'runs', ask: true }); };
-// Co telefon ostatnio przysłał z Health Connect: { n, last } albo null, gdy jeszcze nie pytaliśmy
+// Co telefon ostatnio przysłał z Health Connect: { n, last, at, skipped, error } albo null, gdy jeszcze nie pytaliśmy
 const RUNS_INFO = 'dpd.native.runsInfo';
 export const runsInfo = () => { try { return JSON.parse(localStorage.getItem(RUNS_INFO)); } catch { return null; } };
-const noteRuns = (l) => localStorage.setItem(RUNS_INFO, JSON.stringify({ n: l.length, last: l.length ? iso(new Date(Math.max(...l.map((x) => x.at)))) : null }));
+const noteRuns = ({ items: l, skipped = [], error = '' }) => localStorage.setItem(RUNS_INFO, JSON.stringify({ at: Date.now(), error, skipped: skipped.sort((a, b) => b.at - a.at).slice(0, 5), n: l.length, last: l.length ? iso(new Date(Math.max(...l.map((x) => x.at)))) : null }));
 let runs = null;
 export async function addRuns(l = runs) {
   runs = l;
@@ -192,11 +198,11 @@ export function startNative({ add, rerender, refresh }) {
     if (m.t === 'screen') fillScreen(m.days);
     if (m.t === 'ticks') applyTicks(m.items);
     if (m.t === 'adds') applyAdds(m.items);
-    if (m.t === 'runs') { noteRuns(m.items); addRuns(m.items); if (location.hash.startsWith('#/ustawienia?s=polaczenia')) rerender(); }
+    if (m.t === 'runs') { noteRuns(m); addRuns(m.items); if (location.hash.startsWith('#/ustawienia?s=polaczenia')) rerender(); }
     if (m.t === 'status') { const ch = state.notify !== m.notify || state.usage !== m.usage || state.health !== m.health || state.healthOk !== (m.healthOk ?? null) || state.limits !== (m.limits ?? null) || state.version !== (m.version ?? null); Object.assign(state, m); document.dispatchEvent(new Event('dbd-status')); if (ch && location.hash.startsWith('#/ustawienia')) rerender(); }
     if (m.t === 'update') document.dispatchEvent(new CustomEvent('dbd-update', { detail: m }));
   };
-  send({ t: 'hello' });
+  send({ t: 'hello', v: 2 }); // 2: przyjmujemy liczby z widżetu
   db.onChange(() => { plan(); fillScreen(); applyTicks(); applyAdds(); addRuns(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake(); });
   wake();

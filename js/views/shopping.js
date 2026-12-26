@@ -11,7 +11,7 @@
 
 import * as db from '../db.js';
 import * as M from '../model.js';
-import { icon, openModal, closeModal, toast, savedToast, deletedToast, emptyState } from '../ui.js';
+import { icon, openModal, closeModal, toast, savedToast, deletedToast, emptyState, dragSort, dragHandle } from '../ui.js';
 import { today, esc, itemTitle, fmtDate } from '../util.js';
 import { L, getLang, plural, isPL } from '../i18n.js';
 
@@ -357,7 +357,7 @@ export function render(p = {}) {
   // „razem 800 g” tylko na liście spożywczej – na własnych listach liczba w tytule („1984”) to nie ilość
   const total = (r) => (list.main ? qtyTotal(r.data.name, r.data.qty || 1) : '');
   const row = (r, drag) => `<li class="shop-item${r.data.done ? ' done' : ''}" data-id="${r.id}">
-      ${drag ? `<span class="shop-drag" data-drag title="${L('Przeciągnij, żeby zmienić kolejność', 'Drag to reorder')}" aria-hidden="true"><svg width="12" height="18" viewBox="0 0 12 18" fill="currentColor"><circle cx="3" cy="3" r="1.6"/><circle cx="9" cy="3" r="1.6"/><circle cx="3" cy="9" r="1.6"/><circle cx="9" cy="9" r="1.6"/><circle cx="3" cy="15" r="1.6"/><circle cx="9" cy="15" r="1.6"/></svg></span>` : ''}
+      ${drag ? dragHandle() : ''}
       <button class="tick${r.data.done ? ' on' : ''}" data-action="toggle" data-id="${r.id}" aria-label="${r.data.done ? L('Przywróć na listę', 'Put back on the list') : L('Kupione', 'Bought')}">${icon('check', 18)}</button>
       <span class="shop-emo" aria-hidden="true">${esc(emojiOf(r.data.name, list))}</span>
       <button class="shop-name" data-action="edit" data-id="${r.id}"><span class="shop-line">${esc(r.data.name)}${(r.data.qty || 1) > 1 ? ` <span class="shop-x">×${r.data.qty}</span>${total(r) ? `<span class="shop-tot">${L('razem', 'total')} ${esc(total(r))}</span>` : ''}` : ''}</span>${sub(r)}</button>${linkOf(r) ? `<a class="icon-btn shop-link" href="${esc(linkOf(r))}" target="_blank" rel="noopener noreferrer" aria-label="${L('Otwórz link', 'Open link')}" title="${esc(linkOf(r))}">${icon('link', 16)}</a>` : ''}</li>`;
@@ -478,34 +478,11 @@ function listModal(list, ctx) {
   });
 }
 
-// Przeciąganie za uchwyt ⋮⋮ (mysz i dotyk) – kolejność zapisujemy w polu order
-function bindDrag(ul) {
-  ul.addEventListener('pointerdown', (e) => {
-    const h = e.target.closest('[data-drag]'); if (!h) return;
-    e.preventDefault();
-    const li = h.closest('li');
-    li.classList.add('dragging'); ul.classList.add('sorting');
-    // nasłuch na oknie (nie na uchwycie): przestawienie wiersza w DOM zrywa przechwycenie wskaźnika
-    let raf = 0, y = e.clientY;
-    const place = () => {
-      const after = [...ul.children].filter((x) => x !== li).find((x) => { const r = x.getBoundingClientRect(); return y < r.top + r.height / 2; });
-      if (after) { if (li.nextElementSibling !== after) ul.insertBefore(li, after); } else if (ul.lastElementChild !== li) ul.appendChild(li);
-    };
-    // przy krawędzi ekranu przewijamy, żeby dało się przenieść daleko
-    const tick = () => { const d = y < 80 ? -10 : y > innerHeight - 120 ? 10 : 0; if (d) { scrollBy(0, d); place(); } raf = requestAnimationFrame(tick); };
-    raf = requestAnimationFrame(tick);
-    const move = (ev) => { y = ev.clientY; place(); };
-    const up = async () => {
-      cancelAnimationFrame(raf);
-      removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
-      li.classList.remove('dragging'); ul.classList.remove('sorting');
-      const changed = [];
-      [...ul.children].forEach((x, i) => { const r = db.get(x.dataset.id); if (r && r.data.order !== i + 1) changed.push({ kind: 'shop', id: r.id, data: { ...r.data, order: i + 1 } }); });
-      if (changed.length) await db.saveMany(changed);
-    };
-    addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
-  });
-}
+// Kolejność po przeciągnięciu zapisujemy w polu order
+const bindDrag = (ul) => dragSort(ul, async (ids) => {
+  const changed = ids.map((id, i) => ({ r: db.get(id), i: i + 1 })).filter(({ r, i }) => r && r.data.order !== i).map(({ r, i }) => ({ kind: 'shop', id: r.id, data: { ...r.data, order: i } }));
+  if (changed.length) await db.saveMany(changed);
+});
 
 export function mount(el, p, ctx) {
   const f = el.querySelector('[data-form="add"]');

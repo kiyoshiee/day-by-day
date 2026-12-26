@@ -190,13 +190,20 @@ function healthCard() {
   const on = NA.runsOn(), ok = NA.state.healthOk, got = NA.runsInfo();
   const [dot, txt] = !on ? ['', L('Niepołączony. Dodaje biegi i jazdy zapisane w telefonie, na przykład ze Stravy.', 'Not connected. It adds runs and rides saved on the phone, for example from Strava.')]
     : ok === false ? ['old', L('Brakuje zgody na odczyt treningów.', 'It needs permission to read your workouts.')]
+      : got && !got.n && got.skipped?.length ? ['old', L('Połączone, ale tych treningów nie da się dodać samych.', 'Connected, but these workouts can’t be added automatically.')]
+      : got?.error ? ['old', L('Telefon nie oddał treningów. Sprawdź jeszcze raz za chwilę.', 'The phone didn’t share the workouts. Check again in a moment.')]
       : got?.n ? ['ok', L(`Połączony. Ostatni trening w telefonie: ${fmtDateShort(got.last)}.`, `Connected. Latest workout on the phone: ${fmtDateShort(got.last)}.`)]
         : ok && got ? ['old', L('Zgoda jest, ale w telefonie nie ma treningów z ostatnich 30 dni. Połącz jeszcze Stravę.', 'Permission is on, but the phone has no workouts from the last 30 days. Connect Strava too.')]
           : ['', L('Czekam na dane z telefonu.', 'Waiting for data from the phone.')];
   const btn = !on ? L('Połącz', 'Connect') : ok === false ? L('Zezwól', 'Allow') : '';
+  // trening jest w telefonie, ale nie da się go dodać: mówimy który i dlaczego
+  const bad = (got?.skipped || []).map((x) => ({ ...x, d: new Date(x.at).toLocaleDateString(L('pl-PL', 'en-GB'), { day: 'numeric', month: 'short' }) }));
+  const why = bad.length ? `<ul class="hc-skip">${bad.map((x) => `<li>${esc(x.why === 'km' ? L(`${x.d}, ${x.app}: trening bez dystansu, dopisz go ręcznie.`, `${x.d}, ${x.app}: a workout without distance, add it by hand.`) : L(`${x.d}, ${x.app}: to nie bieg ani rower, więc go pominęliśmy.`, `${x.d}, ${x.app}: not a run or a ride, so we skipped it.`))}</li>`).join('')}</ul>` : '';
+  const checked = got?.at ? L(`Sprawdzone ${new Date(got.at).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })}. `, `Checked at ${new Date(got.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}. `) : '';
   return `<section class="card ag-set">
     <div class="set-row"><span class="src-dot ${dot}"></span><span class="set-txt"><b>Health Connect</b><small>${txt}</small></span>${btn ? `<button type="button" class="btn sm" data-action="nat-health-ask">${btn}</button>` : ''}</div>
-    ${on ? `<details class="settings-hist ag-more"${ok && got && !got.n ? ' open' : ''}><summary>${L('Jak połączyć Stravę', 'How to connect Strava')}</summary>
+    ${on && ok ? `${setRow(L('Brakuje biegu?', 'Missing a run?'), checked + L('Otwórz Stravę, pociągnij jej stronę główną w dół i wróć tutaj. Strava często wysyła bieg dopiero wtedy.', 'Open Strava, pull down to refresh its home feed, then come back here. Strava often sends the run only then.'), `<button type="button" class="btn ghost sm" data-action="nat-health-ask">${L('Sprawdź', 'Check')}</button>`)}${why}` : ''}
+    ${on ? `<details class="settings-hist ag-more"${ok && got && !got.n && !got.skipped?.length ? ' open' : ''}><summary>${L('Jak połączyć Stravę', 'How to connect Strava')}</summary>
       <ol class="hc-steps"><li>${L('W aplikacji Strava otwórz kartę „Ty” i dotknij koła zębatego.', 'In the Strava app, open the “You” tab and tap the gear icon.')}</li><li>${L('Wejdź w „Zarządzaj aplikacjami i urządzeniami”.', 'Go to “Manage Apps and Devices”.')}</li><li>${L('Wybierz „Health Connect” i zezwól na zapis.', 'Choose “Health Connect” and allow writing.')}</li></ol></details>
     <details class="settings-hist ag-more"><summary>${L('Zarządzaj połączeniem', 'Manage connection')}</summary>
       ${ok ? setRow(L('Zgody w telefonie', 'Phone permissions'), L('Day by day tylko odczytuje ćwiczenia i dystans.', 'Day by day only reads exercise and distance.'), `<button type="button" class="btn ghost sm" data-action="nat-health">${L('Otwórz', 'Open')}</button>`) : ''}

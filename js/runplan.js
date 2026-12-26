@@ -6,6 +6,7 @@ import * as db from './db.js';
 import { icon, ico, openModal, closeModal, savedToast, deletedToast, formData } from './ui.js';
 import { today, addDays, weekStart, parseISO, esc, num, fmtNum, fmtDuration, fmtPace, sum, fmtDate, dm } from './util.js';
 import { L, plural } from './i18n.js';
+import { plan, longRun, longDay, longChart } from './plan.js';
 
 const cfg = () => M.settings().run || {};
 const DIST = [[1, '1 km'], [5, '5 km'], [10, '10 km'], [15, '15 km'], [21.0975, () => L('Półmaraton', 'Half marathon')], [30, '30 km'], [42.195, () => L('Maraton', 'Marathon')]];
@@ -37,6 +38,28 @@ export function predictions(all = runs(), from = addDays(today(), -120)) {
   });
 }
 const farTxt = (p) => L(`najdłuższy bieg: ${fmtNum(p.longest, 1)} km`, `longest run: ${fmtNum(p.longest, 1)} km`);
+
+// Plan długich biegów (ten sam co w Celach): najbliższy z datą, a niżej wszystkie tygodnie
+export function planPanel(short = false) {
+  const p = plan(); if (!p?.start) return '';
+  const t = today(), ws = weekStart(t), here = longRun(p, ws), next = [here && !here.done ? here : null, longRun(p, addDays(ws, 7)), longRun(p, addDays(ws, 14))].find(Boolean);
+  if (!next) return '';
+  const n = runs().filter((r) => r.date >= ws && r.date <= t).length, date = next.date < t ? t : next.date, d = Math.round((parseISO(date) - parseISO(t)) / 864e5);
+  const names = [...Array(7)].map((_, i) => parseISO(addDays(ws, i)).toLocaleDateString(L('pl', 'en-GB'), { weekday: 'long' }));
+  const when = d === 0 ? L('dziś', 'today') : d === 1 ? L('jutro', 'tomorrow') : names[(parseISO(date).getDay() + 6) % 7];
+  const day = `<label class="rp-day"><span>${L('Dzień długiego biegu', 'Long run day')}</span><select data-action="long-day">${names.map((x, i) => `<option value="${i}"${i === longDay() ? ' selected' : ''}>${x}</option>`).join('')}</select></label>`;
+  // na telefonie (short) wykres i wybór dnia są zwinięte, żeby zaraz pod spodem było widać ostatni bieg
+  return `<section class="card rp-plan" style="--c:var(--green)">
+    <div class="rp-next"><h3>${L('Najbliższy długi bieg', 'Next long run')}</h3>
+      <div class="rp-big"><b>${fmtNum(next.km, 1)}</b><span>km</span></div>
+      <p class="rp-when">${when}, ${dm(date)}</p>
+      <p class="muted small">${here?.done ? L(`W tym tygodniu już zrobiony: ${fmtNum(here.best, 1)} km.`, `Already done this week: ${fmtNum(here.best, 1)} km.`) : L(`W tym tygodniu ${n} ${plural(n, 'bieg', 'biegi', 'biegów')}${here?.best ? `, najdłuższy ${fmtNum(here.best, 1)} km` : ''}.`, `${n} ${n === 1 ? 'run' : 'runs'} this week${here?.best ? `, longest ${fmtNum(here.best, 1)} km` : ''}.`)}</p>
+      ${short ? '' : day}</div>
+    ${short ? `<details class="gl-more rp-more"><summary>${L('Plan tygodni i dzień biegu', 'Weekly plan and run day')}</summary>` : ''}<div class="rp-long"><div class="row-between"><h4>${L('Długie biegi tydzień po tygodniu', 'Long runs week by week')}</h4><a class="small muted" href="#/cele">${L('Cały plan', 'Full plan')}</a></div>${longChart(p)}
+      <p class="muted small">${L('Kreska to plan, słupek to Twój najdłuższy bieg.', 'The line is the plan, the bar is your longest run.')}</p>${short ? day : ''}</div>${short ? '</details>' : ''}
+  </section>`;
+}
+export const saveLongDay = (i) => save({ longDay: i });
 
 export function runPanel() {
   const all = runs(), t = today(), ws = weekStart(t), c = cfg();

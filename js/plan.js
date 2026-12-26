@@ -6,7 +6,7 @@
 import * as db from './db.js';
 import * as M from './model.js';
 import { icon, toast } from './ui.js';
-import { today, addDays, weekStart, parseISO, esc, pad } from './util.js';
+import { today, addDays, weekStart, parseISO, esc, pad, dm } from './util.js';
 import { L, plural } from './i18n.js';
 import { lateActions, lateAllBtn, bindLate } from './views/tasks.js';
 
@@ -80,6 +80,23 @@ export function weekStats(p, ws) {
     invest: inv.filter((x) => invD[x.id] && inWeek(ws)(invD[x.id])).length, investGoal: invWeek.length,
     call: callDone(ws)?.data.call || null,
   };
+}
+// Długi bieg tygodnia: ile km, którego dnia (settings.run.longDay: 0 = poniedziałek … 6 = niedziela) i czy już zrobiony
+export const longDay = () => M.settings().run?.longDay ?? 6;
+export function longRun(p, ws) {
+  const wi = weekIdx(p, ws), km = Number((wi < (p.weeks || 12) ? weekPlan(p, wi) : {}).long) || 0;
+  if (!km) return null;
+  const best = Math.max(0, ...runsWeek(ws).map((r) => Number(r.data.km) || 0));
+  return { km, date: addDays(ws, longDay()), best, done: best >= km };
+}
+// Słupki: najdłuższy bieg tygodnia, kreska: plan (Cele i Bieganie)
+export function longChart(p, stats) {
+  const t = today(), cur = weekStart(t), n = p.weeks || 12, f = (v) => v.toLocaleString(L('pl', 'en'), { maximumFractionDigits: 1 });
+  return `<div class="gl-weeks">${[...Array(n)].map((_, i) => {
+    const ws = addDays(p.start, i * 7), s = stats?.[i] || weekStats(p, ws), g = p.weeksPlan?.[i]?.long || 0;
+    const tip = `${dm(ws)}–${dm(addDays(ws, 6))}: ${s.long ? L(`${f(s.long)} z ${f(g)} km`, `${f(s.long)} of ${f(g)} km`) : L(`plan ${f(g)} km`, `plan ${f(g)} km`)}`;
+    return `<span class="${ws === cur ? 'cur' : ''}${ws > t ? ' fut' : ''}" data-tip="${esc(tip)}" aria-label="${esc(tip)}" tabindex="0"><i style="height:${Math.min(100, (s.long / 21.1) * 100)}%"></i><em style="bottom:${(g / 21.1) * 100}%"></em><small>${i + 1}</small></span>`;
+  }).join('')}</div>`;
 }
 const fmtKm = (v) => (v ? v.toLocaleString('pl', { maximumFractionDigits: 1 }) : '0');
 const statsLine = (s) => [

@@ -382,3 +382,39 @@ export function sortableTable(table, { store, key = null, dir = 'desc' } = {}) {
   });
   apply();
 }
+
+// Układanie listy przeciąganiem za uchwyt ⋮⋮ (mysz i dotyk): Zakupy i Notatki. Wiersze mają data-id; done dostaje id w nowej kolejności.
+export const dragHandle = () => `<span class="shop-drag" data-drag title="${L('Przeciągnij, żeby zmienić kolejność', 'Drag to reorder')}" aria-hidden="true"><svg width="12" height="18" viewBox="0 0 12 18" fill="currentColor"><circle cx="3" cy="3" r="1.6"/><circle cx="9" cy="3" r="1.6"/><circle cx="3" cy="9" r="1.6"/><circle cx="9" cy="9" r="1.6"/><circle cx="3" cy="15" r="1.6"/><circle cx="9" cy="15" r="1.6"/></svg></span>`;
+export function dragSort(box, done) {
+  const ids = () => [...box.children].map((x) => x.dataset.id).filter(Boolean);
+  box.addEventListener('click', (e) => { if (e.target.closest('[data-drag]')) { e.preventDefault(); e.stopPropagation(); } }); // uchwyt w linku nie otwiera wiersza
+  box.addEventListener('dragstart', (e) => e.preventDefault());
+  box.addEventListener('pointerdown', (e) => {
+    const h = e.target.closest('[data-drag]'); if (!h) return;
+    e.preventDefault();
+    const row = h.closest('[data-id]'), before = ids().join();
+    row.classList.add('dragging'); box.classList.add('sorting');
+    // nasłuch na oknie (nie na uchwycie): przestawienie wiersza w DOM zrywa przechwycenie wskaźnika
+    let raf = 0, y = e.clientY;
+    const place = () => {
+      const after = [...box.children].filter((x) => x !== row).find((x) => { const r = x.getBoundingClientRect(); return y < r.top + r.height / 2; });
+      if (after) { if (row.nextElementSibling !== after) box.insertBefore(row, after); } else if (box.lastElementChild !== row) box.appendChild(row);
+    };
+    // przy krawędzi przewijamy listę albo ekran, żeby dało się przenieść daleko
+    const own = box.scrollHeight > box.clientHeight + 1 && getComputedStyle(box).overflowY !== 'visible';
+    const tick = () => {
+      const r = own ? box.getBoundingClientRect() : { top: 0, bottom: innerHeight }, d = y < r.top + (own ? 32 : 80) ? -10 : y > r.bottom - (own ? 32 : 120) ? 10 : 0;
+      if (d) { if (own) box.scrollTop += d; else scrollBy(0, d); place(); }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    const move = (ev) => { y = ev.clientY; place(); };
+    const up = () => {
+      cancelAnimationFrame(raf);
+      removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+      row.classList.remove('dragging'); box.classList.remove('sorting');
+      if (ids().join() !== before) done(ids());
+    };
+    addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  });
+}

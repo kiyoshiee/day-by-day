@@ -9,7 +9,7 @@
 
 import * as db from '../db.js';
 import { pageTitle } from '../model.js';
-import { icon, toast, confirmBox, deletedToast } from '../ui.js';
+import { icon, toast, confirmBox, deletedToast, dragSort, dragHandle } from '../ui.js';
 import { today, esc, dm, addDays } from '../util.js';
 import { L } from '../i18n.js';
 
@@ -82,7 +82,8 @@ const notes = () => db.list('note').filter((r) => (r.data.title || r.data.body |
 export const noteList = () => notes().sort(sortNotes).map((r) => ({ id: r.id, name: noteTitle(r.data), body: noteStart(r.data) })); // widżet na Androidzie
 // pierwsze linijki pod tytułem, bez znaczników; bez tytułu pierwsza linijka jest już nagłówkiem
 const noteStart = (n) => { const ls = (n.body || '').split('\n').filter((l) => l.trim() && !TAGS_ONLY.test(l.trim())); return ls.slice((n.title || '').trim() ? 0 : 1).slice(0, 6).map((l) => l.trim().replace(/^[-*]\s\[ \]\s?/, '☐ ').replace(/^[-*]\s\[x\]\s?/i, '☑ ').replace(/^[-*]\s/, '• ').replace(/^#{1,3}\s/, '').replace(/\*\*/g, '')).join('\n').slice(0, 300); };
-const sortNotes = (a, b) => (b.data.pinned ? 1 : 0) - (a.data.pinned ? 1 : 0) || (b.data.updated || '').localeCompare(a.data.updated || '');
+// przypięte, potem własna kolejność (pole order po przeciągnięciu); nowe notatki bez niej trafiają na górę
+const sortNotes = (a, b) => (b.data.pinned ? 1 : 0) - (a.data.pinned ? 1 : 0) || (a.data.order ?? -1) - (b.data.order ?? -1) || (b.data.updated || '').localeCompare(a.data.updated || '');
 const wide = () => window.matchMedia('(min-width: 820px)').matches;
 const preview = (n) => { const ls = (n.body || '').split('\n').map((l) => l.replace(/^([-*•]\s(\[[ x]\]\s)?|#{1,3}\s)/i, '').replace(/\*+/g, '').trim()).filter((l) => l && !TAGS_ONLY.test(l)); return ((n.title || '').trim() ? ls[0] : ls[1]) || ''; };
 const fmtWhen = (iso) => { const d = new Date(iso); return `${dm(iso.slice(0, 10))} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -90,7 +91,7 @@ const link = (p, extra = {}) => { const u = new URLSearchParams(); for (const [k
 
 function row(r, on, p) {
   const n = r.data, tags = noteTags(n);
-  return `<a class="nb-row${on ? ' on' : ''}" href="${link(p, { n: r.id })}" data-id="${r.id}">
+  return `<a class="nb-row${on ? ' on' : ''}" href="${link(p, { n: r.id })}" data-id="${r.id}" draggable="false">${dragHandle()}
     <span class="nb-row-t">${n.pinned ? `<span class="nb-pin">${icon('pin', 13)}</span>` : ''}<b>${esc(noteTitle(n))}</b><small>${dm((n.updated || n.created || new Date().toISOString()).slice(0, 10))}</small></span>
     <span class="nb-row-p">${esc(preview(n)) || '&nbsp;'}</span>
     ${tags.length ? `<span class="nb-row-m">${tags.slice(0, 3).map((t) => pill(t)).join('')}</span>` : ''}
@@ -121,7 +122,7 @@ function docHtml(rid, n) {
       <textarea class="nd-title" rows="1" placeholder="${L('Bez tytułu', 'Untitled')}" autocomplete="off">${esc(n.title || '')}</textarea>
       <div class="nd-meta"><small class="muted nd-when">${n.updated ? L(`Zmieniono ${fmtWhen(n.updated)}`, `Edited ${fmtWhen(n.updated)}`) : L('Nowa notatka', 'New note')}</small>
         ${noteTags(n).map((t) => pill(t, (n.tags || []).includes(t))).join('')}
-        <button type="button" class="nb-addtag" data-addtag>+ ${L('etykieta', 'tag')}</button><input class="nb-tagin" hidden placeholder="${L('etykieta + Enter', 'tag + Enter')}" autocomplete="off"></div>
+        <button type="button" class="nb-addtag" data-addtag>+ ${L('etykieta', 'tag')}</button><form class="nb-tagf" hidden><input class="nb-tagin" placeholder="${L('etykieta', 'tag')}" aria-label="${L('Nowa etykieta', 'New tag')}" autocomplete="off" autocapitalize="none" enterkeyhint="done" maxlength="30"><button class="nb-tagok" aria-label="${L('Dodaj etykietę', 'Add tag')}">${icon('check', 16)}</button></form></div>
       <div class="nd-body" contenteditable="true" spellcheck="true" data-ph="${L('Zacznij pisać…', 'Start writing…')}">${htmlOf(n)}</div>
     </div>
   </div>`;
@@ -158,7 +159,7 @@ export function render(p = {}) {
         <div class="nb-rows">${selId === 'new' ? `<a class="nb-row on" href="${link(p, { n: 'new' })}"><span class="nb-row-t"><b>${L('Nowa notatka', 'New note')}</b></span><span class="nb-row-p">&nbsp;</span></a>` : ''}${!all.length ? (selId === 'new' ? '' : `<p class="muted nb-none">${L('Pusto. Wpisz myśl w polu wyżej albo kliknij +.', 'Empty. Type a thought above or click +.')}</p>`)
           : !list.length ? `<p class="muted nb-none">${L('Nic nie pasuje.', 'Nothing matches.')}</p>` : list.map((r) => row(r, r.id === selId, p)).join('')}</div>
       </aside>
-      <section class="nb-page">${open ? `<a class="nb-back" href="${link(p)}">${icon('left', 16)} ${L('Wszystkie notatki', 'All notes')}</a>` : ''}<div class="nb-doc" data-page="${selId || ''}"></div></section>
+      <section class="nb-page">${open ? `<a class="nb-back" href="${link(p)}">${icon('left', 16)} ${L('Wszystkie notatki', 'All notes')}</a>` : ''}<div class="nb-doc" data-page="${selId || ''}"></div>${open ? `<button type="button" class="fab nd-save" data-save>${icon('check', 22)}<span>${L('Zapisz', 'Save')}</span></button>` : ''}</section>
     </div>`;
 }
 
@@ -183,7 +184,7 @@ export function mount(el, p, ctx) {
       if (!data.created) data.created = new Date().toISOString();
       data.updated = new Date().toISOString();
       const first = !rid;
-      return db.save('note', { ...data }, rid || undefined).then((r) => {
+      return db.save('note', { ...data, order: rid ? db.get(rid)?.data.order : undefined }, rid || undefined).then((r) => {
         if (first) { rid = r.id; history.replaceState(history.state, '', link(p, { n: rid })); }
         const re = rowEl(); if (re) { re.dataset.id = rid; re.querySelector('.nb-row-t b').textContent = noteTitle(data); re.querySelector('.nb-row-p').innerHTML = esc(preview(data)) || '&nbsp;'; }
         const w = wrap.querySelector('.nd-when'); if (w) w.textContent = L(`Zapisano ${fmtWhen(data.updated)}`, `Saved ${fmtWhen(data.updated)}`);
@@ -262,7 +263,7 @@ export function mount(el, p, ctx) {
         fromEditor(); onSel(); return;
       }
       if (t.hasAttribute('data-pin')) { data.pinned = !data.pinned; await save(); rerender(); return; }
-      if (t.hasAttribute('data-addtag')) { t.hidden = true; const i = wrap.querySelector('.nb-tagin'); i.hidden = false; i.focus(); return; }
+      if (t.hasAttribute('data-addtag')) { t.hidden = true; wrap.querySelector('.nb-tagf').hidden = false; wrap.querySelector('.nb-tagin').focus(); return; }
       if (t.dataset.untag) { data.tags = (data.tags || []).filter((x) => x !== t.dataset.untag); paintMeta(); await save(); return; }
       if (t.hasAttribute('data-del')) {
         if (!rid || !confirmBox(L('Usunąć tę notatkę?', 'Delete this note?'))) return;
@@ -270,18 +271,35 @@ export function mount(el, p, ctx) {
       }
       if (t.dataset.to) { flush(); if (await convert(data, t.dataset.to)) { clearTimeout(timer); if (rid) await db.remove(rid); location.hash = link(p); } }
     });
-    wrap.addEventListener('keydown', async (e) => {
-      const i = e.target.closest('.nb-tagin'); if (!i) return;
-      const close = () => { i.hidden = true; i.value = ''; wrap.querySelector('[data-addtag]').hidden = false; };
-      if (e.key === 'Escape') { close(); return; }
-      if (e.key !== 'Enter') return;
-      e.preventDefault();
-      const t = i.value.trim().replace(/^#/, '').replace(/\s+/g, '-').toLowerCase();
-      if (t && !noteTags(data).includes(t)) { data.tags = [...(data.tags || []), t]; paintMeta(); await save(); }
-      close();
+    // Etykieta zapisuje się Enterem, przyciskiem i po wyjściu z pola: klawiatury na telefonie zamiast Entera często tylko przechodzą dalej
+    const addTag = async () => {
+      const f = wrap.querySelector('.nb-tagf'); if (!f || f.hidden) return;
+      const i = f.querySelector('input'), t = i.value.trim().replace(/^#/, '').replace(/[^\p{L}\p{N}_\s-]/gu, '').trim().replace(/\s+/g, '-').toLowerCase();
+      f.hidden = true; i.value = ''; wrap.querySelector('[data-addtag]').hidden = false;
+      if (t && !noteTags(data).includes(t)) { data.tags = [...(data.tags || []), t]; paintMeta(); if (rid || (data.title || data.body || '').trim()) await save(); }
+    };
+    wrap.addEventListener('submit', (e) => { if (e.target.closest('.nb-tagf')) { e.preventDefault(); addTag(); } });
+    wrap.addEventListener('keydown', (e) => { const i = e.target.closest('.nb-tagin'); if (i && e.key === 'Escape') { i.value = ''; addTag(); } });
+    wrap.addEventListener('focusout', (e) => { const f = e.target.closest?.('.nb-tagf'); if (f && !f.contains(e.relatedTarget)) addTag(); });
+    // Przycisk na telefonie: zapisuje i wraca do listy
+    const sv = el.querySelector('[data-save]');
+    sv?.addEventListener('mousedown', (e) => e.preventDefault()); // klawiatura chowa się dopiero po kliknięciu
+    sv?.addEventListener('click', async () => {
+      await addTag();
+      const some = rid || (data.title || data.body || '').trim();
+      if (some) { if (timer || !rid) await save(); toast(L('Zapisano', 'Saved')); }
+      location.hash = link(p);
     });
-    wrap.addEventListener('focusout', (e) => { if (e.target.closest?.('.nb-tagin') && !e.target.hidden) { e.target.hidden = true; e.target.value = ''; wrap.querySelector('[data-addtag]').hidden = false; } });
   }
+  // --- własna kolejność ---
+  const rows = el.querySelector('.nb-rows');
+  if (rows) dragSort(rows, async (ids) => {
+    // przy filtrze układamy tylko widoczne notatki, na miejscach, które już zajmują
+    const all = notes().sort(sortNotes).map((r) => r.id), vis = new Set(ids), next = [...ids];
+    const changed = all.map((id) => (vis.has(id) ? next.shift() : id)).map((id, i) => ({ r: db.get(id), i })).filter(({ r, i }) => r.data.order !== i).map(({ r, i }) => ({ kind: 'note', id: r.id, data: { ...r.data, order: i } }));
+    if (changed.length) await db.saveMany(changed);
+    rerender();
+  });
   // --- szybka myśl ---
   const qf = el.querySelector('[data-quick]');
   qf?.addEventListener('submit', async (e) => {
