@@ -89,12 +89,13 @@ const preview = (n) => { const ls = (n.body || '').split('\n').map((l) => l.repl
 const fmtWhen = (iso) => { const d = new Date(iso); return `${dm(iso.slice(0, 10))} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const link = (p, extra = {}) => { const u = new URLSearchParams(); for (const [k, v] of Object.entries({ tag: p.tag, q: p.q, ...extra })) if (v) u.set(k, v); return `#/notatki${u.toString() ? '?' + u : ''}`; };
 
+let tagsOpen = false; // lista etykiet jest domyślnie schowana, pokazuje ją przycisk przy szukaniu
 function row(r, on, p) {
   const n = r.data, tags = noteTags(n);
   return `<a class="nb-row${on ? ' on' : ''}" href="${link(p, { n: r.id })}" data-id="${r.id}" draggable="false">${dragHandle()}
     <span class="nb-row-t">${n.pinned ? `<span class="nb-pin">${icon('pin', 13)}</span>` : ''}<b>${esc(noteTitle(n))}</b><small>${dm((n.updated || n.created || new Date().toISOString()).slice(0, 10))}</small></span>
     <span class="nb-row-p">${esc(preview(n)) || '&nbsp;'}</span>
-    ${tags.length ? `<span class="nb-row-m">${tags.slice(0, 3).map((t) => pill(t)).join('')}</span>` : ''}
+    ${tags.length ? `<span class="nb-row-m">${tags.slice(0, 3).map((t) => `<span style="--tc:${tagCol(t)}">${esc(t)}</span>`).join('')}</span>` : ''}
   </a>`;
 }
 
@@ -154,8 +155,9 @@ export function render(p = {}) {
     <div class="nb${open ? ' has-open' : ''}">
       <aside class="nb-list card">
         <div class="nb-list-h"><h3>${L('Strony', 'Pages')} <small class="muted">${all.length || ''}</small></h3><a class="nd-new" href="${link(p, { n: 'new' })}" title="${L('Nowa notatka', 'New note')}" aria-label="${L('Nowa notatka', 'New note')}">${icon('plus', 18)}</a></div>
-        <label class="nt-search">${icon('search', 16)}<input type="search" name="q" value="${esc(p.q || '')}" placeholder="${L('Szukaj', 'Search')}" aria-label="${L('Szukaj w notatkach', 'Search notes')}"></label>
-        ${tags.length ? `<div class="nb-filter"><a href="${link({ q: p.q })}" class="${tag ? '' : 'on'}">${L('Wszystkie', 'All')}</a>${tags.map(([t, c]) => `<a href="${link({ q: p.q }, { tag: t })}" class="${t === tag ? 'on' : ''}" style="--tc:${tagCol(t)}">${esc(t)} <small>${c}</small></a>`).join('')}</div>` : ''}
+        <div class="nb-find"><label class="nt-search">${icon('search', 16)}<input type="search" name="q" value="${esc(p.q || '')}" placeholder="${L('Szukaj', 'Search')}" aria-label="${L('Szukaj w notatkach', 'Search notes')}"></label>${tags.length ? `<button type="button" class="nb-tags" data-tags aria-expanded="${tagsOpen}" aria-controls="nb-filter" title="${L('Etykiety', 'Tags')}" aria-label="${L('Filtruj po etykiecie', 'Filter by tag')}">${icon('tag', 16)}</button>` : ''}</div>
+        ${tag ? `<a class="nb-active" href="${link({ q: p.q })}" style="--tc:${tagCol(tag)}" aria-label="${L(`Usuń filtr: ${esc(tag)}`, `Clear filter: ${esc(tag)}`)}">${esc(tag)} ${icon('close', 12)}</a>` : ''}
+        ${tags.length ? `<div class="nb-filter" id="nb-filter"${tagsOpen ? '' : ' hidden'}><a href="${link({ q: p.q })}" class="${tag ? '' : 'on'}">${L('Wszystkie', 'All')}</a>${tags.map(([t, c]) => `<a href="${link({ q: p.q }, { tag: t })}" class="${t === tag ? 'on' : ''}" style="--tc:${tagCol(t)}">${esc(t)} <small>${c}</small></a>`).join('')}</div>` : ''}
         <div class="nb-rows">${selId === 'new' ? `<a class="nb-row on" href="${link(p, { n: 'new' })}"><span class="nb-row-t"><b>${L('Nowa notatka', 'New note')}</b></span><span class="nb-row-p">&nbsp;</span></a>` : ''}${!all.length ? (selId === 'new' ? '' : `<p class="muted nb-none">${L('Pusto. Wpisz myśl w polu wyżej albo kliknij +.', 'Empty. Type a thought above or click +.')}</p>`)
           : !list.length ? `<p class="muted nb-none">${L('Nic nie pasuje.', 'Nothing matches.')}</p>` : list.map((r) => row(r, r.id === selId, p)).join('')}</div>
       </aside>
@@ -324,6 +326,8 @@ export function mount(el, p, ctx) {
     rerender();
   });
   // --- szukanie ---
+  el.querySelector('[data-tags]')?.addEventListener('click', (e) => { tagsOpen = !tagsOpen; e.currentTarget.setAttribute('aria-expanded', tagsOpen); el.querySelector('.nb-filter').hidden = !tagsOpen; });
+  el.querySelector('.nb-filter')?.addEventListener('click', (e) => { if (e.target.closest('a')) tagsOpen = false; }); // po wyborze znów widać listę
   const sIn = el.querySelector('.nt-search input');
   let st = null;
   sIn?.addEventListener('input', () => {

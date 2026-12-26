@@ -4,7 +4,7 @@
 import * as db from './db.js';
 import * as M from './model.js';
 import { undoneHabits } from './extras.js';
-import { plan as yearPlan, longRun } from './plan.js';
+import { plan as yearPlan, longRun, nextRun } from './plan.js';
 import { shopLists, splitItems, addItems } from './views/shopping.js';
 import { noteList } from './views/notes.js';
 import { upcoming, refreshGoogle } from './views/calendar.js';
@@ -77,7 +77,10 @@ function runState() {
     return { from, title: best >= long ? L('Długi bieg zrobiony', 'Long run done') : name(long), sub: L(`biegi ${km.length} z 3`, `runs ${km.length} of 3`), n: km.length, of: 3 };
   });
   // dni długich biegów (od APK 0.9.7); kilka tygodni naprzód, żeby widżet działał też bez otwierania aplikacji
-  const longs = p?.start ? [0, 7, 14, 21].map((n) => longRun(p, addDays(weekStart(t), n))).filter(Boolean).map((x) => ({ date: x.date, title: name(x.km), done: x.done })) : [];
+  const longs = p?.start ? [0, 7, 14, 21].map((n) => longRun(p, addDays(weekStart(t), n))).filter((x) => x?.date).map((x) => ({ date: x.date, title: name(x.km), done: x.done })) : [];
+  // przed długim wypada zwykły bieg: widżet pokazuje pierwszy z listy
+  const soon = nextRun(), first = longs.find((x) => !x.done);
+  if (first && soon < first.date) longs.unshift({ date: soon, title: L('Następny bieg', 'Next run'), done: false });
   return { weeks, longs, race: race >= t ? race : '' };
 }
 function weekState(idx) {

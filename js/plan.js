@@ -81,13 +81,26 @@ export function weekStats(p, ws) {
     call: callDone(ws)?.data.call || null,
   };
 }
-// Długi bieg tygodnia: ile km, którego dnia (settings.run.longDay: 0 = poniedziałek … 6 = niedziela) i czy już zrobiony
-export const longDay = () => M.settings().run?.longDay ?? 6;
+// Dzień długiego biegu: settings.run.longDay 0 = poniedziałek … 6 = niedziela; brak = w rytmie co 2 dni od ostatniego biegu
+const RUN_EVERY = 2;
+export const longDay = () => M.settings().run?.longDay ?? null;
+export function nextRun() {
+  const t = today(), last = db.list('run').map((r) => r.data.date).filter((x) => x && x <= t).sort().pop();
+  const x = last ? addDays(last, RUN_EVERY) : t;
+  return x < t ? t : x;
+}
+// w rytmie: ostatni dzień biegowy tygodnia; null, gdy w tym tygodniu już żaden nie wypada
+function longDate(ws) {
+  if (longDay() != null) return addDays(ws, longDay());
+  const from = nextRun(), gap = diffDays(from, addDays(ws, 6));
+  return gap < 0 ? null : addDays(from, gap - (gap % RUN_EVERY));
+}
+// Długi bieg tygodnia: ile km, którego dnia i czy już zrobiony; przed początkiem planu (albo rozgrzewki) nie ma żadnego
 export function longRun(p, ws) {
   const wi = weekIdx(p, ws), km = Number((wi < (p.weeks || 12) ? weekPlan(p, wi) : {}).long) || 0;
-  if (!km) return null;
+  if (!km || addDays(ws, 6) < (p.warmupFrom || p.start)) return null;
   const best = Math.max(0, ...runsWeek(ws).map((r) => Number(r.data.km) || 0));
-  return { km, date: addDays(ws, longDay()), best, done: best >= km };
+  return { km, date: longDate(ws), best, done: best >= km };
 }
 // Słupki: najdłuższy bieg tygodnia, kreska: plan (Cele i Bieganie)
 export function longChart(p, stats) {

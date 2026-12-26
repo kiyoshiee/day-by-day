@@ -325,7 +325,7 @@ export function makeSport(cfg) {
   function mount(el, p, ctx) {
     el.addEventListener('toggle', (e) => { const k = e.target.dataset?.month; if (k) opened.set(k, e.target.open); }, true);
     if (p.add) { history.replaceState(null, '', `#/${cfg.route}`); form({ date: p.d || today() }, ctx); }
-    el.addEventListener('change', async (e) => { if (e.target.dataset.action === 'long-day') { await saveLongDay(Number(e.target.value)); ctx.rerender(); savedToast(); } });
+    el.addEventListener('change', async (e) => { if (e.target.dataset.action === 'long-day') { await saveLongDay(e.target.value === '' ? null : Number(e.target.value)); ctx.rerender(); savedToast(); } });
     el.addEventListener('click', (e) => {
       const t = e.target.closest('[data-action]');
       if (!t) return;

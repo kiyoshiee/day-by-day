@@ -6,7 +6,7 @@ import * as db from './db.js';
 import { icon, ico, openModal, closeModal, savedToast, deletedToast, formData } from './ui.js';
 import { today, addDays, weekStart, parseISO, esc, num, fmtNum, fmtDuration, fmtPace, sum, fmtDate, dm } from './util.js';
 import { L, plural } from './i18n.js';
-import { plan, longRun, longDay, longChart } from './plan.js';
+import { plan, longRun, nextRun, longDay, longChart } from './plan.js';
 
 const cfg = () => M.settings().run || {};
 const DIST = [[1, '1 km'], [5, '5 km'], [10, '10 km'], [15, '15 km'], [21.0975, () => L('Półmaraton', 'Half marathon')], [30, '30 km'], [42.195, () => L('Maraton', 'Marathon')]];
@@ -42,18 +42,19 @@ const farTxt = (p) => L(`najdłuższy bieg: ${fmtNum(p.longest, 1)} km`, `longes
 // Plan długich biegów (ten sam co w Celach): najbliższy z datą, a niżej wszystkie tygodnie
 export function planPanel(short = false) {
   const p = plan(); if (!p?.start) return '';
-  const t = today(), ws = weekStart(t), here = longRun(p, ws), next = [here && !here.done ? here : null, longRun(p, addDays(ws, 7)), longRun(p, addDays(ws, 14))].find(Boolean);
-  if (!next) return '';
-  const n = runs().filter((r) => r.date >= ws && r.date <= t).length, date = next.date < t ? t : next.date, d = Math.round((parseISO(date) - parseISO(t)) / 864e5);
+  const t = today(), ws = weekStart(t), here = longRun(p, ws), long = [here, longRun(p, addDays(ws, 7)), longRun(p, addDays(ws, 14))].find((x) => x?.date && !x.done);
+  if (!long) return '';
+  const n = runs().filter((r) => r.date >= ws && r.date <= t).length, longAt = long.date < t ? t : long.date, soon = nextRun(), isLong = longAt <= soon, date = isLong ? longAt : soon;
   const names = [...Array(7)].map((_, i) => parseISO(addDays(ws, i)).toLocaleDateString(L('pl', 'en-GB'), { weekday: 'long' }));
-  const when = d === 0 ? L('dziś', 'today') : d === 1 ? L('jutro', 'tomorrow') : names[(parseISO(date).getDay() + 6) % 7];
-  const day = `<label class="rp-day"><span>${L('Dzień długiego biegu', 'Long run day')}</span><select data-action="long-day">${names.map((x, i) => `<option value="${i}"${i === longDay() ? ' selected' : ''}>${x}</option>`).join('')}</select></label>`;
+  const when = (x) => { const d = Math.round((parseISO(x) - parseISO(t)) / 864e5); return `${d === 0 ? L('dziś', 'today') : d === 1 ? L('jutro', 'tomorrow') : names[(parseISO(x).getDay() + 6) % 7]}, ${dm(x)}`; };
+  const day = `<label class="rp-day"><span>${L('Dzień długiego biegu', 'Long run day')}</span><select data-action="long-day"><option value="">${L('w rytmie co 2 dni', 'every 2 days')}</option>${names.map((x, i) => `<option value="${i}"${i === longDay() ? ' selected' : ''}>${x}</option>`).join('')}</select></label>`;
   // na telefonie (short) wykres i wybór dnia są zwinięte, żeby zaraz pod spodem było widać ostatni bieg
   return `<section class="card rp-plan" style="--c:var(--green)">
-    <div class="rp-next"><h3>${L('Najbliższy długi bieg', 'Next long run')}</h3>
-      <div class="rp-big"><b>${fmtNum(next.km, 1)}</b><span>km</span></div>
-      <p class="rp-when">${when}, ${dm(date)}</p>
-      <p class="muted small">${here?.done ? L(`W tym tygodniu już zrobiony: ${fmtNum(here.best, 1)} km.`, `Already done this week: ${fmtNum(here.best, 1)} km.`) : L(`W tym tygodniu ${n} ${plural(n, 'bieg', 'biegi', 'biegów')}${here?.best ? `, najdłuższy ${fmtNum(here.best, 1)} km` : ''}.`, `${n} ${n === 1 ? 'run' : 'runs'} this week${here?.best ? `, longest ${fmtNum(here.best, 1)} km` : ''}.`)}</p>
+    <div class="rp-next"><h3>${isLong ? L('Następny bieg: długi', 'Next run: the long one') : L('Następny bieg', 'Next run')}</h3>
+      ${isLong ? `<div class="rp-big"><b>${fmtNum(long.km, 1)}</b><span>km</span></div>` : ''}
+      <p class="rp-when">${when(date)}</p>
+      ${isLong ? '' : `<p class="small rp-then">${L(`Długi, ${fmtNum(long.km, 1)} km: ${when(longAt)}`, `Long run, ${fmtNum(long.km, 1)} km: ${when(longAt)}`)}</p>`}
+      <p class="muted small">${here?.done ? L(`W tym tygodniu długi już zrobiony: ${fmtNum(here.best, 1)} km.`, `Long run done this week: ${fmtNum(here.best, 1)} km.`) : L(`W tym tygodniu ${n} ${plural(n, 'bieg', 'biegi', 'biegów')}${here?.best ? `, najdłuższy ${fmtNum(here.best, 1)} km` : ''}.`, `${n} ${n === 1 ? 'run' : 'runs'} this week${here?.best ? `, longest ${fmtNum(here.best, 1)} km` : ''}.`)}</p>
       ${short ? '' : day}</div>
     ${short ? `<details class="gl-more rp-more"><summary>${L('Plan tygodni i dzień biegu', 'Weekly plan and run day')}</summary>` : ''}<div class="rp-long"><div class="row-between"><h4>${L('Długie biegi tydzień po tygodniu', 'Long runs week by week')}</h4><a class="small muted" href="#/cele">${L('Cały plan', 'Full plan')}</a></div>${longChart(p)}
       <p class="muted small">${L('Kreska to plan, słupek to Twój najdłuższy bieg.', 'The line is the plan, the bar is your longest run.')}</p>${short ? day : ''}</div>${short ? '</details>' : ''}
