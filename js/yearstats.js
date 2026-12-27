@@ -59,6 +59,7 @@ export function yearSummary(y) {
   const daily = habits.filter((h) => !h.perWeek);
   const per = daily.map((h) => { const ds = list.map((x) => x.d).filter((d) => M.counts(h, d, idx)); const done = ds.filter((d) => M.isDone(h, M.habitValue(h, d, idx))).length; return { h, done, rate: ds.length ? done / ds.length : 0, n: ds.length, best: M.streaks(h, idx, from, to).best }; }).filter((x) => x.n >= 14);
   S.bestHabit = per.slice().sort((a, b) => b.rate - a.rate)[0] || null;
+  S.topHabits = per.slice().sort((a, b) => b.rate - a.rate).slice(0, 4).map((x) => ({ name: x.h.name, v: x.rate }));
   S.streak = per.slice().sort((a, b) => b.best - a.best)[0] || null;
   // najlepszy miesiąc i dzień tygodnia (średni wynik dnia)
   const mAvg = [...Array(12)].map((_, i) => { const xs = list.filter((x) => Number(x.d.slice(5, 7)) === i + 1); return xs.length ? sum(xs.map((x) => x.score)) / xs.length : null; });
@@ -112,6 +113,33 @@ export function yearSummary(y) {
   // Waga
   const body = db.list('body').filter((r) => ok(r.data.date) && Number(r.data.kg)).map((r) => r.data).sort((a, b) => a.date.localeCompare(b.date));
   S.weight = body.length >= 2 ? { from: Number(body[0].kg), to: Number(body[body.length - 1].kg) } : null;
+  // Rozkład na miesiące i krótkie rankingi: wykresy na kaflach i w opowieści
+  const months = (rows, val) => rows.reduce((m, r) => { const i = Number(String(r.data.date).slice(5, 7)) - 1; if (i >= 0) m[i] += val(r.data); return m; }, Array(12).fill(0));
+  const num = (k) => (d) => Number(d[k]) || 0, one = () => 1;
+  const rank = (map, n = 4) => Object.entries(map).sort((a, b) => b[1] - a[1]).slice(0, n).map(([name, v]) => ({ name, v }));
+  S.by = {
+    run: months(runs, num('km')), ride: months(rides, num('km')), move: months([...runs, ...rides, ...acts], (d) => (Number(d.sec) || 0) / 3600),
+    meals: months(meals, one), lang: months(lang.filter((r) => studied(r.data)), one), magic: months(db.list('magic').filter((r) => ok(r.data.date)), (d) => (Number(d.minutes) || 0) / 60),
+    geo: Object.entries(geo).filter(([d]) => ok(d)).reduce((m, [d, v]) => { m[Number(d.slice(5, 7)) - 1] += v; return m; }, Array(12).fill(0)),
+    plays: months(mus, num('plays')), spend: months(outs.map((x) => ({ data: x })), num('amount')),
+    perfect: months(list.filter((x) => x.hs.total && x.hs.done === x.hs.total).map((x) => ({ data: { date: x.d } })), one),
+    tasks: months(db.list('task').filter((r) => r.data.done && ok(r.data.doneAt)).map((r) => ({ data: { date: String(r.data.doneAt).slice(0, 10) } })), one),
+  };
+  S.topMeals = rank(count(meals.map((r) => (r.data.name || '').trim())), 3);
+  S.topArtists = rank(arts, 5);
+  S.topGroups = Object.values(gs).filter((g) => g.v > 0).sort((a, b) => b.v - a.v).slice(0, 4).map((g) => ({ name: g.name, v: g.v }));
+  S.weights = body.map((b) => Number(b.kg));
+  S.topCities = places.map((p) => ({ name: p.name, v: p.visits.filter(ok).length })).filter((p) => p.v).sort((a, b) => b.v - a.v).slice(0, 5);
+  const frs = db.list('frame').filter((r) => ok(r.data.date) && r.data.path).sort((a, b) => a.data.date.localeCompare(b.data.date));
+  S.framePaths = frs.length <= 9 ? frs.map((r) => r.data.path) : [...Array(9)].map((_, i) => frs[Math.round((i * (frs.length - 1)) / 8)].data.path);
+  // Najpełniejszy dzień: najwięcej różnych rzeczy naraz, przy remisie więcej ruchu
+  const rich = (x) => [x.move && x.move.min >= 1, x.meals.length, x.lang !== undefined, x.frame, x.magic, x.geo].filter(Boolean).length;
+  const bd = list.slice().sort((a, b) => rich(b) - rich(a) || (b.move?.min || 0) - (a.move?.min || 0))[0];
+  S.bestDay = bd && rich(bd) >= 3 ? bd : null;
+  // To samo z zeszłego roku, do tego samego dnia (żeby porównanie było uczciwe w trakcie roku)
+  const pOk = (d) => !!d && d >= `${y - 1}-01-01` && d <= `${y - 1}${to.slice(4)}`;
+  const pSum = (kind, f) => sum(db.list(kind).filter((r) => pOk(r.data.date)).map((r) => f(r.data)));
+  S.prev = { run: pSum('run', num('km')), ride: pSum('ride', num('km')), magic: pSum('magic', num('minutes')), plays: pSum('music', num('plays')), lang: pSum('lang', (d) => (studied(d) ? 1 : 0)), geo: Math.round(sum(Object.entries(geo).filter(([d]) => pOk(d)).map(([, v]) => v))) };
   return S;
 }
 
