@@ -229,7 +229,7 @@ export function startNative({ add, rerender, refresh, nav }) {
   if (!native()) return;
   repaint = refresh;
   let timer = null, loadingEvents = false, waits = 0;
-  const menu = () => send({ t: 'nav', ...nav() }); // ekran limitów ma to samo menu (od APK 0.9.9.1)
+  const menu = () => send({ t: 'nav', ...nav() }); // ekran limitów ma to samo menu (od APK 0.9.10)
   const plan = () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
