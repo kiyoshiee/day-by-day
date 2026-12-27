@@ -120,12 +120,12 @@ function syncBadge() {
 // Telefon: menu wysuwane z lewej (domyślnie) albo pasek na dole (wybór w Ustawieniach, zapamiętany na urządzeniu)
 export { navMode };
 // Otwarty panel ma własny wpis w historii, żeby „wstecz” na Androidzie go zamykało zamiast cofać stronę
-const setDrawer = (open) => {
+const setDrawer = (open, back = true) => {
   const was = document.body.classList.contains('drawer-open');
   document.body.classList.toggle('drawer-open', open);
   document.getElementById('menu-btn')?.setAttribute('aria-expanded', String(open));
   if (open && !was) history.pushState({ drawer: 1 }, '');
-  else if (!open && was && history.state?.drawer) history.back();
+  else if (!open && was && back && history.state?.drawer) history.back();
 };
 
 // Liczniki przy pozycjach menu: Kalendarz – zadania na dziś i zaległe (czerwone, gdy są zaległe), Zakupy – rzeczy do kupienia
@@ -336,12 +336,18 @@ async function start() {
     const a = e.target.closest('a[href^="#"]');
     if (!a || !history.state?.drawer) return;
     e.preventDefault();
-    if (a.getAttribute('href') === location.hash) setDrawer(false); else location.replace(a.href);
+    if (a.getAttribute('href') === location.hash) setDrawer(false);
+    else {
+      // nie location.replace: Safari zostawia po nim stary history.state ({ drawer }), więc zamknięcie menu cofało na poprzednią zakładkę
+      setDrawer(false, false);
+      history.replaceState(null, '', a.getAttribute('href'));
+      dispatchEvent(new HashChangeEvent('hashchange'));
+    }
   });
   setupDrawerSwipe();
   setupPullRefresh();
   window.addEventListener('hashchange', () => {
-    setDrawer(false);
+    setDrawer(false, false); // jesteśmy już na nowej zakładce, więc nic nie cofamy
     const prev = current.route, prevS = current.params.s, y = window.scrollY;
     closeModal(); render();
     // działy Ustawień to osobne strony, więc też zaczynają się od góry
