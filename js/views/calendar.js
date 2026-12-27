@@ -442,7 +442,7 @@ function connectHelp(ctx) {
     <p class="muted small">${L('„Day by day” to mała, prywatna aplikacja i Google jej nie sprawdzał, dlatego zobaczysz ostrzeżenie. Przeklikujesz je tylko raz.', '“Day by day” is a small private app that Google hasn’t reviewed, so you’ll see a warning. You only click through it once.')}</p>
     <ol class="steps-list small">
       <li>${L('Wybierz swoje konto Google.', 'Choose your Google account.')}</li>
-      <li>${L('Na ekranie <b>„Google nie zweryfikował tej aplikacji”</b> kliknij <b>Zaawansowane</b>, a potem <b>Otwórz: ${location.host} (niebezpieczne)</b>.', 'On the <b>“Google hasn’t verified this app”</b> screen click <b>Advanced</b>, then <b>Go to ${location.host} (unsafe)</b>.')}</li>
+      <li>${L(`Na ekranie <b>„Google nie zweryfikował tej aplikacji”</b> kliknij <b>Zaawansowane</b>, a potem <b>Otwórz: ${location.host} (niebezpieczne)</b>.`, `On the <b>“Google hasn’t verified this app”</b> screen click <b>Advanced</b>, then <b>Go to ${location.host} (unsafe)</b>.`)}</li>
       <li>${L('<b>Zaznacz</b> pole z dostępem do kalendarza (inaczej nic się nie pokaże) i kliknij <b>Dalej</b>.', '<b>Tick</b> the calendar access box (otherwise nothing shows up) and click <b>Continue</b>.')}</li>
     </ol>
     <p class="muted small">${L('Aplikacja widzi tylko Twój główny kalendarz i tylko na Twoim koncie. Dostęp cofniesz przyciskiem „rozłącz” albo na myaccount.google.com/permissions.', 'The app only sees your main calendar, only on your account. Revoke access with “disconnect” or at myaccount.google.com/permissions.')}</p>

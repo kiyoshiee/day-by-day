@@ -3322,3 +3322,9 @@ button.dist-tile:hover { border-color: color-mix(in srgb, var(--c) 60%, var(--li
 .rep-card.done > p { color: var(--muted); }
 .rep-h { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; } .rep-h b { overflow-wrap: anywhere; }
 @media (max-width: 1000px) { .set-nav a.report { border-radius: 20px; } }
+
+/* Instrukcja w okienku: równe odstępy nad i pod listą, większy przed przyciskiem */
+.steps-list + p { margin-top: 12px; }
+.modal > p:has(+ .steps-list) { margin-bottom: 12px; }
+.modal > p:has(+ .form-actions) { margin-bottom: 0; }
+.modal > p + .form-actions { margin-top: 20px; }
