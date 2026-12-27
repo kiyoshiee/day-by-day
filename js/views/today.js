@@ -193,7 +193,7 @@ export function render(params) {
   </header>
   ${reminderBanner(d)}${subsDueHtml(d)}${birthdaysHtml(d)}${vacationBanner(d)}
   ${isToday ? startCard() : ''}
-  ${planCard(d)}
+  ${M.moduleOn('cele') ? planCard(d) : ''}
   <div class="grid-3" id="today-top">${topCards(d)}</div>
   <div class="grid-2 today-main">
     <section class="card">

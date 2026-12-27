@@ -12,6 +12,7 @@ export const PALETTE = ['#7c6cf2', '#4f8ff7', '#2ec4b6', '#22c55e', '#f5a524', '
 // Teksty są dwujęzyczne (gettery wołają L() przy każdym odczycie, więc zmiana języka działa od razu).
 const mod = (plL, enL, plD, enD) => ({ get label() { return L(plL, enL); }, get desc() { return L(plD, enD); } });
 export const MODULES = {
+  cele: mod('Cele', 'Goals', 'plan na rok i to, jak idzie z tygodnia na tydzień, karta planu na Dziś', 'your plan for the year, week by week, and the plan card on Today'),
   bieganie: mod('Bieganie', 'Running', 'dziennik biegów, rekordy, import ze Stravy', 'run log, records, Strava import'),
   rower: mod('Rower', 'Cycling', 'dziennik jazd, prędkość, przewyższenia, import ze Stravy', 'ride log, speed, elevation, Strava import'),
   aktywnosci: mod('Aktywności', 'Activities', 'kajak, squash, siłownia i wszystko inne ze Stravy', 'kayak, squash, gym and everything else from Strava'),

@@ -68,7 +68,7 @@ const enabledRoutes = () => {
   return [...groupedTabOrder(s), 'ustawienia', ...(isOwner() ? ['admin'] : [])].filter((k) => {
     if (k === 'bieganie' || k === 'rower' || k === 'cialo') return false; // są podzakładkami „Aktywności”
     if (k === 'aktywnosci') return enabledSports(s).length > 0;
-    if (k === 'cele') return !!s.plan;
+    if (k === 'cele') return !!s.plan && s.modules.cele !== false;
     if (k === 'zadania') return s.modules.kalendarz === false && s.modules.zadania !== false; // zadania są widokiem w Kalendarzu
     return ROUTES[k] && (!MODULES[k] || s.modules[k] !== false);
   });
