@@ -75,10 +75,10 @@ function estimates(now, c) {
   const fat = 1.2 * bmi + 0.23 * age - 10.8 * (male ? 1 : 0) - 5.4;
   const [fLo, fHi] = male ? (age < 40 ? [8, 19] : age < 60 ? [11, 21] : [13, 24]) : (age < 40 ? [21, 32] : age < 60 ? [23, 33] : [24, 35]);
   const kcal = (v) => `${fmtNum(Math.round(v / 10) * 10, 0)} kcal`;
-  return `<section class="card body-est"><div class="be-item"><small>${L('Przemiana spoczynkowa', 'Resting metabolism')}</small><b>${kcal(bmr)}</b><span class="muted small">${L('tyle spala ciało w spoczynku', 'burned at rest')}</span></div>
+  return `<details class="card mu-played body-more"><summary><h3>${L('Kalorie i tkanka tłuszczowa', 'Calories and body fat')}</h3></summary><div class="body-est"><div class="be-item"><small>${L('Przemiana spoczynkowa', 'Resting metabolism')}</small><b>${kcal(bmr)}</b><span class="muted small">${L('tyle spala ciało w spoczynku', 'burned at rest')}</span></div>
     <div class="be-item"><small>${L('Dzienne zapotrzebowanie', 'Daily energy needs')}</small><b>${kcal(bmr * fac)}</b><span class="muted small">${lvl} · ${fmtNum(wk / 60, 1)} h ${L('tygodniowo', 'a week')}</span></div>
     <div class="be-item"><small>${L('Tkanka tłuszczowa (szac.)', 'Body fat (est.)')}</small><b>~${fmtNum(fat, 0)}%</b><span class="muted small">${L('typowo', 'typical')} ${fLo}–${fHi}% · ${L('z BMI, wieku i płci', 'from BMI, age and sex')}</span></div>
-    <p class="muted small be-note">${L(`Wiek ${age} ${plural(age, 'rok', 'lata', 'lat')}, ${male ? 'mężczyzna' : 'kobieta'}. To wzory populacyjne – przybliżenie, nie pomiar.`, `Age ${age}, ${male ? 'male' : 'female'}. Population formulas – an approximation, not a measurement.`)}</p></section>`;
+    <p class="muted small be-note">${L(`Wiek ${age} ${plural(age, 'rok', 'lata', 'lat')}, ${male ? 'mężczyzna' : 'kobieta'}. To wzory populacyjne – przybliżenie, nie pomiar.`, `Age ${age}, ${male ? 'male' : 'female'}. Population formulas – an approximation, not a measurement.`)}</p></div></details>`;
 }
 
 export function render(p) {
@@ -121,7 +121,7 @@ export function render(p) {
   const wk = weeks.filter((w) => w.avg !== null).slice(0, 8);
   const maxMv = Math.max(60, ...wk.map((w) => w.mv));
   // Ruch a waga: tygodnie z ruchem ≥ mediany vs reszta (gdy jest z czego liczyć)
-  const SHOWN = Math.max(3, wk.length); // pomiarów widać tyle, ile tygodni obok; resztę odsłania „Pokaż wszystkie”
+  const SHOWN = window.innerWidth > 720 ? Math.max(3, wk.length) : 5; // na komputerze tyle pomiarów, ile tygodni obok; resztę odsłania „Pokaż wszystkie”
   const pairs = weeks.filter((w) => w.d !== null);
   let insight = '';
   if (pairs.length >= 6) {
@@ -143,7 +143,6 @@ export function render(p) {
       : `<div class="card kpi"><small>${L('Od pierwszego pomiaru', 'Since first weigh-in')}</small><strong class="kpi-txt">${signed(now - list[0].kg)}</strong><span class="muted small">${fmtDate(list[0].date, false)}: ${kg(list[0].kg)} · ${list.length} ${plural(list.length, 'pomiar', 'pomiary', 'pomiarów', ['weigh-in', 'weigh-ins'])}</span></div>`}
     <div class="card kpi${bmi ? " bmi-kpi" : ""}"><div class="bk-main"><small>${goal ? L("Do celu", "To goal") : "BMI"}</small><strong class="kpi-txt">${goal ? (Math.abs(goalLeft) <= 0.2 ? ico('target') : signed(-goalLeft)) : bmi ? fmtNum(bmi.b, 1) : '–'}</strong><span class="muted small">${goal ? `${L('cel', 'goal')} ${kg(goal)}${eta ? ` · ${L('ok.', 'about')} ${eta} ${plural(eta, 'tydzień', 'tygodnie', 'tygodni', ['week', 'weeks'])}` : ''}${bmi ? ` · BMI ${fmtNum(bmi.b, 1)}` : ''}` : bmi ? `<span class="bmi-${bmi.cls}">${bmi.label}</span>` : `<button class="link-btn small" data-action="body-cfg">${L('podaj wzrost', 'add your height')}</button>`}</span></div>${bmi ? bmiScale(bmi, now) : ""}</div>
   </div>
-  ${estimates(now, c)}
   <section class="card body-chart"><div class="card-head"><h3>${L('Waga', 'Weight')}</h3><div class="seg sm">${[['3m', L('3 mies.', '3 mo')], ['1y', L('Rok', 'Year')], ['all', L('Wszystko', 'All')]].map(([k, l]) => `<a href="#/${ROUTE}?r=${k}" class="${range === k ? 'on' : ''}">${l}</a>`).join('')}</div></div>
     ${chart}
     <p class="chart-legend small muted"><span><i style="background:var(--mc, #14b8a6)"></i>${weekly ? L('trend (średnia 4 tygodni)', 'trend (4-week average)') : L('trend (średnia 7 dni)', 'trend (7-day average)')}</span><span><i class="dot" style="background:color-mix(in srgb, var(--mc, #14b8a6) 45%, transparent)"></i>${weekly ? L('średnia tygodnia', 'weekly average') : L('pomiar', 'weigh-in')}</span>${goal ? `<span><i class="dash"></i>${L('cel', 'goal')}</span>` : ''}<button class="link-btn small" data-action="body-cfg">${L('wzrost i cel', 'height and goal')}</button></p>
@@ -156,7 +155,8 @@ export function render(p) {
     <section class="card"><h3>${L('Pomiary', 'Weigh-ins')} <span class="muted small">${list.length}</span></h3>
       <ul class="session-list body-list">${list.slice().reverse().slice(0, 60).map((x, i) => `<li${i >= SHOWN ? ' hidden' : ''}><button data-action="open" data-id="${x.id}"><span class="run-date">${Number(x.date.slice(8))}<small>${MONTHS_SHORT[Number(x.date.slice(5, 7)) - 1]}${x.date.slice(0, 4) !== t.slice(0, 4) ? ` ’${x.date.slice(2, 4)}` : ''}</small></span>
         <span class="run-main"><span><b>${kg(x.kg)}</b>${x.waist ? ` · ${L('pas', 'waist')} ${fmtNum(x.waist, 1)} cm` : ''}</span>${x.note ? `<small class="muted">${esc(x.note)}</small>` : ''}</span></button></li>`).join('')}</ul>${list.length > SHOWN ? `<button type="button" class="btn ghost sm" data-body-all>${L('Pokaż wszystkie', 'Show all')}</button>` : ''}</section>
-  </div>`;
+  </div>
+  ${estimates(now, c)}`;
 }
 
 export function weighForm(x = {}, ctx) {
