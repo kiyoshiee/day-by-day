@@ -3325,6 +3325,7 @@ button.dist-tile:hover { border-color: color-mix(in srgb, var(--c) 60%, var(--li
 
 /* Instrukcja w okienku: równe odstępy nad i pod listą, większy przed przyciskiem */
 .steps-list + p { margin-top: 12px; }
+.steps-list + .form { margin-top: 20px; }
 .modal > p:has(+ .steps-list) { margin-bottom: 12px; }
 .modal > p:has(+ .form-actions) { margin-bottom: 0; }
 .modal > p + .form-actions { margin-top: 20px; }

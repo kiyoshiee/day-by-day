@@ -15,6 +15,7 @@ import { L, locale, plural } from '../i18n.js';
 const fmtTime = (ts) => { const d = new Date(ts); const opt = { hour: '2-digit', minute: '2-digit' }; return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString(locale(), opt) : d.toLocaleString(locale(), { day: 'numeric', month: 'short', ...opt }); };
 import { GOOGLE_CLIENT_ID } from '../config.js';
 import { inApk } from '../start.js';
+import { isOwner } from '../owner.js';
 import * as tasksView from './tasks.js';
 
 const SCOPE = 'https://www.googleapis.com/auth/calendar.events';
@@ -190,6 +191,8 @@ export function render(p) {
   const allT = hasT ? db.list('task') : [], tasks = allT.filter((r) => r.data.due), openT = tasks.filter((r) => !r.data.done);
   const late = openT.filter((r) => r.data.due < t).sort((a, b) => a.data.due.localeCompare(b.data.due));
   const hasClient = !!clientId();
+  // identyfikator Google ustawia tylko właściciel (albo ktoś z własną kopią aplikacji, bez domyślnego)
+  const canSetup = isOwner() || !GOOGLE_CLIENT_ID;
   const expired = gError === 'auth';
 
   const status = !hasClient
@@ -198,7 +201,7 @@ export function render(p) {
     : !connected() && wasOn() ? `<span class="small muted">${gAt ? L(`Wydarzenia z ${fmtTime(gAt)}`, `Events as of ${fmtTime(gAt)}`) : L('Kalendarz Google – połączenie wygasło', 'Google Calendar – connection expired')}</span><span class="cal-links"><button class="btn sm" data-action="connect">${icon('sync', 16)} ${L('Odśwież', 'Refresh')}</button><button class="link-btn small" data-action="disconnect">${L('rozłącz', 'disconnect')}</button></span>`
     : connected() ? `<span class="small ok-line">● ${L('Kalendarz Google', 'Google Calendar')}</span><span class="cal-links"><button class="link-btn small" data-action="refresh">${L('odśwież', 'refresh')}</button><button class="link-btn small" data-action="disconnect">${L('rozłącz', 'disconnect')}</button></span>`
       : `<span class="small ${expired ? 'warn-line' : 'muted'}">${expired ? L('Połączenie z Google wygasło (trzyma się ok. godzinę).', 'The Google connection expired (it lasts about an hour).') : gError ? `${L('Nie udało się połączyć', 'Could not connect')} (${esc(gError)})` : L('Kalendarz Google nie jest połączony.', 'Google Calendar is not connected.')}</span>
-        <span class="cal-links"><button class="btn sm" data-action="connect">${icon('calendar', 16)} ${expired ? L('Połącz ponownie', 'Reconnect') : L('Połącz', 'Connect')}</button><button class="link-btn small" data-action="setup">${L('ustawienia', 'settings')}</button></span>`;
+        <span class="cal-links"><button class="btn sm" data-action="connect">${icon('calendar', 16)} ${expired ? L('Połącz ponownie', 'Reconnect') : L('Połącz', 'Connect')}</button>${canSetup ? `<button class="link-btn small" data-action="setup">${L('ustawienia', 'settings')}</button>` : ''}</span>`;
 
   // inList: w liście zakres dni jest już w lewej kolumnie, więc przy wydarzeniu tylko liczba dni (i godziny)
   const nDays = (e) => Math.round((parseISO(endOf(e)) - parseISO(e.date)) / 864e5) + 1;
