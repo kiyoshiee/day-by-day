@@ -3306,3 +3306,19 @@ button.dist-tile:hover { border-color: color-mix(in srgb, var(--c) 60%, var(--li
   .rp-next .rp-chg { grid-column: 1 / -1; }
   .rp-run > summary .rp-rd { flex-basis: 116px; }
 }
+
+/* iPhone: Safari przybliża ekran po wejściu w pole z tekstem mniejszym niż 16 px (ten warunek spełnia tylko iOS) */
+@supports (-webkit-touch-callout: none) {
+  input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea:not(.nd-title) { font-size: 16px !important; }
+}
+
+/* „Zgłoś problem”: ostatni dział Ustawień, lekko czerwony */
+.set-nav a.report b, .set-nav a.report .set-ic, .set-nav a.report.on .set-ic { color: color-mix(in srgb, var(--red) 78%, var(--text)); }
+.set-nav a.report, .set-nav a.report.on { background: color-mix(in srgb, var(--red) 9%, var(--card)); border-color: color-mix(in srgb, var(--red) 35%, var(--line)); }
+.set-nav a.report.on { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--red) 35%, var(--line)); }
+.rep-info { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; font-size: 13px; }
+.rep-info dt { color: var(--muted); } .rep-info dd { margin: 0; overflow-wrap: anywhere; }
+.rep-card { display: grid; gap: 12px; } .rep-card > p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.rep-card.done > p { color: var(--muted); }
+.rep-h { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; } .rep-h b { overflow-wrap: anywhere; }
+@media (max-width: 1000px) { .set-nav a.report { border-radius: 20px; } }

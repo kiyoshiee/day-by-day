@@ -12,8 +12,9 @@ import { rerender, navMode, routeIcon } from '../app.js';
 import { GOALS, setupReminderSync } from '../extras.js';
 import { lastDataDate } from '../imports.js';
 import * as NA from '../native.js';
-import { phoneAppHtml, apkHtml, hasApk, inApk, installed, onInstallReady, promptInstall, copyAppUrl, startHidden, resetStart, markNew, here } from '../start.js';
+import { phoneAppHtml, apkHtml, hasApk, inApk, installed, isIOS, onInstallReady, promptInstall, copyAppUrl, startHidden, resetStart, markNew, here } from '../start.js';
 import { NEWS } from '../news.js';
+import { reportHtml, bindReport } from '../report.js';
 import { updateReady, updateBtn, updateNote, versionName } from '../update.js';
 import { findPlace, setPlace, setWeatherMode, placeName, placeSource } from '../weather.js';
 
@@ -152,7 +153,8 @@ function settingsHistoryHtml() {
 function remindersCard() {
   const r = M.settings().reminder || {}, nat = NA.native();
   const notif = 'Notification' in window ? Notification.permission : 'unsupported';
-  const warn = !nat && (r.on || r.tasks) && notif === 'default';
+  const ios = !nat && isIOS(); // Safari nie budzi aplikacji w tle, więc zgoda na powiadomienia nic by nie dała
+  const warn = !nat && !ios && (r.on || r.tasks) && notif === 'default';
   // zielona dopiero wtedy, gdy telefon pozwala i jest co wysłać
   const any = r.on || (r.tasks && M.moduleOn('zadania')) || (r.events && M.moduleOn('kalendarz')) || r.week, ok = NA.state.notify;
   const [dot, txt] = !ok ? ['old', L('Wyłączone w telefonie, więc przypomnienia nie przyjdą.', 'Turned off on this phone, so reminders won’t arrive.')]
@@ -168,7 +170,7 @@ function remindersCard() {
     ${nat && M.moduleOn('kalendarz') ? switchRow(L('Wydarzenia', 'Events'), L('Pół godziny wcześniej. O wydarzeniach z Kalendarza Google przypomina sam Google.', 'Half an hour before. Google itself reminds you about Google Calendar events.'), 'rem-events', r.events) : ''}
     ${nat ? switchRow(L('Podsumowanie tygodnia', 'Weekly wrap-up'), L('W niedzielę o 19:00.', 'On Sunday at 19:00.'), 'rem-week', r.week) : ''}
   </section>
-  <p class="muted small set-foot">${nat ? L('Przychodzą też przy zamkniętej aplikacji, czasem kilka minut później.', 'They arrive even when the app is closed, sometimes a few minutes late.') : `${L('W przeglądarce przypomnienie to baner na „Dziś”. W aplikacji zainstalowanej z Chrome przychodzi też powiadomienie, nawet kilka godzin później.', 'In the browser a reminder is a banner on “Today”. In the app installed from Chrome you also get a notification, up to a few hours late.')}${notif === 'denied' ? ` ${L('Powiadomienia są zablokowane w przeglądarce.', 'Notifications are blocked in the browser.')}` : ''}`}</p>`;
+  <p class="muted small set-foot">${nat ? L('Przychodzą też przy zamkniętej aplikacji, czasem kilka minut później.', 'They arrive even when the app is closed, sometimes a few minutes late.') : ios ? L('Na iPhonie powiadomienia nie przychodzą. Przypomnienie zobaczysz jako baner na „Dziś”, gdy otworzysz aplikację.', 'Notifications don’t arrive on iPhone. You’ll see the reminder as a banner on Today when you open the app.') : `${L('W przeglądarce przypomnienie to baner na „Dziś”. W aplikacji zainstalowanej z Chrome przychodzi też powiadomienie, nawet kilka godzin później.', 'In the browser a reminder is a banner on “Today”. In the app installed from Chrome you also get a notification, up to a few hours late.')}${notif === 'denied' ? ` ${L('Powiadomienia są zablokowane w przeglądarce.', 'Notifications are blocked in the browser.')}` : ''}`}</p>`;
 }
 
 // Limity czasu: same limity ustawia się na ekranie w aplikacji na Androida (LimitsActivity)
@@ -301,6 +303,7 @@ const SECTIONS = () => {
     { k: 'polaczenia', ic: 'link', label: L('Połączenia', 'Connections'), sub: db.sync.user ? L('Strava, kalendarz, Claude', 'Strava, calendar, Claude') : L('Strava, kalendarz, muzyka', 'Strava, calendar, music'), body: () => healthCard() + sourcesCard() + agentCard(), sep: true },
     { k: 'kopia', ic: 'download', label: L('Kopia zapasowa', 'Backup'), sub: exp ? `${L('Ostatnia', 'Last')}: ${fmtDateShort(exp)}` : L('Jeszcze nie pobrana', 'Not downloaded yet'), body: backupCard },
     { k: 'o', ic: 'book', label: L('O aplikacji', 'About'), dot: updateReady(), sub: updateReady() ? L('Jest nowa wersja', 'New version available') : inApk() ? L(`Wersja ${versionName()}`, `Version ${versionName()}`) : installed() ? L('Zainstalowana', 'Installed') : L('Instalacja na telefonie', 'Install on your phone'), body: appCard },
+    { k: 'problem', ic: 'alert', label: L('Zgłoś problem', 'Report a problem'), sub: L('Napisz, co nie działa', 'Tell us what isn’t working'), body: reportHtml, sep: true, cls: 'report' },
   ];
 };
 const ALIAS = { pogoda: 'wyglad', cele: 'nawyki' }; // linki do konkretnej karty w dziale
@@ -310,7 +313,7 @@ export function render(p = {}) {
   if ((arranging === 'tabs' && cur.k !== 'zakladki') || (arranging === 'habits' && cur.k !== 'nawyki')) arranging = '';
   return `<header class="page-head set-head${open ? ' in' : ''}"><div><h1>${L('Ustawienia', 'Settings')}</h1></div></header>
   <div class="set-layout${open ? ' in' : ''}">
-    <nav class="set-nav" aria-label="${L('Działy ustawień', 'Settings sections')}">${all.map((x) => `<a href="#/ustawienia?s=${x.k}" class="${x === cur ? 'on' : ''}${x.sep ? ' sep' : ''}"${x === cur && open ? ' aria-current="page"' : ''}><span class="set-ic">${icon(x.ic, 18)}</span><span class="set-txt"><b>${x.label}</b><small>${esc(x.sub)}</small></span>${x.dot ? '<span class="set-dot"></span>' : ''}<span class="set-go">${icon('right', 16)}</span></a>`).join('')}</nav>
+    <nav class="set-nav" aria-label="${L('Działy ustawień', 'Settings sections')}">${all.map((x) => `<a href="#/ustawienia?s=${x.k}" class="${x === cur ? 'on' : ''}${x.sep ? ' sep' : ''}${x.cls ? ` ${x.cls}` : ''}"${x === cur && open ? ' aria-current="page"' : ''}><span class="set-ic">${icon(x.ic, 18)}</span><span class="set-txt"><b>${x.label}</b><small>${esc(x.sub)}</small></span>${x.dot ? '<span class="set-dot"></span>' : ''}<span class="set-go">${icon('right', 16)}</span></a>`).join('')}</nav>
     <div class="set-body"><a class="set-back" href="#/ustawienia">${icon('left', 18)} ${L('Ustawienia', 'Settings')}</a><h2>${cur.label}</h2>${cur.body(p)}</div>
   </div>`;
 }
@@ -367,6 +370,7 @@ function habitForm(i, ctx) {
 export function mount(el, p, ctx) {
   bindWeatherSet(el, ctx);
   bindAgent(el);
+  bindReport(el, ctx);
   if (ALIAS[p.s]) setTimeout(() => el.querySelector(`#${p.s}`)?.scrollIntoView({ block: 'center' }), 50);
   // Zajęte miejsce w chmurze (pliki + wpisy); limit: 150 MB plików na konto, właściciel 900 MB (supabase/schema.sql, sekcja 6)
   const us = el.querySelector('[data-usage]');
@@ -507,7 +511,7 @@ export function mount(el, p, ctx) {
       const extra = (k) => { const b = el.querySelector(`[data-action="rem-${k}"]`); return b ? { [k]: b.checked } : {}; }; // są tylko na Androidzie, gdzie indziej zostają bez zmian
       const reminder = { ...s.reminder, ...extra('events'), ...extra('week'), on: box.checked, time: el.querySelector('[data-action="rem-time"]').value || '21:00', tasks: !!el.querySelector('[data-action="rem-tasks"]')?.checked };
       await db.saveSettings({ ...s, reminder });
-      if ((reminder.on || reminder.tasks) && 'Notification' in window && Notification.permission === 'default') await Notification.requestPermission();
+      if ((reminder.on || reminder.tasks) && !isIOS() && 'Notification' in window && Notification.permission === 'default') await Notification.requestPermission();
       if (NA.native() && t.checked !== false) NA.askNotify();
       setupReminderSync(reminder.on || reminder.tasks);
       ctx.rerender(); return;

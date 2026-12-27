@@ -23,7 +23,8 @@ export const here = () => (inApk() ? { pl: 'na tym telefonie', en: 'on this phon
 // Menu w telefonie: z boku (domyślnie) albo na dole
 export const navMode = () => { try { return localStorage.getItem('dpd.nav') === 'bottom' ? 'bottom' : 'drawer'; } catch { return 'drawer'; } };
 export const appUrl = () => location.origin + location.pathname;
-const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+// iPad przedstawia się jako Mac, ale ma ekran dotykowy
+export const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (/macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
 export async function promptInstall() {
   if (!installEvt) return false;
@@ -52,7 +53,10 @@ export function apkHtml() {
 // skrót z przeglądarki jako zwinięta alternatywa. Na iPhonie jest tylko skrót.
 export function phoneAppHtml() {
   const phone = /android/i.test(navigator.userAgent), ios = isIOS();
+  // Safari i ikona na iPhonie mają osobną pamięć: bez konta wpisy zostałyby w Safari
+  const accFirst = ios && !db.sync.user && db.hasRemoteConfig();
   const steps = `<ol class="steps-list small install-steps">
+      ${accFirst ? `<li>${L('Najpierw <a href="#/ustawienia?s=konto">załóż konto</a>. Aplikacja z ikony ma na iPhonie osobną pamięć, więc bez konta wpisy z Safari się w niej nie pojawią.', 'First <a href="#/ustawienia?s=konto">create an account</a>. On iPhone the app opened from its icon has its own storage, so without an account your Safari entries won’t show up there.')}</li>` : ''}
       ${phone || ios ? '' : `<li>${L('Otwórz na telefonie adres', 'On your phone open')} <button type="button" class="link-btn" data-action="copy-url"><b>${esc(appUrl().replace(/^https?:\/\//, ''))}</b></button></li>`}
       ${ios ? '' : `<li><b>Android</b>: ${L('menu przeglądarki, potem <b>Zainstaluj aplikację</b> albo <b>Dodaj do ekranu głównego</b>.', 'browser menu, then <b>Install app</b> or <b>Add to Home Screen</b>.')}</li>`}
       ${phone ? '' : `<li><b>iPhone</b> (${L('tylko Safari', 'Safari only')}): ${L('przycisk <b>Udostępnij</b>, potem <b>Do ekranu początkowego</b>.', '<b>Share</b> button, then <b>Add to Home Screen</b>.')}</li>`}

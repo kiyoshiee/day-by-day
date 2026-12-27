@@ -36,11 +36,15 @@ let syncAgain = false;
 const req = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 const store = (name, mode = 'readonly') => idb.transaction(name, mode).objectStore(name);
 
-export async function open() {
-  idb = await new Promise((res, rej) => {
+// Połączenie z bazą może się zerwać, zwłaszcza w Safari po powrocie z tła („Connection to Indexed Database server lost”).
+// Każda operacja idzie przez withDb: po zerwaniu otwiera bazę jeszcze raz i powtarza operację.
+function openIdb() {
+  return new Promise((res, rej) => {
     const r = indexedDB.open(DB_NAME, 1);
+    let created = false;
     r.onupgradeneeded = () => {
       const db = r.result;
+      created = true;
       // Baza powstaje od zera, także gdy przeglądarka skasowała uszkodzoną. Zapamiętane miejsce pobierania jest wtedy
       // nieaktualne: bez tego przyszłyby tylko nowe zmiany, a domyślne ustawienia mogłyby nadpisać te w chmurze.
       Object.keys(localStorage).filter((k) => k.startsWith('dpd.pull.')).forEach((k) => localStorage.removeItem(k));
@@ -48,10 +52,60 @@ export async function open() {
       db.createObjectStore('blobs');
       db.createObjectStore('queue');
     };
-    r.onsuccess = () => res(r.result);
+    r.onsuccess = () => { const db = r.result; db.onclose = () => { if (idb === db) idb = null; }; res({ db, created }); };
     r.onerror = () => rej(r.error);
   });
-  const all = await req(store('records').getAll());
+}
+let reopening = null, opened = false;
+const reopen = () => (reopening ||= (async () => {
+  try { idb?.close(); } catch { /* już zamknięta */ }
+  idb = null;
+  const pulls = Object.keys(localStorage).filter((k) => k.startsWith('dpd.pull.')).map((k) => [k, localStorage.getItem(k)]);
+  const { db, created } = await Promise.race([openIdb(), new Promise((_, rej) => setTimeout(() => rej(new Error('IndexedDB: open timeout')), 5000))]);
+  idb = db;
+  if (created) { // baza zniknęła w trakcie pracy: wszystko jest jeszcze w pamięci, więc odkładamy to z powrotem
+    pulls.forEach(([k, v]) => localStorage.setItem(k, v));
+    await putTx([...mem.values()]);
+  }
+})().finally(() => { reopening = null; }));
+const lostDb = (e) => ['InvalidStateError', 'UnknownError', 'AbortError'].includes(e?.name) || /connection|closing|internal error/i.test(e?.message || '');
+async function withDb(fn) {
+  if (!idb) await reopen();
+  try { return await fn(); } catch (e) {
+    if (!lostDb(e)) throw e;
+    await reopen();
+    return fn();
+  }
+}
+const readDb = (name, fn) => withDb(() => req(fn(store(name))));
+const writeDb = (name, fn) => withDb(() => req(fn(store(name, 'readwrite'))));
+// Zapisuje najnowszą wersję z pamięci, więc powtórka nie cofnie zmiany zrobionej w międzyczasie
+const putTx = (recs) => new Promise((res, rej) => {
+  const tx = idb.transaction('records', 'readwrite'), st = tx.objectStore('records');
+  for (const r of recs) st.put(mem.get(r.id) || r);
+  tx.oncomplete = () => res();
+  tx.onerror = tx.onabort = () => rej(tx.error || new DOMException('aborted', 'AbortError'));
+});
+// Wpisy, których nie udało się zapisać na urządzeniu: zostają w pamięci, idą do chmury i co chwilę próbujemy znowu
+const failed = new Set();
+let retryTimer = null;
+const saveState = (ok, e) => document.dispatchEvent(new CustomEvent('dpd:save', { detail: { ok, full: e?.name === 'QuotaExceededError', cloud: !!(sb && sync.user && navigator.onLine) } }));
+async function putAll(recs) {
+  if (!recs.length) return;
+  try { await withDb(() => putTx(recs)); } catch (e) {
+    recs.forEach((r) => failed.add(r.id));
+    saveState(false, e);
+    clearTimeout(retryTimer); retryTimer = setTimeout(retryFailed, 10_000);
+    throw e;
+  }
+  if (failed.size) { recs.forEach((r) => failed.delete(r.id)); if (!failed.size) saveState(true); }
+}
+const retryFailed = () => putAll([...failed].map((id) => mem.get(id)).filter(Boolean)).catch(() => {});
+
+export async function open() {
+  idb = (await openIdb()).db;
+  opened = true;
+  const all = await readDb('records', (s) => s.getAll());
   all.forEach((r) => mem.set(r.id, r));
   await initRemote();
 }
@@ -67,7 +121,7 @@ export const allRecords = () => [...mem.values()].filter((r) => !r.deleted);
 
 async function writeLocal(rec) {
   mem.set(rec.id, rec);
-  await req(store('records', 'readwrite').put(rec));
+  try { await putAll([rec]); } catch { /* wpis jest w pamięci, a app.js pokazuje komunikat (dpd:save) */ }
 }
 
 export async function save(kind, data, id = null) {
@@ -96,15 +150,13 @@ export async function remove(id) {
 
 // Zapis wielu rekordów naraz (import), bez emitowania po każdym.
 export async function saveMany(items) {
-  const tx = idb.transaction('records', 'readwrite');
-  const st = tx.objectStore('records');
-  const now = Date.now();
+  const now = Date.now(), recs = [];
   for (const { kind, data, id } of items) {
     const rec = { id: id || `${kind}:${uid()}`, kind, date: data.date || null, data, updated_at: now, deleted: false, dirty: 1 };
     mem.set(rec.id, rec);
-    st.put(rec);
+    recs.push(rec);
   }
-  await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
+  await putAll(recs);
   emit('local');
   scheduleSync();
 }
@@ -159,35 +211,37 @@ export async function updateDay(date, patch) {
 export const MAX_FILE = 1024 * 1024;
 export async function putBlob(path, blob) {
   if (blob?.size > MAX_FILE) throw new Error(document.documentElement.lang === 'pl' ? 'Plik jest za duży (limit 1 MB).' : 'The file is too big (1 MB limit).');
-  await req(store('blobs', 'readwrite').put(blob, path));
-  await req(store('queue', 'readwrite').put('up', path));
+  try {
+    await writeDb('blobs', (s) => s.put(blob, path));
+    await writeDb('queue', (s) => s.put('up', path));
+  } catch (e) { saveState(false, e); throw e; }
   const old = blobUrls.get(path);
   if (old) { URL.revokeObjectURL(old); blobUrls.delete(path); }
   scheduleSync();
 }
 
 export async function deleteBlob(path) {
-  await req(store('blobs', 'readwrite').delete(path));
-  await req(store('queue', 'readwrite').put('del', path));
+  await writeDb('blobs', (s) => s.delete(path));
+  await writeDb('queue', (s) => s.put('del', path));
   const old = blobUrls.get(path);
   if (old) { URL.revokeObjectURL(old); blobUrls.delete(path); }
   scheduleSync();
 }
 
 export async function hasLocalBlob(path) {
-  return !!(await req(store('blobs').getKey(path)));
+  return !!(await readDb('blobs', (s) => s.getKey(path)));
 }
 
 const downloading = new Map();
 export async function getBlobUrl(path) {
   if (blobUrls.has(path)) return blobUrls.get(path);
-  let blob = await req(store('blobs').get(path));
+  let blob = await readDb('blobs', (s) => s.get(path));
   if (!blob && sb && sync.user) {
     if (!downloading.has(path)) {
       downloading.set(path, (async () => {
         const { data, error } = await sb.storage.from(BUCKET).download(`${sync.user.id}/${path}`);
         if (error || !data) return null;
-        await req(store('blobs', 'readwrite').put(data, path));
+        await writeDb('blobs', (s) => s.put(data, path)).catch(() => {}); // zdjęcie i tak pokażemy z pobranych danych
         return data;
       })().finally(() => downloading.delete(path)));
     }
@@ -291,8 +345,8 @@ async function claimLocal(userId) {
   localStorage.setItem(OWNER_KEY, userId);
 }
 async function wipeLocal() {
-  for (const name of ['records', 'blobs', 'queue']) await req(store(name, 'readwrite').clear());
-  mem.clear();
+  for (const name of ['records', 'blobs', 'queue']) await writeDb(name, (s) => s.clear());
+  mem.clear(); failed.clear();
   blobUrls.forEach((u) => URL.revokeObjectURL(u)); blobUrls.clear();
   Object.keys(localStorage).filter((k) => k.startsWith('dpd.pull.') || k.startsWith('dpd.gcal') || k === 'dpd.gtoken' || k === OWNER_KEY).forEach((k) => localStorage.removeItem(k));
   emit('local');
@@ -336,7 +390,7 @@ async function pull(userId) {
       .gt('server_ts', since).order('server_ts', { ascending: true }).limit(1000);
     if (error) throw error;
     if (!data.length) break;
-    const tx = idb.transaction('records', 'readwrite');
+    const recs = [];
     for (const row of data) {
       const local = mem.get(row.id);
       // Serwer jest źródłem prawdy (kolejność wg server_ts). Lokalną wersję chronimy tylko,
@@ -350,7 +404,7 @@ async function pull(userId) {
           ? { ...local, data: m.data, updated_at: Math.max(Date.now(), Number(row.updated_at) + 1), dirty: 1 }
           : { id: row.id, kind: row.kind, date: row.date, data: row.data, updated_at: Number(row.updated_at), deleted: false, dirty: 0 };
         if (local.updated_at !== rec.updated_at) pulled++;
-        mem.set(rec.id, rec); tx.objectStore('records').put(rec);
+        mem.set(rec.id, rec); recs.push(rec);
         continue;
       }
       const newer = !local || !local.dirty || firstSync || Number(row.updated_at) > local.updated_at;
@@ -358,10 +412,10 @@ async function pull(userId) {
         const rec = { id: row.id, kind: row.kind, date: row.date, data: row.data, updated_at: Number(row.updated_at), deleted: row.deleted, dirty: 0 };
         if (!local || local.updated_at !== rec.updated_at) pulled++;
         mem.set(rec.id, rec);
-        tx.objectStore('records').put(rec);
+        recs.push(rec);
       }
     }
-    await new Promise((res) => { tx.oncomplete = res; tx.onerror = res; });
+    await putAll(recs); // nieudany zapis przerywa, więc miejsce pobierania nie przesunie się za wpisy, których tu nie ma
     since = data[data.length - 1].server_ts;
     localStorage.setItem(pullKey, since);
     if (data.length < 1000) break;
@@ -386,22 +440,22 @@ export async function syncNow() {
       const rows = chunk.map((r) => ({ user_id: userId, id: r.id, kind: r.kind, date: r.date, data: r.data, updated_at: r.updated_at, deleted: !!r.deleted }));
       const { error } = await sb.from('records').upsert(rows, { onConflict: 'user_id,id' });
       if (error) throw error;
-      const tx = idb.transaction('records', 'readwrite');
+      const sent = [];
       for (const r of chunk) {
         const cur = mem.get(r.id);
-        if (cur && cur.updated_at === r.updated_at) { cur.dirty = 0; tx.objectStore('records').put(cur); }
+        if (cur && cur.updated_at === r.updated_at) { cur.dirty = 0; sent.push(cur); }
       }
-      await new Promise((res) => { tx.oncomplete = res; tx.onerror = res; });
+      await putAll(sent);
     }
 
     // 2. Pliki w kolejce
-    const keys = await req(store('queue').getAllKeys());
+    const keys = await readDb('queue', (s) => s.getAllKeys());
     sync.pending = keys.length;
     for (const path of keys) {
-      const op = await req(store('queue').get(path));
+      const op = await readDb('queue', (s) => s.get(path));
       const remotePath = `${userId}/${path}`;
       if (op === 'up') {
-        const blob = await req(store('blobs').get(path));
+        const blob = await readDb('blobs', (s) => s.get(path));
         if (blob) {
           const { error } = await sb.storage.from(BUCKET).upload(remotePath, blob, { upsert: true, contentType: blob.type || 'image/jpeg' });
           if (error) throw error;
@@ -410,7 +464,7 @@ export async function syncNow() {
         await sb.storage.from(BUCKET).remove([remotePath]);
       }
       // usuń z kolejki tylko jeśli w międzyczasie nic się nie zmieniło
-      if ((await req(store('queue').get(path))) === op) await req(store('queue', 'readwrite').delete(path));
+      if ((await readDb('queue', (s) => s.get(path))) === op) await writeDb('queue', (s) => s.delete(path));
       sync.pending--;
       if (sync.pending % 10 === 0) emit('sync');
     }
@@ -435,8 +489,8 @@ export async function syncNow() {
 const channel = 'BroadcastChannel' in window ? new BroadcastChannel('dpd-db') : null;
 const notifyTabs = debounce(() => channel?.postMessage('changed'), 300);
 async function reloadLocal() {
-  if (!idb) return;
-  const all = await req(store('records').getAll());
+  if (!opened) return;
+  const all = await readDb('records', (s) => s.getAll());
   let changed = 0;
   for (const r of all) {
     const cur = mem.get(r.id);
@@ -446,11 +500,11 @@ async function reloadLocal() {
   }
   if (changed) emit('remote');
 }
-if (channel) channel.onmessage = () => reloadLocal();
+if (channel) channel.onmessage = () => reloadLocal().catch(() => {});
 listeners.add((src) => { if (src === 'local') notifyTabs(); });
 
 window.addEventListener('online', () => syncNow());
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reloadLocal().then(() => syncNow()); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (failed.size) retryFailed(); reloadLocal().catch(() => {}).then(() => syncNow()); } });
 setInterval(() => syncNow(), 60_000);
 
 // ---------- Kopia zapasowa ----------
@@ -461,7 +515,7 @@ export function exportJSON() {
 export async function importJSON(text) {
   const parsed = JSON.parse(text);
   if (!Array.isArray(parsed.records)) throw new Error(L('To nie jest plik kopii z tej aplikacji', 'This is not a backup file from this app'));
-  const tx = idb.transaction('records', 'readwrite');
+  const recs = [];
   let n = 0;
   for (const r of parsed.records) {
     if (!r || typeof r.id !== 'string' || !r.kind || !r.data) continue; // uszkodzony wpis w pliku
@@ -469,11 +523,11 @@ export async function importJSON(text) {
     if (!local || r.updated_at > local.updated_at) {
       const rec = { ...r, updated_at: Number(r.updated_at) || Date.now(), deleted: !!r.deleted, dirty: 1 };
       mem.set(rec.id, rec);
-      tx.objectStore('records').put(rec);
+      recs.push(rec);
       n++;
     }
   }
-  await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
+  await putAll(recs);
   emit('remote');
   scheduleSync();
   return n;

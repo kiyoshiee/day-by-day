@@ -137,8 +137,8 @@ function inboxCard(all) {
   return `<section class="card nt-inbox"><h3>${L('Do posortowania', 'To sort')} <small class="muted">${box.length}</small></h3><ul>${box.map((r) => `<li><span>${esc(noteTitle(r.data))}</span><span class="nt-inbox-acts">${b(r.id, 'today', L('Dziś', 'Today'))}${b(r.id, 'tomorrow', L('Jutro', 'Tomorrow'))}${b(r.id, 'task', L('Zadanie', 'Task'))}${b(r.id, 'keep', L('Notatka', 'Note'))}</span></li>`).join('')}</ul></section>`;
 }
 
-// Kilka myśli naraz: nowe linie i końce zdań (kropka, ?, ! przed wielką literą – „ok. 17” zostaje w całości)
-const splitThoughts = (v) => v.split(/\n+|(?<=[.!?…])\s+(?=\p{Lu})/u).map((x) => x.trim().replace(/(?<!\.)\.$/, '').trim()).filter(Boolean);
+// Kilka myśli naraz: nowe linie i końce zdań (kropka, ?, ! przed wielką literą – „ok. 17” zostaje w całości). Bez (?<=…): Safari przed iOS 16.4 tego nie zna i nie uruchomiłaby się cała aplikacja
+const splitThoughts = (v) => v.replace(/([.!?…])\s+(?=\p{Lu})/gu, '$1\n').split(/\n+/).map((x) => x.trim().replace(/(^|[^.])\.$/, '$1').trim()).filter(Boolean);
 
 export function render(p = {}) {
   const q = (p.q || '').trim().toLowerCase(), tag = (p.tag || '').toLowerCase();

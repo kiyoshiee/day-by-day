@@ -10,6 +10,7 @@ import { esc, today, iso } from '../util.js';
 import { L, getLang, plural } from '../i18n.js';
 import { GITHUB_REPO, SUPABASE_URL } from '../config.js';
 import { isOwner } from '../owner.js';
+import { reports, openReports, loadReports, reportsHtml, setReportDone } from '../report.js';
 
 // Limity darmowego planu Supabase (dwa osobne „worki”)
 const FREE_STORAGE = 1024 * 1048576; // pliki (zdjęcia): 1 GB
@@ -85,6 +86,7 @@ const SECTIONS = () => {
   return [
     { k: 'stan', ic: 'target', label: L('Stan', 'Status'), sub: D.rows ? L(`Zdjęcia: ${fmtMB(st)} MB z 1 GB`, `Photos: ${fmtMB(st)} MB of 1 GB`) : wait, body: statusHtml },
     { k: 'konta', ic: 'users', label: L('Konta', 'Accounts'), sub: D.rows ? L(`${n} ${plural(n, 'konto', 'konta', 'kont')}, aktywne w tym miesiącu: ${activeN()}`, `${n} ${n === 1 ? 'account' : 'accounts'}, active this month: ${activeN()}`) : wait, body: accountsHtml },
+    { k: 'zgloszenia', ic: 'alert', label: L('Zgłoszenia', 'Reports'), sub: reports.rows ? (openReports() ? L(`Nowe: ${openReports()}`, `New: ${openReports()}`) : L('Nic nowego', 'Nothing new')) : reports.err ? L('Nie udało się wczytać', 'Could not load') : L('Wczytywanie…', 'Loading…'), dot: openReports() > 0, body: reportsHtml },
     { k: 'start', ic: 'upload', label: L('Start nowych osób', 'New people’s start'), sub: db.template() ? L('Twój układ jest opublikowany', 'Your setup is published') : L('Układ jeszcze nieopublikowany', 'Setup not published yet'), body: startHtml },
     { k: 'awarie', ic: 'alert', label: L('Gdy coś nie działa', 'When something breaks'), sub: L('Maile, logowanie, kalendarz, zdjęcia', 'Emails, sign-in, calendar, photos'), body: () => `<div class="card">${faqHtml()}</div>`, sep: true },
     { k: 'pamietaj', ic: 'bell', label: L('Do pamiętania', 'Keep in mind'), sub: L('Klucze, limity i terminy usług', 'Service keys, limits and dates'), body: () => `<div class="card">${remindersHtml()}</div>` },
@@ -97,7 +99,7 @@ export function render(p = {}) {
   const all = SECTIONS(), open = all.some((x) => x.k === p.s), cur = all.find((x) => x.k === p.s) || all[0];
   return `<header class="page-head set-head${open ? ' in' : ''}"><div><h1>Admin</h1></div></header>
   <div class="set-layout admin${open ? ' in' : ''}">
-    <nav class="set-nav" aria-label="${L('Działy panelu', 'Admin sections')}">${all.map((x) => `<a href="#/admin?s=${x.k}" class="${x === cur ? 'on' : ''}${x.sep ? ' sep' : ''}"${x === cur && open ? ' aria-current="page"' : ''}><span class="set-ic">${icon(x.ic, 18)}</span><span class="set-txt"><b>${x.label}</b><small>${esc(x.sub)}</small></span><span class="set-go">${icon('right', 16)}</span></a>`).join('')}</nav>
+    <nav class="set-nav" aria-label="${L('Działy panelu', 'Admin sections')}">${all.map((x) => `<a href="#/admin?s=${x.k}" class="${x === cur ? 'on' : ''}${x.sep ? ' sep' : ''}"${x === cur && open ? ' aria-current="page"' : ''}><span class="set-ic">${icon(x.ic, 18)}</span><span class="set-txt"><b>${x.label}</b><small>${esc(x.sub)}</small></span>${x.dot ? '<span class="set-dot"></span>' : ''}<span class="set-go">${icon('right', 16)}</span></a>`).join('')}</nav>
     <div class="set-body"><a class="set-back" href="#/admin">${icon('left', 18)} Admin</a><h2>${cur.label}</h2>${cur.body()}</div>
   </div>`;
 }
@@ -175,6 +177,12 @@ export function mount(el, p, ctx) {
   el.addEventListener('click', async (e) => {
     const acc = e.target.closest('[data-acc]');
     if (acc) { accountModal(D.rows.find((r) => String(r.id) === acc.dataset.acc), ctx); return; }
+    const rd = e.target.closest('[data-rep-done]');
+    if (rd) {
+      rd.disabled = true;
+      try { await setReportDone(Number(rd.dataset.repDone), !!rd.dataset.v); await loadReports(); ctx.rerender(); } catch (err) { rd.disabled = false; toast(err.message, 6000); }
+      return;
+    }
     if (!e.target.closest('[data-action="tpl-publish"]')) return;
     if (!confirm(L('Opublikować obecny układ jako start dla nowych osób?', 'Publish your current setup as the start for new people?'))) return;
     try { await db.publishTemplate(settings()); toast(L('Opublikowano układ startowy', 'Starting setup published')); ctx.rerender(); }
@@ -184,6 +192,7 @@ export function mount(el, p, ctx) {
 
 async function loadAdmin(ctx) {
   D.at = Date.now();
+  await loadReports();
   try { D.rows = await db.rpc('admin_users'); D.err = ''; }
   catch (e) { D.rows = null; D.err = /admin_users|schema cache|function/i.test(e.message) ? L('Najpierw uruchom w Supabase SQL z pliku supabase/schema.sql, sekcja 7.', 'First run the SQL from supabase/schema.sql, section 7, in Supabase.') : e.message; }
   if (D.rows) { try { D.stats = (await db.rpc('admin_stats'))?.[0] || null; } catch { D.stats = null; } }

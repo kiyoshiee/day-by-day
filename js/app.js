@@ -1,7 +1,7 @@
 // Start aplikacji: routing (#/dzis, #/nawyki ...), nawigacja, przerysowywanie widoków.
 
 import * as db from './db.js';
-import { icon, closeModal, hydrateImages } from './ui.js';
+import { icon, closeModal, hydrateImages, toast } from './ui.js';
 import { esc, today as todayISO } from './util.js';
 import './datepicker.js';
 import { L, setLang } from './i18n.js';
@@ -29,6 +29,7 @@ import * as goalsView from './views/goals.js';
 import * as notesView from './views/notes.js';
 import * as peopleView from './views/people.js';
 import { isOwner, refreshOwner } from './owner.js';
+import { openReports, loadReports } from './report.js';
 import { weatherChip, weatherOn, syncWeather } from './weather.js';
 import { navMode } from './start.js';
 // Link „zresetuj hasło” z e-maila wraca z #...type=recovery – po zalogowaniu pokażemy okno nowego hasła
@@ -138,6 +139,8 @@ function navCounts() {
   }
   const sc = shopping.shopCount(), shop = sc.n;
   if (shop) out.zakupy = { n: shop, tip: L(`${sc.name}: do kupienia ${shop}`, `${sc.name}: ${shop} to buy`) };
+  const rep = isOwner() ? openReports() : 0;
+  if (rep) out.admin = { n: rep, warn: true, tip: L(`Nowe zgłoszenia: ${rep}`, `New reports: ${rep}`) };
   return out;
 }
 // To samo menu dla ekranu limitów w wersji na Androida: wygląd jest tam, treść stąd
@@ -322,6 +325,18 @@ document.addEventListener('focusout', flushPending);
 document.addEventListener('dpd:modalclose', flushPending);
 export const setBusy = (b) => { current.busy = b; if (!b) flushPending(); };
 
+// Wpis nie zapisał się na urządzeniu (js/db.js): mówimy o tym od razu, a po udanej powtórce odwołujemy
+let saveBad = false;
+document.addEventListener('dpd:save', (e) => {
+  const { ok, full, cloud } = e.detail;
+  if (ok) { if (saveBad) toast(L('Już zapisane.', 'Saved now.')); saveBad = false; return; }
+  if (saveBad && !full) return;
+  saveBad = true;
+  toast(full ? L('Brak miejsca na urządzeniu, więc to się nie zapisało. Zwolnij trochę miejsca.', 'Your device is out of space, so this wasn’t saved. Free up some space.')
+    : cloud ? L('Urządzenie nie zapisało wpisu, ale idzie on na Twoje konto. Nie zamykaj jeszcze aplikacji.', 'Your device didn’t save the entry, but it’s going to your account. Don’t close the app yet.')
+      : L('Wpis się nie zapisał. Próbuję jeszcze raz, więc nie zamykaj aplikacji.', 'The entry wasn’t saved. Trying again, so don’t close the app.'), 8000);
+});
+
 async function start() {
   document.getElementById('view').innerHTML = '<p class="muted pad">…</p>';
   await db.open();
@@ -363,7 +378,7 @@ async function start() {
   render();
   // Wejście z linku „zresetuj hasło”: sesja mogła się ustawić, zanim podpięliśmy nasłuch zdarzeń logowania
   if (RECOVERY && db.sync.user) { RECOVERY = false; db.sync.recovery = false; settingsView.newPassModal(); }
-  refreshOwner().then((ch) => ch && render()); // zakładka Admin pojawia się tylko u właściciela
+  refreshOwner().then((ch) => { if (ch) render(); if (isOwner()) loadReports().then(updateNavCounts); }); // zakładka Admin pojawia się tylko u właściciela
   if (window.DbdNative) import('./native.js').then(async (n) => { const x = await import('./extras.js'); (await import('./update.js')).startUpdate(rerenderSafely); n.startNative({ nav: navList, rerender: render, refresh: rerenderSafely, add: (text) => x.quickAddModal({ rerender: render }, text) }); }); // wersja na Androida
   setTimeout(() => import('./extras.js').then((x) => x.autoBackupCheck()), 4000); // cotygodniowa kopia (jeśli włączona)
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
