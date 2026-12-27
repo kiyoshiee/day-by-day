@@ -149,7 +149,7 @@ function habitRow(h, d, idx) {
     </div>`;
 }
 function groupHead(key, label, list, d, idx) {
-  list = list.filter((h) => M.started(h, d, idx)); // nawyk, który jeszcze się nie zaczął, nie zaniża licznika
+  list = list.filter((h) => M.started(h, d, idx) && !M.pending(h, d, idx)); // nawyk, który jeszcze się nie zaczął, nie zaniża licznika
   const done = key === 'week' ? list.filter((h) => weekDone(h, d, idx) >= weekGoal(h, d)).length : list.filter((h) => M.isDone(h, M.habitValue(h, d, idx))).length;
   return `<div class="hgroup-head" data-ghead="${key}"><span>${label}</span><b>${done}/${list.length}</b></div>`;
 }

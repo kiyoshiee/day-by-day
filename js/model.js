@@ -299,9 +299,12 @@ export function weekTarget(h, ws) {
   return off ?Math.max(1, Math.round((n * (7 - off)) / 7)) : n;
 }
 
+// Dzisiejszy czas ekranowy wpisze się dopiero po końcu dnia, więc do tego czasu nie obniża wyniku (tak samo liczy widżet)
+export const pending = (h, d, idx) => { if (d < today() || !selfScreen(h)) return false; const v = habitValue(h, d, idx); return v === null || v === undefined || v === ''; };
+
 // Dzienny wynik: tylko nawyki codzienne, które już wtedy istniały.
 export function dayScore(date, idx, habits = activeHabits()) {
-  const daily = habits.filter((h) => isDaily(h) && counts(h, date, idx));
+  const daily = habits.filter((h) => isDaily(h) && counts(h, date, idx) && !pending(h, date, idx));
   const done = daily.filter((h) => isDone(h, habitValue(h, date, idx))).length;
   return { done, total: daily.length, pct: daily.length ? done / daily.length : 0, any: done > 0, off: isOff(date) };
 }
@@ -313,7 +316,7 @@ export function weekScore(date, idx, habits = activeHabits()) {
   const days = [...Array(7)].map((_, i) => addDays(start, i)).filter((d) => d <= t);
   if (!days.length) return { pct: 0, perHabit: [] };
   const perHabit = habits.map((h) => {
-    const hd = days.filter((d) => counts(h, d, idx));
+    const hd = days.filter((d) => counts(h, d, idx) && !pending(h, d, idx));
     if (!hd.length) return null;
     const done = hd.filter((d) => isDone(h, habitValue(h, d, idx))).length;
     const target = h.perWeek ? weekTarget(h, start) : hd.length;

@@ -2773,7 +2773,13 @@ h3 .link-btn { margin-left: 8px; font-weight: 600; }
 .pp-row { display: flex; align-items: center; gap: 8px; border-radius: 12px; }
 .pp-row:hover { background: var(--card-2); }
 .pp-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 8px; background: none; border: 0; color: var(--text); text-align: left; cursor: pointer; font: inherit; }
-.pp-av { flex: none; width: 38px; height: 38px; border-radius: 99px; display: grid; place-items: center; font: 600 13px var(--display); background: color-mix(in srgb, var(--c) 22%, transparent); color: var(--c); }
+.pp-av { flex: none; width: 44px; height: 44px; border-radius: 99px; display: grid; place-items: center; font: 600 13px var(--display); background: color-mix(in srgb, var(--c) 22%, transparent); color: var(--c); }
+.pp-av { position: relative; overflow: hidden; } .pp-av img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; } .pp-av img.loaded { opacity: 1; }
+.pp-av.big { width: 96px; height: 96px; font-size: 30px; }
+.pp-photo { display: flex; align-items: center; gap: 16px; }
+.pp-crop { flex: none; width: 128px; height: 128px; border-radius: 50%; cursor: grab; touch-action: none; } .pp-crop:active { cursor: grabbing; }
+.pp-pbtns { flex: 1; min-width: 0; display: grid; gap: 8px; } .pp-pact { display: flex; flex-wrap: wrap; gap: 8px; }
+.pp-zoom input[type=range] { width: 100%; padding: 0; accent-color: var(--accent); }
 .pp-txt { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .pp-txt b { font-size: 15px; }
 .pp-txt small { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
