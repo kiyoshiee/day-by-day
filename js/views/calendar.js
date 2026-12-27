@@ -458,9 +458,11 @@ function connectHelp(ctx) {
 // Widżet na Androidzie: najbliższe wydarzenia z aplikacji i z ostatnio pobranych z Google
 export function upcoming(n = 30) {
   const t = today(), hid = hidden();
+  // wieczór do drugiej w nocy to dalej jeden dzień: kilkudniowe jest dopiero to, co trwa co najmniej dobę
+  const days = (e) => multi(e) && !(!e.allDay && e.time && e.end && e.end < e.time && endOf(e) === addDays(e.date, 1));
   return [...db.list('event').filter((r) => !r.data.gid).map((r) => r.data), ...(gEvents || []).filter((e) => !hid.has(e.gid) && !['workingLocation', 'focusTime', 'outOfOffice'].includes(e.kind))]
-    .filter((e) => e.date >= t).sort(evSort).slice(0, n)
-    .map((e) => ({ title: e.title, date: e.date, time: e.allDay ? '' : e.time || '', place: e.location || '' }));
+    .filter((e) => (days(e) ? endOf(e) : e.date) >= t).sort(evSort).slice(0, n)
+    .map((e) => ({ title: e.title, date: e.date, time: e.allDay ? '' : e.time || '', place: e.location || '', ...(days(e) ? { end: endOf(e), until: e.allDay || !e.time ? '' : e.end || '' } : {}) }));
 }
 export async function refreshGoogle() {
   if (loading || !db.sync.user || !clientId() || Date.now() - gAt < 30 * 60e3 || Date.now() - serverTriedAt < 5 * 60e3) return;
