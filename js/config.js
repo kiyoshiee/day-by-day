@@ -18,4 +18,4 @@ export const GOOGLE_CLIENT_ID = '454413866956-f52orrm77o1tc5npd7j0air1hc1q5e1f.a
 // Plik APK wersji na Androida (limity czasu). Pusty = instrukcji nie widać.
 export const APK_URL = 'https://github.com/kiyoshiee/day-by-day/releases/latest/download/day-by-day.apk';
 // Najnowsza wydana wersja. Zmieniaj dopiero, gdy plik jest już w Releases: od tego zależy pasek „Jest nowa wersja”.
-export const APK = { code: 21, name: '0.9.12', note: { pl: 'Widżet wydarzenia pokazuje zakres dni, np. „14–17 sty”, i nie gubi wydarzeń, które już trwają. Twoje limity i zgody zostają.', en: 'The event widget shows a range of days, like “14–17 Jan”, and keeps events that are already on. Your limits and permissions stay.' } };
+export const APK = { code: 22, name: '0.9.13', note: { pl: 'Day by Day liczy się teraz do czasu w telefonie, tak jak każda inna aplikacja. Twoje limity i zgody zostają.', en: 'Day by Day now counts towards your phone time, like any other app. Your limits and permissions stay.' } };
