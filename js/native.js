@@ -64,7 +64,7 @@ export function reminders(now = Date.now()) {
   for (let i = 0; i < 7; i++) {
     const d = addDays(t0, i);
     if (r.on && !M.isOff(d)) {
-      const left = (i ? M.activeHabits().filter((h) => !h.perWeek && h.type !== 'auto') : undoneHabits(d)).filter((h) => h.id !== 'telefon' || !screenOn()); // czas ekranowy wpisze się sam
+      const left = (i ? M.activeHabits().filter((h) => !h.perWeek) : undoneHabits(d)).filter((h) => h.id !== 'telefon' || !screenOn()); // czas ekranowy wpisze się sam
       if (left.length) out.push({ id: `habits:${d}`, at: at(d, r.time), title: L('Jeszcze do odhaczenia', 'Still to tick off'), text: names(left.map((h) => h.name)), left: left.map((h) => ({ id: h.id, name: h.name, tick: tickable(h) })), hash: '#/dzis' });
     }
     const ts = tasks.filter((x) => x.data.due <= d);

@@ -1,7 +1,7 @@
 // Service worker: aplikacja działa offline i instaluje się jak aplikacja na telefonie.
 // Strategia "najpierw sieć, potem pamięć": z internetem zawsze najnowsza wersja,
 // bez internetu ostatnia zapamiętana. Przy instalacji od razu zapamiętujemy cały szkielet aplikacji.
-const CACHE = 'dpd-v290';
+const CACHE = 'dpd-v291';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/style.css',
   './icons/icon.svg', './icons/apk-qr.svg', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png',
@@ -72,7 +72,12 @@ async function checkReminder() {
   if (last && (await last.text()) === d) return; // raz dziennie
   if ((s.vacations || []).some((v) => v.from && v.to && d >= v.from && d <= v.to)) return; // urlop od nawyków
   const day = (await idbGet(`day:${d}`))?.data?.h || {};
-  const left = (s.habits || []).filter((h) => h.active && !h.perWeek && (!h.module || s.modules?.[h.module] !== false) && (h.type === 'check' ? !day[h.id] : h.type === 'number' ? !(Number(day[h.id]) >= Number(h.goal || 1)) : false));
+  // nawyki z innych zakładek: zrobione, gdy jest wpis z dziś
+  const recs = (await idbAll()).filter((x) => !x.deleted && x.data?.date === d);
+  const autoDone = (src) => recs.some((x) => (src === 'gym' ? x.kind === 'act' && x.data.plan : src === 'geo' ? x.kind === 'geo' || x.kind === 'find' : src === 'lang' ? x.kind === 'lang' && (Number(x.data.minutes) || x.data.anki || x.data.acts?.length) : x.kind === src));
+  const MOD = { run: 'bieganie', ride: 'rower', act: 'aktywnosci', gym: 'aktywnosci', magic: 'magia', meal: 'kuchnia', lang: 'jezyk', geo: 'geo' };
+  const modOf = (h) => h.module || (h.type === 'auto' ? MOD[h.source] : null);
+  const left = (s.habits || []).filter((h) => h.active && !h.perWeek && (!modOf(h) || s.modules?.[modOf(h)] !== false) && (h.type === 'check' ? !day[h.id] : h.type === 'number' ? !(Number(day[h.id]) >= Number(h.goal || 1)) : h.type === 'auto' ? !autoDone(h.source) : false));
   if (!left.length) return;
   await cache.put('reminder-day', new Response(d));
   await self.registration.showNotification('Day by day', {

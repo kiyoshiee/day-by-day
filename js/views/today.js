@@ -196,7 +196,7 @@ export function render(params) {
       <span class="day-nav-add">${quickAddButton()}</span>
     </div>
   </header>
-  ${reminderBanner(d)}${subsDueHtml(d)}${birthdaysHtml(d)}${vacationBanner(d)}
+  <div id="today-reminder" style="display:contents">${reminderBanner(d)}</div>${subsDueHtml(d)}${birthdaysHtml(d)}${vacationBanner(d)}
   ${isToday ? startCard() : ''}
   ${M.moduleOn('cele') ? planCard(d) : ''}
   <div class="grid-3" id="today-top">${topCards(d)}</div>
@@ -243,7 +243,7 @@ export function mount(el, params, ctx) {
   const hab = (id) => habits.find((h) => h.id === id);
   const refreshSong = () => { const c = el.querySelector('.mu-day'); if (c) c.outerHTML = MU.songCard(d, { link: true }); };
   if (M.moduleOn('muzyka')) { MU.bindRating(el, refreshSong); MU.syncIfStale().then((n) => { if (n) refreshSong(); }); }
-  const refreshTop = () => { el.querySelector('#today-top').innerHTML = topCards(d); import('../ui.js').then((u) => u.hydrateImages(el)); };
+  const refreshTop = () => { el.querySelector('#today-top').innerHTML = topCards(d); el.querySelector('#today-reminder').innerHTML = reminderBanner(d); import('../ui.js').then((u) => u.hydrateImages(el)); };
   const refreshRow = (id) => {
     const h = hab(id); if (!h) return;
     const row = el.querySelector(`[data-row="${id}"]`);
