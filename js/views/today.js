@@ -34,7 +34,12 @@ const inputValue = (h, v) => {
   return dec(v);
 };
 
-function habitControl(h, v, d) {
+function habitControl(h, v, d, edit = false) {
+  // uzupełnia się samo: liczba zamiast pola; stuknięcie pozwala wpisać ręcznie
+  if (!edit && M.selfScreen(h)) {
+    const none = v === null || v === undefined || v === '';
+    return `<button type="button" class="self-val${none ? ' none' : ''}" data-action="self-edit" data-id="${h.id}" title="${L('Wpisz ręcznie', 'Enter by hand')}" aria-label="${esc(h.name)}: ${none ? '' : `${inputValue(h, v)} ${esc(h.unit || '')}, `}${L('wpisz ręcznie', 'enter by hand')}">${!none ? `${inputValue(h, v)} ${esc(h.unit || '')}` : d >= today() ? L('wpisze się jutro', 'fills in tomorrow') : L('brak danych', 'no data')}</button>`;
+  }
   if (h.type === 'check') return `<button class="tick${v ? ' on' : ''}" data-action="toggle" data-id="${h.id}" aria-label="${esc(h.name)}">${icon('check', 18)}</button>`;
   if (h.type === 'auto') {
     const route = { run: 'bieganie', ride: 'rower', act: 'aktywnosci', magic: 'magia', meal: 'kuchnia', lang: 'jezyk', geo: 'geo' }[h.source];
@@ -131,7 +136,7 @@ const weekGoal = (h, d) => M.weekTarget(h, weekStart(d)) || Math.min(7, h.perWee
 const stravaNote = (h, d) => (h.type === 'auto' && stravaPending(h.source, d) ? ` <span class="strava-wait" title="${L('Treningi z tego dnia pojawią się po następnym imporcie ze Stravy', 'Workouts from this day will appear after the next Strava import')}">· ${L('Strava do', 'Strava until')} ${shortDay(stravaUntil())}</span>` : '');
 function habitSub(h, d, idx) {
   if (!M.started(h, d, idx)) return L(`liczy się od ${fmtDate(M.habitStart(h, idx), false)}`, `counts from ${fmtDate(M.habitStart(h, idx), false)}`);
-  if (!h.perWeek) return esc(goalText(h)) + stravaNote(h, d);
+  if (!h.perWeek) return (M.selfScreen(h) ? `${L('uzupełnia się sam', 'fills in on its own')}${h.goal ? ' · ' : ''}` : '') + (M.selfScreen(h) && !h.goal ? '' : esc(M.selfScreen(h) ? goalText(h).replace(/ \(.*\)$/, '') : goalText(h))) + stravaNote(h, d);
   const n = weekDone(h, d, idx), goal = weekGoal(h, d);
   return `<span class="wk-prog">${[...Array(goal)].map((_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>${L(`${n} z ${goal} w tym tygodniu`, `${n} of ${goal} this week`)}${n >= goal ? ' ✓' : ''}${stravaNote(h, d)}`;
 }
@@ -149,7 +154,7 @@ function groupHead(key, label, list, d, idx) {
   return `<div class="hgroup-head" data-ghead="${key}"><span>${label}</span><b>${done}/${list.length}</b></div>`;
 }
 function habitsHtml(habits, d, idx) {
-  const daily = habits.filter((h) => !h.perWeek), weekly = habits.filter((h) => h.perWeek);
+  const daily = M.selfLast(habits.filter((h) => !h.perWeek)), weekly = habits.filter((h) => h.perWeek);
   if (!habits.length) return `<p class="muted">${L('Nie masz włączonych nawyków. Dodasz je w Ustawieniach.', 'You have no habits turned on. Add them in Settings.')}</p>`;
   const group = (key, label, list) => (list.length ? `<div class="hgroup" data-group="${key}">${daily.length && weekly.length ? groupHead(key, label, list, d, idx) : ''}${list.map((h) => habitRow(h, d, idx)).join('')}</div>` : '');
   return group('day', L('Codziennie', 'Every day'), daily) + group('week', L('Kilka razy w tygodniu', 'A few times a week'), weekly);
@@ -255,6 +260,14 @@ export function mount(el, params, ctx) {
   el.addEventListener('click', async (e) => {
     const t = e.target.closest('[data-action]');
     if (!t) return;
+    if (t.dataset.action === 'self-edit') {
+      const h = hab(t.dataset.id), box = t.parentElement; if (!h) return;
+      const show = (edit) => { box.innerHTML = habitControl(h, M.habitValue(h, d, M.buildIndex()), d, edit); };
+      show(true); const inp = box.querySelector('input'); inp.focus(); inp.select();
+      // zapis robi „change”, który przychodzi przed „blur”; liczba wraca dopiero po nim
+      inp.addEventListener('blur', () => setTimeout(() => { if (inp.isConnected) show(false); }, 150));
+      return;
+    }
     if (t.dataset.action === 'quick-add') { quickAddModal(ctx); return; }
     if (t.dataset.action === 'mod-add') { openModuleForm(t.dataset.src, d, ctx); return; }
     if (t.dataset.action === 'gym') { const on = await toggleStrength(d); if (on) toast(L('Zapisane – liczy się też w planie', 'Saved – counts in the plan too')); ctx.rerender(); return; }

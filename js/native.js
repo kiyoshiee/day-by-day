@@ -24,7 +24,25 @@ export const state = { notify: null, usage: null, health: null, healthOk: null, 
 
 const SCREEN_KEY = 'dpd.native.screen'; // na tym telefonie, nie na koncie: drugi telefon ma własny czas
 export const screenOn = () => localStorage.getItem(SCREEN_KEY) === '1';
-export const setScreen = (on) => { localStorage.setItem(SCREEN_KEY, on ? '1' : '0'); if (on) send({ t: 'screen' }); };
+const SCREEN_OFF = 'dpd.native.screenOff'; // wyłączone tutaj, a konto jeszcze o tym nie wie
+export const setScreen = (on) => {
+  localStorage.setItem(SCREEN_KEY, on ? '1' : '0');
+  if (on) localStorage.removeItem(SCREEN_OFF); else localStorage.setItem(SCREEN_OFF, '1');
+  if (on) send({ t: 'screen' });
+  shareScreen();
+};
+// Stan przełącznika dla innych urządzeń. Ustawienia to jeden rekord, więc zapis dopiero na świeżych danych.
+let sharing = false;
+async function shareScreen() {
+  const off = localStorage.getItem(SCREEN_OFF) === '1';
+  if (sharing || !native() || !(off || screenOn()) || !fresh()) return;
+  sharing = true;
+  try {
+    const s = M.settings(), want = !off;
+    if (!!s.screenAuto !== want) await db.saveSettings({ ...s, screenAuto: want });
+    localStorage.removeItem(SCREEN_OFF);
+  } finally { sharing = false; }
+}
 
 // Ekran limitów w aplikacji ma ten sam przełącznik czasu ekranowego (od APK 0.9.8), więc telefon zna jego stan
 const status = () => send({ t: 'status', habit: M.activeHabits().some((h) => h.id === 'telefon'), screen: screenOn() });
@@ -68,7 +86,7 @@ export async function fillScreen(d = days) {
   if (!days || !fresh()) return;
   const h = M.activeHabits().find((x) => x.id === 'telefon'), l = days; days = null;
   if (!h || !screenOn()) return;
-  for (const [d, min] of Object.entries(l)) if (d < today() && db.getDay(d).h?.telefon === undefined) await db.updateDay(d, { h: { telefon: min } });
+  for (const [d, min] of Object.entries(l)) if (d < today() && db.getDay(d).h?.telefon == null) await db.updateDay(d, { h: { telefon: min } });
 }
 
 // Bieganie na ten i następny tydzień: długi bieg z planu roku, a bez planu same kilometry
@@ -116,7 +134,7 @@ async function saveAuto(h, d, v) {
 export function dayState() {
   const d = today(), idx = M.buildIndex(), until = addDays(d, 7), off = M.isOff(d);
   // wszystkie codzienne nawyki; te kilka razy w tygodniu zostają w aplikacji, bo zaległe byłyby na widżecie co dzień
-  const mine = M.activeHabits().filter((h) => !h.perWeek && (state.version >= ALL_HABITS || !(FORMS[h.source] || selfScreen(h)))).map((h) => {
+  const mine = M.selfLast(M.activeHabits()).filter((h) => !h.perWeek && (state.version >= ALL_HABITS || !(FORMS[h.source] || selfScreen(h)))).map((h) => {
       if (selfScreen(h)) return { id: h.id, name: h.name, tick: false, auto: true, color: h.color, unit: h.unit || 'min', done: M.isDone(h, M.habitValue(h, d, idx)), goal: h.goal ? `limit: ${fmtNum(h.goal, 1)} ${h.unit || 'min'}` : '' };
       if (h.type === 'auto') { const num = h.source === 'magic', v = M.habitValue(h, d, idx); return { id: h.id, name: h.name, tick: !num && !FORMS[h.source], color: h.color, done: M.isDone(h, v), ...(num ? { num: 'number', unit: 'min', target: 0, val: `${Math.round(v || 0)} min`, zero: '0 min', goal: '' } : {}), ...(FORMS[h.source] ? { open: `#/${FORMS[h.source]}` } : {}) }; }
       const v = M.habitValue(h, d, idx), num = h.type === 'number' || h.type === 'limit', u = (n) => `${fmtNum(n, 1)} ${h.unit || ''}`.trim();
@@ -238,7 +256,7 @@ export function startNative({ add, rerender, refresh, nav }) {
       if (fresh() && !ticks.length && !adds.length && !adding && !loadingEvents && (!db.sync.user || !db.unsyncedCount())) send({ t: 'idle' }); // synchronizacja w tle może się zakończyć
     }, 1500);
   };
-  const wake = () => { status(); if (screenOn()) send({ t: 'screen' }); if (runsOn()) send({ t: 'runs' }); events(); plan(); };
+  const wake = () => { status(); if (screenOn()) send({ t: 'screen' }); shareScreen(); if (runsOn()) send({ t: 'runs' }); events(); plan(); };
   // wydarzenia z Google odświeża zwykle zakładka Kalendarz; dla widżetu robimy to też bez niej
   const events = async () => { if (loadingEvents || !M.moduleOn('kalendarz')) return; loadingEvents = true; try { await refreshGoogle(); } finally { loadingEvents = false; plan(); } };
   N().onmessage = (e) => {
@@ -253,7 +271,7 @@ export function startNative({ add, rerender, refresh, nav }) {
     if (m.t === 'update') document.dispatchEvent(new CustomEvent('dbd-update', { detail: m }));
   };
   send({ t: 'hello', v: 2 }); // 2: przyjmujemy liczby z widżetu
-  db.onChange(() => { plan(); fillScreen(); applyTicks(); applyAdds(); addRuns(); });
+  db.onChange(() => { plan(); shareScreen(); fillScreen(); applyTicks(); applyAdds(); addRuns(); });
   document.addEventListener('click', (e) => {
     if (!(state.version >= LIMITS_IN) || !e.target.closest?.('a[href="#/ustawienia?s=limity"]')) return;
     e.preventDefault(); status(); menu(); location.href = 'daybyday://limits';

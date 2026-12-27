@@ -173,6 +173,11 @@ export const navGroupOf = (k) => { const g = NAV_GROUPS(); const i = g.findIndex
 export const groupedTabOrder = (s = settings()) => tabOrder(s).map((k, i) => [k, i]).sort((a, b) => navGroupOf(a[0]) - navGroupOf(b[0]) || a[1] - b[1]).map(([k]) => k);
 export const activeHabits = () => { const s = settings(); return s.habits.filter((h) => h.active && moduleOn(habitModule(h), s)); };
 
+// Czas ekranowy, który wpisuje telefon. Czy telefon go zbiera, wie on sam (localStorage); konto pamięta to dla pozostałych urządzeń.
+export const selfScreen = (h) => h.id === 'telefon' && (!!settings().screenAuto || localStorage.getItem('dpd.native.screen') === '1');
+// Kolejność na „Dziś” i na widżecie: to, co uzupełnia się samo, na końcu codziennych. W Ustawieniach zostaje własna kolejność.
+export const selfLast = (list) => [...list.filter((h) => !selfScreen(h)), ...list.filter(selfScreen)];
+
 // Indeksy modułów po dacie (budowane raz na render).
 export function buildIndex() {
   const byDate = (kind, valFn) => {

@@ -161,7 +161,7 @@ export function goalsHtml() {
 // a w zainstalowanej aplikacji (Chrome na Androidzie) także powiadomienie z service workera.
 export const undoneHabits = (d = today()) => {
   const idx = M.buildIndex();
-  return M.activeHabits().filter((h) => !h.perWeek && h.type !== 'auto' && !M.isDone(h, M.habitValue(h, d, idx)));
+  return M.activeHabits().filter((h) => !h.perWeek && h.type !== 'auto' && !(d >= today() && M.selfScreen(h)) && !M.isDone(h, M.habitValue(h, d, idx)));
 };
 export function reminderBanner(d) {
   const r = M.settings().reminder;
