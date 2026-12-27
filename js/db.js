@@ -357,13 +357,14 @@ async function wipeLocal() {
 // Każdy, kto nie ma jeszcze własnych ustawień, startuje od tego układu.
 const TPL_KEY = 'dpd.template';
 export const TEMPLATE_KEYS = ['modules', 'habits', 'names', 'order', 'v']; // bez motywu i języka: nowa osoba dostaje systemowy motyw i język przeglądarki
-// Wersja szablonu: starsze zapisy w app_defaults (z testowymi nawykami, sprzed v201) są pomijane w settings()
+// Wersja szablonu: starsze zapisy w app_defaults (z testowymi nawykami, sprzed v201) są pomijane, jakby układu nie było
 export const TEMPLATE_V = 1;
-export function template() { try { return JSON.parse(localStorage.getItem(TPL_KEY)) || null; } catch { return null; } }
+export function template() { try { const t = JSON.parse(localStorage.getItem(TPL_KEY)); return t?.tv >= TEMPLATE_V ? t : null; } catch { return null; } }
 async function loadTemplate() {
   try {
     const { data, error } = await sb.from('app_defaults').select('data').eq('id', 'settings').maybeSingle();
-    if (error || !data?.data) return;
+    if (error) return;
+    if (!data?.data) { localStorage.removeItem(TPL_KEY); return; }
     const before = localStorage.getItem(TPL_KEY);
     const now = JSON.stringify(data.data);
     if (before !== now) { localStorage.setItem(TPL_KEY, now); if (!get('settings')) emit('local'); }

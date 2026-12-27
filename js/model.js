@@ -86,9 +86,7 @@ export const TYPES = {
 // Ustawienia + migracje starszych zapisów (v2: Rower, v3: Język i Geocaching).
 export function settings() {
   // Brak własnych ustawień = start od układu opublikowanego przez właściciela (jeśli jest).
-  // Szablon starszy niż TEMPLATE_V (sprzed czystego startu w v201) pomijamy – wtedy obowiązują domyślne z kodu.
-  const raw0 = db.template();
-  const { theme: _t, lang: _l, tv: _v, ...tpl } = raw0?.tv >= db.TEMPLATE_V ? raw0 : {};
+  const { theme: _t, lang: _l, tv: _v, ...tpl } = db.template() || {};
   const s = db.getSettings({ ...DEFAULT_SETTINGS, ...tpl });
   // Kto ma już własne ustawienia, a w zapisie brak jakiegoś modułu, ma go włączonego jak dawniej (wyłączone są tylko u nowych osób)
   const allOn = Object.fromEntries(Object.keys(MODULES).map((k) => [k, true]));
