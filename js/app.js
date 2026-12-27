@@ -140,6 +140,11 @@ function navCounts() {
   if (shop) out.zakupy = { n: shop, tip: L(`${sc.name}: do kupienia ${shop}`, `${sc.name}: ${shop} to buy`) };
   return out;
 }
+// To samo menu dla ekranu limitów w wersji na Androida: wygląd jest tam, treść stąd
+export function navList() {
+  const c = navCounts(), groups = NAV_GROUPS();
+  return { on: navMode() === 'drawer', items: enabledRoutes().map((k) => ({ g: k === 'ustawienia' || k === 'admin' ? '' : groups[navGroupOf(k)].label, label: label(k), href: navHref(k), icon: icon(ROUTES[k].icon).replace(/^<svg[^>]*>|<\/svg>$/g, ''), n: c[k]?.n || 0, warn: !!c[k]?.warn })) };
+}
 function updateNavCounts() {
   const c = navCounts();
   document.querySelectorAll('[data-count]').forEach((b) => {
@@ -353,7 +358,7 @@ async function start() {
   // Wejście z linku „zresetuj hasło”: sesja mogła się ustawić, zanim podpięliśmy nasłuch zdarzeń logowania
   if (RECOVERY && db.sync.user) { RECOVERY = false; db.sync.recovery = false; settingsView.newPassModal(); }
   refreshOwner().then((ch) => ch && render()); // zakładka Admin pojawia się tylko u właściciela
-  if (window.DbdNative) import('./native.js').then(async (n) => { const x = await import('./extras.js'); (await import('./update.js')).startUpdate(rerenderSafely); n.startNative({ rerender: render, refresh: rerenderSafely, add: (text) => x.quickAddModal({ rerender: render }, text) }); }); // wersja na Androida
+  if (window.DbdNative) import('./native.js').then(async (n) => { const x = await import('./extras.js'); (await import('./update.js')).startUpdate(rerenderSafely); n.startNative({ nav: navList, rerender: render, refresh: rerenderSafely, add: (text) => x.quickAddModal({ rerender: render }, text) }); }); // wersja na Androida
   setTimeout(() => import('./extras.js').then((x) => x.autoBackupCheck()), 4000); // cotygodniowa kopia (jeśli włączona)
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     // Przy otwarciu aplikacji kod i tak przychodzi świeży z sieci (sw.js: „najpierw sieć”), więc wersja znaleziona

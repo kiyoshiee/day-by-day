@@ -225,14 +225,16 @@ export async function addRuns(l = runs) {
   return n;
 }
 
-export function startNative({ add, rerender, refresh }) {
+export function startNative({ add, rerender, refresh, nav }) {
   if (!native()) return;
   repaint = refresh;
-  let timer = null, loadingEvents = false;
+  let timer = null, loadingEvents = false, waits = 0;
+  const menu = () => send({ t: 'nav', ...nav() }); // ekran limitów ma to samo menu (od APK 0.9.9.1)
   const plan = () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
-      send({ t: 'day', day: dayState() }); send({ t: 'remind', items: reminders() });
+      if (state.version === null && waits++ < 3) return plan(); // format danych zależy od wersji APK, więc najpierw czekamy na jej odpowiedź
+      menu(); send({ t: 'day', day: dayState() }); send({ t: 'remind', items: reminders() });
       if (fresh() && !ticks.length && !adds.length && !adding && !loadingEvents && (!db.sync.user || !db.unsyncedCount())) send({ t: 'idle' }); // synchronizacja w tle może się zakończyć
     }, 1500);
   };
@@ -247,14 +249,14 @@ export function startNative({ add, rerender, refresh }) {
     if (m.t === 'ticks') applyTicks(m.items);
     if (m.t === 'adds') applyAdds(m.items);
     if (m.t === 'runs') { noteRuns(m); addRuns(m.items).then((n) => checked(m, n)); if (location.hash.startsWith('#/ustawienia?s=polaczenia')) rerender(); }
-    if (m.t === 'status') { const ch = state.notify !== m.notify || state.usage !== m.usage || state.health !== m.health || state.healthOk !== (m.healthOk ?? null) || state.limits !== (m.limits ?? null) || state.version !== (m.version ?? null); Object.assign(state, m); document.dispatchEvent(new Event('dbd-status')); if (ch && location.hash.startsWith('#/ustawienia')) rerender(); }
+    if (m.t === 'status') { const ch = state.notify !== m.notify || state.usage !== m.usage || state.health !== m.health || state.healthOk !== (m.healthOk ?? null) || state.limits !== (m.limits ?? null) || state.version !== (m.version ?? null), first = state.version === null; Object.assign(state, m); if (first) plan(); document.dispatchEvent(new Event('dbd-status')); if (ch && location.hash.startsWith('#/ustawienia')) rerender(); }
     if (m.t === 'update') document.dispatchEvent(new CustomEvent('dbd-update', { detail: m }));
   };
   send({ t: 'hello', v: 2 }); // 2: przyjmujemy liczby z widżetu
   db.onChange(() => { plan(); fillScreen(); applyTicks(); applyAdds(); addRuns(); });
   document.addEventListener('click', (e) => {
     if (!(state.version >= LIMITS_IN) || !e.target.closest?.('a[href="#/ustawienia?s=limity"]')) return;
-    e.preventDefault(); status(); location.href = 'daybyday://limits';
+    e.preventDefault(); status(); menu(); location.href = 'daybyday://limits';
   }, true);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake(); });
   wake();
