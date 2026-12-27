@@ -167,9 +167,17 @@ function lightbox(date) {
       <button class="icon-btn" data-nav="${all[i + 1] || ''}" ${i < all.length - 1 ? '' : 'disabled'} aria-label="${L('Następna klatka', 'Next frame')}" title="${L('Następna klatka', 'Next frame')}">${icon('right')}</button></div>
       ${dayDetails(d)}
       <div class="center"><a class="btn ghost sm" href="#/migawki?d=${d.slice(5)}" data-close>${L('Ten dzień w innych latach', 'This day in other years')}</a>
-      <label class="btn ghost sm">${icon('camera', 14)} ${L('Wgraj zdjęcie', 'Upload a photo')}<input type="file" accept="image/*" hidden data-replace="${d}"></label></div></div>`, { wide: true });
+      <label class="btn ghost sm">${icon('camera', 14)} ${L('Zmień zdjęcie', 'Change photo')}<input type="file" accept="image/*" hidden data-replace="${d}"></label>
+      <button type="button" class="btn ghost sm danger" data-frame-del>${icon('trash', 14)} ${L('Usuń zdjęcie', 'Delete photo')}</button></div></div>`, { wide: true });
     m.addEventListener('click', (e) => { const b = e.target.closest('[data-nav]'); if (b && b.dataset.nav) show(b.dataset.nav); });
     m.querySelector('[data-replace]').onchange = async (e) => { await saveFrame(d, e.target.files[0]); show(d); };
+    m.querySelector('[data-frame-del]').onclick = async () => {
+      if (!confirm(L(`Usunąć zdjęcie z ${fmtDate(d)}? Nie da się tego cofnąć. Reszta wpisów z tego dnia zostaje.`, `Delete the photo from ${fmtDate(d)}? This can’t be undone. Everything else from that day stays.`))) return;
+      await db.remove(frameId(d));
+      await db.deleteBlob(f.data.path);
+      closeModal(); toast(L('Usunięto zdjęcie', 'Photo deleted'));
+      ctxRef?.rerender();
+    };
     bindDayDetails(m, d);
     const key = (e) => { if (!document.body.contains(m)) return document.removeEventListener('keydown', key); if (e.target.closest?.('input, textarea, select')) return; /* strzałki w polu „Miejsce” przesuwają kursor, nie klatkę */ if (e.key === 'ArrowLeft' && all[i - 1]) { document.removeEventListener('keydown', key); show(all[i - 1]); } if (e.key === 'ArrowRight' && all[i + 1]) { document.removeEventListener('keydown', key); show(all[i + 1]); } };
     document.addEventListener('keydown', key);

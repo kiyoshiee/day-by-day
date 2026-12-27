@@ -462,7 +462,8 @@ export async function syncNow() {
           if (error) throw error;
         }
       } else if (op === 'del') {
-        await sb.storage.from(BUCKET).remove([remotePath]);
+        const { error } = await sb.storage.from(BUCKET).remove([remotePath]);
+        if (error) throw error; // zostaje w kolejce, spróbujemy przy następnej synchronizacji
       }
       // usuń z kolejki tylko jeśli w międzyczasie nic się nie zmieniło
       if ((await readDb('queue', (s) => s.get(path))) === op) await writeDb('queue', (s) => s.delete(path));
