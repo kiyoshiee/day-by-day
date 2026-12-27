@@ -26,7 +26,7 @@ function topArtistsHtml(rated) {
   rows = rows.sort((x, y) => y.avg - x.avg || y.n - x.n).slice(0, 5);
   if (rows.length < 2) return '';
   return `<h4 class="mu-h mu-h2">${L('Najwyżej oceniani wykonawcy', 'Top-rated artists')}${strict ? ` <small class="muted">${L('min. 2 oceny', '2+ ratings')}</small>` : ''}</h4>
-    <ul class="mu-arts">${rows.map((r) => `<li><span class="mu-an" title="${esc(r.a)}">${esc(r.a)}</span><span class="mu-ab"><i style="width:${r.avg * 10}%;--s:${Math.round(r.avg)}"></i></span><b>${r.avg.toFixed(1)}</b><small class="muted">${r.n}×</small></li>`).join('')}</ul>`;
+    <ul class="mu-arts">${rows.map((r) => `<li><span class="mu-an" title="${esc(r.a)}">${esc(r.a)}</span><span class="mu-ab"><i style="width:${r.avg * 10}%;--s:${Math.round(r.avg)}"></i></span><b>${r.avg.toFixed(1).replace('.', L(',', '.'))}</b><small class="muted">${r.n}×</small></li>`).join('')}</ul>`;
 }
 const PERIODS = () => [['week', L('Tydzień', 'Week')], ['month', L('Miesiąc', 'Month')], ['year', L('Rok', 'Year')], ['all_time', L('Od początku', 'All time')]];
 
@@ -58,7 +58,7 @@ export function render(p) {
   <div class="grid-2 mu-top">
     <div class="stack">
       ${MU.songCard(d, { choose: true })}
-      ${r?.tracks?.length > 1 ? `<details class="card mu-played"><summary><h3>${L('Tego dnia słuchane', 'Played that day')} <span class="muted">${r.tracks.length}</span></h3></summary><ul class="mu-list">${r.tracks.map((s, i) => `<li>${MU.coverHtml(s, 38)}<span class="mu-meta"><b>${esc(s.t)}</b><small class="muted">${esc(s.a)}</small></span>${MU.spotifyHtml(s)}<small class="mu-cnt">${s.n}×</small><button class="btn ghost sm" data-pick="${i}">${L('Piosenka dnia', 'Song of the day')}</button></li>`).join('')}</ul></details>` : ''}
+      ${r?.tracks?.length > 1 ? `<details class="card mu-played"${window.innerWidth > 820 ? ' open' : ''}><summary><h3>${L('Tego dnia słuchane', 'Played that day')} <span class="muted">${r.tracks.length}</span></h3></summary><ul class="mu-list">${r.tracks.map((s, i) => `<li${i >= 4 ? ' hidden' : ''}>${MU.coverHtml(s, 38)}<span class="mu-meta"><b>${esc(s.t)}</b><small class="muted">${esc(s.a)}</small></span>${MU.spotifyHtml(s)}<small class="mu-cnt">${s.n}×</small><button class="btn ghost sm" data-pick="${i}">${L('Piosenka dnia', 'Song of the day')}</button></li>`).join('')}</ul>${r.tracks.length > 4 ? `<button type="button" class="btn ghost sm" data-played-all>${L('Pokaż wszystkie', 'Show all')}</button>` : ''}</details>` : ''}
     </div>
     <section class="card tp-card"><div class="row-between"><h3>${L('Najczęściej', 'Top')}</h3><div class="seg sm" data-period>${PERIODS().map(([k, l], i) => `<a href="#" data-per="${k}" class="${i === 0 ? 'on' : ''}">${l}</a>`).join('')}</div></div>
       <div data-top><p class="muted small">${L('Wczytywanie…', 'Loading…')}</p></div></section>
@@ -68,7 +68,7 @@ export function render(p) {
     <p class="heat-legend" style="--hc:#e11d48">${L('mniej', 'less')} <i style="opacity:.3"></i><i style="opacity:.55"></i><i style="opacity:.8"></i><i></i> ${L('więcej odsłuchań · dni z muzyką:', 'more plays · days with music:')} <b>${yearPlays.filter(Boolean).length}</b></p></section>
   <section class="card mu-rated-card"><div class="row-between"><h3>${L('Ocenione piosenki', 'Rated songs')} <span class="muted">${rated.length}</span></h3></div>
     ${rated.length ? `<div class="mu-rated-grid"><div><h4 class="mu-h">${L('Rozkład ocen', 'Rating distribution')}</h4>${barChart({ values: dist, labels: dist.map((_, i) => String(i + 1)), color: '#e11d48', fmt: (v) => (v ? v : ''), height: 150, tips: dist.map((v, i) => `${i + 1}/10: ${v}`) })}
-        <p class="muted small">${L('Średnia', 'Average')}: <b>${(sum(rated.map((x) => x.rating)) / rated.length).toFixed(1)}</b>/10</p>${topArtistsHtml(rated)}</div>
+        <p class="muted small">${L('Średnia', 'Average')}: <b>${(sum(rated.map((x) => x.rating)) / rated.length).toFixed(1).replace('.', L(',', '.'))}</b>/10</p>${topArtistsHtml(rated)}</div>
       <div class="mu-table-wrap"><table class="adm-table mu-table"><colgroup><col class="mu-c-date"><col class="mu-c-sp"><col><col class="mu-c-score"></colgroup><thead><tr>${sortTh('date', L('Data', 'Date'))}<th></th>${sortTh('track', L('Utwór', 'Track'))}${sortTh('score', L('Ocena', 'Rating'), 'num')}</tr></thead><tbody>
         ${rated.map((x, i) => { const s = MU.rateOf(x); return `<tr data-go="${x.date}" data-s-date="${x.date}" data-s-track="${esc(s.t)}" data-s-score="${x.rating}"${i >= PAGE ? ' hidden' : ''}><td class="mu-date">${shortDate(x.date, t)}</td><td class="mu-sp-td">${MU.spotifyHtml(s)}</td><td class="mu-track"><b title="${esc(s.t)}">${esc(s.t)}</b><small class="muted" title="${esc(s.a)}">${esc(s.a)}</small></td><td><button type="button" class="mu-badge" style="--s:${x.rating}" data-rerate="${x.date}" title="${L('Zmień ocenę', 'Change rating')}">${x.rating}</button></td></tr>`; }).join('')}
       </tbody></table>${rated.length > PAGE ? `<div class="mu-more"><button type="button" class="btn ghost sm" data-mu-more>${L('Pokaż więcej', 'Show more')}</button><small class="muted" data-mu-shown>${PAGE} / ${rated.length}</small></div>` : ''}</div></div>`
@@ -140,14 +140,19 @@ function localTop(per) {
     // licznik wykonawców dnia: dokładny (nowsze dane, też utwory spoza 8 najczęstszych) albo z zapisanych utworów
     for (const [a, n] of Object.entries(MU.dayArts(x, credits))) { const aa = A.get(a) || { name: a, playcount: 0 }; aa.playcount += n; A.set(a, aa); }
   }
-  const top = (m) => [...m.values()].sort((p, q) => q.playcount - p.playcount).slice(0, 8);
-  return { a: top(A), t: mergeTop([...T.values()]) };
+  return { a: mergeArtists([...A.values()]), t: mergeTop([...T.values()]) };
 }
 const hue = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 const initials = (s) => String(s).split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 const avatar = (name, size = 40) => { const u = MU.cachedImg('a', name); return `<span class="tp-av" data-art="${esc(name)}" style="--h:${hue(name)};width:${size}px;height:${size}px">${u ? `<img src="${esc(u)}" alt="" loading="lazy" onerror="this.remove()">` : ''}${esc(initials(name))}</span>`; };
 const artistLink = (name) => `<a class="mu-sp" href="${esc(MU.artistSpotifyUrl(name))}" target="_blank" rel="noopener" title="${L('Wykonawca w Spotify', 'Artist on Spotify')}" aria-label="Spotify"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#1db954"/><path d="M6.5 9.3c3.6-1.1 7.9-.8 11.1 1M7.2 12.5c3-.9 6.4-.6 9.2.9M7.9 15.5c2.4-.6 4.9-.4 7.1.8" stroke="#000" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg></a>`;
 const thumb = (x, size = 40) => { const u = x.img || MU.cachedImg('t', `${x.artist}\u0000${x.name}`) || ''; return `<span class="tp-cover" data-trk="${encodeURIComponent(`${x.artist}\u0000${x.name}`)}" style="--h:${hue(x.name + x.artist)};width:${size}px;height:${size}px">${u ? `<img src="${esc(u)}" alt="" loading="lazy" onerror="this.remove()">` : ''}${icon('music', Math.round(size / 2.4))}</span>`; };
+// Ten sam wykonawca pod dwoma wpisami (inny identyfikator w ListenBrainz albo inna pisownia) liczy się raz
+function mergeArtists(list) {
+  const m = new Map();
+  for (const x of list) { const k = String(x.name).normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase(), o = m.get(k); if (o) o.playcount += Number(x.playcount) || 0; else m.set(k, { ...x, playcount: Number(x.playcount) || 0 }); }
+  return [...m.values()].sort((p, q) => q.playcount - p.playcount).slice(0, 8);
+}
 function topHtml(a, t) {
   const col = (list, isTrack) => {
     if (!list.length) return `<p class="muted small">–</p>`;
@@ -170,8 +175,8 @@ async function loadTop(el, per) {
   if (MU.ready()) {
     try {
       if (!topCache[per]) {
-        const [a, t] = await Promise.all([MU.top('artists', per), MU.top('recordings', per, 100)]);
-        topCache[per] = { a: a.map((x) => ({ name: x.artist_name, playcount: x.listen_count })), t: mergeTop(t.map((x) => ({ name: x.track_name, artist: x.artist_name, playcount: x.listen_count, img: MU.coverUrl(x.caa_release_mbid, x.caa_id) }))) };
+        const [a, t] = await Promise.all([MU.top('artists', per, 16), MU.top('recordings', per, 100)]);
+        topCache[per] = { a: mergeArtists(a.map((x) => ({ name: x.artist_name, playcount: x.listen_count }))), t: mergeTop(t.map((x) => ({ name: x.track_name, artist: x.artist_name, playcount: x.listen_count, img: MU.coverUrl(x.caa_release_mbid, x.caa_id) }))) };
       }
       lb = topCache[per];
     } catch (e) { err = e; }
@@ -249,6 +254,7 @@ export function mount(el, p, ctx) {
   });
   el.addEventListener('change', (e) => { if (e.target.matches('[data-mu-date]') && e.target.value) ctx.go('muzyka', { d: e.target.value }); });
   sortableTable(el.querySelector('.mu-table'), { store: 'dpd.sort.muRated', key: 'date', dir: 'desc' });
+  el.querySelector('[data-played-all]')?.addEventListener('click', (e) => { el.querySelectorAll('.mu-played li[hidden]').forEach((li) => { li.hidden = false; }); e.target.remove(); });
   el.querySelector('[data-mu-more]')?.addEventListener('click', (e) => {
     const hid = [...el.querySelectorAll('.mu-table tr[hidden]')];
     hid.slice(0, PAGE).forEach((tr) => { tr.hidden = false; });

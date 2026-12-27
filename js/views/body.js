@@ -78,7 +78,7 @@ function estimates(now, c) {
   return `<section class="card body-est"><div class="be-item"><small>${L('Przemiana spoczynkowa', 'Resting metabolism')}</small><b>${kcal(bmr)}</b><span class="muted small">${L('tyle spala ciało w spoczynku', 'burned at rest')}</span></div>
     <div class="be-item"><small>${L('Dzienne zapotrzebowanie', 'Daily energy needs')}</small><b>${kcal(bmr * fac)}</b><span class="muted small">${lvl} · ${fmtNum(wk / 60, 1)} h ${L('tygodniowo', 'a week')}</span></div>
     <div class="be-item"><small>${L('Tkanka tłuszczowa (szac.)', 'Body fat (est.)')}</small><b>~${fmtNum(fat, 0)}%</b><span class="muted small">${L('typowo', 'typical')} ${fLo}–${fHi}% · ${L('z BMI, wieku i płci', 'from BMI, age and sex')}</span></div>
-    <p class="muted small be-note">${L(`Wiek ${age} ${plural(age, 'rok', 'lata', 'lat')}, ${male ? 'mężczyzna' : 'kobieta'}. To wzory populacyjne – przybliżenie, nie pomiar. Percentyle BMI liczy się tylko dla dzieci i nastolatków, u dorosłych obowiązują przedziały powyżej.`, `Age ${age}, ${male ? 'male' : 'female'}. Population formulas – an approximation, not a measurement. BMI percentiles only apply to children and teens; adults use the ranges above.`)}</p></section>`;
+    <p class="muted small be-note">${L(`Wiek ${age} ${plural(age, 'rok', 'lata', 'lat')}, ${male ? 'mężczyzna' : 'kobieta'}. To wzory populacyjne – przybliżenie, nie pomiar.`, `Age ${age}, ${male ? 'male' : 'female'}. Population formulas – an approximation, not a measurement.`)}</p></section>`;
 }
 
 export function render(p) {
@@ -121,6 +121,7 @@ export function render(p) {
   const wk = weeks.filter((w) => w.avg !== null).slice(0, 8);
   const maxMv = Math.max(60, ...wk.map((w) => w.mv));
   // Ruch a waga: tygodnie z ruchem ≥ mediany vs reszta (gdy jest z czego liczyć)
+  const SHOWN = Math.max(3, wk.length); // pomiarów widać tyle, ile tygodni obok; resztę odsłania „Pokaż wszystkie”
   const pairs = weeks.filter((w) => w.d !== null);
   let insight = '';
   if (pairs.length >= 6) {
@@ -137,7 +138,7 @@ export function render(p) {
 
   return `<div class="grid-4 kpis body-kpis">
     <div class="card kpi"><small>${L('Teraz (trend)', 'Now (trend)')}</small><strong class="kpi-txt">${kg(now)}</strong><span class="muted small">${L('ostatni pomiar', 'last weigh-in')}: ${kg(last.kg)} · ${fmtDate(last.date, false)}</span></div>
-    <div class="card kpi"><small>${L('30 dni', '30 days')}</small><strong class="kpi-txt">${signed(ch30)}</strong><span class="muted small">${pc !== null ? `${L('tempo', 'pace')} ${signed(pc, L('kg/tydz.', 'kg/wk'), 2)}` : L('za mało pomiarów na tempo', 'not enough data for pace')}</span></div>
+    <div class="card kpi"><small>${L('30 dni', '30 days')}</small><strong class="kpi-txt">${ch30 === null ? L('za wcześnie', 'too early') : signed(ch30)}</strong><span class="muted small">${ch30 === null ? `${L('wynik od', 'from')} ${fmtDate(addDays(list[0].date, 30), false)} · ` : ''}${pc !== null ? `${L('tempo', 'pace')} ${signed(pc, L('kg/tydz.', 'kg/wk'), 2)}` : L('za mało pomiarów na tempo', 'not enough data for pace')}</span></div>
     ${ch90 !== null ? `<div class="card kpi"><small>${L('90 dni', '90 days')}</small><strong class="kpi-txt">${signed(ch90)}</strong><span class="muted small">${L('od', 'since')} ${fmtDate(list[0].date, false)}: ${signed(now - list[0].kg)}</span></div>`
       : `<div class="card kpi"><small>${L('Od pierwszego pomiaru', 'Since first weigh-in')}</small><strong class="kpi-txt">${signed(now - list[0].kg)}</strong><span class="muted small">${fmtDate(list[0].date, false)}: ${kg(list[0].kg)} · ${list.length} ${plural(list.length, 'pomiar', 'pomiary', 'pomiarów', ['weigh-in', 'weigh-ins'])}</span></div>`}
     <div class="card kpi${bmi ? " bmi-kpi" : ""}"><div class="bk-main"><small>${goal ? L("Do celu", "To goal") : "BMI"}</small><strong class="kpi-txt">${goal ? (Math.abs(goalLeft) <= 0.2 ? ico('target') : signed(-goalLeft)) : bmi ? fmtNum(bmi.b, 1) : '–'}</strong><span class="muted small">${goal ? `${L('cel', 'goal')} ${kg(goal)}${eta ? ` · ${L('ok.', 'about')} ${eta} ${plural(eta, 'tydzień', 'tygodnie', 'tygodni', ['week', 'weeks'])}` : ''}${bmi ? ` · BMI ${fmtNum(bmi.b, 1)}` : ''}` : bmi ? `<span class="bmi-${bmi.cls}">${bmi.label}</span>` : `<button class="link-btn small" data-action="body-cfg">${L('podaj wzrost', 'add your height')}</button>`}</span></div>${bmi ? bmiScale(bmi, now) : ""}</div>
@@ -153,8 +154,8 @@ export function render(p) {
         <span class="bw-move" title="${L('ruch w tym tygodniu', 'exercise this week')}"><span class="hbar"><span style="width:${Math.max(2, (w.mv / maxMv) * 100)}%"></span></span><small>${w.mv ? `${fmtNum(w.mv / 60, 1)} h` : '–'}</small></span></li>`).join('')}</ul>
       <p class="muted small">${L('Pasek = czas ruchu w tygodniu (bieg, rower, inne).', 'Bar = exercise time that week (runs, rides, other).')}</p></section>
     <section class="card"><h3>${L('Pomiary', 'Weigh-ins')} <span class="muted small">${list.length}</span></h3>
-      <ul class="session-list body-list">${list.slice().reverse().slice(0, 60).map((x) => `<li><button data-action="open" data-id="${x.id}"><span class="run-date">${Number(x.date.slice(8))}<small>${MONTHS_SHORT[Number(x.date.slice(5, 7)) - 1]}${x.date.slice(0, 4) !== t.slice(0, 4) ? ` ’${x.date.slice(2, 4)}` : ''}</small></span>
-        <span class="run-main"><span><b>${kg(x.kg)}</b>${x.waist ? ` · ${L('pas', 'waist')} ${fmtNum(x.waist, 1)} cm` : ''}</span>${x.note ? `<small class="muted">${esc(x.note)}</small>` : ''}</span></button></li>`).join('')}</ul></section>
+      <ul class="session-list body-list">${list.slice().reverse().slice(0, 60).map((x, i) => `<li${i >= SHOWN ? ' hidden' : ''}><button data-action="open" data-id="${x.id}"><span class="run-date">${Number(x.date.slice(8))}<small>${MONTHS_SHORT[Number(x.date.slice(5, 7)) - 1]}${x.date.slice(0, 4) !== t.slice(0, 4) ? ` ’${x.date.slice(2, 4)}` : ''}</small></span>
+        <span class="run-main"><span><b>${kg(x.kg)}</b>${x.waist ? ` · ${L('pas', 'waist')} ${fmtNum(x.waist, 1)} cm` : ''}</span>${x.note ? `<small class="muted">${esc(x.note)}</small>` : ''}</span></button></li>`).join('')}</ul>${list.length > SHOWN ? `<button type="button" class="btn ghost sm" data-body-all>${L('Pokaż wszystkie', 'Show all')}</button>` : ''}</section>
   </div>`;
 }
 
@@ -204,6 +205,7 @@ function cfgForm(ctx) {
 
 export function mount(el, p, ctx) {
   if (p.add) { history.replaceState(null, '', `#/${ROUTE}`); weighForm({}, ctx); }
+  el.querySelector('[data-body-all]')?.addEventListener('click', (e) => { el.querySelectorAll('.body-list li[hidden]').forEach((li) => { li.hidden = false; }); e.target.remove(); });
   el.addEventListener('click', (e) => {
     const t = e.target.closest('[data-action]');
     if (!t) return;

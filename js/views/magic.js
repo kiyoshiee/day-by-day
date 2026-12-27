@@ -28,6 +28,7 @@ const STATUS_COLOR = { want: '#94a3b8', learning: '#f5a524', mastered: '#22c55e'
 const links = (text) => (text || '').split(/\s+/).filter((l) => /^https?:\/\//.test(l));
 const host = (u) => { try { return new URL(u).hostname.replace('www.', ''); } catch { return u; } };
 
+let monthRows = () => ''; // sesje miesiąca rysują się dopiero po jego otwarciu (jest ich ponad tysiąc)
 export function render(p) {
   const tab = p.tab === 'triki' ? 'triki' : 'sesje';
   const sessions = db.list('magic').sort((a, b) => b.data.date.localeCompare(a.data.date));
@@ -45,6 +46,7 @@ export function render(p) {
   const trickById = Object.fromEntries(tricks.map((x) => [x.id, x]));
 
   // Wszystkie sesje, pogrupowane: rok → miesiąc (zwijany, domyślnie zwinięty), z sumą minut.
+  monthRows = (k) => byMonth.find((g) => g.k === k)?.list.map(sessRow).join('') || '';
   const sessRow = (s) => { const names = (s.data.tricks || []).map((id) => esc(trickById[id]?.data.name || '')).filter(Boolean); return `<li><button data-action="session" data-id="${s.id}">
       <span class="run-date">${Number(s.data.date.slice(8))}<small>${MONTHS_SHORT[Number(s.data.date.slice(5, 7)) - 1]}</small></span>
       <span class="run-main"><span><b>${fmtMinutes(Number(s.data.minutes) || 0)}</b>${names.length ? ' · ' + names.join(', ') : ''}</span>
@@ -55,10 +57,10 @@ export function render(p) {
   const sessionsHtml = sessions.length ? `${byMonth.map((g, i) => {
       const y = g.k.slice(0, 4), newYear = i === 0 || byMonth[i - 1].k.slice(0, 4) !== y;
       const yearList = sessions.filter((s) => s.data.date.startsWith(y));
-      return `${newYear ? `<h3 class="ms-year">${y}<span class="muted small">${yearList.length} ${plural(yearList.length, 'sesja', 'sesje', 'sesji', ['session', 'sessions'])} · ${fmtMinutes(minOf(yearList))}</span></h3>` : ''}
-      <details class="ms-month"><summary><b>${cap(MONTHS[Number(g.k.slice(5)) - 1])}</b><span class="muted small">${g.list.length} ${plural(g.list.length, 'sesja', 'sesje', 'sesji', ['session', 'sessions'])} · ${fmtMinutes(minOf(g.list))}</span></summary>
-        <ul class="session-list">${g.list.map(sessRow).join('')}</ul></details>`;
-    }).join('')}`
+      return `${newYear ? `${i ? '</details>' : ''}<details class="month-group ms-yr"${i ? '' : ' open'}><summary><b>${y}</b><span class="muted small">${yearList.length} ${plural(yearList.length, 'sesja', 'sesje', 'sesji', ['session', 'sessions'])} · ${fmtMinutes(minOf(yearList))}</span></summary>` : ''}
+      <details class="ms-month" data-k="${g.k}"><summary><b>${cap(MONTHS[Number(g.k.slice(5)) - 1])}</b><span class="muted small">${g.list.length} ${plural(g.list.length, 'sesja', 'sesje', 'sesji', ['session', 'sessions'])} · ${fmtMinutes(minOf(g.list))}</span></summary>
+        <ul class="session-list"></ul></details>`;
+    }).join('')}</details>`
     : emptyState(L('Brak sesji.', 'No sessions yet.'), `<button class="btn" data-action="new-session">${icon('plus', 18)} ${L('Dodaj sesję', 'Add session')}</button>`);
 
   const trickList = tricks.filter((x) => (!filter || x.data.status === filter) && (!cat || (x.data.cat || 'trick') === cat));
@@ -157,6 +159,7 @@ function trickForm(x = {}, ctx) {
 
 export function mount(el, p, ctx) {
   if (p.add) { history.replaceState(null, '', '#/magia'); sessionForm({ date: p.d || today() }, ctx); }
+  el.addEventListener('toggle', (e) => { const m = e.target, ul = m.matches?.('.ms-month[open]') && m.querySelector('ul'); if (ul && !ul.children.length) ul.innerHTML = monthRows(m.dataset.k); }, true);
   el.addEventListener('click', (e) => {
     const t = e.target.closest('[data-action]');
     if (!t) return;

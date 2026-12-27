@@ -61,7 +61,7 @@ const lbl = (x, y, text, anchor = 'middle', cls = '') =>
   `<span class="clbl ${anchor} ${cls}" style="left:${((x / W) * 100).toFixed(2)}%;top:${y.toFixed(1)}px">${esc(text)}</span>`;
 
 // tips: [tekst podpowiedzi dla słupka i] (domyślnie etykieta + wartość)
-export function barChart({ values, labels = [], height = 150, color = 'var(--accent)', fmt = (v) => v, highlightLast = false, labelEvery = 1, tips = null, denseVals = false }) { // denseVals: na telefonie wartości tylko po dotknięciu słupka
+export function barChart({ values, labels = [], height = 150, color = 'var(--accent)', fmt = (v) => (document.documentElement.lang === 'pl' ? String(v).replace('.', ',') : v), highlightLast = false, labelEvery = 1, tips = null, denseVals = false }) { // denseVals: na telefonie wartości tylko po dotknięciu słupka
   const max = Math.max(1, ...values.map((v) => v || 0));
   const pad = { l: 6, r: 6, t: 18, b: 22 };
   const n = values.length, iw = W - pad.l - pad.r, ih = height - pad.t - pad.b;

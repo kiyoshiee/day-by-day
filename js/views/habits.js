@@ -69,7 +69,9 @@ function monthView(m) {
   const dayPcts = days.map((d) => (d > t ? null : dsc(d)));
   const sumRow = `<tr class="sumrow"><th class="hn">${L('Dzień', 'Day')}</th>${dayPcts.map((p, i) => `<td class="${wk(days[i], i)}">${p === null ? (days[i] <= t && M.isOff(days[i]) ? ico('umbrella') : "") : Math.round(p * 100)}</td>`).join('')}<td></td></tr>`;
 
-  const counted = dayPcts.filter((p) => p !== null);
+  // dzisiejszy dzień jeszcze trwa, więc nie zaniża średniej (tak samo liczą Wnioski)
+  const over = (d) => d !== t || past.length === 1;
+  const counted = dayPcts.filter((p, i) => p !== null && over(days[i]));
   const avg = counted.length ? sum(counted) / counted.length : 0;
   const rates = habits.map((h) => ({ h, ...habitRate(h, past, idx) })).sort((a, b) => b.rate - a.rate);
   // „najmocniejszy” tylko spośród codziennych (tygodniowe mają inny mianownik) i tylko, gdy coś jest zrobione
@@ -83,7 +85,7 @@ function monthView(m) {
   // tygodnie miesiąca
   const weeks = [];
   for (const d of past) { const k = iso(parseISO(addDays(d, -dowMon(parseISO(d))))); (weeks.find((w) => w.k === k) || weeks[weeks.push({ k, days: [] }) - 1]).days.push(d); }
-  const weekChips = weeks.map((w, i) => { const ps = w.days.map(dsc).filter((x) => x !== null), p = ps.length ? sum(ps) / ps.length : 0; return `<div class="wchip"><small>${L(`Tydz. ${i + 1}`, `Wk ${i + 1}`)}</small><strong>${Math.round(p * 100)}%</strong>${progressBar(p, `hsl(${Math.round(p * 140)} 68% 50%)`)}</div>`; }).join('');
+  const weekChips = weeks.map((w, i) => { const ps = w.days.filter((d) => d !== t || w.days.length === 1).map(dsc).filter((x) => x !== null), p = ps.length ? sum(ps) / ps.length : 0; return `<div class="wchip"><small>${L(`Tydz. ${i + 1}`, `Wk ${i + 1}`)}</small><strong>${Math.round(p * 100)}%</strong>${progressBar(p, `hsl(${Math.round(p * 140)} 68% 50%)`)}</div>`; }).join('');
 
   const trendHabits = habits.filter((h) => h.type === 'number' || h.type === 'limit');
   const trends = trendHabits.map((h) => {
@@ -102,7 +104,7 @@ function monthView(m) {
   </div>
   <div class="grid-4 kpis">
     <div class="card kpi"><small>${L('Średnio dziennie', 'Daily average')}</small><strong>${Math.round(avg * 100)}%</strong>${progressBar(avg, avg >= 0.8 ? 'var(--green)' : avg >= 0.5 ? 'var(--amber)' : 'var(--red)')}</div>
-    <div class="card kpi"><small>${L('Najmocniejszy nawyk', 'Strongest habit')}</small><strong class="kpi-txt">${top ? esc(top.h.name) : '–'}</strong><span class="muted small">${top ? Math.round(top.rate * 100) + '%' : ''}</span></div>
+    <div class="card kpi"><small>${L('Najmocniejszy nawyk', 'Strongest habit')}</small><strong class="kpi-txt">${top ? esc(top.h.name) : '–'}</strong><span class="muted small">${top ? `${Math.round(top.rate * 100)}% · ${L('z codziennych', 'of the daily ones')}` : ''}</span></div>
     <div class="card kpi"><small>${L('Najdłuższa seria', 'Longest streak')}</small><strong>${streakTop?.best || 0} <span class="unit-s">${plural(streakTop?.best || 0, 'dzień', 'dni', 'dni', ['day', 'days'])}</span></strong><span class="muted small">${streakTop?.best ? esc(streakTop.h.name) : ''}</span></div>
     <div class="card kpi"><small>${L('Pełne dni (100%)', 'Full days (100%)')}</small><strong>${dayPcts.filter((p) => p === 1).length}</strong><span class="muted small">${L(`z ${past.length}`, `of ${past.length}`)}</span></div>
   </div>
@@ -114,13 +116,15 @@ function monthView(m) {
   <div class="weeks">${weekChips}</div>
   <div class="grid-2">
     <div class="card"><div class="row-between"><h3>${L('Nastrój i energia', 'Mood and energy')}</h3><span class="legend"><i style="--c:#ec4899"></i>${L('nastrój', 'mood')} <i style="--c:#f5a524"></i>${L('energia', 'energy')}</span></div>
-      ${moods.some((v) => v) || energy.some((v) => v) ? lineChart({ series: [{ values: moods, color: '#ec4899' }, { values: energy, color: '#f5a524' }], labels, height: 130, yMin: 1, yMax: 5, showDots: true, labelEvery: 7, tips: days.map((d, i) => [moods[i] ? `${L('nastrój', 'mood')} ${moods[i]}` : '', energy[i] ? `${L('energia', 'energy')} ${energy[i]}` : ''].filter(Boolean).join(' · ').replace(/^(?=.)/, `${dm(d)}: `)) }) : emptyState(L('Brak wpisów w tym miesiącu.', 'No entries this month.'))}
+      ${moods.some((v) => v) || energy.some((v) => v) ? lineChart({ series: [{ values: moods, color: '#ec4899' }, { values: energy, color: '#f5a524' }], labels, height: Math.min(320, Math.max(130, habits.length * 32 - 20)), yMin: 1, yMax: 5, showDots: true, labelEvery: 7, tips: days.map((d, i) => [moods[i] ? `${L('nastrój', 'mood')} ${moods[i]}` : '', energy[i] ? `${L('energia', 'energy')} ${energy[i]}` : ''].filter(Boolean).join(' · ').replace(/^(?=.)/, `${dm(d)}: `)) }) : emptyState(L('Brak wpisów w tym miesiącu.', 'No entries this month.'))}
     </div>
     <div class="card"><h3>${L('Nawyki w tym miesiącu', 'Habits this month')}</h3><div class="rate-list">${rates.map((r) => `<div class="rate"><span class="dot" style="--c:${r.h.color}"></span><a class="rate-link" href="#/nawyki?v=historia&h=${r.h.id}">${esc(r.h.name)}</a>${progressBar(r.rate, r.h.color)}<b>${M.hasEntries(r.h, idx) ? Math.round(r.rate * 100) + '%' : '–'}</b></div>`).join('')}</div></div>
   </div>
   ${trends ? `<h2 class="section-title">${L('Trendy', 'Trends')}</h2><div class="grid-2 trends">${trends}</div>` : ''}`;
 }
 
+// Kolor mówi, jak poszło: od 80% zielony, od 50% bursztynowy, niżej czerwony
+const goodness = (v) => (v >= 80 ? 'var(--green)' : v >= 50 ? 'var(--amber)' : 'var(--red)');
 function yearView(y, sel) {
   const t = today();
   const idx = M.buildIndex();
@@ -133,7 +137,7 @@ function yearView(y, sel) {
   const months = [...Array(12)].map((_, i) => {
     const md = dates.filter((d) => Number(d.slice(5, 7)) === i + 1);
     if (!md.length) return 0;
-    const ps = h ? null : md.map((d) => M.dayScore(d, idx, habits)).filter((s) => s.total).map((s) => s.pct);
+    const ps = h ? null : (md.length > 1 ? md.filter((d) => d !== t) : md).map((d) => M.dayScore(d, idx, habits)).filter((s) => s.total).map((s) => s.pct);
     return Math.round((h ? habitRate(h, md, idx).rate : ps.length ? sum(ps) / ps.length : 0) * 100);
   });
   const per = habits.map((x) => ({ h: x, ...habitRate(x, dates, idx), total: totalFor(x, dates, idx), st: x.perWeek ? null : M.streaks(x, idx, start, end) }));
@@ -154,7 +158,7 @@ function yearView(y, sel) {
     <p class="heat-legend" style="--hc:${h ? h.color : '#7c6cf2'}">${L('mniej', 'less')} <i style="opacity:.3"></i><i style="opacity:.55"></i><i style="opacity:.8"></i><i></i> ${L('więcej · dni z czymkolwiek odhaczonym:', 'more · days with anything ticked:')} <b>${activeDays}</b></p>
   </section>
   <div class="grid-2">
-    <div class="card"><h3>${L('Miesiąc po miesiącu', 'Month by month')}${h ? ' · ' + esc(h.name) : ''}</h3>${barChart({ values: months, labels: MONTHS_SHORT, color: h ? h.color : 'var(--accent)', fmt: (v) => v + '%', height: 170 })}<p class="muted small">${h ? L('realizacja tego nawyku w miesiącu', 'how often this habit was done that month') : L('średni odsetek odhaczonych nawyków dziennie (w Twoim roku „pełność” liczy też trening, kuchnię i resztę)', 'average share of habits ticked per day (not the same as day fullness in Your year)')}</p></div>
+    <div class="card"><h3>${L('Miesiąc po miesiącu', 'Month by month')}${h ? ' · ' + esc(h.name) : ''}</h3>${barChart({ values: months, labels: MONTHS_SHORT, color: goodness, fmt: (v) => v + '%', height: Math.min(560, Math.max(170, habits.length * 50 - 60)) })}<p class="muted small">${h ? L('realizacja tego nawyku w miesiącu', 'how often this habit was done that month') : L('średni odsetek odhaczonych nawyków dziennie (w Twoim roku „pełność” liczy też trening, kuchnię i resztę)', 'average share of habits ticked per day (not the same as day fullness in Your year)')}</p></div>
     <div class="card"><h3>${L('Podsumowanie roku', 'Year in review')}</h3><div class="rate-list">${per.map((p) => `<div class="rate"><span class="dot" style="--c:${p.h.color}"></span><span><a class="rate-link" href="#/nawyki?v=historia&h=${p.h.id}">${esc(p.h.name)}</a><small class="muted">${esc([p.total, p.st?.best ? L(`seria: ${p.st.best} ${plural(p.st.best, 'dzień', 'dni', 'dni')}`, `${p.st.best}-day streak`) : ''].filter(Boolean).join(' · '))}</small></span>${progressBar(p.rate, p.h.color)}<b>${M.hasEntries(p.h, idx) ? Math.round(p.rate * 100) + '%' : '–'}</b></div>`).join('')}</div></div>
   </div>`;
 }

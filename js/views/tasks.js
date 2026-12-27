@@ -143,7 +143,7 @@ export function render(p, { embedded = false } = {}) {
     </div>
     <aside class="stack">
       <div class="card stat-card col">
-        ${donut(weekTasks.length ? weekDone / weekTasks.length : 0, { size: 150, stroke: 14 })}
+        ${donut(weekTasks.length ? weekDone / weekTasks.length : 0, { size: 150, stroke: 14, color: weekDone >= weekTasks.length * 0.8 ? 'var(--green)' : weekDone >= weekTasks.length * 0.5 ? 'var(--amber)' : 'var(--red)' })}
         <div><h3>${L('Ten tydzień', 'This week')}${lf ? ` · #${esc(lf)}` : ''}</h3><p class="muted">${L(`Zrobione: ${weekDone} z ${weekTasks.length}`, `Done: ${weekDone} of ${weekTasks.length}`)}</p></div>
       </div>
       <div class="grid-2 mini-kpis">

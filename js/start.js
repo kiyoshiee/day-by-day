@@ -104,7 +104,7 @@ export function startCard() {
       <button type="button" class="icon-btn sm" data-start="close" aria-label="${L('Zamknij kartę', 'Close this card')}" title="${L('Zamknij', 'Close')}">${icon('close', 16)}</button></div>
     ${account ? `<div class="start-acc">
       <h4>${L('Załóż konto', 'Create an account')}</h4>
-      <p>${L('Nawyki, treningi, przepisy, finanse, notatki, podróże i wspomnienia masz w jednej aplikacji. Z kontem otworzysz je na telefonie i komputerze, a po zmianie telefonu nic nie zginie.', 'Habits, workouts, recipes, finances, notes, travel and memories, all in one app. With an account you can open them on your phone and computer, and nothing gets lost when you change phones.')}</p>
+      <p>${L('Zapisujesz tu nawyki, treningi i wydatki, a resztę włączasz, gdy jej potrzebujesz. Z kontem otworzysz je na telefonie i komputerze, a po zmianie telefonu nic nie zginie.', 'Track your habits, workouts and spending here, and turn on the rest when you need it. With an account you can open them on your phone and computer, and nothing gets lost when you change phones.')}</p>
       <div class="start-btns"><a class="btn" href="#/ustawienia?s=konto">${L('Załóż konto', 'Create account')}</a><a class="btn ghost" href="#/ustawienia?s=konto&tryb=login">${L('Mam już konto', 'I have an account')}</a></div>
       <p class="muted small">${L(`Możesz też zacząć bez konta i założyć je później. Na razie wpisy będą tylko ${here().pl}.`, `You can also start without one and sign up later. Until then your entries are only ${here().en}.`)}</p>
     </div>` : ''}

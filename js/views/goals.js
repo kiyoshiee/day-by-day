@@ -106,7 +106,7 @@ export function render() {
       <section class="card gl-card" style="--c:${C.magic}"><h3>${icon('magic', 18)} ${L('Magia na serio', 'Serious magic')}</h3>${magicHtml}</section>
       <section class="card gl-card" style="--c:${C.invest}"><h3>${icon('wallet', 18)} ${L('Nauka inwestowania', 'Learning to invest')}</h3>${investHtml}</section>
     </div>
-    <div class="grid-2 gl-grid">
+    <div class="grid-2 gl-grid gl-last">
       <section class="card"><h3>${L('Plan tygodni', 'Week by week')}</h3>${weeksHtml}</section>
       <section class="card"><h3>${L('Przeglądy tygodnia', 'Weekly reviews')}</h3>${revHtml}</section>
     </div>`;

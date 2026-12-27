@@ -15,6 +15,19 @@ import { today, fmtNum, addDays, fmtDate, esc, num, uid, sum, MONTHS_SHORT, DOW_
 import { L, plural, locale } from '../i18n.js';
 import { readGpxFiles, parseFinds, parseCaches } from '../gpx.js';
 import { markImported, importBadge } from '../imports.js';
+// Kraj z GPX jest po angielsku („Poland”) – w polskiej wersji pokazujemy polską nazwę
+let lands = null;
+function landName(en) {
+  if (locale().slice(0, 2) !== 'pl' || !en) return en;
+  if (!lands) {
+    lands = {};
+    try {
+      const a = new Intl.DisplayNames('en', { type: 'region', fallback: 'none' }), b = new Intl.DisplayNames('pl', { type: 'region' }), abc = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+      for (const x of abc) for (const y of abc) { const n = a.of(x + y); if (n && !lands[n]) lands[n] = b.of(x + y); }
+    } catch { /* stara przeglądarka: zostaje nazwa angielska */ }
+  }
+  return lands[en] || en;
+}
 
 const TYPES = () => ({
   trad: [L('Tradycyjna', 'Traditional'), '#16a34a'], multi: ['Multi', '#d97706'], mystery: [L('Zagadka (Mystery)', 'Mystery'), '#2563eb'],
@@ -174,7 +187,7 @@ function statsHtml(imported, byDate) {
   const jasYears = [...Array(Number(today().slice(0, 4)) - 2000 + 1)].map((_, i) => 2000 + i);
   const jasTotal = (Number(today().slice(0, 4)) - 2000) * 12 + Number(today().slice(5, 7)) - 4;
   const avg = (k) => { const v = imported.filter((x) => x[k]); return v.length ? fmtNum(sum(v.map((x) => x[k])) / v.length, 2) : '–'; };
-  const byRegion = Object.entries(imported.reduce((m, x) => { const k = [x.state, x.country].filter((s) => s && s !== 'None').join(', ') || '?'; m[k] = (m[k] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  const byRegion = Object.entries(imported.reduce((m, x) => { const k = [x.state, landName(x.country)].filter((s) => s && s !== 'None').join(', ') || '?'; m[k] = (m[k] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 10);
   const countries = new Set(imported.map((x) => x.country).filter(Boolean)).size;
   const dt = {};
   for (const x of imported) if (x.d && x.t) dt[`${x.d}|${x.t}`] = (dt[`${x.d}|${x.t}`] || 0) + 1;
@@ -198,7 +211,7 @@ function statsHtml(imported, byDate) {
   ${imported.length ? `<div class="grid-2">
     <div class="card"><h3>${L('Siatka trudność / teren', 'Difficulty / terrain grid')}</h3>
       <div class="dt-grid"><span></span>${steps.map((s) => `<span class="dt-h">T${s}</span>`).join('')}
-      ${steps.map((d) => `<span class="dt-h">D${d}</span>${steps.map((t) => { const n = dt[`${d}|${t}`] || 0; return `<span class="dt-c${n ? ' on' : ''}" style="${n ? `--o:${(0.3 + 0.7 * (n / maxDt)).toFixed(2)}` : ''}" title="D${d} T${t}: ${n}">${n || ''}</span>`; }).join('')}`).join('')}</div></div>
+      ${steps.map((d) => `<span class="dt-h">D${d}</span>${steps.map((t) => { const n = dt[`${d}|${t}`] || 0; return `<span class="dt-c${n ? ' on' : ''}${n && 0.3 + 0.7 * (n / maxDt) < 0.5 ? ' lo' : ''}" style="${n ? `--o:${(0.3 + 0.7 * (n / maxDt)).toFixed(2)}` : ''}" title="D${d} T${t}: ${n}">${n || ''}</span>`; }).join('')}`).join('')}</div></div>
     ${ms.length ? `<div class="card ms-card"><h3>${L('Kamienie milowe', 'Milestones')}</h3><ul class="ms-list">${ms.map((m) => `<li><b>#${m.n}</b>${gcLink(m.x.gc, esc(m.x.name))}<small class="muted">${fmtDate(m.x.date)}</small></li>`).join('')}</ul></div>` : ''}
   </div>` : ''}
   <div class="grid-2">
@@ -228,7 +241,7 @@ const fmtKm = (n) => `${Math.round(n).toLocaleString(locale())} km`;
 // Ciekawostki: [etykieta, tekst/nazwa, dopisek, kod GC (jeśli link)]
 function funFacts(imported, days, dayN) {
   const out = [];
-  const where = (x) => [x.state, x.country].filter((s) => s && s !== 'None').join(', ');
+  const where = (x) => [x.state, landName(x.country)].filter((s) => s && s !== 'None').join(', ');
   const ext = imported.filter((x) => x.lat || x.lon);
   const pick = (fn) => ext.reduce((b, x) => (!b || fn(x, b) ? x : b), null);
   if (ext.length) {
@@ -557,7 +570,7 @@ function ownedHtml() {
         <div class="own-main">
           <p class="eyebrow" style="color:${s[1]}">● ${s[0]}</p>
           <h2>${esc(o.name || o.gc)}</h2>
-          <p class="muted small">${tIco(o.type, 16)} ${esc(ty[0])}${o.gc ? ` · ${gcLink(o.gc, esc(o.gc))}` : ''}${o.d ? ` · D${o.d}/T${o.t || '?'}` : ''}${o.size ? ` · ${esc(o.size)}` : ''}${o.place ? ` · ${esc(o.place)}` : ''}</p>
+          <p class="muted small">${tIco(o.type, 16)} ${esc(ty[0])}${o.gc ? ` · ${gcLink(o.gc, esc(o.gc))}` : ''}${o.d ? ` · D${o.d}/T${o.t || '?'}` : ''}${o.size ? ` · ${esc(o.size)}` : ''}${o.place ? ` · ${esc(o.place.split(', ').map(landName).join(', '))}` : ''}</p>
           ${o.placed ? `<p class="small">${L('Założona', 'Placed')} ${fmtDate(o.placed)} · <b>${ageText(o.placed)}</b> ${L('temu', 'ago')}</p>` : ''}
           <div class="form-actions left"><button class="btn sm" data-action="own-update" data-id="${r.id}">${icon('sync', 14)} ${L('Aktualizuj liczby', 'Update numbers')}</button><button class="btn ghost sm" data-action="own-maint" data-id="${r.id}">${icon('check', 14)} ${L('Zapisz serwis', 'Log maintenance')}</button><button class="btn ghost sm" data-action="own-edit" data-id="${r.id}">${icon('edit', 14)} ${L('Edytuj', 'Edit')}</button></div>
         </div>
@@ -570,7 +583,7 @@ function ownedHtml() {
         ${o.dnfs ? stat('DNF', o.dnfs, o.finds ? `${Math.round((o.dnfs / (o.finds + o.dnfs)) * 100)}% ${L('prób', 'of attempts')}` : '') : ''}
         ${eta ? stat(L(`${nextMs}. znalezienie`, `Find #${nextMs}`), L('ok. ', '~') + fmtDate(eta, true), L('przy obecnym tempie', 'at the current pace')) : ''}
       </div>
-      ${hist.length >= 2 ? `<h3>${L('Znalezienia w czasie', 'Finds over time')}</h3>${lineChart({ series: [{ values: hist.map((h) => h.finds), color: ty[1], area: true }, { values: hist.map((h) => h.fps || 0), color: '#f5a524' }], labels: hist.map((h) => `${Number(h.date.slice(8))}.${h.date.slice(5, 7)}.${h.date.slice(2, 4)}`), height: 150, showDots: true, labelEvery: Math.max(1, Math.ceil(hist.length / 6)) })}<p class="muted small"><span style="color:${ty[1]}">●</span> ${L('znalezienia', 'finds')} · <span style="color:#f5a524">●</span> FP</p>` : `<p class="muted small">${L('Wykres znalezień w czasie pojawi się po co najmniej dwóch aktualizacjach liczb.', 'The finds-over-time chart appears after at least two number updates.')}</p>`}
+      ${hist.length >= 2 ? `<h3>${L('Znalezienia w czasie', 'Finds over time')}</h3>${lineChart({ series: [{ values: hist.map((h) => h.finds), color: ty[1], area: true }, { values: hist.map((h) => h.fps || 0), color: '#f5a524' }], labels: hist.map((h) => `${Number(h.date.slice(8))}.${h.date.slice(5, 7)}.${h.date.slice(2, 4)}`), height: 150, showDots: true, labelEvery: Math.max(1, Math.ceil(hist.length / 6)), tips: hist.map((h) => `${fmtDate(h.date)}: ${h.finds} · FP ${h.fps || 0}`) })}<p class="muted small"><span style="color:${ty[1]}">●</span> ${L('znalezienia', 'finds')} · <span style="color:#f5a524">●</span> FP</p>` : `<p class="muted small">${L('Wykres znalezień w czasie pojawi się po co najmniej dwóch aktualizacjach liczb.', 'The finds-over-time chart appears after at least two number updates.')}</p>`}
       ${o.logs ? `<div class="recipe-notes"><h3>${L('Najfajniejsze wpisy', 'Favourite logs')}</h3><p>${esc(o.logs).replace(/\n/g, '<br>')}</p></div>` : ''}
     </section>`;
   }).join('');
@@ -685,7 +698,7 @@ function dayModal(date, ctx) {
   const outs = db.list('geo').filter((r) => r.data.date === date);
   if (!fs.length && !outs.length) { outForm({ date }, ctx); return; }
   openModal(`<h2>${fmtDate(date)}</h2>
-    ${fs.length ? `<p class="muted small">${fs.length} ${plural(fs.length, 'skrytka', 'skrytki', 'skrytek', ['cache', 'caches'])}${[...new Set(fs.map((x) => (x.state && x.state !== 'None' ? x.state : x.country)).filter(Boolean))].length ? ' · ' + esc([...new Set(fs.map((x) => (x.state && x.state !== 'None' ? x.state : x.country)).filter(Boolean))].join(', ')) : ''}</p>
+    ${fs.length ? `<p class="muted small">${fs.length} ${plural(fs.length, 'skrytka', 'skrytki', 'skrytek', ['cache', 'caches'])}${[...new Set(fs.map((x) => (x.state && x.state !== 'None' ? x.state : landName(x.country))).filter(Boolean))].length ? ' · ' + esc([...new Set(fs.map((x) => (x.state && x.state !== 'None' ? x.state : landName(x.country))).filter(Boolean))].join(', ')) : ''}</p>
     <ul class="day-finds">${fs.map((x) => { const ty = types[x.type] || types.other; return `<li style="--c:${ty[1]}">${tIco(x.type, 16)} ${gcLink(x.gc, `<b>${esc(x.name || x.gc)}</b>`)}<small class="muted">${esc(ty[0])} · D${x.d || '?'}/T${x.t || '?'}${x.size ? ' · ' + esc(x.size) : ''}${x.fav ? ' · ★' : ''}</small></li>`; }).join('')}</ul>` : ''}
     ${outs.map((o) => `<button class="btn ghost sm" data-out="${o.id}">${icon('edit', 14)} ${L('Wyjście', 'Outing')}: ${finds(o.data)}${o.data.place ? ' · ' + esc(o.data.place) : ''}</button>`).join(' ')}
     <div class="form-actions">${!outs.length ? `<button class="btn ghost" data-new-out>${icon('plus', 16)} ${L('Dodaj notatkę / zdjęcia z tego dnia', 'Add note / photos for this day')}</button>` : ''}</div>`, {

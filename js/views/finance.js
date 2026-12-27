@@ -65,7 +65,7 @@ function ringChart(items, total, key, withLegend = true) {
 function topPayees(list, n = 6) {
   const merch = new Map();
   for (const x of list) { if (x.amount <= 0) continue; const name = payee(x) || catInfo('out', x.cat).name; const k = payKey(name) || name; const e = merch.get(k) || { names: [], n: 0, v: 0, emoji: catInfo('out', x.cat).emoji }; e.names.push(name); e.n++; e.v += x.amount; merch.set(k, e); }
-  return [...merch.values()].map((e) => ({ ...e, name: commonName(e.names) })).sort((a, b) => b.v - a.v).slice(0, n);
+  return [...merch.values()].map((e) => ({ ...e, name: shortName(commonName(e.names)).name || commonName(e.names) })).sort((a, b) => b.v - a.v).slice(0, n);
 }
 // ---------- Zestawienie roczne ----------
 function yearTab(p) {
@@ -199,10 +199,10 @@ function overviewTab(p) {
   </div>
   <div class="grid-2 fin-grid">
     <section class="card"><div class="row-between"><h3>${L('Tempo wydatków', 'Spending pace')}</h3><span class="legend"><i style="--c:#ef4444"></i>${L('ten miesiąc', 'this month')} <i style="--c:#94a3b8"></i>${L('poprzedni', 'last month')}</span></div>
-      ${lineChart({ series: [{ values: cum, color: '#ef4444', area: true }, { values: cumP, color: '#94a3b8', dash: true }], labels: days.map((d) => String(Number(d.slice(8)))), height: 160, labelEvery: 5, yFmt: (v) => (v >= 1000 ? `${Math.round(v / 100) / 10}k` : v), tips: days.map((d, i) => `${dm(d)}: ${money(cum[i] ?? 0)} · ${L('poprz.', 'prev.')} ${money(cumP[i] ?? 0)}`) })}
+      ${lineChart({ series: [{ values: cum, color: '#ef4444', area: true }, { values: cumP, color: '#94a3b8', dash: true }], labels: days.map((d) => String(Number(d.slice(8)))), height: 160, labelEvery: 5, yFmt: (v) => (v >= 1000 ? `${fmtNum(v / 1000, 1)}k` : v), tips: days.map((d, i) => `${dm(d)}: ${money(cum[i] ?? 0)} · ${L('poprz.', 'prev.')} ${money(cumP[i] ?? 0)}`) })}
       <p class="muted small fin-note">${cum[todayIdx] == null ? '' : paceDiff > 0 ? L(`Do tego dnia wydatki są o <b class="late">${money(paceDiff)} wyższe</b> niż w poprzednim miesiącu.`, `By this day you spent <b class="late">${money(paceDiff)} more</b> than last month.`) : L(`Do tego dnia wydatki są o <b class="ok-txt">${money(-paceDiff)} niższe</b> niż w poprzednim miesiącu.`, `By this day you spent <b class="ok-txt">${money(-paceDiff)} less</b> than last month.`)}</p></section>
     <section class="card"><h3>${L('Ostatnie 6 miesięcy według grup', 'Last 6 months by group')}</h3>
-      <div class="stack-bars">${stack.map((s) => { const tot = sum(s.parts.map((p) => p.v)); return `<div class="sb-col${s.k === m ? ' cur' : ''}" title="${esc(monthLabel(s.k))}: ${money(tot)}"><span class="sb-v">${tot ? (tot >= 1000 ? `${Math.round(tot / 100) / 10}k` : Math.round(tot)) : ''}</span><div class="sb-bar" style="height:${Math.round((tot / maxStack) * 100)}%">${s.parts.map((p) => `<i style="flex:${p.v};background:${p.g[4]}" title="${esc(L(p.g[2], p.g[3]))}: ${money(p.v)}"></i>`).join('')}</div><small>${MONTHS_SHORT[Number(s.k.slice(5)) - 1]}</small></div>`; }).join('')}</div>
+      <div class="stack-bars">${stack.map((s) => { const tot = sum(s.parts.map((p) => p.v)); return `<div class="sb-col${s.k === m ? ' cur' : ''}" title="${esc(monthLabel(s.k))}: ${money(tot)}"><span class="sb-v">${tot ? (tot >= 1000 ? `${fmtNum(tot / 1000, 1)}k` : Math.round(tot)) : ''}</span><div class="sb-bar" style="height:${Math.round((tot / maxStack) * 100)}%">${s.parts.map((p) => `<i style="flex:${p.v};background:${p.g[4]}" title="${esc(L(p.g[2], p.g[3]))}: ${money(p.v)}"></i>`).join('')}</div><small>${MONTHS_SHORT[Number(s.k.slice(5)) - 1]}</small></div>`; }).join('')}</div>
       <div class="legend sb-legend">${GROUPS.filter((g) => stack.some((s) => s.parts.some((p) => p.g === g))).map((g) => `<span><i style="--c:${g[4]}"></i>${esc(L(g[2], g[3]))}</span>`).join('')}</div></section>
   </div>
   <div class="grid-2 fin-grid">
@@ -211,7 +211,7 @@ function overviewTab(p) {
         ${Math.max(...wdAvg) > 0 ? `<p class="muted small fin-note">${L(`Najwięcej wydajesz <b>${L(['w poniedziałki', 'we wtorki', 'w środy', 'w czwartki', 'w piątki', 'w soboty', 'w niedziele'][wdTop], ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'][wdTop])}</b> – średnio ${money(wdAvg[wdTop])} dziennie w ostatnich 3 miesiącach.`, `You spend the most on <b>${L(['poniedziałki', 'wtorki', 'środy', 'czwartki', 'piątki', 'soboty', 'niedziele'][wdTop], ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'][wdTop])}</b> – ${money(wdAvg[wdTop])} a day on average over the last 3 months.`)}</p>` : ''}</section>
   </div>
   <section class="card"><div class="row-between"><h3>${L('Przychody i wydatki', 'Income and expenses')}</h3><span class="legend"><i style="--c:#22c55e"></i>${L('przychody', 'income')} <i style="--c:#ef4444"></i>${L('wydatki', 'expenses')}</span></div>
-    ${lineChart({ series: [{ values: mIn2, color: '#22c55e', area: true }, { values: mOut2, color: '#ef4444', area: true }], labels: ms2.map((k) => MONTHS_SHORT[Number(k.slice(5)) - 1]), height: 180, showDots: true, labelEvery: 1, yFmt: (v) => (v >= 1000 ? `${Math.round(v / 100) / 10}k` : v), tips: ms2.map((k, i) => `${monthLabel(k)}: +${money(mIn2[i])} / −${money(mOut2[i])}`) })}
+    ${lineChart({ series: [{ values: mIn2, color: '#22c55e', area: true }, { values: mOut2, color: '#ef4444', area: true }], labels: ms2.map((k) => MONTHS_SHORT[Number(k.slice(5)) - 1]), height: 180, showDots: true, labelEvery: 1, yFmt: (v) => (v >= 1000 ? `${fmtNum(v / 1000, 1)}k` : v), tips: ms2.map((k, i) => `${monthLabel(k)}: +${money(mIn2[i])} / −${money(mOut2[i])}`) })}
   </section>
   ${subsCard()}`;
 }
@@ -453,7 +453,7 @@ function investTab() {
       <ul class="fin-assets">${rows.map((a, i) => `<li><button data-action="edit-asset" data-id="${a.id}"><i style="background:${COLORS[i % COLORS.length]}"></i><span class="fl-main"><b>${esc(a.name)}</b><small class="muted">${esc(KINDS()[a.kind] || '')}${a.valueDate ? ` · ${L('wycena', 'valued')} ${fmtDate(a.valueDate, false)}` : ''}</small></span>
         <span class="fa-num"><b>${money(a.value)}</b><small class="${a.gain < 0 ? 'neg' : 'pos'}">${a.gain < 0 ? '−' : '+'}${money(Math.abs(a.gain))}${a.inv ? ` (${a.gain < 0 ? '−' : '+'}${fmtNum(Math.abs(a.gain / a.inv) * 100, 1)}%)` : ''}</small></span><span class="fa-pct">${totV ? Math.round((a.value / totV) * 100) : 0}%</span></button></li>`).join('')}</ul></section>
     <div class="stack">
-      <section class="card"><h3>${L('Wpłaty miesięcznie', 'Monthly contributions')}</h3>${barChart({ values: mC, labels: ms.map((k) => MONTHS_SHORT[Number(k.slice(5)) - 1]), color: '#6366f1', fmt: (v) => (v ? (v >= 1000 ? `${Math.round(v / 100) / 10}k` : v) : ''), height: 150, highlightLast: true, tips: ms.map((k, i) => `${monthLabel(k)}: ${money(mC[i])}`) })}</section>
+      <section class="card"><h3>${L('Wpłaty miesięcznie', 'Monthly contributions')}</h3>${barChart({ values: mC, labels: ms.map((k) => MONTHS_SHORT[Number(k.slice(5)) - 1]), color: '#6366f1', fmt: (v) => (v ? (v >= 1000 ? `${fmtNum(v / 1000, 1)}k` : v) : ''), height: 150, highlightLast: true, tips: ms.map((k, i) => `${monthLabel(k)}: ${money(mC[i])}`) })}</section>
       <section class="card"><h3>${L('Ostatnie operacje', 'Recent operations')}</h3>${ops.length ? `<ul class="fin-list">${ops.slice(0, 8).map((o) => `<li><button data-action="edit-invop" data-id="${o.id}"><span class="fl-ic" style="--c:#6366f1">${o.amount >= 0 ? ico('upload') : ico('download')}</span><span class="fl-main"><b>${esc(assets.find((a) => a.id === o.asset)?.name || '–')}</b><small class="muted">${fmtDate(o.date, false)}${o.note ? ` · ${esc(o.note)}` : ''}</small></span><b class="fl-amt ${o.amount >= 0 ? 'in' : 'out'}">${o.amount >= 0 ? '+' : '−'}${money(Math.abs(o.amount), 2)}</b></button></li>`).join('')}</ul>` : `<p class="muted small">${L('Brak wpłat.', 'No contributions yet.')}</p>`}</section>
     </div>
   </div>`;

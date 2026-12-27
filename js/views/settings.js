@@ -107,7 +107,7 @@ function habitsCard() {
   const s0 = M.settings(), hs = s0.habits, edit = arranging === 'habits';
   return `<section class="card"><div class="card-head"><h3>${L('Lista nawyków', 'Your habits')}</h3><span class="head-btns">${hs.length > 1 ? arrangeBtn('habits', L('Kolejność', 'Order')) : ''}${edit ? '' : `<button class="btn sm" data-action="habit-new">${icon('plus', 16)} ${L('Dodaj', 'Add')}</button>`}</span></div>
     <ul class="set-list">${hs.map((h, i) => {
-    const info = `${esc(M.TYPES[h.type])}${h.type === 'auto' ? ' · ' + esc(M.SOURCES[h.source] || '') : ''}${h.goal ? ' · ' + (h.type === 'limit' ? L('limit ', 'limit ') : L('cel ', 'goal ')) + h.goal + ' ' + esc(h.unit || '') : ''}${h.perWeek ? ` · ${h.perWeek}×/${L('tydz.', 'wk')}` : ''}${!M.moduleOn(M.habitModule(h), s0) ? ' · ' + L('zakładka wyłączona', 'tab off') : ''}`;
+    const info = `${esc(M.TYPES[h.type])}${h.type === 'auto' ? ' · ' + esc(M.SOURCES[h.source] || '') : ''}${h.goal ? ' · ' + (h.type === 'limit' ? L('limit ', 'limit ') : L('cel ', 'goal ')) + String(h.goal).replace('.', L(',', '.')) + ' ' + esc(h.unit || '') : ''}${h.perWeek ? ` · ${h.perWeek}×/${L('tydz.', 'wk')}` : ''}${!M.moduleOn(M.habitModule(h), s0) ? ' · ' + L('zakładka wyłączona', 'tab off') : ''}`;
     const body = `<span class="dot" style="--c:${h.color}"></span><span class="set-txt"><b>${esc(h.name)}</b><small>${info}</small></span>`;
     return edit ? `<li class="${h.active ? '' : 'off'}">${body}<span class="he-actions">${arrows('habit', i, i > 0, i < hs.length - 1, h.name)}</span></li>`
       : `<li class="${h.active ? '' : 'off'}"><button type="button" class="set-open" data-action="habit-edit" data-i="${i}" aria-label="${esc(`${L('Edytuj', 'Edit')}: ${h.name}`)}">${body}</button><label class="set-sw">${sw('habit-active', h.active, `data-i="${i}" aria-label="${esc(h.name)}"`)}</label></li>`;
@@ -245,7 +245,7 @@ function sourcesCard() {
   const tabOrder = M.groupedTabOrder(s), tabPos = (m) => { const i = tabOrder.findIndex((k) => k === m || (m === 'bieganie' && k === 'aktywnosci')); return i < 0 ? 99 : i; };
   const rows = [
     { name: 'Strava', mod: 'bieganie', icon: 'run', href: '#/bieganie', a: ago(s.imports?.strava || lastDataDate('strava')), max: 30 },
-    { name: 'Google Calendar', mod: 'kalendarz', icon: 'calendar', href: '#/kalendarz', a: ago(gcal), max: 7, off: !['1', 'server'].includes(lsg('dpd.gcal.on')) },
+    { name: L('Kalendarz Google', 'Google Calendar'), mod: 'kalendarz', icon: 'calendar', href: '#/kalendarz', a: ago(gcal), max: 7, off: !['1', 'server'].includes(lsg('dpd.gcal.on')) },
     { name: 'ListenBrainz', mod: 'muzyka', icon: 'music', href: '#/muzyka', a: ago(s.musicCfg?.syncedAt), max: 7, off: !s.musicCfg?.user },
     { name: L('Bank (wyciąg)', 'Bank (statement)'), mod: 'finanse', icon: 'wallet', href: '#/finanse', a: ago(s.imports?.bank || lastDataDate('bank')), max: 35 },
     { name: 'Geocaching', mod: 'geo', icon: 'geo', href: '#/geo', a: ago(s.imports?.geo || lastDataDate('geo')), max: 60 },

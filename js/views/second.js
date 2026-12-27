@@ -138,11 +138,11 @@ function importTab(y) {
       <p class="muted small">${L('Wskazówka: jeśli film z iPhone\'a (HEVC/.mov) się nie otwiera, wyeksportuj go jako MP4 (H.264) albo otwórz tę stronę w Safari na telefonie.', 'Tip: if an iPhone video (HEVC/.mov) won\'t open, export it as MP4 (H.264) or open this page in Safari on your phone.')}</p>
     </section>
   </div>
-  <section class="card import-frames" hidden>
-    <h3 class="ft"></h3>
+  <details class="card mu-played import-frames" hidden>
+    <summary><h3 class="ft"></h3></summary>
     <p class="muted small fhint"></p>
     <div class="thumbs"></div>
-  </section>`;
+  </details>`;
 }
 
 export function render(p) {
@@ -323,6 +323,7 @@ function mountImport(el, ctx) {
   // Panel wszystkich klatek z wybranego roku – klik = popraw kadr z wczytanego filmu.
   const panel = el.querySelector('.import-frames');
   let pendingFix = null;
+  panel?.addEventListener('toggle', () => { if (panel.open) hydrateImages(panel); });
   const renderFrames = () => {
     const frames = db.list('frame').filter((x) => x.date.startsWith(String(year()))).sort((a, b) => a.date.localeCompare(b.date));
     panel.hidden = !frames.length;
@@ -331,7 +332,8 @@ function mountImport(el, ctx) {
       ? L('Wybrana klatka otwiera dobór lepszego kadru z filmu. Zapisany kadr zostaje na stałe – film nie jest już potrzebny.', 'Selecting a frame lets you pick a better shot from the video. A saved shot stays for good; the video is no longer needed.')
       : L(`Do poprawienia kadru potrzebny jest film z ${year()} (nie jest nigdzie wysyłany).`, `Fixing a shot needs the ${year()} video (it is never uploaded).`);
     panel.querySelector('.thumbs').innerHTML = frames.map((x) => `<button type="button" class="thumb" data-fix="${x.date}" title="${fmtDate(x.date)}" aria-label="${L(`Popraw kadr: ${fmtDate(x.date)}`, `Fix shot: ${fmtDate(x.date)}`)}"><img data-blob="${esc(x.data.path)}" alt=""><span>${Number(x.date.slice(8))}.${x.date.slice(5, 7)}</span></button>`).join('');
-    hydrateImages(panel);
+    if (url && video.duration) panel.open = true; // film wczytany: można poprawiać kadry
+    if (panel.open) hydrateImages(panel);
   };
   const saveOffset = async (v) => {
     f.offset.value = v; updateInfo();
