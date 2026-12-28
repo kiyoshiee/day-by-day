@@ -61,6 +61,22 @@ export async function top(kind, range, count = 8) {
 // okładka: miniatura 250 px z Cover Art Archive (bez caa_id adres /front-250 potrafi zwrócić pełny, ogromny plik)
 const img = (m) => { const id = m?.mbid_mapping?.caa_release_mbid, c = m?.mbid_mapping?.caa_id; return id && c ? `https://archive.org/download/mbid-${id}/mbid-${id}-${c}_thumb250.jpg` : ''; };
 
+// To samo odsłuchanie potrafi przyjść dwa razy: z Last.fm (z godziną początku utworu) i prosto ze Spotify (z godziną końca).
+// Zostaje to ze Spotify (pełna lista wykonawców), a z Last.fm tylko te, których Spotify nie podał.
+function dedupe(ls) {
+  const lastfm = (l) => /last\.?fm/i.test(l.track_metadata?.additional_info?.submission_client || '');
+  const direct = new Map(), drop = new Set(), used = new Set(), byTime = [...ls].sort((a, b) => a.listened_at - b.listened_at);
+  const keys = (l) => songKeys({ a: l.track_metadata?.artist_name || '', t: l.track_metadata?.track_name || '' });
+  for (const l of byTime) if (!lastfm(l)) for (const k of keys(l)) direct.set(k, [...(direct.get(k) || []), l]);
+  for (const l of byTime) {
+    if (!lastfm(l)) continue;
+    const t = Number(l.listened_at);
+    const twin = keys(l).flatMap((k) => direct.get(k) || []).filter((x) => !used.has(x) && x.listened_at >= t - 120 && x.listened_at <= t + 2400).sort((a, b) => a.listened_at - b.listened_at)[0];
+    if (twin) { used.add(twin); drop.add(l); }
+  }
+  return ls.filter((l) => !drop.has(l));
+}
+
 // Pobiera odsłuchy od początku dnia ostatniej synchronizacji (albo całą historię), idąc od najnowszych wstecz,
 // i przelicza te dni od nowa (ocena i ręczny wybór zostają).
 let running = null;
@@ -70,11 +86,11 @@ export function sync(onProgress) {
   running = (async () => {
     const c = cfg();
     let from = 0;
-    // zmieniona godzina początku dnia: całą historię z ListenBrainz dzielimy na dni od nowa; was = odsłuchy dnia według starej godziny
-    const h = dayStart(), oldH = c.ds || 0, moved = !!c.syncedTo && oldH !== h, was = {};
-    // v2: losowa piosenka dnia – jednorazowo pobieramy całą historię jeszcze raz (oceny i wybory zostają)
-    if (c.syncedTo && c.v === 4 && !moved) from = startOf(dayOfTs(c.syncedTo * 1000, h), h);
-    const days = {};
+    // zmieniona godzina początku dnia: całą historię z ListenBrainz dzielimy na dni od nowa; was[godzina][dzień] = odsłuchy według godziny, z którą dzień był liczony
+    const h = dayStart(), moved = !!c.syncedTo && (c.ds || 0) !== h, was = Object.fromEntries(db.list('music').map((r) => [r.data.ds || 0, {}]));
+    // v5: bez powtórek z Last.fm – jednorazowo pobieramy całą historię jeszcze raz (oceny i wybory zostają)
+    if (c.syncedTo && c.v === 5 && !moved) from = startOf(dayOfTs(c.syncedTo * 1000, h), h);
+    const days = {}, heard = [];
     let maxUts = c.syncedTo || 0, maxTs = Math.floor(Date.now() / 1000) + 60, page = 0, got = 0;
     for (;;) {
       const j = await api(`/user/${user()}/listens`, { count: 1000, max_ts: maxTs });
@@ -84,35 +100,39 @@ export function sync(onProgress) {
       for (const l of ls) {
         const uts = Number(l.listened_at); if (!uts) continue;
         oldest = Math.min(oldest, uts);
+        heard.push(l);
         if (uts < from) { stop = true; continue; }
         maxUts = Math.max(maxUts, uts);
-        const m = l.track_metadata || {};
-        const d = dayOfTs(uts * 1000, h);
-        if (moved) { const o = dayOfTs(uts * 1000, oldH); was[o] = (was[o] || 0) + 1; }
-        const day = (days[d] ||= { plays: 0, map: {}, arts: {} });
-        day.plays++;
-        const a = m.artist_name || '', n = m.track_name || '';
-        for (const ar of splitArtists(a)) day.arts[ar] = (day.arts[ar] || 0) + 1; // wszyscy wykonawcy dnia (nie tylko z 8 najczęstszych utworów)
-        const k = `${a}\u0000${n}`;
-        const e = (day.map[k] ||= { a, t: n, n: 0, img: img(m), url: spUrl(m) }); e.n++; if (!e.url) e.url = spUrl(m);
-        if (!e.img) e.img = img(m);
+        if (!from) for (const x in was) { const o = dayOfTs(uts * 1000, Number(x)); was[x][o] = (was[x][o] || 0) + 1; }
       }
       got += ls.length; onProgress?.(++page, got);
       if (stop || oldest >= maxTs) break;
       maxTs = oldest;
     }
+    for (const l of dedupe(heard)) {
+      const uts = Number(l.listened_at); if (uts < from) continue;
+      const m = l.track_metadata || {};
+      const d = dayOfTs(uts * 1000, h);
+      const day = (days[d] ||= { plays: 0, map: {}, arts: {} });
+      day.plays++;
+      const a = m.artist_name || '', n = m.track_name || '';
+      for (const ar of splitArtists(a)) day.arts[ar] = (day.arts[ar] || 0) + 1; // wszyscy wykonawcy dnia (nie tylko z 8 najczęstszych utworów)
+      const k = `${a}\u0000${n}`;
+      const e = (day.map[k] ||= { a, t: n, n: 0, img: img(m), url: spUrl(m) }); e.n++; if (!e.url) e.url = spUrl(m);
+      if (!e.img) e.img = img(m);
+    }
     // do oceny: utwór jeszcze nieoceniony (patrz pickRnd); gdy wszystkie z tego dnia już oceniono – nic
     const used = ratedKeys(), ratedAt = ratedDates(), credits = creditMap(Object.values(days).flatMap((v) => Object.values(v.map)));
     // dzień, w którym jest więcej odsłuchań, niż zna ListenBrainz, pochodzi z importu ze Spotify – zostaje bez zmian
-    const imported = (d) => moved && (rawRec(d)?.plays || 0) > (was[d] || 0);
+    const known = (d) => was[rawRec(d)?.ds || 0]?.[d] || 0, imported = (d) => !from && (rawRec(d)?.plays || 0) > known(d);
     const items = Object.entries(days).filter(([d]) => !imported(d)).sort(([a], [b]) => a.localeCompare(b)).map(([d, v]) => {
       const old = dayRec(d) || {};
       const all = mergeSongs(creditDay(v, credits)), tracks = all.slice(0, 8);
       return { kind: 'music', id: `music:${d}`, data: { ...old, date: d, plays: v.plays, tracks, arts: topArts(v.arts), rnd: pickRnd(d, old, all, used, ratedAt), ds: h } };
     });
-    for (const d of Object.keys(was)) if (!days[d] && rawRec(d) && !imported(d)) items.push(emptied(d, h));
+    for (const d of new Set(Object.values(was).flatMap((x) => Object.keys(x)))) if (!days[d] && rawRec(d) && known(d) && !imported(d)) items.push(emptied(d, h));
     for (let i = 0; i < items.length; i += 400) await db.saveMany(items.slice(i, i + 400));
-    await db.saveSettings({ ...M.settings(), musicCfg: { ...cfg(), syncedTo: maxUts, syncedAt: Date.now(), v: 4, ds: h } });
+    await db.saveSettings({ ...M.settings(), musicCfg: { ...cfg(), syncedTo: maxUts, syncedAt: Date.now(), v: 5, ds: h } });
     return items.length;
   })().finally(() => { running = null; });
   return running;
@@ -134,20 +154,20 @@ export async function pick(d, track) {
 export async function dayTracks(d) {
   if (!ready()) return [];
   const start = startOf(d), end = startOf(addDays(d, 1));
-  const map = {};
-  let maxTs = end;
+  const map = {}, heard = [];
+  let maxTs = end + 2400; // zapas na bliźniacze odsłuchanie tuż po końcu dnia
   for (let i = 0; i < 5; i++) {
     const ls = (await api(`/user/${user()}/listens`, { count: 1000, max_ts: maxTs }))?.payload?.listens || [];
     let oldest = maxTs;
-    for (const l of ls) {
-      const uts = Number(l.listened_at); oldest = Math.min(oldest, uts);
-      if (uts < start || uts >= end) continue;
-      const m = l.track_metadata || {}, a = m.artist_name || '', t = m.track_name || '';
-      const e = (map[`${a}\u0000${t}`] ||= { a, t, n: 0, img: img(m), url: spUrl(m) }); e.n++;
-      if (!e.img) e.img = img(m); if (!e.url) e.url = spUrl(m);
-    }
+    for (const l of ls) { oldest = Math.min(oldest, Number(l.listened_at)); heard.push(l); }
     if (ls.length < 1000 || oldest < start) break;
     maxTs = oldest;
+  }
+  for (const l of dedupe(heard)) {
+    const uts = Number(l.listened_at); if (uts < start || uts >= end) continue;
+    const m = l.track_metadata || {}, a = m.artist_name || '', t = m.track_name || '';
+    const e = (map[`${a}\u0000${t}`] ||= { a, t, n: 0, img: img(m), url: spUrl(m) }); e.n++;
+    if (!e.img) e.img = img(m); if (!e.url) e.url = spUrl(m);
   }
   return mergeSongs(Object.values(map));
 }
