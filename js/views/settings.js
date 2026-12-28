@@ -10,7 +10,7 @@ import { SUPABASE_URL } from '../config.js';
 import { isOwner } from '../owner.js';
 import { rerender, navMode, routeIcon } from '../app.js';
 import { GOALS, setupReminderSync } from '../extras.js';
-import { lastDataDate } from '../imports.js';
+import { lastDataDate, stravaFresh } from '../imports.js';
 import * as NA from '../native.js';
 import { phoneAppHtml, apkHtml, hasApk, inApk, installed, isIOS, onInstallReady, promptInstall, copyAppUrl, startHidden, resetStart, markNew, here } from '../start.js';
 import { NEWS } from '../news.js';
@@ -244,7 +244,7 @@ function sourcesCard() {
   // kolejność jak w menu zakładek (Strava = Aktywności)
   const tabOrder = M.groupedTabOrder(s), tabPos = (m) => { const i = tabOrder.findIndex((k) => k === m || (m === 'bieganie' && k === 'aktywnosci')); return i < 0 ? 99 : i; };
   const rows = [
-    { name: 'Strava', mod: 'bieganie', icon: 'run', href: '#/bieganie', a: ago(s.imports?.strava || lastDataDate('strava')), max: 30 },
+    { name: 'Strava', mod: 'bieganie', icon: 'run', href: '#/bieganie', a: ago(stravaFresh()), max: 30 },
     { name: L('Kalendarz Google', 'Google Calendar'), mod: 'kalendarz', icon: 'calendar', href: '#/kalendarz', a: ago(gcal), max: 7, off: !['1', 'server'].includes(lsg('dpd.gcal.on')) },
     { name: 'ListenBrainz', mod: 'muzyka', icon: 'music', href: '#/muzyka', a: ago(s.musicCfg?.syncedAt), max: 7, off: !s.musicCfg?.user },
     { name: L('Bank (wyciąg)', 'Bank (statement)'), mod: 'finanse', icon: 'wallet', href: '#/finanse', a: ago(s.imports?.bank || lastDataDate('bank')), max: 35 },

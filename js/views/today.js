@@ -134,7 +134,7 @@ function weekDone(h, d, idx) {
 // Cel tygodnia pomniejszony o dni urlopu (jak w wyniku tygodnia); cały tydzień urlopu – pełny cel
 const weekGoal = (h, d) => M.weekTarget(h, weekStart(d)) || Math.min(7, h.perWeek);
 // Dopisek przy biegu/rowerze/aktywnościach, gdy ten dzień jest po ostatnim imporcie ze Stravy
-const stravaNote = (h, d) => (h.type === 'auto' && stravaPending(h.source, d) ? ` <span class="strava-wait" title="${L('Treningi z tego dnia pojawią się po następnym imporcie ze Stravy', 'Workouts from this day will appear after the next Strava import')}">· ${L('Strava do', 'Strava until')} ${shortDay(stravaUntil())}</span>` : '');
+const stravaNote = (h, d) => (h.type === 'auto' && stravaPending(h.source, d) ? ` <span class="strava-wait" title="${L('Treningi z tego dnia pojawią się po następnym imporcie ze Stravy', 'Workouts from this day will appear after the next Strava import')}">· ${L('treningi do', 'workouts until')} ${shortDay(stravaUntil())}</span>` : '');
 function habitSub(h, d, idx) {
   if (!M.started(h, d, idx)) return L(`liczy się od ${fmtDate(M.habitStart(h, idx), false)}`, `counts from ${fmtDate(M.habitStart(h, idx), false)}`);
   if (M.isOff(d, h)) return `${ico('umbrella')} ${L('urlop, nie psuje serii', 'on a break, streak is safe')}`;

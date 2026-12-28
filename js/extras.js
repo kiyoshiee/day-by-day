@@ -94,7 +94,7 @@ export function weekSummaryHtml(d, force = false) {
   if (dow !== 0 && !force) return '';
   const ws = addDays(weekStart(d), -7), we = addDays(ws, 6);
   const cur = weekStats(ws), prev = weekStats(addDays(ws, -7));
-  const until = stravaUntil(), stale = !!until && until < we; // Strava importowana przed końcem tego tygodnia
+  const until = stravaUntil(), stale = !!until && until < we; // treningi mogą nie być kompletne do końca tego tygodnia
   const delta = (a, b, fmt = (x) => fmtNum(x, 0)) => (a === b ? '<small class="same">=</small>' : `<small class="${a > b ? 'up' : 'down'}">${a > b ? '▲' : '▼'} ${fmt(Math.abs(a - b))}</small>`);
   const rows = [
     cur.habits === null ? null : [L("Nawyki", "Habits"), `${cur.habits}%`, prev.habits === null ? "" : delta(cur.habits, prev.habits, (x) => `${fmtNum(x, 0)} ${L('p.p.', 'pp')}`), '#7c6cf2', 'grid'],
@@ -121,9 +121,9 @@ export function weekSummaryHtml(d, force = false) {
   // pasek zwinięty: 3 najważniejsze liczby
   const teaser = rows.slice(0, 3).map(([l, v]) => `<span><small>${esc(l)}</small> ${v}</span>`).join('');
   return `<details class="card week-sum"><summary><span class="wsum-t">${icon('calendar', 16)} <b>${L('Tydzień w skrócie', 'Week in brief')}</b><small class="muted">${fmtDate(ws, false)} – ${fmtDate(we, false)}</small></span><span class="wsum-teaser">${teaser}</span><span class="wsum-chev">${icon('right', 16)}</span></summary>
-    <ul class="ws-list">${rows.map(([l, v, dl, c, ic]) => `<li style="--c:${c}"><span class="ws-ic">${icon(ic, 14)}</span><span class="ws-l">${esc(l)}</span><b>${v}</b>${stale && ['run', 'bike', 'act'].includes(ic) ? `<small class="ws-until" title="${L('Dane ze Stravy są tylko do', 'Strava data only goes up to')} ${shortDay(until)}">${ico('alert')} ${L('do', 'until')} ${shortDay(until)}</small>` : dl}</li>`).join('')}</ul>
+    <ul class="ws-list">${rows.map(([l, v, dl, c, ic]) => `<li style="--c:${c}"><span class="ws-ic">${icon(ic, 14)}</span><span class="ws-l">${esc(l)}</span><b>${v}</b>${stale && ['run', 'bike', 'act'].includes(ic) ? `<small class="ws-until" title="${L('Treningi są zapisane tylko do', 'Workouts are saved only up to')} ${shortDay(until)}">${ico('alert')} ${L('do', 'until')} ${shortDay(until)}</small>` : dl}</li>`).join('')}</ul>
     ${notes.length ? `<div class="ws-notes">${notes.map((n) => `<p>${n}</p>`).join('')}</div>` : ''}
-    ${stale && rows.some((r) => ['run', 'bike', 'act'].includes(r[4])) ? `<p class="ws-stale">${ico('clock')} ${L(`Dane ze Stravy są tylko do ${shortDay(until)} – resztę uzupełni następny <a href="#/aktywnosci">import</a>.`, `Strava data only goes up to ${shortDay(until)} – the next <a href="#/aktywnosci">import</a> fills in the rest.`)}</p>` : ''}
+    ${stale && rows.some((r) => ['run', 'bike', 'act'].includes(r[4])) ? `<p class="ws-stale">${ico('clock')} ${L(`Treningi są zapisane tylko do ${shortDay(until)}. Późniejsze uzupełni następny <a href="#/aktywnosci">import ze Stravy</a>.`, `Workouts are saved only up to ${shortDay(until)}. The next <a href="#/aktywnosci">Strava import</a> fills in later ones.`)}</p>` : ''}
     <p class="muted small ws-foot">${L('▲▼ w porównaniu z tygodniem wcześniej.', '▲▼ compared with the week before.')}</p></details>`;
 }
 
