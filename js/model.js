@@ -51,9 +51,9 @@ export const DEFAULT_SETTINGS = {
   v: 3,
   theme: 'auto',
   lang: /^pl\b/i.test(navigator.language || '') ? 'pl' : 'en', // nowa osoba: język przeglądarki
-  // Start nowej osoby: najczęstsze zakładki włączone; niszowe (magia, geocaching, język, muzyka przez ListenBrainz)
+  // Start nowej osoby: najczęstsze zakładki włączone; niszowe (magia, geocaching, język)
   // wyłączone – włącza się je w karcie „Zacznij” albo w Ustawieniach. Nawyk modułu jest włączony tylko z modułem.
-  modules: { ...Object.fromEntries(Object.keys(MODULES).map((k) => [k, true])), magia: false, geo: false, jezyk: false, muzyka: false },
+  modules: { ...Object.fromEntries(Object.keys(MODULES).map((k) => [k, true])), magia: false, geo: false, jezyk: false },
   habits: [
     { id: 'sen', name: 'Sen', type: 'number', unit: 'h', goal: 7.5, color: '#a855f7', active: true },
     { id: 'woda', name: 'Woda', type: 'check', color: '#38bdf8', active: true },

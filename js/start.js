@@ -83,7 +83,7 @@ const fresh = () => !!localStorage.getItem(NEW_KEY) && db.allRecords().filter((r
 export const showStart = () => !localStorage.getItem(START_KEY) && (!db.sync.user || fresh());
 
 // Zakładki do wyboru na starcie (Aktywności włączają też Bieganie, Rower i Ciało – jak w Ustawieniach)
-const START_MODULES = ['kalendarz', 'zakupy', 'notatki', 'kuchnia', 'finanse', 'aktywnosci', 'sekunda', 'podroze', 'ludzie', 'jezyk', 'muzyka', 'magia', 'geo'];
+const START_MODULES = ['kalendarz', 'zakupy', 'notatki', 'kuchnia', 'finanse', 'muzyka', 'aktywnosci', 'sekunda', 'podroze', 'ludzie', 'jezyk', 'magia', 'geo'];
 const moduleKeys = (k) => (k === 'aktywnosci' ? ['bieganie', 'rower', 'aktywnosci', 'cialo'] : [k]);
 
 const chip = (attr, key, on, label) => `<button type="button" class="pill${on ? ' on' : ''}" ${attr}="${esc(key)}" aria-pressed="${on}">${on ? icon('check', 14) : ''}${esc(label)}</button>`;
@@ -91,16 +91,18 @@ const chip = (attr, key, on, label) => `<button type="button" class="pill${on ? 
 // Opis aplikacji dla kogoś, kto dostał sam link
 function aboutHtml() {
   const items = [
-    ['today', L('Codzienność', 'Everyday life'), L('Nawyki, zadania, kalendarz, notatki i lista zakupów. To, co na dziś, masz na jednym ekranie.', 'Habits, tasks, calendar, notes and a shopping list. What’s on for today is on one screen.')],
-    ['run', L('Sport i ciało', 'Sport and body'), L('Biegi, rower, siłownia i inne aktywności (możesz je wczytać ze Stravy), do tego waga.', 'Runs, rides, gym and other activities (you can import them from Strava), plus your weight.')],
-    ['wallet', L('Pieniądze i kuchnia', 'Money and kitchen'), L('Wydatki, budżety i inwestycje. Obok książka przepisów ze zdjęciami i ocenami dań.', 'Spending, budgets and investments. There’s also a recipe book with photos and ratings.')],
-    ['camera', L('Wspomnienia i hobby', 'Memories and hobbies'), L('Zdjęcie z każdego dnia, mapa podróży, piosenka dnia, urodziny bliskich, a nawet geocaching i magia karciana.', 'A photo for every day, a travel map, song of the day, birthdays, even geocaching and card magic.')],
+    ['today', L('Twój dzień', 'Your day'), L('Nawyki, zadania, kalendarz i notatki. Wieczorem zapisujesz nastrój i to, jak minął dzień.', 'Habits, tasks, calendar and notes. In the evening you log your mood and how the day went.')],
+    ['target', L('Cele i nauka', 'Goals and learning'), L('Cele na cały rok, np. kilometry albo liczba ugotowanych dań. Do tego dziennik nauki języka i powtórki słówek.', 'Goals for the year, like kilometres run or dishes cooked. Plus a language study log and word reviews.')],
+    ['wallet', L('Finanse', 'Finances'), L('Wydatki, przychody i budżety. Widzisz, na co idą pieniądze i ile zostało do końca miesiąca.', 'Spending, income and budgets. You see where your money goes and what’s left for the month.')],
+    ['cook', L('Kuchnia i zakupy', 'Kitchen and shopping'), L('Twoje przepisy i dania ze zdjęciami. Składniki z przepisu dodasz od razu do listy zakupów.', 'Your recipes and photos of what you cooked. Ingredients go straight from a recipe to your shopping list.')],
+    ['music', L('Muzyka', 'Music'), L('Zbiera to, czego słuchasz na Spotify. Możesz wybrać piosenkę dnia i sprawdzić, co leci u Ciebie najczęściej.', 'Collects what you play on Spotify. Pick a song of the day and check what you listen to most.')],
+    ['camera', L('Wspomnienia', 'Memories'), L('Zdjęcie z każdego dnia, mapa podróży i przypomnienie, co działo się tego dnia przed laty.', 'A photo for every day, a map of your travels and a look back at this day in past years.')],
   ];
   return `<div class="start-about">
       <h4>${L(`Czym jest ${APP_NAME()}?`, `What is ${APP_NAME()}?`)}</h4>
-      <p>${L('To prywatny dziennik całego życia. Zapisujesz, co robisz na co dzień, a z wpisów powstają wykresy, rekordy i podsumowanie roku.', 'It’s a private log of your whole life. You note down what you do each day, and your entries turn into charts, records and a year in review.')}</p>
+      <p>${L('To prywatny dziennik całego życia. Codziennie zapisujesz po trochu, a z czasem robią się z tego wykresy, rekordy i podsumowanie roku.', 'It’s a private log of your whole life. You add a little every day, and over time it turns into charts, records and a year in review.')}</p>
       <ul>${items.map(([ic, t, d]) => `<li>${icon(ic, 22)}<div><b>${t}</b><p>${d}</p></div></li>`).join('')}</ul>
-      <p class="muted small">${L('Włączasz tylko to, czego używasz. Działa też bez internetu i nie ma reklam.', 'Turn on only what you use. It works without internet too, and there are no ads.')}</p>
+      <p class="muted small">${L('Są też zakładki na treningi (np. ze Stravy), urodziny bliskich, geocaching i magię karcianą. Włączasz tylko te, których używasz. Aplikacja działa bez internetu i nie ma reklam.', 'There are also tabs for workouts (from Strava, for example), birthdays, geocaching and card magic. Turn on only the ones you use. The app works offline and has no ads.')}</p>
     </div>`;
 }
 
