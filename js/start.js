@@ -100,7 +100,7 @@ function aboutHtml() {
   ];
   return `<div class="start-about">
       <h4>${L(`Czym jest ${APP_NAME()}?`, `What is ${APP_NAME()}?`)}</h4>
-      <p>${L('To prywatny dziennik całego życia. Codziennie zapisujesz po trochu, a z czasem robią się z tego wykresy, rekordy i podsumowanie roku.', 'It’s a private log of your whole life. You add a little every day, and over time it turns into charts, records and a year in review.')}</p>
+      <p>${L('To Twój prywatny dziennik całego życia. Codziennie zapisujesz po trochu, a z czasem robią się z tego wykresy, rekordy i podsumowanie roku.', 'It’s your own private log of your whole life. You add a little every day, and over time it turns into charts, records and a year in review.')}</p>
       <ul>${items.map(([ic, t, d]) => `<li>${icon(ic, 22)}<div><b>${t}</b><p>${d}</p></div></li>`).join('')}</ul>
       <p class="muted small">${L('Są też zakładki na treningi (np. ze Stravy), urodziny bliskich, geocaching i magię karcianą. Włączasz tylko te, których używasz. Aplikacja działa bez internetu i nie ma reklam.', 'There are also tabs for workouts (from Strava, for example), birthdays, geocaching and card magic. Turn on only the ones you use. The app works offline and has no ads.')}</p>
     </div>`;
