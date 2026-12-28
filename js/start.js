@@ -88,6 +88,22 @@ const moduleKeys = (k) => (k === 'aktywnosci' ? ['bieganie', 'rower', 'aktywnosc
 
 const chip = (attr, key, on, label) => `<button type="button" class="pill${on ? ' on' : ''}" ${attr}="${esc(key)}" aria-pressed="${on}">${on ? icon('check', 14) : ''}${esc(label)}</button>`;
 
+// Opis aplikacji dla kogoś, kto dostał sam link
+function aboutHtml() {
+  const items = [
+    ['today', L('Codzienność', 'Everyday life'), L('Nawyki, zadania, kalendarz, notatki i lista zakupów. To, co na dziś, masz na jednym ekranie.', 'Habits, tasks, calendar, notes and a shopping list. What’s on for today is on one screen.')],
+    ['run', L('Sport i ciało', 'Sport and body'), L('Biegi, rower, siłownia i inne aktywności (możesz je wczytać ze Stravy), do tego waga.', 'Runs, rides, gym and other activities (you can import them from Strava), plus your weight.')],
+    ['wallet', L('Pieniądze i kuchnia', 'Money and kitchen'), L('Wydatki, budżety i inwestycje. Obok książka przepisów ze zdjęciami i ocenami dań.', 'Spending, budgets and investments. There’s also a recipe book with photos and ratings.')],
+    ['camera', L('Wspomnienia i hobby', 'Memories and hobbies'), L('Zdjęcie z każdego dnia, mapa podróży, piosenka dnia, urodziny bliskich, a nawet geocaching i magia karciana.', 'A photo for every day, a travel map, song of the day, birthdays, even geocaching and card magic.')],
+  ];
+  return `<div class="start-about">
+      <h4>${L(`Czym jest ${APP_NAME()}?`, `What is ${APP_NAME()}?`)}</h4>
+      <p>${L('To prywatny dziennik całego życia. Zapisujesz, co robisz na co dzień, a z wpisów powstają wykresy, rekordy i podsumowanie roku.', 'It’s a private log of your whole life. You note down what you do each day, and your entries turn into charts, records and a year in review.')}</p>
+      <ul>${items.map(([ic, t, d]) => `<li>${icon(ic, 22)}<div><b>${t}</b><p>${d}</p></div></li>`).join('')}</ul>
+      <p class="muted small">${L('Włączasz tylko to, czego używasz. Działa też bez internetu i nie ma reklam.', 'Turn on only what you use. It works without internet too, and there are no ads.')}</p>
+    </div>`;
+}
+
 export function startCard() {
   if (!showStart()) return '';
   const s = M.settings();
@@ -102,9 +118,10 @@ export function startCard() {
         <div class="start-opt start-nav"><span>Menu</span><div class="pills start-lang" role="group" aria-label="${L('Menu w telefonie', 'Phone menu')}">${[['drawer', L('Z boku', 'Side')], ['bottom', L('Na dole', 'Bottom')]].map(([k, l]) => `<button type="button" class="pill${navMode() === k ? ' on' : ''}" data-start-nav="${k}" aria-pressed="${navMode() === k}">${l}</button>`).join('')}</div></div>
       </div>
       <button type="button" class="icon-btn sm" data-start="close" aria-label="${L('Zamknij kartę', 'Close this card')}" title="${L('Zamknij', 'Close')}">${icon('close', 16)}</button></div>
+    ${user ? '' : aboutHtml()}
     ${account ? `<div class="start-acc">
       <h4>${L('Załóż konto', 'Create an account')}</h4>
-      <p>${L('Zapisujesz tu nawyki, treningi i wydatki, a resztę włączasz, gdy jej potrzebujesz. Z kontem otworzysz je na telefonie i komputerze, a po zmianie telefonu nic nie zginie.', 'Track your habits, workouts and spending here, and turn on the rest when you need it. With an account you can open them on your phone and computer, and nothing gets lost when you change phones.')}</p>
+      <p>${L('Z kontem otworzysz swoje wpisy na telefonie i komputerze, a po zmianie telefonu nic nie zginie.', 'With an account you can open your entries on your phone and computer, and nothing gets lost when you change phones.')}</p>
       <div class="start-btns"><a class="btn" href="#/ustawienia?s=konto">${L('Załóż konto', 'Create account')}</a><a class="btn ghost" href="#/ustawienia?s=konto&tryb=login">${L('Mam już konto', 'I have an account')}</a></div>
       <p class="muted small">${L(`Możesz też zacząć bez konta i założyć je później. Na razie wpisy będą tylko ${here().pl}.`, `You can also start without one and sign up later. Until then your entries are only ${here().en}.`)}</p>
     </div>` : ''}

@@ -3189,6 +3189,14 @@ label.set-row { cursor: pointer; }
   .start-opt, .start-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .start-opt > span { display: inline; color: var(--muted); font-size: 14px; }
 }
+.start-about { margin-bottom: 24px; }
+.start-about h4 { color: var(--text); margin: 0 0 4px; font: 600 20px/1.3 var(--display); }
+.start-about p { margin: 0; max-width: 60ch; }
+.start-about ul { list-style: none; margin: 20px 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 32px; }
+.start-about li { display: flex; gap: 12px; }
+.start-about li .ic { flex: none; color: var(--accent); }
+.start-about li p { color: var(--muted); font-size: 14px; line-height: 1.5; margin-top: 2px; }
+@media (max-width: 820px) { .start-about ul { grid-template-columns: minmax(0, 1fr); gap: 16px; } }
 .start-acc { padding: 20px; margin-bottom: 24px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 9%, var(--card)); }
 .start-acc h4 { color: var(--text); margin: 0 0 4px; font: 600 20px/1.3 var(--display); }
 .start-acc p { margin: 0; max-width: 60ch; }
