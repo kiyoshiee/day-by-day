@@ -242,7 +242,7 @@ a.link-tag:hover { color: var(--text); }
 .mgrid th.hn { position: sticky; left: 0; background: var(--panel); text-align: left; padding-right: 10px; white-space: nowrap; z-index: 1; color: var(--panel-text); font-weight: 600; min-width: 130px; }
 .mgrid th.hn .dot { margin-right: 8px; vertical-align: -1px; }
 .mgrid th.dc { width: 24px; text-align: center; font-size: 12px; line-height: 1.1; }
-.mgrid th.dc small { display: block; font-size: 10px; opacity: .7; }
+.mgrid th.dc small { display: block; font-size: 10px; opacity: .9; }
 .mgrid th.dc.we { color: #a7abd0; }
 .mgrid th.dc.today { color: #fff; }
 .mgrid th.dc.today::after { content: ''; display: block; width: 5px; height: 5px; border-radius: 1.5px; background: var(--accent); margin: 2px auto 0; }
@@ -2435,7 +2435,7 @@ a.card.yr-wrap-card { display: flex; flex-direction: column; align-items: flex-s
 @media (max-width: 560px) { .recs > .rec { flex-basis: calc(50% - 6px); } }
 /* Menu w kategoriach: małe nagłówki, zwartsze pozycje – wszystko mieści się bez przewijania */
 #side-nav { gap: 1px; }
-.nav-group { margin: 16px 12px 4px; font-size: 12px; font-weight: 500; color: var(--muted); opacity: .7; }
+.nav-group { margin: 16px 12px 4px; font-size: 12px; font-weight: 500; color: var(--muted); opacity: .9; }
 .nav-group:first-child { margin-top: 0; }
 .nav-sep { height: 1px; background: var(--line); margin: 12px 12px 8px; flex: none; }
 #side-nav .nav-item { padding: 8px 12px; gap: 12px; font-size: 14px; border-radius: 10px; }
@@ -2469,7 +2469,7 @@ a.card.yr-wrap-card { display: flex; flex-direction: column; align-items: flex-s
 .pc-step.done .pc-txt b { color: var(--muted); }
 .pc-txt small { color: var(--muted); font-size: 13px; line-height: 1.4; }
 .pc-ctrl { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
-.pc-ctrl .btn.on { border-color: var(--c); color: var(--c); }
+.pc-ctrl .btn.on { border-color: var(--c); color: color-mix(in srgb, var(--c) var(--ink), var(--text)); }
 .pc-main { background: var(--amber); color: #111; border-color: var(--warn-txt); }
 .pc-time { width: 110px; }
 .pc-yay { margin: 12px 0 0; font-weight: 600; color: color-mix(in srgb, var(--green) var(--ink), var(--text)); }
