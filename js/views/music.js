@@ -268,6 +268,8 @@ export function mount(el, p, ctx) {
   sortableTable(el.querySelector('.mu-table'), { store: 'dpd.sort.muRated', key: 'date', dir: 'desc' });
   el.querySelector('[data-played-all]')?.addEventListener('click', async (e) => {
     const btn = e.currentTarget, ul = el.querySelector('.mu-played .mu-list'), r = MU.dayRec(d), n = (l) => sum(l.map((x) => x.n || 0));
+    // długa lista nie rozciąga karty obok: „Piosenka dnia” zostaje przy obecnej wysokości
+    const card = el.querySelector('.mu-top .mu-day'); if (card) { card.style.minHeight = `${card.offsetHeight}px`; card.style.alignSelf = 'start'; }
     if (moreThanSaved(r)) {
       btn.disabled = true; btn.textContent = L('Wczytywanie…', 'Loading…');
       const all = await MU.dayTracks(d).catch(() => []);
