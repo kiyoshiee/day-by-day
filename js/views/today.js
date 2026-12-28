@@ -16,6 +16,7 @@ import { birthdaysHtml } from './people.js';
 import { wrapCard } from './year.js';
 import { stravaPending, stravaUntil, shortDay } from '../imports.js';
 import { planCard, bindPlan, strengthOn, toggleStrength } from '../plan.js';
+import { cardWeek, cardNext } from '../runplan.js';
 
 const MOODS = [1, 2, 3, 4, 5].map((n) => icon(`mood${n}`, 22));
 const WB_LABEL = () => ({ mood: L('ciężko|słabo|tak sobie|dobrze|świetnie', 'rough|low|okay|good|great').split('|'), energy: L('brak sił|niska|średnia|dobra|pełna', 'drained|low|medium|good|full').split('|') });
@@ -198,7 +199,7 @@ export function render(params) {
   </header>
   <div id="today-reminder" style="display:contents">${reminderBanner(d)}</div>${subsDueHtml(d)}${birthdaysHtml(d)}${vacationBanner(d)}
   ${isToday ? startCard() : ''}
-  ${M.moduleOn('cele') ? planCard(d) : ''}
+  ${M.moduleOn('cele') ? planCard(d, cardWeek, cardNext) : ''}
   <div class="grid-3" id="today-top">${topCards(d)}</div>
   <div class="grid-2 today-main">
     <section class="card">
@@ -255,7 +256,7 @@ export function mount(el, params, ctx) {
   };
 
   // Plan roku: karta z krokami; po każdej zmianie odświeżamy górne karty i wiersze nawyków (magia, bieg)
-  bindPlan(el, d, () => { refreshTop(); habits.forEach((h) => refreshRow(h.id)); });
+  bindPlan(el, d, () => { refreshTop(); habits.forEach((h) => refreshRow(h.id)); }, () => planCard(d, cardWeek, cardNext));
 
   el.addEventListener('click', async (e) => {
     const t = e.target.closest('[data-action]');

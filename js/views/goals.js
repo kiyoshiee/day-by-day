@@ -42,7 +42,7 @@ export function render() {
   const magicHtml = `${!stats.some((s) => s.magic) ? '' : barChart({ values: stats.map((s) => s.magic), labels: weeks.map((_, i) => String(i + 1)), color: C.magic, height: 140, tips: stats.map((s, i) => L(`Tydzień ${i + 1}: ${s.magic} z ${s.magicGoal} min`, `Week ${i + 1}: ${s.magic} of ${s.magicGoal} min`)) })}
     <p class="muted small">${L(`Cel: ${p.magicWeek || 210} min w tygodniu (min. ${p.magicMin || 10} min dziennie, przy macie).`, `Goal: ${p.magicWeek || 210} min a week (at least ${p.magicMin || 10} min a day, at the mat).`)}</p>
     <div class="gl-chips"><a href="#/magia?s=want">${L('chcę', 'want')} <b>${by('want')}</b></a><a href="#/magia?s=learning">${L('uczę się', 'learning')} <b>${by('learning')}</b></a><a href="#/magia?s=mastered">${L('opanowane', 'mastered')} <b>${by('mastered')}</b></a><a href="#/magia?s=performing">${L('pokazuję', 'performing')} <b>${by('performing')}</b></a></div>
-    <p class="gl-focus"><small>${L('W tym tygodniu', 'This week')}</small>${esc((started ? p.weeksPlan?.[wi] : p.warmup)?.magic || '')}</p>`;
+    <p class="gl-focus"><small>${started ? L('W tym tygodniu', 'This week') : L(`Od ${dm(p.start)}`, `From ${dm(p.start)}`)}</small>${esc(p.weeksPlan?.[started ? wi : 0]?.magic || '')}</p>`;
   // --- inwestowanie ---
   const doneMap = {}; for (const r of db.list('plan')) for (const id of r.data.invest || []) doneMap[id] = r.data.date;
   const inv = p.invest || [], invDone = inv.filter((x) => doneMap[x.id]).length;
@@ -62,7 +62,7 @@ export function render() {
   const runChip = (p, ws, only) => {
     const km = longKm(p, ws), l = only ? [] : weekRuns(p, ws), n = (v) => v.toLocaleString(L('pl', 'en'), { maximumFractionDigits: 1 });
     if (!km) return '';
-    const hard = l.find((x) => ['intervals', 'tempo'].includes(x.kind));
+    const hard = l.find((x) => ['intervals', 'tempo', 'test'].includes(x.kind));
     const txt = l.length > 1 ? `${l.map((x) => n(x.km)).join(' + ')} km` : L(`długi ${n(km)} km`, `long ${n(km)} km`);
     return `<span style="--c:${C.move}" title="${l.map((x) => `${runName(x)}: ${n(x.km)} km`).join('\n')}">${icon('run', 13)} ${txt}</span>${hard ? `<span style="--c:${C.move}">${runName(hard)}</span>` : ''}`;
   };
@@ -83,7 +83,7 @@ export function render() {
         </div>
         ${past || cur ? `<div class="gl-meters">
           ${meter(s.wake, s.days, C.wake, L(`Pobudka ${s.wake}/${s.days}`, `Wake ${s.wake}/${s.days}`))}
-          ${meter(s.runs + s.strength, 3 + s.strengthGoal, C.move, L(`Ruch (bieg ${s.runs}/3, siła ${s.strength}/${s.strengthGoal})`, `Move (run ${s.runs}/3, strength ${s.strength}/${s.strengthGoal})`))}
+          ${meter(s.runs + s.strength, s.runGoal + s.strengthGoal, C.move, L(`Ruch (bieg ${s.runs}/${s.runGoal}, siła ${s.strength}/${s.strengthGoal})`, `Move (run ${s.runs}/${s.runGoal}, strength ${s.strength}/${s.strengthGoal})`))}
           ${meter(s.magic, s.magicGoal, C.magic, L(`Magia ${s.magic}/${s.magicGoal} min`, `Magic ${s.magic}/${s.magicGoal} min`))}
           ${meter(s.invest, s.investGoal || 1, C.invest, L(`Inwestowanie ${s.invest}/${s.investGoal}`, `Investing ${s.invest}/${s.investGoal}`))}
           ${rv?.done ? `<small class="gl-rv">✓ ${L('przegląd', 'review')}</small>` : ''}</div>` : ''}

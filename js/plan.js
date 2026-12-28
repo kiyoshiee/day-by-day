@@ -37,7 +37,7 @@ const callDone = (ws) => db.list('plan').find((r) => inWeek(ws)(r.data.date) && 
 
 // Seria: kolejne dni z pobudką o czasie i minimum magii; urlop nie przerywa (i nie dolicza)
 export function streak(p, d) {
-  const first = p.warmupFrom || p.start;
+  const first = p.start;
   let n = 0, x = dayDone(p, d) ? d : addDays(d, -1);
   for (let i = 0; i < 800 && x >= first; i++, x = addDays(x, -1)) {
     if (M.isOff(x)) continue;
@@ -47,8 +47,14 @@ export function streak(p, d) {
   return n;
 }
 
-// Następna sesja siłowa w tygodniu: kolejność z planu tygodnia ('full' = całe ciało, kolejny dzień wyzwania; 'legs' = nogi)
-const nextStrength = (wp, ws) => { const done = strengthWeek(ws).length, seq = wp.strength || []; return done < seq.length ? seq[done] : null; };
+// Siła w tygodniu: kolejność z planu ('full' = całe ciało, kolejny dzień wyzwania; 'legs' = nogi), a w strengthDays dni (0 = poniedziałek).
+// Zrobiona sesja zdejmuje z listy pierwszą tego samego rodzaju, więc przesunięty trening niczego nie psuje.
+function strengthLeft(wp, ws) {
+  const left = (wp.strength || []).map((k, i) => ({ k, date: wp.strengthDays?.[i] != null ? addDays(ws, wp.strengthDays[i]) : null }));
+  for (const r of strengthWeek(ws)) { const i = Math.max(0, left.findIndex((x) => x.k === r.data.plan)), [hit] = left.splice(i, 1), swap = left.find((x) => x.date && x.date === r.data.date); if (swap) swap.date = hit?.date; } // zamienione dni: druga sesja wchodzi na zwolniony
+  return left;
+}
+const nextStrength = (wp, ws, d = today()) => { const l = strengthLeft(wp, ws); return (l.find((x) => x.date === d) || l[0])?.k || null; };
 const fullDayNext = () => strengthAll().filter((r) => r.data.plan === 'full').length + 1;
 const sLabel = (k, n) => (k === 'full' ? L(`Całe ciało · dzień ${n}`, `Full body · day ${n}`) : L('Nogi', 'Legs'));
 
@@ -59,8 +65,8 @@ function ring(pct, color, label, sub) {
     <span><b>${esc(label)}</b><small>${esc(sub)}</small></span></div>`;
 }
 
-const step = (key, done, color, title, sub, ctrl) => `<li class="pc-step${done ? ' done' : ''}" data-step="${key}" style="--c:${color}">
-  <span class="pc-dot">${done ? icon('check', 14) : ''}</span><span class="pc-txt"><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</span><span class="pc-ctrl">${ctrl}</span></li>`;
+const step = (key, done, color, title, sub, ctrl, extra = '') => `<li class="pc-step${done ? ' done' : ''}" data-step="${key}" style="--c:${color}">
+  <span class="pc-dot">${done ? icon('check', 14) : ''}</span><span class="pc-txt"><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</span><span class="pc-ctrl">${ctrl}</span>${extra}</li>`;
 
 // --- przegląd tygodnia (niedziela; zaległy – do środy) ---
 export const review = (ws) => db.get(`planrev:${ws}`)?.data || null;
@@ -74,12 +80,22 @@ export function weekStats(p, ws) {
   const invWeek = inv.filter((x) => x.w === wi + 1);
   return {
     wake: last.filter((x) => wakeOk(p, x)).length, days: last.length,
-    runs: runs.length, long: Math.max(0, ...runs.map((r) => Number(r.data.km) || 0)), longGoal: longKm(p, ws) || null,
+    runs: runs.length, runGoal: runGoal(ws), long: Math.max(0, ...runs.map((r) => Number(r.data.km) || 0)), longGoal: longKm(p, ws) || null,
     strength: strengthWeek(ws).length, strengthGoal: (wp.strength || []).length,
     magic: magicWeek(ws), magicGoal: p.magicWeek || 210,
     invest: inv.filter((x) => invD[x.id] && inWeek(ws)(invD[x.id])).length, investGoal: invWeek.length,
     call: callDone(ws)?.data.call || null,
   };
+}
+// Biegi wpisane na konkretne dni: settings.run.sched = [{ d, k: rodzaj, km, how }]. Tydzień, który ma tu wpisy, nie jest już liczony z rytmu.
+export const schedWeek = (ws) => (M.settings().run?.sched || []).filter((x) => inWeek(ws)(x.d)).sort((a, b) => a.d.localeCompare(b.d));
+export const runGoal = (ws) => schedWeek(ws).filter((x) => !M.isOff(x.d)).length || 3;
+// Bieg zdejmuje z planu wpis z tego samego dnia, a gdy takiego nie ma, z dnia obok (przesunięcie o dzień to nadal ten sam bieg)
+export function schedState(ws) {
+  const ran = runsWeek(ws).sort((a, b) => a.data.date.localeCompare(b.data.date)), out = schedWeek(ws).map((x) => ({ ...x, run: null })), rest = [];
+  for (const r of ran) { const x = out.find((e) => !e.run && e.d === r.data.date); if (x) x.run = r; else rest.push(r); }
+  for (const r of rest) { const x = out.find((e) => !e.run && Math.abs(diffDays(e.d, r.data.date)) === 1); if (x) x.run = r; }
+  return out;
 }
 // Dzień długiego biegu: settings.run.longDay 0 = poniedziałek … 6 = niedziela; brak = w rytmie co 2 dni od ostatniego biegu
 const RUN_EVERY = 2;
@@ -107,6 +123,8 @@ function longDate(ws) {
 export const runFix = (ws) => M.settings().run?.fix?.[ws] || {};
 export function longKm(p, ws) {
   const wi = weekIdx(p, ws), n = p.weeks || 12, race = M.settings().run?.race?.date;
+  const sl = schedWeek(ws).find((x) => x.k === 'long');
+  if (sl) return Number(sl.km) || 0;
   if (Number(runFix(ws).long) > 0) return Number(runFix(ws).long);
   if (wi < n) return Number(weekPlan(p, wi).long) || 0;
   return race && addDays(ws, 7) === weekStart(race) ? Math.round((Number(weekPlan(p, n - 1).long) || 0) * 0.6) : 0;
@@ -130,7 +148,7 @@ export function longChart(p, stats) {
 const fmtKm = (v) => (v ? v.toLocaleString('pl', { maximumFractionDigits: 1 }) : '0');
 const statsLine = (s) => [
   L(`pobudka o czasie ${s.wake}/${s.days}`, `on-time wake-ups ${s.wake}/${s.days}`),
-  L(`bieg ${s.runs}/3${s.longGoal ? ` (długi ${fmtKm(s.long)}/${s.longGoal} km)` : ''}`, `runs ${s.runs}/3${s.longGoal ? ` (long ${fmtKm(s.long)}/${s.longGoal} km)` : ''}`),
+  L(`bieg ${s.runs}/${s.runGoal}${s.longGoal ? ` (długi ${fmtKm(s.long)}/${s.longGoal} km)` : ''}`, `runs ${s.runs}/${s.runGoal}${s.longGoal ? ` (long ${fmtKm(s.long)}/${s.longGoal} km)` : ''}`),
   s.strengthGoal ? L(`siła ${s.strength}/${s.strengthGoal}`, `strength ${s.strength}/${s.strengthGoal}`) : '',
   L(`magia ${s.magic}/${s.magicGoal} min`, `magic ${s.magic}/${s.magicGoal} min`),
   s.investGoal ? L(`inwestowanie ${s.invest}/${s.investGoal}`, `investing ${s.invest}/${s.investGoal}`) : '',
@@ -170,28 +188,45 @@ function topHtml(ws) {
   return `<div class="pc-top"><p class="eyebrow">${L('Priorytety tygodnia', 'This week’s priorities')}</p><ul>${r.top.map((x, i) => `<li><button class="tick sm${r.topDone?.[i] ? ' on' : ''}" data-plan="top" data-ws="${pws}" data-i="${i}" aria-label="${esc(x)}">${icon('check', 14)}</button><span class="${r.topDone?.[i] ? 'done' : ''}">${esc(x)}</span></li>`).join('')}</ul></div>`;
 }
 
-export function planCard(d) {
+// Tydzień treningów na karcie: każdy dzień z biegiem i siłą. Biegi liczy runplan.js, który importuje ten plik, więc podaje je today.js.
+function weekStrip(ws, d, runs, left) {
+  const t = today(), n = (v) => Number(v).toLocaleString(L('pl', 'en'), { maximumFractionDigits: 1 });
+  let full = fullDayNext();
+  return `<ul class="pc-week">${[...Array(7)].map((_, i) => {
+    const x = addDays(ws, i), did = runsWeek(ws).filter((r) => r.data.date === x), plan = runs.find((r) => r.date === x), out = [];
+    if (did.length) { const km = did.reduce((s, r) => s + (Number(r.data.km) || 0), 0); out.push(`<b class="ok">${icon('check', 13)} ${km ? `${n(km)} km` : L('Bieg', 'Run')}</b>`); }
+    else if (plan && !M.isOff(x)) out.push(`<b>${n(plan.km)} km</b><span>${plan.name}</span>`);
+    const s = strengthWeek(ws).find((r) => r.data.date === x), p = left.find((q) => q.date === x);
+    if (s) out.push(`<b class="ok">${icon('check', 13)} ${s.data.plan === 'legs' ? L('Nogi', 'Legs') : L('Całe ciało', 'Full body')}</b>`);
+    else if (p && !M.isOff(x)) out.push(`<b>${p.k === 'legs' ? L('Nogi', 'Legs') : L('Całe ciało', 'Full body')}</b><span>${p.k === 'legs' ? L('siła', 'strength') : L(`siła, dzień ${full}`, `strength, day ${full}`)}</span>`);
+    if (p?.k === 'full') full++;
+    return `<li class="${x === d ? 'cur' : ''}${x < t ? ' past' : ''}${out.length ? '' : ' rest'}"><small>${parseISO(x).toLocaleDateString(L('pl', 'en-GB'), { weekday: 'short' })} ${dm(x)}</small><div>${out.map((h) => `<p>${h}</p>`).join('') || `<p><span>${M.isOff(x) ? L('urlop', 'break') : L('wolne', 'rest')}</span></p>`}</div></li>`;
+  }).join('')}</ul>`;
+}
+
+// weekOf(ws) i nextOf(d): biegi z runplan.js jako { date, km, name, how }
+export function planCard(d, weekOf = () => [], nextOf = () => null) {
   const p = plan();
   if (!p || !p.start) return '';
   const wi = weekIdx(p, d);
   const firstDay = p.warmupFrom || p.start;
   if (d < firstDay || wi >= (p.weeks || 12)) return '';
   const ws = weekStart(d), wp = weekPlan(p, wi), rec = dayRec(d), weak = !!rec.weak, isT = d === today();
-  const off = M.isOff(d);
+  const off = M.isOff(d), warm = wi < 0; // w rozgrzewce liczą się tylko treningi; reszta kroków wchodzi od startu cyklu
   // --- nagłówek ---
   const head = wi < 0
     ? L(`Rozgrzewka · start za ${diffDays(today(), p.start)} ${plural(diffDays(today(), p.start), 'dzień', 'dni', 'dni')}`, `Warm-up · starts in ${diffDays(today(), p.start)} days`)
     : L(`${p.cycle || 'C1'} · tydzień ${wi + 1} z ${p.weeks || 12}`, `${p.cycle || 'C1'} · week ${wi + 1} of ${p.weeks || 12}`);
-  const st = streak(p, d);
+  const st = warm ? 0 : streak(p, d);
   // --- pierścienie tygodnia ---
   const wakeDays = [...Array(7)].map((_, i) => addDays(ws, i)).filter((x) => x <= today() && wakeOk(p, x)).length;
-  const runs = runsWeek(ws), runN = runs.length, longKm = Math.max(0, ...runs.map((r) => Number(r.data.km) || 0));
+  const runs = runsWeek(ws), runN = runs.length, runT = runGoal(ws);
   const sN = strengthWeek(ws).length, sT = (wp.strength || []).length;
   const mW = magicWeek(ws), mT = p.magicWeek || 210;
   const inv = p.invest || [], invD = investDone(), invWeek = inv.filter((x) => x.w === wi + 1), invWeekDone = invWeek.filter((x) => invD[x.id]).length;
-  const rings = `<div class="pc-rings">
+  const rings = warm ? '' : `<div class="pc-rings">
     ${ring(wakeDays / 7, COLORS.wake, L('Poranek', 'Morning'), L(`${wakeDays}/7 o czasie`, `${wakeDays}/7 on time`))}
-    ${ring((Math.min(runN, 3) + Math.min(sN, sT)) / (3 + sT), COLORS.move, L('Ruch', 'Training'), L(`bieg ${runN}/3 · siła ${sN}/${sT}`, `run ${runN}/3 · strength ${sN}/${sT}`))}
+    ${ring((Math.min(runN, runT) + Math.min(sN, sT)) / (runT + sT), COLORS.move, L('Ruch', 'Training'), L(`bieg ${runN}/${runT} · siła ${sN}/${sT}`, `run ${runN}/${runT} · strength ${sN}/${sT}`))}
     ${ring(mW / mT, COLORS.magic, L('Magia', 'Magic'), `${mW}/${mT} min`)}
     ${ring(invWeek.length ? invWeekDone / invWeek.length : (wi < 0 ? 0 : 1), COLORS.invest, L('Inwestowanie', 'Investing'), invWeek.length ? `${invWeekDone}/${invWeek.length}` : '—')}
   </div>`;
@@ -199,47 +234,56 @@ export function planCard(d) {
   const steps = [];
   // 1. pobudka
   const wake = rec.wake;
-  steps.push(step('wake', wakeOk(p, d), COLORS.wake, wake ? L(`Pobudka ${wake}`, `Woke up ${wake}`) : L('Pobudka', 'Wake up'),
+  if (!warm) steps.push(step('wake', wakeOk(p, d), COLORS.wake, wake ? L(`Pobudka ${wake}`, `Woke up ${wake}`) : L('Pobudka', 'Wake up'),
     wake ? (wakeOk(p, d) ? L(`cel ${p.wake} ✓`, `goal ${p.wake} ✓`) : L(`cel ${p.wake} – jutro się uda`, `goal ${p.wake} – tomorrow`)) : L(`cel ${p.wake}`, `goal ${p.wake}`),
     wake ? `<button class="link-btn small muted" data-plan="wake-clear">${L('zmień', 'change')}</button>`
       : `${isT ? `<button class="btn sm pc-main" data-plan="wake">${L('Wstałem', 'I\'m up')}</button>` : ''}<input type="time" class="pc-time" data-plan="wake-set" aria-label="${L('Godzina pobudki', 'Wake-up time')}" title="${L('albo wpisz godzinę', 'or type the time')}">`));
   // 2. magia
   const mm = magicMin(d), mGoal = weak ? (p.magicMin || 10) : (p.magicDay || 30);
-  steps.push(step('magic', mm >= (p.magicMin || 10), COLORS.magic, L(`Magia przy macie · ${mm}/${mGoal} min`, `Magic at the mat · ${mm}/${mGoal} min`),
-    esc(wp.magic || ''), `<button class="btn ghost sm" data-plan="magic" data-min="10">+10</button><button class="btn ghost sm" data-plan="magic" data-min="30">+30</button>`));
+  if (!warm) steps.push(step('magic', mm >= (p.magicMin || 10), COLORS.magic, L(`Magia przy macie · ${mm}/${mGoal} min`, `Magic at the mat · ${mm}/${mGoal} min`),
+    esc(weak ? L('Dziś wystarczy 10 min z talią na macie.', 'Ten minutes with a deck on the mat is enough today.') : wp.magicDays?.[(parseISO(d).getDay() + 6) % 7] || wp.magic || ''), `<button class="btn ghost sm" data-plan="magic" data-min="10">+10</button><button class="btn ghost sm" data-plan="magic" data-min="30">+30</button>`));
   // 3. trening (tydzień): bieg + siła
   const ranToday = runs.some((r) => r.data.date === d), quickToday = runs.some((r) => r.data.date === d && r.data.quick);
-  const sToday = strengthWeek(ws).find((r) => r.data.date === d), sNext = nextStrength(wp, ws);
-  const runSub = `${L(`bieg ${runN}/3`, `run ${runN}/3`)}${wp.long ? L(` · długi ${longKm ? longKm.toLocaleString('pl', { maximumFractionDigits: 1 }) : 0}/${wp.long} km`, ` · long ${longKm}/${wp.long} km`) : ''}`;
-  const sSub = sToday ? L(`dziś: ${esc(sToday.data.sport)}`, `today: ${esc(sToday.data.sport)}`) : sNext ? L(`siła ${sN}/${sT} · następna: ${sLabel(sNext, fullDayNext())}`, `strength ${sN}/${sT} · next: ${sLabel(sNext, fullDayNext())}`) : (sT ? L(`siła ${sN}/${sT} ✓`, `strength ${sN}/${sT} ✓`) : '');
-  steps.push(step('move', ranToday || !!sToday, COLORS.move, weak ? L('Trening · wersja lekka: 20 min spokojnie albo 10 min rozciągania', 'Training · light: 20 min easy or 10 min stretching') : L('Trening', 'Training'),
-    [runSub, sSub].filter(Boolean).join('<br>'),
-    `<button class="btn ghost sm${ranToday ? ' on' : ''}" data-plan="run"${ranToday && !quickToday ? ' disabled' : ''}>${L('Bieg', 'Run')}${ranToday ? ' ✓' : ''}</button>${sToday ? `<button class="btn ghost sm on" data-plan="strength-undo" data-id="${sToday.id}">${L('Siła ✓', 'Strength ✓')}</button>` : sNext ? `<button class="btn ghost sm" data-plan="strength" data-k="${sNext}">${L('Siła', 'Strength')}</button>` : ''}`));
+  const sToday = strengthWeek(ws).find((r) => r.data.date === d), sNext = nextStrength(wp, ws, d), left = strengthLeft(wp, ws);
+  const wRuns = weekOf(ws), rToday = !ranToday && !off ? wRuns.find((x) => x.date === d) : null, sPlan = !sToday && !off ? left.find((x) => x.date === d) : null;
+  const km = (v) => Number(v).toLocaleString(L('pl', 'en'), { maximumFractionDigits: 1 });
+  const what = [rToday ? `${rToday.name} ${km(rToday.km)} km` : '', sPlan ? L(`siła: ${sLabel(sPlan.k, fullDayNext()).toLowerCase()}`, `strength: ${sLabel(sPlan.k, fullDayNext()).toLowerCase()}`) : ''].filter(Boolean).join(' + ');
+  const title = what && what[0].toUpperCase() + what.slice(1);
+  const did = [ranToday ? L('bieg', 'run') : '', sToday ? L('siła', 'strength') : ''].filter(Boolean).join(' + ');
+  const nx = !rToday && isT ? nextOf(d) : null, inD = nx ? diffDays(d, nx.date) : 0;
+  const nextTxt = nx ? L(`Następny bieg ${inD === 1 ? 'jutro' : `${dm(nx.date)}`}: ${nx.name.toLowerCase()} ${km(nx.km)} km.`, `Next run ${inD === 1 ? 'tomorrow' : `on ${dm(nx.date)}`}: ${nx.name.toLowerCase()}, ${km(nx.km)} km.`) : '';
+  steps.push(step('move', (ranToday || !!sToday) && !what, COLORS.move,
+    weak && what ? L('Trening w wersji lekkiej', 'Light training') : title || (did ? L(`Zrobione: ${did}`, `Done: ${did}`) : L('Dzień bez treningu', 'Rest day')),
+    weak && what ? L('20 min spokojnego biegu albo 10 min rozciągania.', '20 min easy run or 10 min of stretching.') : [rToday?.how, nextTxt].filter(Boolean).join('<br>'),
+    `<button class="btn ghost sm${ranToday ? ' on' : ''}" data-plan="run"${ranToday && !quickToday ? ' disabled' : ''}>${L('Bieg', 'Run')}${ranToday ? ' ✓' : ''}</button>${sToday ? `<button class="btn ghost sm on" data-plan="strength-undo" data-id="${sToday.id}">${L('Siła ✓', 'Strength ✓')}</button>` : sNext ? `<button class="btn ghost sm" data-plan="strength" data-k="${sNext}">${L('Siła', 'Strength')}</button>` : ''}`,
+    weekStrip(ws, d, wRuns, left)));
   // 4. inwestowanie: następna pozycja z listy
   const nextInv = inv.find((x) => !invD[x.id]), invToday = inv.filter((x) => invD[x.id] === d);
-  if (nextInv || invToday.length) {
+  if (!warm && (nextInv || invToday.length)) {
     steps.push(step('invest', invToday.length > 0, COLORS.invest, nextInv ? esc(nextInv.t) : L('Lista nauki skończona', 'Learning list done'),
       [invToday.length ? L(`dziś: ${invToday.map((x) => esc(x.t)).join(', ')}`, `today: ${invToday.map((x) => esc(x.t)).join(', ')}`) : '', invWeek.length ? L(`w tym tygodniu ${invWeekDone}/${invWeek.length}`, `this week ${invWeekDone}/${invWeek.length}`) : ''].filter(Boolean).join(' · '),
       `${invToday.length ? `<button class="link-btn small muted" data-plan="invest-undo">${L('cofnij', 'undo')}</button>` : ''}${nextInv ? `<button class="btn ghost sm" data-plan="invest" data-id="${esc(nextInv.id)}">${L('Zrobione', 'Done')}</button>` : ''}`));
   }
   // 5. telefon do rodziny: od piątku, aż do odhaczenia
   const cd = callDone(ws), who = callWho(p, d), dow = (parseISO(d).getDay() + 6) % 7;
-  if (who && ((dow >= 4 && !cd) || cd?.data.date === d)) {
+  if (!warm && who && ((dow >= 4 && !cd) || cd?.data.date === d)) {
     steps.push(step('call', !!cd, '#fb7185', cd ? L(`Telefon: ${esc(cd.data.call)} ✓`, `Call: ${esc(cd.data.call)} ✓`) : L(`Zadzwoń: ${esc(who)}`, `Call: ${esc(who)}`),
       cd ? '' : L('raz w tygodniu, na zmianę', 'once a week, taking turns'),
       cd ? `<button class="link-btn small muted" data-plan="call-undo">${L('cofnij', 'undo')}</button>` : `<button class="btn ghost sm" data-plan="call" data-who="${esc(who)}">${L('Zrobione', 'Done')}</button>`));
   }
-  const doneAll = dayDone(p, d);
+  const doneAll = !warm && dayDone(p, d);
   // przegląd: w niedzielę za bieżący tydzień; pon–śr – zaległy za poprzedni (jeśli plan już wtedy trwał)
   const pws = addDays(ws, -7);
   let revBlock = '';
-  if (dow === 6 && !review(ws)?.done) revBlock = reviewHtml(p, ws, false);
-  else if (dow <= 2 && !review(pws)?.done && addDays(pws, 6) >= firstDay) revBlock = reviewHtml(p, pws, true);
+  if (warm) revBlock = '';
+  else if (dow === 6 && !review(ws)?.done) revBlock = reviewHtml(p, ws, false);
+  else if (dow <= 2 && !review(pws)?.done && pws >= p.start) revBlock = reviewHtml(p, pws, true);
   else if (dow === 6 && review(ws)?.done) revBlock = `<p class="pc-rev-done">${L('Przegląd tygodnia zapisany ✓', 'Weekly review saved ✓')} <button class="link-btn small muted" data-plan="rev-edit" data-ws="${ws}">${L('edytuj', 'edit')}</button></p>`;
   return `<section class="card plan-card${doneAll ? ' all-done' : ''}" id="plan-card">
     <div class="pc-head"><div><p class="eyebrow">${esc(p.title || 'Plan')}${off ? ` · ${L('urlop', 'break')}` : ''}</p><h3>${head}</h3></div>
       <div class="pc-head-r">${st ? `<span class="pc-streak" title="${L('Dni z rzędu: pobudka o czasie i magia', 'Days in a row: on-time wake-up and magic')}">${icon('flame', 16)} ${st}</span>` : ''}
-      <button class="chip pc-weak${weak ? ' on' : ''}" data-plan="weak" title="${L('Wersje minimum kroków na dziś', 'Minimum versions of today’s steps')}">${L('Słaby dzień', 'Low-energy day')}</button></div></div>
+      ${warm ? '' : `<button class="chip pc-weak${weak ? ' on' : ''}" data-plan="weak" title="${L('Wersje minimum kroków na dziś', 'Minimum versions of today’s steps')}">${L('Słaby dzień', 'Low-energy day')}</button>`}</div></div>
+    ${warm ? `<p class="pc-warm">${L(`Na razie tylko biegi. Od ${dm(p.start)} dochodzą pobudka, magia przy macie, siła i nauka inwestowania.`, `Just runs for now. Wake-ups, magic at the mat, strength and investing start on ${dm(p.start)}.`)}</p>` : ''}
     ${revBlock}
     ${rings}
     ${topHtml(ws)}
@@ -250,8 +294,8 @@ export function planCard(d) {
 
 const nowHM = () => { const n = new Date(); return `${pad(n.getHours())}:${pad(n.getMinutes())}`; };
 
-export function bindPlan(el, d, after) {
-  const redraw = () => { const c = el.querySelector('#plan-card'); if (c) c.outerHTML = planCard(d); after?.(); };
+export function bindPlan(el, d, after, card = () => planCard(d)) {
+  const redraw = () => { const c = el.querySelector('#plan-card'); if (c) c.outerHTML = card(); after?.(); };
   bindLate(el, { rerender: redraw });
   el.addEventListener('change', async (e) => {
     const t = e.target;
@@ -294,7 +338,7 @@ export function bindPlan(el, d, after) {
     else return;
     const wasDone = el.querySelector('#plan-card')?.classList.contains('all-done');
     redraw();
-    if (!wasDone && p && dayDone(p, d)) toast(L('Dzień zaliczony', 'Day done'));
+    if (!wasDone && p && d >= p.start && dayDone(p, d)) toast(L('Dzień zaliczony', 'Day done'));
   });
 }
 

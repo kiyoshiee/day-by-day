@@ -10,7 +10,7 @@ import { L, plural, getLang } from '../i18n.js';
 import { markImported, stravaBadge } from '../imports.js';
 import { timeBtn, tpOpen } from './calendar.js'; // ten sam wybór godziny co w Kalendarzu
 import { TRK_VER, zipEntries, parseTrack, analyze, routeSvg } from '../tracks.js';
-import { runPanel, planPanel, saveLongDay, saveQuality, saveRunKm, predictions, goalModal, raceModal } from '../runplan.js';
+import { runPanel, planPanel, saveLongDay, saveQuality, saveRunKm, saveSched, predictions, goalModal, raceModal } from '../runplan.js';
 
 const FEEL = {
   get 1() { return L('ciężko', 'hard'); },
@@ -327,6 +327,10 @@ export function makeSport(cfg) {
     if (p.add) { history.replaceState(null, '', `#/${cfg.route}`); form({ date: p.d || today() }, ctx); }
     el.addEventListener('change', async (e) => { if (e.target.dataset.action === 'long-day') { await saveLongDay(e.target.value === '' ? null : Number(e.target.value)); ctx.rerender(); savedToast(); }
       if (e.target.dataset.action === 'run-quality') { await saveQuality(e.target.checked); ctx.rerender(); savedToast(); }
+      if (['sched-km', 'sched-day'].includes(e.target.dataset.action)) {
+        const { action, d } = e.target.dataset, ok = await saveSched(d, action === 'sched-km' ? { km: num(e.target.value) } : { d: e.target.value });
+        ctx.rerender(); if (ok) savedToast(); else toast(action === 'sched-km' ? L('Wpisz dystans od 1 do 100 km', 'Enter a distance from 1 to 100 km') : L('Tego dnia jest już inny bieg', 'There is already a run that day'));
+      }
       if (e.target.dataset.action === 'run-km') { await saveRunKm(e.target.dataset.ws, e.target.dataset.kind, e.target.value); ctx.rerender(); savedToast(); } });
     el.addEventListener('click', (e) => {
       const t = e.target.closest('[data-action]');
