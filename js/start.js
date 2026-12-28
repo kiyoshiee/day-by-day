@@ -91,18 +91,15 @@ const chip = (attr, key, on, label) => `<button type="button" class="pill${on ? 
 // Opis aplikacji dla kogoś, kto dostał sam link
 function aboutHtml() {
   const items = [
-    ['today', L('Twój dzień', 'Your day'), L('Nawyki, zadania, kalendarz i notatki. Wieczorem zapisujesz nastrój i to, jak minął dzień.', 'Habits, tasks, calendar and notes. In the evening you log your mood and how the day went.')],
-    ['target', L('Cele i nauka', 'Goals and learning'), L('Cele na cały rok, np. kilometry albo liczba ugotowanych dań. Do tego dziennik nauki języka i powtórki słówek.', 'Goals for the year, like kilometres run or dishes cooked. Plus a language study log and word reviews.')],
-    ['wallet', L('Finanse', 'Finances'), L('Wydatki, przychody i budżety. Widzisz, na co idą pieniądze i ile zostało do końca miesiąca.', 'Spending, income and budgets. You see where your money goes and what’s left for the month.')],
-    ['cook', L('Kuchnia i zakupy', 'Kitchen and shopping'), L('Twoje przepisy i dania ze zdjęciami. Składniki z przepisu dodasz od razu do listy zakupów.', 'Your recipes and photos of what you cooked. Ingredients go straight from a recipe to your shopping list.')],
-    ['music', L('Muzyka', 'Music'), L('Zbiera to, czego słuchasz na Spotify. Możesz wybrać piosenkę dnia i sprawdzić, co leci u Ciebie najczęściej.', 'Collects what you play on Spotify. Pick a song of the day and check what you listen to most.')],
-    ['camera', L('Wspomnienia', 'Memories'), L('Zdjęcie z każdego dnia, mapa podróży i przypomnienie, co działo się tego dnia przed laty.', 'A photo for every day, a map of your travels and a look back at this day in past years.')],
+    ['today', L('Twój dzień i cele', 'Your day and goals'), L('Nawyki, zadania, kalendarz i notatki, a wieczorem nastrój i kilka słów o tym, jak minął dzień. Do tego cele na cały rok i nauka języka.', 'Habits, tasks, calendar and notes, then your mood and a few words about the day in the evening. Plus goals for the year and language study.')],
+    ['wallet', L('Dom i pieniądze', 'Home and money'), L('Wydatki, budżety, przepisy i lista zakupów. Składniki dodasz do niej prosto z przepisu.', 'Spending, budgets, recipes and a shopping list. Add ingredients to it straight from a recipe.')],
+    ['camera', L('Wspomnienia i ludzie', 'Memories and people'), L('Zdjęcie z każdego dnia, piosenka dnia ze Spotify i mapa odwiedzonych miast i krajów. Do tego urodziny bliskich i pomysły na prezenty.', 'A photo for every day, a song of the day from Spotify and a map of the cities and countries you’ve been to. Plus birthdays and gift ideas.')],
   ];
   return `<div class="start-about">
       <h4>${L(`Czym jest ${APP_NAME()}?`, `What is ${APP_NAME()}?`)}</h4>
       <p>${L('To Twój prywatny dziennik całego życia. Codziennie zapisujesz po trochu, a z czasem robią się z tego wykresy, rekordy i podsumowanie roku.', 'It’s your own private log of your whole life. You add a little every day, and over time it turns into charts, records and a year in review.')}</p>
       <ul>${items.map(([ic, t, d]) => `<li>${icon(ic, 22)}<div><b>${t}</b><p>${d}</p></div></li>`).join('')}</ul>
-      <p class="muted small">${L('Są też zakładki na treningi (np. ze Stravy), urodziny bliskich, geocaching i magię karcianą. Włączasz tylko te, których używasz. Aplikacja działa bez internetu i nie ma reklam.', 'There are also tabs for workouts (from Strava, for example), birthdays, geocaching and card magic. Turn on only the ones you use. The app works offline and has no ads.')}</p>
+      <p class="muted small">${L('Są też zakładki na treningi (np. ze Stravy), geocaching i magię karcianą. Włączasz tylko te, których używasz. Aplikacja działa bez internetu i nie ma reklam.', 'There are also tabs for workouts (from Strava, for example), geocaching and card magic. Turn on only the ones you use. The app works offline and has no ads.')}</p>
     </div>`;
 }
 
