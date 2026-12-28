@@ -2465,6 +2465,15 @@ a.card.yr-wrap-card { display: flex; flex-direction: column; align-items: flex-s
 .pc-time { width: 110px; }
 .pc-yay { margin: 12px 0 0; font-weight: 600; color: color-mix(in srgb, var(--green) var(--ink), var(--text)); }
 @media (max-width: 700px) { .pc-rings { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pc-step { grid-template-columns: 26px 1fr; } .pc-ctrl { grid-column: 2; justify-content: flex-start; } }
+.pc-head { flex-wrap: nowrap; }
+.pc-head > div:first-child { min-width: 0; }
+.pc-head-r { flex: none; }
+.pc-fold::before { content: ''; width: 8px; height: 8px; border: solid var(--text); border-width: 0 2px 2px 0; transform: translateY(2px) rotate(-135deg); }
+.plan-card.folded .pc-fold::before { transform: translateY(-2px) rotate(45deg); }
+.plan-card.folded .pc-head { align-items: center; }
+.plan-card.folded h3 { font-size: 16px; line-height: 1.4; }
+.plan-card.folded .pc-warm { margin: 0; font-size: 13px; }
+@media (max-width: 480px) { .pc-head { gap: 8px; } .pc-head-r { gap: 8px; } .pc-head h3 { font-size: 16px; line-height: 1.35; } }
 .pc-warm { margin: 8px 0 0; color: var(--muted); font-size: 14px; line-height: 1.45; }
 .pc-week { grid-column: 1 / -1; list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
 .pc-week li { padding: 12px; border-radius: 12px; background: var(--card-2); border: 1px solid transparent; min-width: 0; }

@@ -204,6 +204,9 @@ function weekStrip(ws, d, runs, left) {
   }).join('')}</ul>`;
 }
 
+// Zwinięta karta (osobno na każdym urządzeniu): zostaje nagłówek i jedna linijka z treningiem na dziś
+const FOLD = 'dpd.planFold';
+const folded = () => { try { return localStorage.getItem(FOLD) === '1'; } catch { return false; } };
 // weekOf(ws) i nextOf(d): biegi z runplan.js jako { date, km, name, how }
 export function planCard(d, weekOf = () => [], nextOf = () => null) {
   const p = plan();
@@ -216,7 +219,7 @@ export function planCard(d, weekOf = () => [], nextOf = () => null) {
   // --- nagłówek ---
   const head = wi < 0
     ? L(`Rozgrzewka · start za ${diffDays(today(), p.start)} ${plural(diffDays(today(), p.start), 'dzień', 'dni', 'dni')}`, `Warm-up · starts in ${diffDays(today(), p.start)} days`)
-    : L(`${p.cycle || 'C1'} · tydzień ${wi + 1} z ${p.weeks || 12}`, `${p.cycle || 'C1'} · week ${wi + 1} of ${p.weeks || 12}`);
+    : L(`${p.cycle || 'C1'} · tydzień ${wi + 1} z ${p.weeks || 12}`, `${p.cycle || 'C1'} · week ${wi + 1} of ${p.weeks || 12}`);
   const st = warm ? 0 : streak(p, d);
   // --- pierścienie tygodnia ---
   const wakeDays = [...Array(7)].map((_, i) => addDays(ws, i)).filter((x) => x <= today() && wakeOk(p, x)).length;
@@ -252,8 +255,9 @@ export function planCard(d, weekOf = () => [], nextOf = () => null) {
   const did = [ranToday ? L('bieg', 'run') : '', sToday ? L('siła', 'strength') : ''].filter(Boolean).join(' + ');
   const nx = !rToday && isT ? nextOf(d) : null, inD = nx ? diffDays(d, nx.date) : 0;
   const nextTxt = nx ? L(`Następny bieg ${inD === 1 ? 'jutro' : `${dm(nx.date)}`}: ${nx.name.toLowerCase()} ${km(nx.km)} km.`, `Next run ${inD === 1 ? 'tomorrow' : `on ${dm(nx.date)}`}: ${nx.name.toLowerCase()}, ${km(nx.km)} km.`) : '';
+  const moveTxt = title || (did ? L(`Zrobione: ${did}`, `Done: ${did}`) : L('Dzień bez treningu', 'Rest day'));
   steps.push(step('move', (ranToday || !!sToday) && !what, COLORS.move,
-    weak && what ? L('Trening w wersji lekkiej', 'Light training') : title || (did ? L(`Zrobione: ${did}`, `Done: ${did}`) : L('Dzień bez treningu', 'Rest day')),
+    weak && what ? L('Trening w wersji lekkiej', 'Light training') : moveTxt,
     weak && what ? L('20 min spokojnego biegu albo 10 min rozciągania.', '20 min easy run or 10 min of stretching.') : [rToday?.how, nextTxt].filter(Boolean).join('<br>'),
     `<button class="btn ghost sm${ranToday ? ' on' : ''}" data-plan="run"${ranToday && !quickToday ? ' disabled' : ''}>${L('Bieg', 'Run')}${ranToday ? ' ✓' : ''}</button>${sToday ? `<button class="btn ghost sm on" data-plan="strength-undo" data-id="${sToday.id}">${L('Siła ✓', 'Strength ✓')}</button>` : sNext ? `<button class="btn ghost sm" data-plan="strength" data-k="${sNext}">${L('Siła', 'Strength')}</button>` : ''}`,
     weekStrip(ws, d, wRuns, left)));
@@ -279,10 +283,16 @@ export function planCard(d, weekOf = () => [], nextOf = () => null) {
   else if (dow === 6 && !review(ws)?.done) revBlock = reviewHtml(p, ws, false);
   else if (dow <= 2 && !review(pws)?.done && pws >= p.start) revBlock = reviewHtml(p, pws, true);
   else if (dow === 6 && review(ws)?.done) revBlock = `<p class="pc-rev-done">${L('Przegląd tygodnia zapisany ✓', 'Weekly review saved ✓')} <button class="link-btn small muted" data-plan="rev-edit" data-ws="${ws}">${L('edytuj', 'edit')}</button></p>`;
+  const fold = folded(), doneN = steps.filter((x) => x.startsWith('<li class="pc-step done"')).length;
+  const foldBtn = `<button class="icon-btn pc-fold" data-plan="fold" aria-expanded="${!fold}" aria-label="${fold ? L('Rozwiń plan', 'Expand the plan') : L('Zwiń plan', 'Collapse the plan')}" title="${fold ? L('Rozwiń', 'Expand') : L('Zwiń', 'Collapse')}"></button>`;
+  if (fold) {
+    const line = [warm ? '' : L(`zrobione ${doneN} z ${steps.length}`, `${doneN} of ${steps.length} done`), revBlock.startsWith('<form') ? L('przegląd tygodnia czeka', 'weekly review is waiting') : ''].filter(Boolean).join(' · ');
+    return `<section class="card plan-card folded${doneAll ? ' all-done' : ''}" id="plan-card"><div class="pc-head"><div><p class="eyebrow">${esc(p.title || 'Plan')} · ${head}</p><h3>${moveTxt}</h3>${line ? `<p class="pc-warm">${line[0].toUpperCase() + line.slice(1)}</p>` : ''}</div><div class="pc-head-r">${foldBtn}</div></div></section>`;
+  }
   return `<section class="card plan-card${doneAll ? ' all-done' : ''}" id="plan-card">
     <div class="pc-head"><div><p class="eyebrow">${esc(p.title || 'Plan')}${off ? ` · ${L('urlop', 'break')}` : ''}</p><h3>${head}</h3></div>
       <div class="pc-head-r">${st ? `<span class="pc-streak" title="${L('Dni z rzędu: pobudka o czasie i magia', 'Days in a row: on-time wake-up and magic')}">${icon('flame', 16)} ${st}</span>` : ''}
-      ${warm ? '' : `<button class="chip pc-weak${weak ? ' on' : ''}" data-plan="weak" title="${L('Wersje minimum kroków na dziś', 'Minimum versions of today’s steps')}">${L('Słaby dzień', 'Low-energy day')}</button>`}</div></div>
+      ${warm ? '' : `<button class="chip pc-weak${weak ? ' on' : ''}" data-plan="weak" title="${L('Wersje minimum kroków na dziś', 'Minimum versions of today’s steps')}">${L('Słaby dzień', 'Low-energy day')}</button>`}${foldBtn}</div></div>
     ${warm ? `<p class="pc-warm">${L(`Na razie tylko biegi. Od ${dm(p.start)} dochodzą pobudka, magia przy macie, siła i nauka inwestowania.`, `Just runs for now. Wake-ups, magic at the mat, strength and investing start on ${dm(p.start)}.`)}</p>` : ''}
     ${revBlock}
     ${rings}
@@ -318,6 +328,10 @@ export function bindPlan(el, d, after, card = () => planCard(d)) {
     const t = e.target.closest('[data-plan]');
     if (!t || t.tagName === 'INPUT') return;
     const a = t.dataset.plan, rec = dayRec(d), p = plan();
+    if (a === 'fold') {
+      try { localStorage.setItem(FOLD, folded() ? '0' : '1'); } catch { /* bez pamięci karta zostaje rozwinięta */ }
+      redraw(); el.querySelector('.pc-fold')?.focus({ preventScroll: true }); return;
+    }
     if (a === 'wake') await saveDay(d, { wake: nowHM() });
     else if (a === 'wake-clear') await saveDay(d, { wake: null });
     else if (a === 'weak') await saveDay(d, { weak: !rec.weak });
