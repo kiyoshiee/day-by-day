@@ -81,7 +81,7 @@ function topCards(d) {
   const bars = [...Array(7)].map((_, i) => {
     const day = addDays(ws, i);
     const p = day > today() ? null : M.dayScore(day, idx).pct;
-    return `<a href="#/dzis?d=${day}" class="wbar${day === d ? ' cur' : ''}${p === null ? ' future' : ''}"><span class="wbar-track"><span style="height:${Math.round((p || 0) * 100)}%"></span></span><small>${DOW_SHORT[i]}</small></a>`;
+    return `<a href="#/dzis?d=${day}" class="wbar${day === d ? ' cur' : ''}${p === null ? ' future' : ''}"${p === null ? '' : ` data-tip="${fmtDate(day, false)}: ${Math.round(p * 100)}%"`}><span class="wbar-track"><span style="height:${Math.round((p || 0) * 100)}%"></span></span><small>${DOW_SHORT[i]}</small></a>`;
   }).join('');
   const wk = M.weekScore(d, idx);
   const mmdd = d.slice(5);
@@ -137,6 +137,7 @@ const weekGoal = (h, d) => M.weekTarget(h, weekStart(d)) || Math.min(7, h.perWee
 const stravaNote = (h, d) => (h.type === 'auto' && stravaPending(h.source, d) ? ` <span class="strava-wait" title="${L('Treningi z tego dnia pojawią się po następnym imporcie ze Stravy', 'Workouts from this day will appear after the next Strava import')}">· ${L('Strava do', 'Strava until')} ${shortDay(stravaUntil())}</span>` : '');
 function habitSub(h, d, idx) {
   if (!M.started(h, d, idx)) return L(`liczy się od ${fmtDate(M.habitStart(h, idx), false)}`, `counts from ${fmtDate(M.habitStart(h, idx), false)}`);
+  if (M.isOff(d, h)) return `${ico('umbrella')} ${L('urlop, nie psuje serii', 'on a break, streak is safe')}`;
   if (!h.perWeek) return (M.selfScreen(h) ? `${L('uzupełnia się sam', 'fills in on its own')}${h.goal ? ' · ' : ''}` : '') + (M.selfScreen(h) && !h.goal ? '' : esc(M.selfScreen(h) ? goalText(h).replace(/ \(.*\)$/, '') : goalText(h))) + stravaNote(h, d);
   const n = weekDone(h, d, idx), goal = weekGoal(h, d);
   return `<span class="wk-prog">${[...Array(goal)].map((_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>${L(`${n} z ${goal} w tym tygodniu`, `${n} of ${goal} this week`)}${n >= goal ? ' ✓' : ''}${stravaNote(h, d)}`;
@@ -150,7 +151,7 @@ function habitRow(h, d, idx) {
     </div>`;
 }
 function groupHead(key, label, list, d, idx) {
-  list = list.filter((h) => M.started(h, d, idx) && !M.pending(h, d, idx)); // nawyk, który jeszcze się nie zaczął, nie zaniża licznika
+  list = list.filter((h) => M.counts(h, d, idx) && !M.pending(h, d, idx)); // nawyk, który jeszcze się nie zaczął albo ma urlop, nie zaniża licznika
   const done = key === 'week' ? list.filter((h) => weekDone(h, d, idx) >= weekGoal(h, d)).length : list.filter((h) => M.isDone(h, M.habitValue(h, d, idx))).length;
   return `<div class="hgroup-head" data-ghead="${key}"><span>${label}</span><b>${done}/${list.length}</b></div>`;
 }

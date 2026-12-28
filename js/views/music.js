@@ -4,7 +4,7 @@ import * as M from '../model.js';
 import * as MU from '../music.js';
 import { yearHeatmap, barChart } from '../charts.js';
 import { icon, todayBtn, sortTh, sortableTable, openModal, closeModal, toast, emptyState } from '../ui.js';
-import { today, addDays, weekStart, fmtDate, esc, sum, iso } from '../util.js';
+import { addDays, weekStart, fmtDate, esc, sum, iso } from '../util.js';
 import { L, plural, locale } from '../i18n.js';
 
 const plays = (n) => `${n.toLocaleString(locale())} ${plural(n, 'odsłuch', 'odsłuchy', 'odsłuchań', ['play', 'plays'])}`;
@@ -31,7 +31,7 @@ function topArtistsHtml(rated) {
 const PERIODS = () => [['week', L('Tydzień', 'Week')], ['month', L('Miesiąc', 'Month')], ['year', L('Rok', 'Year')], ['all_time', L('Od początku', 'All time')]];
 
 export function render(p) {
-  const t = today();
+  const t = MU.musicToday();
   const d = /^\d{4}-\d{2}-\d{2}$/.test(p.d || '') && p.d <= t ? p.d : t;
   const head = `<header class="page-head"><div><p class="eyebrow">ListenBrainz</p><h1>${esc(M.pageTitle('muzyka', L('Muzyka', 'Music')))}</h1></div>
     <div class="head-actions">${MU.ready() ? `<button class="btn ghost" data-action="sync">${icon('sync', 18)} ${L('Odśwież', 'Refresh')}</button>` : ''}<button class="btn ghost" data-action="spotify-import">${icon('upload', 18)} ${L('Import ze Spotify', 'Import from Spotify')}</button><button class="icon-btn" data-action="cfg" aria-label="${L('Ustawienia ListenBrainz', 'ListenBrainz settings')}" title="${L('Ustawienia ListenBrainz', 'ListenBrainz settings')}">${icon('settings', 18)}</button></div></header>`;
@@ -94,6 +94,8 @@ function cfgModal(ctx) {
   openModal(`<h2>ListenBrainz</h2><form class="form">
     <label>${L('Nazwa użytkownika ListenBrainz', 'ListenBrainz username')}<input name="user" value="${esc(c.user || '')}" required autocomplete="off" spellcheck="false" placeholder="${L('np. jan_kowalski', 'e.g. jane_doe')}"></label>
     <p class="muted small">${L('Wystarczy nazwa – odsłuchy na ListenBrainz są publiczne, więc hasło ani klucz nie są potrzebne.', 'The username is enough – listens on ListenBrainz are public, so no password or key is needed.')}</p>
+    <label>${L('Nowy dzień zaczyna się o', 'A new day starts at')}<select name="dayStart">${[0, 1, 2, 3, 4, 5, 6].map((h) => `<option value="${h}"${MU.dayStart() === h ? ' selected' : ''}>${h}:00</option>`).join('')}</select></label>
+    <p class="muted small">${L('Piosenki słuchane przed tą godziną liczą się do poprzedniego dnia.', 'Songs played before this time count towards the previous day.')}</p>
     <div class="form-actions">${c.user ? `<button type="button" class="btn ghost danger" data-off>${L('Odłącz', 'Disconnect')}</button>` : ''}<button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {
     onMount(m) {
       m.querySelector('[data-off]')?.addEventListener('click', async () => { if (!confirm(L('Odłączyć ListenBrainz? Zapisane dni i oceny zostają.', 'Disconnect ListenBrainz? Saved days and ratings stay.'))) return; await db.saveSettings({ ...M.settings(), musicCfg: null }); closeModal(); ctx.rerender(); toast(L('Odłączono', 'Disconnected')); });
@@ -101,7 +103,7 @@ function cfgModal(ctx) {
         e.preventDefault();
         const user = e.target.elements.user.value.trim().replace(/^.*listenbrainz\.org\/user\//, '').replace(/\/.*$/, '');
         const prev = M.settings().musicCfg;
-        await db.saveSettings({ ...M.settings(), musicCfg: { user, syncedTo: c.user === user ? c.syncedTo || 0 : 0, v: c.user === user ? c.v : 0 } });
+        await db.saveSettings({ ...M.settings(), musicCfg: { user, syncedTo: c.user === user ? c.syncedTo || 0 : 0, v: c.user === user ? c.v : 0, dayStart: Number(e.target.elements.dayStart.value), ds: c.ds || 0 } });
         try { await MU.listenCount(); }
         catch (err) {
           await db.saveSettings({ ...M.settings(), musicCfg: prev });
@@ -129,7 +131,7 @@ const topCache = {};
 const mergeTop = (list) => MU.mergeSongs(list.map((x) => ({ t: x.name, a: x.artist, n: Number(x.playcount) || 0, img: x.img, url: x.url }))).slice(0, 8).map((x) => ({ name: x.t, artist: x.a, playcount: x.n, img: x.img, url: x.url }));
 const PERIOD_DAYS = { week: 7, month: 30, year: 365, all_time: 100000 };
 function localTop(per) {
-  const from = per === 'all_time' ? '' : addDays(today(), -PERIOD_DAYS[per] + 1);
+  const from = per === 'all_time' ? '' : addDays(MU.musicToday(), -PERIOD_DAYS[per] + 1);
   const A = new Map(), T = new Map(), credits = MU.creditMap();
   for (const r of db.list('music')) {
     const x = r.data; if (!x.date || x.date < from) continue;
@@ -229,7 +231,7 @@ function spotifyImportModal(ctx) {
 }
 
 export function mount(el, p, ctx) {
-  const t = today();
+  const t = MU.musicToday();
   const d = /^\d{4}-\d{2}-\d{2}$/.test(p.d || '') && p.d <= t ? p.d : t;
   loadTop(el, 'week'); // ListenBrainz albo własne dane (np. z importu Spotify)
   if (MU.ready()) {

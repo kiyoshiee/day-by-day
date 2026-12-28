@@ -332,7 +332,7 @@ document.addEventListener('mouseover', (e) => {
   if (!tip.isConnected) document.body.appendChild(tip);
   const r = t.getBoundingClientRect();
   tip.style.left = `${Math.min(window.innerWidth - tip.offsetWidth - 8, Math.max(8, r.left + r.width / 2 - tip.offsetWidth / 2))}px`;
-  tip.style.top = `${r.top - tip.offsetHeight - 6}px`;
+  tip.style.top = `${r.top - tip.offsetHeight - 6 < 8 ? r.bottom + 6 : r.top - tip.offsetHeight - 6}px`; // brak miejsca u góry = pod elementem
 });
 document.addEventListener('scroll', () => tip.remove(), true);
 

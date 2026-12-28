@@ -55,7 +55,7 @@ export function render() {
   // --- plan tygodni ---
   // plan tygodni: numer + daty po lewej, temat magii jako tytuł, „plakietki” z planem ruchu i nauki,
   // a w minionych/bieżącym tygodniu cztery małe paski wykonania (kolory jak w kartach wyżej)
-  const vac = M.settings().vacations || [];
+  const vac = M.vacations().filter((v) => !v.habits);
   const sName = (k) => (k === 'full' ? L('całe ciało', 'full body') : L('nogi', 'legs'));
   const meter = (v, max, c, lbl) => `<span class="gl-m" style="--c:${c}" title="${esc(lbl)}"><em>${esc(lbl.split(' ')[0].replace(':', ''))} <b>${v}/${max}</b></em><span><i style="width:${Math.min(100, (v / Math.max(1, max)) * 100).toFixed(0)}%"></i></span></span>`;
   // przyszły tydzień: wszystkie biegi z dystansem; trwający i miniony: sam długi, bo reszta już się dzieje

@@ -162,7 +162,7 @@ export function goalsHtml() {
 // Codzienne nawyki z innych zakładek (Cardistry, język) też tu są: dopóki nie ma wpisu, jest co uzupełnić.
 export const undoneHabits = (d = today()) => {
   const idx = M.buildIndex();
-  return M.activeHabits().filter((h) => !h.perWeek && !(d >= today() && M.selfScreen(h)) && !M.isDone(h, M.habitValue(h, d, idx)));
+  return M.activeHabits().filter((h) => !h.perWeek && !M.isOff(d, h) && !(d >= today() && M.selfScreen(h)) && !M.isDone(h, M.habitValue(h, d, idx)));
 };
 export function reminderBanner(d) {
   const r = M.settings().reminder;

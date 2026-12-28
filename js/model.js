@@ -270,12 +270,15 @@ export function goalStart(h, idx) {
   return [ds[i], h.created].filter(Boolean).sort()[0] || today();
 }
 
-// Urlop: settings.vacations = [{ from, to }]. Dni urlopu nie obniżają procentów i nie przerywają serii
+// Urlop: settings.vacations = [{ from, to, habits? }]; habits = id wybranych nawyków, brak = urlop od wszystkich. Dni urlopu nie obniżają procentów i nie przerywają serii
 // (zrobiony nawyk w czasie urlopu nadal się liczy na plus).
 let vacMemo = { raw: 0, v: [] }; // isOff woła się tysiące razy (rok × nawyki) – liczymy raz na wersję ustawień
 export const vacations = () => { const raw = db.get('settings'); if (raw !== vacMemo.raw) vacMemo = { raw, v: (settings().vacations || []).filter((v) => v.from && v.to) }; return vacMemo.v; };
-export const isOff = (d, vs = vacations()) => vs.some((v) => v.from && v.to && d >= v.from && d <= v.to);
-export const counts = (h, d, idx) => started(h, d, idx) && !isOff(d);
+// isOff(d) = urlop od wszystkiego; isOff(d, h) = także urlop od samego tego nawyku
+export const isOff = (d, h) => vacations().some((v) => d >= v.from && d <= v.to && (!v.habits || (!!h && v.habits.includes(h.id))));
+// to samo dla planu: urlop od nawyku liczonego z modułu ('run', 'gym', 'magic')
+export const isOffSrc = (d, src) => isOff(d, settings().habits.find((h) => h.active && h.type === 'auto' && h.source === src));
+export const counts = (h, d, idx) => started(h, d, idx) && !isOff(d, h);
 // Cel X razy w tygodniu obowiązujący w danym tygodniu: zmiana celu nie przelicza wstecz starych tygodni.
 // h.perWeekHist = [{ from: 'YYYY-MM-DD' (poniedziałek), n }] rosnąco; brak = zawsze h.perWeek.
 export const perWeekAt = (h, ws) => {
@@ -293,7 +296,7 @@ export const withPerWeek = (h, n, from) => {
 };
 // Cel tygodniowy pomniejszony o dni urlopu w tym tygodniu (null = cały tydzień wolny)
 export function weekTarget(h, ws) {
-  const off = [0, 1, 2, 3, 4, 5, 6].filter((i) => isOff(addDays(ws, i))).length;
+  const off = [0, 1, 2, 3, 4, 5, 6].filter((i) => isOff(addDays(ws, i), h)).length;
   if (off >= 7) return null;
   const n = Math.min(perWeekAt(h, ws), 7);
   return off ?Math.max(1, Math.round((n * (7 - off)) / 7)) : n;
@@ -306,7 +309,7 @@ export const pending = (h, d, idx) => { if (d < today() || !selfScreen(h)) retur
 export function dayScore(date, idx, habits = activeHabits()) {
   const daily = habits.filter((h) => isDaily(h) && counts(h, date, idx) && !pending(h, date, idx));
   const done = daily.filter((h) => isDone(h, habitValue(h, date, idx))).length;
-  return { done, total: daily.length, pct: daily.length ? done / daily.length : 0, any: done > 0, off: isOff(date) };
+  return { done, total: daily.length, pct: daily.length ? done / daily.length : 0, any: done > 0, off: isOff(date) || habits.some((h) => isDaily(h) && isOff(date, h)) };
 }
 
 // Tydzień (pon–nd) zawierający datę; liczy tylko dni do "dziś".
@@ -330,7 +333,7 @@ export function weekScore(date, idx, habits = activeHabits()) {
 export function streaks(habit, idx, fromDate, toDate) {
   let best = 0, cur = 0;
   for (let d = fromDate; d <= toDate; d = addDays(d, 1)) {
-    if (isDone(habit, habitValue(habit, d, idx))) { cur++; best = Math.max(best, cur); } else if (!isOff(d)) cur = 0;
+    if (isDone(habit, habitValue(habit, d, idx))) { cur++; best = Math.max(best, cur); } else if (!isOff(d, habit)) cur = 0;
   }
   return { best, current: cur };
 }

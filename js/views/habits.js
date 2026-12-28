@@ -58,8 +58,8 @@ function monthView(m) {
       if (d > t) return `<td class="${wk(d, i)}"><span class="cell future"></span></td>`;
       const v = M.habitValue(h, d, idx);
       const lv = M.level(h, v);
-      const title = `${h.name} · ${d}${v !== null && v !== '' ? ' · ' + M.displayValue(h, v) : ''}`;
-      return `<td class="${wk(d, i)}"><button class="cell${lv ? ' on' : ''}${d === t ? ' today' : ''}${!lv && h.type === 'auto' && stravaPending(h.source, d) ? ' pend' : ''}" style="--o:${lv}" data-action="cell" data-h="${h.id}" data-d="${d}" title="${esc(title)}"></button></td>`;
+      const title = `${h.name} · ${d}${v !== null && v !== '' ? ' · ' + M.displayValue(h, v) : ''}${M.isOff(d, h) ? ` · ${L('urlop', 'break')}` : ''}`;
+      return `<td class="${wk(d, i)}"><button class="cell${lv ? ' on' : ''}${d === t ? ' today' : ''}${!lv && h.type === 'auto' && stravaPending(h.source, d) ? ' pend' : ''}${!lv && M.isOff(d, h) ? ' off' : ''}" style="--o:${lv}" data-action="cell" data-h="${h.id}" data-d="${d}" title="${esc(title)}"></button></td>`;
     }).join('');
     const r = habitRate(h, past, idx);
     return `<tr style="--c:${h.color}"><th class="hn"><a href="#/nawyki?v=historia&h=${h.id}" title="${L('Historia nawyku', 'Habit history')}"><span class="dot"></span>${esc(h.name)}</a></th>${cells}<td class="pc">${!M.hasEntries(h, idx) ? '–' : h.perWeek ? `${r.done}×` : Math.round(r.rate * 100) + '%'}</td></tr>`;
@@ -239,13 +239,13 @@ function historyView(sel) {
     let from = null, n = 0, last = null;
     for (const d of dates) {
       if (M.isDone(h, val(d))) { if (!n) from = d; n++; last = d; }
-      else if (d !== t && !M.isOff(d)) { push(from, last, n); n = 0; }
+      else if (d !== t && !M.isOff(d, h)) { push(from, last, n); n = 0; }
     }
     push(from, last, n);
   }
   const lastRun = runs[runs.length - 1];
   // przerwa wypełniona samym urlopem nie kończy obecnej serii
-  const onlyOff = (a, b) => { for (let d = a; d <= b; d = addDays(d, 1)) if (!M.isOff(d)) return false; return true; };
+  const onlyOff = (a, b) => { for (let d = a; d <= b; d = addDays(d, 1)) if (!M.isOff(d, h)) return false; return true; };
   const ongoing = lastRun && (h.perWeek ? lastRun.to >= addDays(t, -dowMon(parseISO(t)) - 1) || onlyOff(addDays(lastRun.to, 1), addDays(t, -dowMon(parseISO(t)) - 1)) : lastRun.to >= addDays(t, -1) || onlyOff(addDays(lastRun.to, 1), addDays(t, -1)));
   const cur = ongoing ? lastRun.n : 0;
   const best = Math.max(0, ...runs.map((x) => x.n));

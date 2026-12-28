@@ -40,7 +40,7 @@ export function streak(p, d) {
   const first = p.start;
   let n = 0, x = dayDone(p, d) ? d : addDays(d, -1);
   for (let i = 0; i < 800 && x >= first; i++, x = addDays(x, -1)) {
-    if (M.isOff(x)) continue;
+    if (M.isOffSrc(x, 'magic')) continue;
     if (!dayDone(p, x)) break;
     n++;
   }
@@ -89,7 +89,7 @@ export function weekStats(p, ws) {
 }
 // Biegi wpisane na konkretne dni: settings.run.sched = [{ d, k: rodzaj, km, how }]. Tydzień, który ma tu wpisy, nie jest już liczony z rytmu.
 export const schedWeek = (ws) => (M.settings().run?.sched || []).filter((x) => inWeek(ws)(x.d)).sort((a, b) => a.d.localeCompare(b.d));
-export const runGoal = (ws) => schedWeek(ws).filter((x) => !M.isOff(x.d)).length || 3;
+export const runGoal = (ws) => schedWeek(ws).filter((x) => !M.isOffSrc(x.d, 'run')).length || 3;
 // Bieg zdejmuje z planu wpis z tego samego dnia, a gdy takiego nie ma, z dnia obok (przesunięcie o dzień to nadal ten sam bieg)
 export function schedState(ws) {
   const ran = runsWeek(ws).sort((a, b) => a.data.date.localeCompare(b.data.date)), out = schedWeek(ws).map((x) => ({ ...x, run: null })), rest = [];
@@ -108,7 +108,7 @@ export function nextRun() {
 // Dni biegowe tygodnia w rytmie co 2 dni od ostatniego biegu; urlop pomijamy
 export function runDays(ws) {
   const from = nextRun(), end = addDays(ws, 6), skip = Math.max(0, Math.ceil(diffDays(from, ws) / RUN_EVERY)), out = [];
-  for (let d = addDays(from, skip * RUN_EVERY); d <= end; d = addDays(d, RUN_EVERY)) if (!M.isOff(d)) out.push(d);
+  for (let d = addDays(from, skip * RUN_EVERY); d <= end; d = addDays(d, RUN_EVERY)) if (!M.isOffSrc(d, 'run')) out.push(d);
   return out;
 }
 // Długi: wybrany dzień tygodnia albo ostatni dzień biegowy; null, gdy w tym tygodniu już żaden nie wypada
@@ -116,7 +116,7 @@ function longDate(ws) {
   const days = runDays(ws), last = days[days.length - 1] || null;
   if (longDay() == null) return last;
   const d = addDays(ws, longDay());
-  if (M.isOff(d)) return last;
+  if (M.isOffSrc(d, 'run')) return last;
   return d >= today() ? d : days[0] || null; // przegapiony przechodzi na najbliższy dzień biegowy
 }
 // Kilometry długiego w tygodniu: ręczna poprawka, plan, a po jego końcu tydzień zejścia z obciążenia przed startem
@@ -195,10 +195,10 @@ function weekStrip(ws, d, runs, left) {
   return `<ul class="pc-week">${[...Array(7)].map((_, i) => {
     const x = addDays(ws, i), did = runsWeek(ws).filter((r) => r.data.date === x), plan = runs.find((r) => r.date === x), out = [];
     if (did.length) { const km = did.reduce((s, r) => s + (Number(r.data.km) || 0), 0); out.push(`<b class="ok">${icon('check', 13)} ${km ? `${n(km)} km` : L('Bieg', 'Run')}</b>`); }
-    else if (plan && !M.isOff(x)) out.push(`<b>${n(plan.km)} km</b><span>${plan.name}</span>`);
+    else if (plan && !M.isOffSrc(x, 'run')) out.push(`<b>${n(plan.km)} km</b><span>${plan.name}</span>`);
     const s = strengthWeek(ws).find((r) => r.data.date === x), p = left.find((q) => q.date === x);
     if (s) out.push(`<b class="ok">${icon('check', 13)} ${s.data.plan === 'legs' ? L('Nogi', 'Legs') : L('Całe ciało', 'Full body')}</b>`);
-    else if (p && !M.isOff(x)) out.push(`<b>${p.k === 'legs' ? L('Nogi', 'Legs') : L('Całe ciało', 'Full body')}</b><span>${p.k === 'legs' ? L('siła', 'strength') : L(`siła, dzień ${full}`, `strength, day ${full}`)}</span>`);
+    else if (p && !M.isOffSrc(x, 'gym')) out.push(`<b>${p.k === 'legs' ? L('Nogi', 'Legs') : L('Całe ciało', 'Full body')}</b><span>${p.k === 'legs' ? L('siła', 'strength') : L(`siła, dzień ${full}`, `strength, day ${full}`)}</span>`);
     if (p?.k === 'full') full++;
     return `<li class="${x === d ? 'cur' : ''}${x < t ? ' past' : ''}${out.length ? '' : ' rest'}"><small>${parseISO(x).toLocaleDateString(L('pl', 'en-GB'), { weekday: 'short' })} ${dm(x)}</small><div>${out.map((h) => `<p>${h}</p>`).join('') || `<p><span>${M.isOff(x) ? L('urlop', 'break') : L('wolne', 'rest')}</span></p>`}</div></li>`;
   }).join('')}</ul>`;
@@ -248,7 +248,7 @@ export function planCard(d, weekOf = () => [], nextOf = () => null) {
   // 3. trening (tydzień): bieg + siła
   const ranToday = runs.some((r) => r.data.date === d), quickToday = runs.some((r) => r.data.date === d && r.data.quick);
   const sToday = strengthWeek(ws).find((r) => r.data.date === d), sNext = nextStrength(wp, ws, d), left = strengthLeft(wp, ws);
-  const wRuns = weekOf(ws), rToday = !ranToday && !off ? wRuns.find((x) => x.date === d) : null, sPlan = !sToday && !off ? left.find((x) => x.date === d) : null;
+  const wRuns = weekOf(ws), rToday = !ranToday && !M.isOffSrc(d, 'run') ? wRuns.find((x) => x.date === d) : null, sPlan = !sToday && !M.isOffSrc(d, 'gym') ? left.find((x) => x.date === d) : null;
   const km = (v) => Number(v).toLocaleString(L('pl', 'en'), { maximumFractionDigits: 1 });
   const what = [rToday ? `${rToday.name} ${km(rToday.km)} km` : '', sPlan ? L(`siła: ${sLabel(sPlan.k, fullDayNext()).toLowerCase()}`, `strength: ${sLabel(sPlan.k, fullDayNext()).toLowerCase()}`) : ''].filter(Boolean).join(' + ');
   const title = what && what[0].toUpperCase() + what.slice(1);

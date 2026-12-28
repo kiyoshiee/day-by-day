@@ -65,7 +65,7 @@ export const cardNext = (d) => { const x = nextRuns(plan()).find((r) => r.date >
 export function weekRuns(p, ws) {
   if (!p?.start || addDays(ws, 6) < (p.warmupFrom || p.start)) return [];
   // biegi wpisane na konkretne dni; opuszczony przepada, więc zostają tylko te od dziś
-  if (schedWeek(ws).length) return schedState(ws).filter((x) => !x.run && x.d >= today() && !M.isOff(x.d)).map(fromSched);
+  if (schedWeek(ws).length) return schedState(ws).filter((x) => !x.run && x.d >= today() && !M.isOffSrc(x.d, 'run')).map(fromSched);
   const t = today(), race = cfg().race, days = runDays(ws), fix = runFix(ws);
   if (raceIn(ws) === 0) { // tydzień startu: spokojnie, krótkie przetarcie i zawody
     const before = days.filter((d) => d < addDays(race.date, -1));

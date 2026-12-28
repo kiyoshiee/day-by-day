@@ -29,6 +29,7 @@ const real = (x) => !isSpecial(x.cat);
 const net = (x) => (isPayback(x) ? { ...x, type: 'out', amount: -x.amount, payback: true } : x);
 const monthKey = (d) => d.slice(0, 7);
 const shiftMonth = (m, n) => { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+const partPct = (v, tot) => { const p = tot ? (v / tot) * 100 : 0; return p > 0 && p < 1 ? L('poniżej 1% całości', 'under 1% of total') : L(`${Math.round(p)}% całości`, `${Math.round(p)}% of total`); };
 const monthLabel = (m) => `${cap(MONTHS[Number(m.slice(5)) - 1])} ${m.slice(0, 4)}`;
 
 // Znacznik „Ostatni import” przy przycisku „Z banku” + do którego dnia są dane z banku
@@ -105,7 +106,7 @@ function yearTab(p) {
     <div class="card kpi"><small>${L('Najdroższy miesiąc', 'Most expensive month')}</small><strong class="kpi-sm">${hi >= 0 ? `${MS[hi]} <span class="muted">${money(mOut[hi])}</span>` : '–'}</strong><span class="muted small">${lo >= 0 && lo !== hi ? L(`najtańszy: ${MS[lo]} ${money(mOut[lo])}`, `cheapest: ${MS[lo]} ${money(mOut[lo])}`) : '&nbsp;'}</span></div>
   </div>
   <section class="card"><div class="row-between"><h3>${L('Miesiąc po miesiącu', 'Month by month')}</h3><span class="legend"><i style="--c:#22c55e"></i>${L('przychody', 'income')} <i style="--c:#ef4444"></i>${L('wydatki', 'expenses')}</span></div>
-    <div class="yr-bars">${months.map((k, i) => { const mx = Math.max(1, ...mOut, ...mIn); return `<div class="yb-col${k === t.slice(0, 7) ? ' cur' : ''}" title="${esc(monthLabel(k))}: +${money(mIn[i])} / −${money(mOut[i])}"><div class="yb-pair"><i class="in" style="height:${Math.round((mIn[i] / mx) * 100)}%"></i><i class="out" style="height:${Math.round((mOut[i] / mx) * 100)}%"></i></div><small>${MS[i]}</small></div>`; }).join('')}</div>
+    <div class="yr-bars">${months.map((k, i) => { const mx = Math.max(1, ...mOut, ...mIn); return `<div class="yb-col${k === t.slice(0, 7) ? ' cur' : ''}" data-tip="${esc(`${monthLabel(k)}\n${L('Przychody', 'Income')}: ${money(mIn[i])}\n${L('Wydatki', 'Expenses')}: ${money(mOut[i])}`)}"><div class="yb-pair"><i class="in" style="height:${Math.round((mIn[i] / mx) * 100)}%"></i><i class="out" style="height:${Math.round((mOut[i] / mx) * 100)}%"></i></div><small>${MS[i]}</small></div>`; }).join('')}</div>
   </section>
   <div class="grid-2 fin-grid">
     <section class="card"><h3>${L('Na co poszło w tym roku', 'Where it went this year')}</h3>${gs.length ? `${ring}
@@ -202,7 +203,7 @@ function overviewTab(p) {
       ${lineChart({ series: [{ values: cum, color: '#ef4444', area: true }, { values: cumP, color: '#94a3b8', dash: true }], labels: days.map((d) => String(Number(d.slice(8)))), height: 160, labelEvery: 5, yFmt: (v) => (v >= 1000 ? `${fmtNum(v / 1000, 1)}k` : v), tips: days.map((d, i) => `${dm(d)}: ${money(cum[i] ?? 0)} · ${L('poprz.', 'prev.')} ${money(cumP[i] ?? 0)}`) })}
       <p class="muted small fin-note">${cum[todayIdx] == null ? '' : paceDiff > 0 ? L(`Do tego dnia wydatki są o <b class="late">${money(paceDiff)} wyższe</b> niż w poprzednim miesiącu.`, `By this day you spent <b class="late">${money(paceDiff)} more</b> than last month.`) : L(`Do tego dnia wydatki są o <b class="ok-txt">${money(-paceDiff)} niższe</b> niż w poprzednim miesiącu.`, `By this day you spent <b class="ok-txt">${money(-paceDiff)} less</b> than last month.`)}</p></section>
     <section class="card"><h3>${L('Ostatnie 6 miesięcy według grup', 'Last 6 months by group')}</h3>
-      <div class="stack-bars">${stack.map((s) => { const tot = sum(s.parts.map((p) => p.v)); return `<div class="sb-col${s.k === m ? ' cur' : ''}" title="${esc(monthLabel(s.k))}: ${money(tot)}"><span class="sb-v">${tot ? (tot >= 1000 ? `${fmtNum(tot / 1000, 1)}k` : Math.round(tot)) : ''}</span><div class="sb-bar" style="height:${Math.round((tot / maxStack) * 100)}%">${s.parts.map((p) => `<i style="flex:${p.v};background:${p.g[4]}" title="${esc(L(p.g[2], p.g[3]))}: ${money(p.v)}"></i>`).join('')}</div><small>${MONTHS_SHORT[Number(s.k.slice(5)) - 1]}</small></div>`; }).join('')}</div>
+      <div class="stack-bars">${stack.map((s) => { const tot = sum(s.parts.map((p) => p.v)); return `<div class="sb-col${s.k === m ? ' cur' : ''}" data-tip="${esc([`${monthLabel(s.k)}: ${money(tot)}`, ...[...s.parts].sort((a, b) => b.v - a.v).map((p) => `${L(p.g[2], p.g[3])}: ${money(p.v)}`)].join('\n'))}"><span class="sb-v">${tot ? (tot >= 1000 ? `${fmtNum(tot / 1000, 1)}k` : Math.round(tot)) : ''}</span><div class="sb-bar" style="--h:${(tot / maxStack).toFixed(3)}">${s.parts.map((p) => `<i style="flex:${p.v};background:${p.g[4]}" data-tip="${esc(`${L(p.g[2], p.g[3])}: ${money(p.v)}\n${partPct(p.v, tot)} · ${monthLabel(s.k)}`)}"></i>`).join('')}</div><small>${MONTHS_SHORT[Number(s.k.slice(5)) - 1]}</small></div>`; }).join('')}</div>
       <div class="legend sb-legend">${GROUPS.filter((g) => stack.some((s) => s.parts.some((p) => p.g === g))).map((g) => `<span><i style="--c:${g[4]}"></i>${esc(L(g[2], g[3]))}</span>`).join('')}</div></section>
   </div>
   <div class="grid-2 fin-grid">
@@ -225,7 +226,7 @@ function monthBody(g) {
   const outs = g.list.filter(real).map(net).filter((x) => x.type === 'out');
   const tot = sum(outs.map((x) => x.amount));
   const byG = GROUPS.map((gr) => ({ g: gr, v: sum(outs.filter((x) => catInfo('out', x.cat).group === gr[0]).map((x) => x.amount)) })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v);
-  const bar = tot > 0 && byG.length ? `<div class="fl-split"><div class="fl-bar">${byG.map((x) => `<i style="flex:${x.v};background:${x.g[4]}" title="${esc(L(x.g[2], x.g[3]))}: ${money(x.v)}"></i>`).join('')}</div>
+  const bar = tot > 0 && byG.length ? `<div class="fl-split"><div class="fl-bar">${byG.map((x) => `<i style="flex:${x.v};background:${x.g[4]}" data-tip="${esc(`${L(x.g[2], x.g[3])}: ${money(x.v)}\n${partPct(x.v, tot)}`)}"></i>`).join('')}</div>
     <div class="fl-legend">${byG.slice(0, 4).map((x) => `<span><i style="background:${x.g[4]}"></i>${fcIcon(x.g[0])} ${esc(L(x.g[2], x.g[3]))} <b>${Math.round((x.v / tot) * 100)}%</b></span>`).join('')}</div></div>` : '';
   const days = []; for (const x of g.list) { const d = days[days.length - 1]; if (d && d.d === x.date) d.list.push(x); else days.push({ d: x.date, list: [x] }); }
   return `${bar}<ul class="fin-list">${days.map((d) => { const o = sum(d.list.filter(real).map(net).filter((x) => x.type === 'out').map((x) => x.amount)); return `<li class="fl-day"><span>${cap(fmtDow(d.d))}, ${Number(d.d.slice(8))} ${MONTHS_SHORT[Number(d.d.slice(5, 7)) - 1]}</span>${o > 0 && d.list.length > 1 ? `<span class="fl-dsum">−${money(o, o % 1 ? 2 : 0)}</span>` : ''}</li>${d.list.map((x) => txRow(x)).join('')}`; }).join('')}</ul>`;
@@ -449,7 +450,7 @@ function investTab() {
   </div>
   <div class="grid-2 fin-grid">
     <section class="card"><div class="row-between"><h3>${L('Podział portfela', 'Allocation')}</h3>${goal ? `<button class="link-btn small" data-action="invest-goal">${L('Plan', 'Plan')}</button>` : ''}</div>
-      <div class="alloc-bar">${rows.map((a, i) => `<span style="width:${totV ? (a.value / totV) * 100 : 0}%;background:${COLORS[i % COLORS.length]}" title="${esc(a.name)}"></span>`).join('')}</div>
+      <div class="alloc-bar">${rows.map((a, i) => `<span style="width:${totV ? (a.value / totV) * 100 : 0}%;background:${COLORS[i % COLORS.length]}" data-tip="${esc(`${a.name}: ${money(a.value)}\n${partPct(a.value, totV)}`)}"></span>`).join('')}</div>
       <ul class="fin-assets">${rows.map((a, i) => `<li><button data-action="edit-asset" data-id="${a.id}"><i style="background:${COLORS[i % COLORS.length]}"></i><span class="fl-main"><b>${esc(a.name)}</b><small class="muted">${esc(KINDS()[a.kind] || '')}${a.valueDate ? ` · ${L('wycena', 'valued')} ${fmtDate(a.valueDate, false)}` : ''}</small></span>
         <span class="fa-num"><b>${money(a.value)}</b><small class="${a.gain < 0 ? 'neg' : 'pos'}">${a.gain < 0 ? '−' : '+'}${money(Math.abs(a.gain))}${a.inv ? ` (${a.gain < 0 ? '−' : '+'}${fmtNum(Math.abs(a.gain / a.inv) * 100, 1)}%)` : ''}</small></span><span class="fa-pct">${totV ? Math.round((a.value / totV) * 100) : 0}%</span></button></li>`).join('')}</ul></section>
     <div class="stack">

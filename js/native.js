@@ -64,7 +64,7 @@ export function reminders(now = Date.now()) {
   for (let i = 0; i < 7; i++) {
     const d = addDays(t0, i);
     if (r.on && !M.isOff(d)) {
-      const left = (i ? M.activeHabits().filter((h) => !h.perWeek) : undoneHabits(d)).filter((h) => h.id !== 'telefon' || !screenOn()); // czas ekranowy wpisze się sam
+      const left = (i ? M.activeHabits().filter((h) => !h.perWeek && !M.isOff(d, h)) : undoneHabits(d)).filter((h) => h.id !== 'telefon' || !screenOn()); // czas ekranowy wpisze się sam
       if (left.length) out.push({ id: `habits:${d}`, at: at(d, r.time), title: L('Jeszcze do odhaczenia', 'Still to tick off'), text: names(left.map((h) => h.name)), left: left.map((h) => ({ id: h.id, name: h.name, tick: tickable(h) })), hash: '#/dzis' });
     }
     const ts = tasks.filter((x) => x.data.due <= d);
@@ -132,7 +132,7 @@ async function saveAuto(h, d, v) {
 
 // Stan dla widżetów: nawyki codzienne, zadania na najbliższy tydzień, nazwy list zakupów, notatki, wydarzenia, bieganie i tydzień
 export function dayState() {
-  const d = today(), idx = M.buildIndex(), until = addDays(d, 7), off = M.isOff(d);
+  const d = today(), idx = M.buildIndex(), until = addDays(d, 7);
   // wszystkie codzienne nawyki; te kilka razy w tygodniu zostają w aplikacji, bo zaległe byłyby na widżecie co dzień
   const mine = M.selfLast(M.activeHabits()).filter((h) => !h.perWeek && (state.version >= ALL_HABITS || !(FORMS[h.source] || selfScreen(h)))).map((h) => {
       if (selfScreen(h)) return { id: h.id, name: h.name, tick: false, auto: true, color: h.color, unit: h.unit || 'min', done: M.isDone(h, M.habitValue(h, d, idx)), goal: h.goal ? `limit: ${fmtNum(h.goal, 1)} ${h.unit || 'min'}` : '' };
@@ -140,11 +140,13 @@ export function dayState() {
       const v = M.habitValue(h, d, idx), num = h.type === 'number' || h.type === 'limit', u = (n) => `${fmtNum(n, 1)} ${h.unit || ''}`.trim();
       return { id: h.id, name: h.name, tick: tickable(h), color: h.color, done: M.isDone(h, v), ...(num ? { num: h.type, unit: h.unit || '', target: Number(h.goal) || 0, val: u(Number(v) || 0), zero: u(0), goal: h.goal ? `${h.type === 'limit' ? L('limit', 'limit') : L('cel', 'goal')}: ${u(h.goal)}` : '' } : {}) };
     });
+  // nawyki na urlopie znikają z dzisiejszej listy; defs = wszystkie, do przewijania poprzednich dni
+  const resting = new Set(M.activeHabits().filter((h) => M.isOff(d, h)).map((h) => h.id)), now = mine.filter((h) => !resting.has(h.id));
   // ostatnie 7 dni do przewijania strzałkami (od APK 0.9.7): { id: [wpisana liczba, czy zrobione] }
   const days = Object.fromEntries([...Array(7)].map((_, i) => addDays(d, -i)).map((x) => [x, M.isOff(x) ? { off: true } : { h: Object.fromEntries(M.activeHabits().filter((h) => mine.some((m) => m.id === h.id)).map((h) => [h, M.habitValue(h, x, idx)]).filter(([, v]) => v !== null && v !== '' && v !== false).map(([h, v]) => [h.id, [shown(h, v), M.isDone(h, v)]])) }]));
   return {
     date: d,
-    habits: off ? [] : mine, ...(off ? { defs: mine } : {}), days,
+    habits: now, ...(now.length < mine.length ? { defs: mine } : {}), days,
     tasks: M.moduleOn('zadania') ? db.list('task').filter((x) => !x.data.done && x.data.due && x.data.due <= until).sort((a, b) => a.data.due.localeCompare(b.data.due)).slice(0, 60).map((x) => ({ id: x.id, name: x.data.title, due: x.data.due })) : [],
     tasksDone: M.moduleOn('zadania') ? db.list('task').filter((x) => x.data.done && String(x.data.doneAt || '').slice(0, 10) === d).length : 0,
     lists: M.moduleOn('zakupy') ? shopLists().map((x) => ({ id: x.id, name: x.name })) : [],

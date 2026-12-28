@@ -144,7 +144,7 @@ export function insightsView() {
 
 function fill(box, ctx) {
   const c = collect();
-  const vac = M.vacations().length;
+  const vac = M.vacations().some((v) => !v.habits);
   box.innerHTML = `<p class="muted small in-intro">${L(`Na podstawie ${c.days.length} ${plural(c.days.length, 'dnia', 'dni', 'dni')} z ostatnich 12 miesięcy${vac ? ' (bez dni urlopu)' : ''}.`, `Based on ${c.days.length} ${c.days.length === 1 ? 'day' : 'days'} from the last 12 months${vac ? ' (excluding breaks)' : ''}.`)}</p>
     <div class="grid-2 in-grid">${monthsCard(c)}${weekdayCard(c)}${trendsCard(c)}${weatherCard(c)}</div>`;
   bindWeather(box, ctx);
