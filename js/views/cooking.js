@@ -98,7 +98,7 @@ function journalTab(p, meals, byName) {
   const card = (m) => `<button class="meal" data-action="open" data-id="${m.id}">
       <span class="meal-img"${m.data.photos?.length ? ` data-zoom="${m.id}" title="${L('Powiększ zdjęcie', 'Enlarge photo')}"` : ''}>${m.data.photos?.length ? `<img data-blob="${esc(m.data.photos[0])}" alt=""><span class="meal-zoom" aria-hidden="true">${icon('expand', 15)}${m.data.photos.length > 1 ? `<small>${m.data.photos.length}</small>` : ''}</span>` : `<span class="no-img">${icon('cook', 32)}</span>`}
         ${m.data.verdict ? `<span class="verdict v-${m.data.verdict}">${VERDICT_SHORT[m.data.verdict]}</span>` : ''}</span>
-      <span class="meal-body"><b>${esc(m.data.name)}</b><span class="row-between">${stars(m.data.rating || 0)}<small class="muted">${m.data.minutes ? `${icon('cook', 12)} ${fmtMin(Number(m.data.minutes))} · ` : ''}${fmtDate(m.data.date, !m.data.date.startsWith(t.slice(0, 4)))}</small></span></span>
+      <span class="meal-body"><b>${esc(m.data.name)}</b><span class="row-between">${stars(m.data.rating || 0)}<small class="muted meal-meta">${m.data.minutes ? `<span>${icon('cook', 12)} ${fmtMin(Number(m.data.minutes))}</span>` : ''}<span>${fmtDate(m.data.date, !m.data.date.startsWith(t.slice(0, 4)))}</span></small></span></span>
     </button>`;
   return `${favs.length ? `<div class="card"><h3>${L('Najczęściej gotowane', 'Cooked most often')}</h3><div class="fav-row">${favs.map((x) => `<a class="chip" href="#/kuchnia?tab=dziennik&q=${encodeURIComponent(x.name)}">${esc(x.name)} <b>${x.n}×</b></a>`).join('')}</div></div>` : ''}
   <div class="filter-bar">

@@ -1785,6 +1785,7 @@ form .catpick { display: flex; }
 .yr-groups small { text-align: right; }
 .yr-cats { margin: 8px 0 0; }
 .yr-cats li { grid-template-columns: minmax(0, 1.4fr) minmax(40px, 1fr) 72px !important; gap: 12px; } .yr-cats li b { text-align: right; } .yr-cats li > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 690px) { .yr-cats { gap: 12px; } .yr-cats li { grid-template-columns: minmax(0, 1fr) auto !important; gap: 6px 12px; } .yr-cats li > span:first-child { white-space: normal; } .yr-cats .fc-subbar { grid-row: 2; grid-column: 1 / -1; } }
 .ev-time.multi { font-size: 12px; white-space: nowrap; }
 .cal-ev.multi { background: color-mix(in srgb, var(--accent) 22%, transparent); border-radius: 0; margin-inline: -4px; padding-inline: 6px; }
 .cal-ev.multi.first { border-radius: 6px 0 0 6px; margin-left: 0; }
@@ -2375,7 +2376,7 @@ a.card.yr-wrap-card { display: flex; flex-direction: column; align-items: flex-s
 .yr-wrap-card .ywc-txt > span { line-height: 1.5; }
 @media (max-width: 520px) { a.card.yr-wrap-card { padding: 20px; } }
 /* Odstępy: podpis/przypis bezpośrednio pod wykresem, legendą, przyciskami lub siatką kafelków */
-.chart-wrap + p, .chart-wrap + .muted, .heat-legend + p, .form-actions + p, .form + .link-btn,
+.chart-wrap + p, .chart-wrap + .muted, .heat-legend + p, .form-actions + p, .modal > .form + p, .form + .link-btn,
 [class*="grid"] + p.muted, [class*="tiles"] + p.muted, .recs + p.muted { margin-top: 12px; }
 .form + .link-btn { display: inline-block; }
 /* Muzyka: ręczny wybór piosenki dnia */
@@ -2965,6 +2966,11 @@ select:not([multiple]):not([size]):hover { border-color: color-mix(in srgb, var(
 .meal-body > b + * { margin-top: auto; }
 .meal-body > .row-between { flex-direction: column; align-items: flex-start; gap: 4px; }
 .meal-body > .row-between > small { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+/* czas · data: gdy się nie mieszczą, data schodzi pod czas, a kropka znika (wystaje poza lewą krawędź) */
+.meal-body > .row-between > .meal-meta { display: block; max-width: 100%; overflow: hidden; white-space: normal; line-height: 1.5; }
+.meal-meta > span { position: relative; display: inline-flex; align-items: center; gap: 4px; margin: 0 14px 0 0; white-space: nowrap; vertical-align: top; }
+.meal-meta > span + span { margin: 0; }
+.meal-meta > span + span::before { content: '·'; position: absolute; left: -9px; }
 
 /* Nastrój i energia: kolor wg poziomu (1 czerwony → 5 zielony) zamiast wszędzie akcentu */
 .mood[data-v="1"] { --lv: var(--red); } .mood[data-v="2"] { --lv: var(--orange); } .mood[data-v="3"] { --lv: var(--amber); }
@@ -3097,7 +3103,6 @@ label.set-row { cursor: pointer; }
 .set-list .set-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 10px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .set-list .dot { flex: none; margin: 0 5px; }
 .set-list li.off :is(.set-txt, .set-ic, .dot) { opacity: .6; }
-.set-list label .set-txt small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .set-list .name-input { flex: 1; min-width: 0; margin: 0; padding: 8px 12px; }
 .set-list .name-input::placeholder { color: var(--text); opacity: 1; }
 .set-list .he-actions { gap: 4px; }

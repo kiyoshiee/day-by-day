@@ -4,7 +4,7 @@ import * as M from '../model.js';
 import * as MU from '../music.js';
 import { yearHeatmap, barChart } from '../charts.js';
 import { icon, todayBtn, sortTh, sortableTable, openModal, closeModal, toast, emptyState } from '../ui.js';
-import { addDays, weekStart, fmtDate, esc, sum, iso } from '../util.js';
+import { addDays, weekStart, fmtDate, esc, sum, iso, MONTHS_SHORT } from '../util.js';
 import { L, plural, locale } from '../i18n.js';
 
 const plays = (n) => `${n.toLocaleString(locale())} ${plural(n, 'odsłuch', 'odsłuchy', 'odsłuchań', ['play', 'plays'])}`;
@@ -48,7 +48,7 @@ export function render(p) {
   const r = MU.dayRec(d);
   const syncedAt = MU.cfg().syncedAt;
   return `${head}
-  <div class="toolbar mu-daynav"><a class="icon-btn" href="#/muzyka?d=${addDays(d, -1)}" aria-label="${L('Poprzedni dzień', 'Previous day')}">${icon('left')}</a><span class="mu-dpick"><b>${d === t ? L('Dziś', 'Today') : fmtDate(d)}</b><label class="icon-btn date-pick" aria-label="${L('Wybierz dzień', 'Pick a day')}">${icon('calendar', 18)}<input type="date" value="${d}" max="${t}" data-mu-date></label></span><a class="icon-btn${d >= t ? ' disabled' : ''}" href="#/muzyka?d=${addDays(d, 1)}" aria-label="${L('Następny dzień', 'Next day')}">${icon('right')}</a>${todayBtn('#/muzyka', d === t)}</div>
+  <div class="toolbar mu-daynav"><a class="icon-btn" href="#/muzyka?d=${addDays(d, -1)}" aria-label="${L('Poprzedni dzień', 'Previous day')}">${icon('left')}</a><span class="mu-dpick"><b>${d === t ? L('Dziś', 'Today') : matchMedia('(max-width: 690px)').matches ? `${Number(d.slice(8))} ${MONTHS_SHORT[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}` : fmtDate(d)}</b><label class="icon-btn date-pick" aria-label="${L('Wybierz dzień', 'Pick a day')}">${icon('calendar', 18)}<input type="date" value="${d}" max="${t}" data-mu-date></label></span><a class="icon-btn${d >= t ? ' disabled' : ''}" href="#/muzyka?d=${addDays(d, 1)}" aria-label="${L('Następny dzień', 'Next day')}">${icon('right')}</a>${todayBtn('#/muzyka', d === t)}</div>
   <div class="grid-4 kpis">
     <div class="card kpi"><small>${L('Dziś', 'Today')}</small><strong>${(byDate[t]?.plays || 0).toLocaleString(locale())}</strong><span class="muted small">${plural(byDate[t]?.plays || 0, 'odsłuch', 'odsłuchy', 'odsłuchań', ['play', 'plays'])}</span></div>
     <div class="card kpi"><small>${L('Ten tydzień', 'This week')}</small><strong>${sumFrom(weekStart(t)).toLocaleString(locale())}</strong><span class="muted small">${plural(sumFrom(weekStart(t)), 'odsłuch', 'odsłuchy', 'odsłuchań', ['play', 'plays'])}</span></div>
