@@ -16,11 +16,13 @@ export const musicToday = () => dayOfTs(Date.now());
 const rawRec = (d) => db.get(`music:${d}`)?.data || null; // zapis bez łączenia (do ponownego zapisu)
 export const dayRec = (d) => { const r = db.get(`music:${d}`)?.data; return r ? { ...r, tracks: mergeSongs(r.tracks) } : null; };
 // Piosenka dnia: wybrana ręcznie, inaczej najczęściej słuchana
-// Wybrana: liczba odsłuchań z bieżącego zapisu dnia, nie z chwili wyboru (poza 8 najczęstszymi jej nie znamy, więc bez liczby)
-export const songOf = (r) => { if (!r) return null; const all = mergeSongs(r.tracks); return r.pick ? { ...r.pick, n: all.find((x) => sameSong(x, r.pick))?.n } : all[0] || null; };
+// Wybrana: liczba odsłuchań z bieżącego zapisu dnia, nie z chwili wyboru (spoza 8 najczęstszych: pick.c, przeliczane przy pobieraniu)
+export const songOf = (r) => { if (!r) return null; const all = mergeSongs(r.tracks); return r.pick ? { ...r.pick, n: all.find((x) => sameSong(x, r.pick))?.n || r.pick.c } : all[0] || null; };
 
 // Wybrana inna niż ta, która sama wyszłaby na pierwsze miejsce (przy remisie wybór też się liczy)
 export const isPicked = (r) => { if (!r?.pick) return false; const [a, b] = mergeSongs(r.tracks); return !(a && sameSong(a, r.pick) && (a.n || 0) > (b?.n || 0)); };
+
+const recountPick = (old, all) => (old?.pick ? { pick: { ...old.pick, c: all.find((x) => sameSong(x, old.pick))?.n || 0 } } : {});
 
 export const ready = () => !!cfg().user;
 
@@ -88,8 +90,8 @@ export function sync(onProgress) {
     let from = 0;
     // zmieniona godzina początku dnia: całą historię z ListenBrainz dzielimy na dni od nowa; was[godzina][dzień] = odsłuchy według godziny, z którą dzień był liczony
     const h = dayStart(), moved = !!c.syncedTo && (c.ds || 0) !== h, was = Object.fromEntries(db.list('music').map((r) => [r.data.ds || 0, {}]));
-    // v6: bez powtórek z Last.fm (z zachowaniem okładek) – jednorazowo pobieramy całą historię jeszcze raz (oceny i wybory zostają)
-    if (c.syncedTo && c.v === 6 && !moved) from = startOf(dayOfTs(c.syncedTo * 1000, h), h);
+    // v7: bez powtórek z Last.fm, z liczbą odsłuchań wybranej piosenki – jednorazowo pobieramy całą historię jeszcze raz (oceny i wybory zostają)
+    if (c.syncedTo && c.v === 7 && !moved) from = startOf(dayOfTs(c.syncedTo * 1000, h), h);
     const days = {}, heard = [];
     let maxUts = c.syncedTo || 0, maxTs = Math.floor(Date.now() / 1000) + 60, page = 0, got = 0;
     for (;;) {
@@ -128,11 +130,11 @@ export function sync(onProgress) {
     const items = Object.entries(days).filter(([d]) => !imported(d)).sort(([a], [b]) => a.localeCompare(b)).map(([d, v]) => {
       const old = dayRec(d) || {};
       const all = mergeSongs(creditDay(v, credits)), tracks = all.slice(0, 8);
-      return { kind: 'music', id: `music:${d}`, data: { ...old, date: d, plays: v.plays, tracks, arts: topArts(v.arts), rnd: pickRnd(d, old, all, used, ratedAt), ds: h } };
+      return { kind: 'music', id: `music:${d}`, data: { ...old, ...recountPick(old, all), date: d, plays: v.plays, tracks, arts: topArts(v.arts), rnd: pickRnd(d, old, all, used, ratedAt), ds: h } };
     });
     for (const d of new Set(Object.values(was).flatMap((x) => Object.keys(x)))) if (!days[d] && rawRec(d) && known(d) && !imported(d)) items.push(emptied(d, h));
     for (let i = 0; i < items.length; i += 400) await db.saveMany(items.slice(i, i + 400));
-    await db.saveSettings({ ...M.settings(), musicCfg: { ...cfg(), syncedTo: maxUts, syncedAt: Date.now(), v: 6, ds: h } });
+    await db.saveSettings({ ...M.settings(), musicCfg: { ...cfg(), syncedTo: maxUts, syncedAt: Date.now(), v: 7, ds: h } });
     return items.length;
   })().finally(() => { running = null; });
   return running;
@@ -148,7 +150,7 @@ export async function rate(d, rating) {
 }
 export async function pick(d, track) {
   const r = rawRec(d) || { date: d, plays: 0, tracks: [] };
-  await db.save('music', { ...r, pick: track || null }, `music:${d}`);
+  await db.save('music', { ...r, pick: track ? { ...track, c: track.n || 0 } : null }, `music:${d}`);
 }
 // Wszystkie utwory danego dnia prosto z ListenBrainz (w zapisie dnia trzymamy tylko 8 najczęstszych)
 export async function dayTracks(d) {
@@ -294,7 +296,7 @@ export async function importSpotify(files) {
     const all = mergeSongs(creditDay(v, credits)), tracks = all.slice(0, 8);
     // okładki z ListenBrainz zostają, jeśli utwór się powtarza
     for (const tr of tracks) { const o = old?.tracks?.find((z) => sameSong(z, tr)); if (o?.img) tr.img = o.img; }
-    items.push({ kind: 'music', id: `music:${d}`, data: { ...(old || {}), date: d, plays: v.plays, tracks, arts: topArts(v.arts), rnd: pickRnd(d, old, all, used, ratedAt), ds: h } });
+    items.push({ kind: 'music', id: `music:${d}`, data: { ...(old || {}), ...recountPick(old, all), date: d, plays: v.plays, tracks, arts: topArts(v.arts), rnd: pickRnd(d, old, all, used, ratedAt), ds: h } });
   }
   for (const d of new Set(Object.values(was).flatMap((x) => Object.keys(x)))) { const o = rawRec(d); if (!days[d] && o && recount(d, o)) items.push(emptied(d, h)); }
   for (let i = 0; i < items.length; i += 400) await db.saveMany(items.slice(i, i + 400));

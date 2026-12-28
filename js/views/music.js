@@ -30,6 +30,10 @@ function topArtistsHtml(rated) {
 }
 const PERIODS = () => [['week', L('Tydzień', 'Week')], ['month', L('Miesiąc', 'Month')], ['year', L('Rok', 'Year')], ['all_time', L('Od początku', 'All time')]];
 
+// Lista „Tego dnia słuchane”: w zapisie dnia jest 8 najczęstszych utworów, resztę „Pokaż wszystkie” dociąga z ListenBrainz
+const playedRow = (s, i, hidden) => `<li${hidden ? ' hidden' : ''}>${MU.coverHtml(s, 38)}<span class="mu-meta"><b>${esc(s.t)}</b><small class="muted">${esc(s.a)}</small></span>${MU.spotifyHtml(s)}<small class="mu-cnt">${s.n}×</small><button class="btn ghost sm" data-pick="${i}">${L('Piosenka dnia', 'Song of the day')}</button></li>`;
+const moreThanSaved = (r) => (r.plays || 0) > sum(r.tracks.map((x) => x.n || 0));
+
 export function render(p) {
   const t = MU.musicToday();
   const d = /^\d{4}-\d{2}-\d{2}$/.test(p.d || '') && p.d <= t ? p.d : t;
@@ -38,8 +42,12 @@ export function render(p) {
   if (!MU.ready() && !db.list('music').length) return head + setupCard();
   const recs = db.list('music').map((r) => r.data).filter((r) => r.date).sort((a, b) => b.date.localeCompare(a.date));
   const byDate = Object.fromEntries(recs.map((r) => [r.date, r]));
-  const sumFrom = (from) => sum(recs.filter((r) => r.date >= from).map((r) => r.plays || 0));
-  const y = Number(p.y) || Number(t.slice(0, 4));
+  // Kafelki liczą się dla wybranego dnia: ten dzień, jego tydzień i rok
+  const sumIn = (from, to) => sum(recs.filter((r) => r.date >= from && r.date <= to).map((r) => r.plays || 0));
+  const w0 = weekStart(d), w1 = addDays(w0, 6), dy = d.slice(0, 4), dayN = byDate[d]?.plays || 0, weekN = sumIn(w0, w1);
+  const mon = (x) => MONTHS_SHORT[Number(x.slice(5, 7)) - 1];
+  const weekLabel = w0 === weekStart(t) ? L('Ten tydzień', 'This week') : `${Number(w0.slice(8))}${mon(w0) === mon(w1) ? '' : ` ${mon(w0)} `}–${mon(w0) === mon(w1) ? '' : ' '}${Number(w1.slice(8))} ${mon(w1)}`;
+  const y = Number(p.y) || Number(dy);
   const yearPlays = recs.filter((r) => r.date.startsWith(String(y))).map((r) => r.plays || 0);
   const maxP = Math.max(1, ...yearPlays);
   const years = [...new Set(recs.map((r) => r.date.slice(0, 4)))].sort().reverse();
@@ -50,15 +58,15 @@ export function render(p) {
   return `${head}
   <div class="toolbar mu-daynav"><a class="icon-btn" href="#/muzyka?d=${addDays(d, -1)}" aria-label="${L('Poprzedni dzień', 'Previous day')}">${icon('left')}</a><span class="mu-dpick"><b>${d === t ? L('Dziś', 'Today') : matchMedia('(max-width: 690px)').matches ? `${Number(d.slice(8))} ${MONTHS_SHORT[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}` : fmtDate(d)}</b><label class="icon-btn date-pick" aria-label="${L('Wybierz dzień', 'Pick a day')}">${icon('calendar', 18)}<input type="date" value="${d}" max="${t}" data-mu-date></label></span><a class="icon-btn${d >= t ? ' disabled' : ''}" href="#/muzyka?d=${addDays(d, 1)}" aria-label="${L('Następny dzień', 'Next day')}">${icon('right')}</a>${todayBtn('#/muzyka', d === t)}</div>
   <div class="grid-4 kpis">
-    <div class="card kpi"><small>${L('Dziś', 'Today')}</small><strong>${(byDate[t]?.plays || 0).toLocaleString(locale())}</strong><span class="muted small">${plural(byDate[t]?.plays || 0, 'odsłuch', 'odsłuchy', 'odsłuchań', ['play', 'plays'])}</span></div>
-    <div class="card kpi"><small>${L('Ten tydzień', 'This week')}</small><strong>${sumFrom(weekStart(t)).toLocaleString(locale())}</strong><span class="muted small">${plural(sumFrom(weekStart(t)), 'odsłuch', 'odsłuchy', 'odsłuchań', ['play', 'plays'])}</span></div>
-    <div class="card kpi"><small>${L('Ten rok', 'This year')}</small><strong>${sumFrom(`${t.slice(0, 4)}-01-01`).toLocaleString(locale())}</strong><span class="muted small">${((n) => `${n} ${plural(n, "dzień z muzyką", "dni z muzyką", "dni z muzyką", ["day with music", "days with music"])}`)(recs.filter((x) => x.date.startsWith(t.slice(0, 4)) && x.plays).length)}</span></div>
+    <div class="card kpi"><small>${d === t ? L('Dziś', 'Today') : fmtDate(d, false)}</small><strong>${dayN.toLocaleString(locale())}</strong><span class="muted small">${plural(dayN, 'odsłuch', 'odsłuchy', 'odsłuchań', ['play', 'plays'])}</span></div>
+    <div class="card kpi"><small>${weekLabel}</small><strong>${weekN.toLocaleString(locale())}</strong><span class="muted small">${plural(weekN, 'odsłuch', 'odsłuchy', 'odsłuchań', ['play', 'plays'])}</span></div>
+    <div class="card kpi"><small>${dy === t.slice(0, 4) ? L('Ten rok', 'This year') : L(`Rok ${dy}`, `Year ${dy}`)}</small><strong>${sumIn(`${dy}-01-01`, `${dy}-12-31`).toLocaleString(locale())}</strong><span class="muted small">${((n) => `${n} ${plural(n, "dzień z muzyką", "dni z muzyką", "dni z muzyką", ["day with music", "days with music"])}`)(recs.filter((x) => x.date.startsWith(dy) && x.plays).length)}</span></div>
     <div class="card kpi"><small>${L('Łącznie', 'All time')}</small><strong>${sum(recs.map((x) => x.plays || 0)).toLocaleString(locale())}</strong><span class="muted small">${syncedAt ? `${L('odświeżono', 'updated')} ${iso(new Date(syncedAt)) === t ? '' : `${fmtDate(iso(new Date(syncedAt)), false)}, `}${new Date(syncedAt).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}` : ''}</span></div>
   </div>
   <div class="grid-2 mu-top">
     <div class="stack">
       ${MU.songCard(d, { choose: true })}
-      ${r?.tracks?.length > 1 ? `<details class="card mu-played"${window.innerWidth > 820 ? ' open' : ''}><summary><h3>${L('Tego dnia słuchane', 'Played that day')} <span class="muted">${r.tracks.length}</span></h3></summary><ul class="mu-list">${r.tracks.map((s, i) => `<li${i >= 4 ? ' hidden' : ''}>${MU.coverHtml(s, 38)}<span class="mu-meta"><b>${esc(s.t)}</b><small class="muted">${esc(s.a)}</small></span>${MU.spotifyHtml(s)}<small class="mu-cnt">${s.n}×</small><button class="btn ghost sm" data-pick="${i}">${L('Piosenka dnia', 'Song of the day')}</button></li>`).join('')}</ul>${r.tracks.length > 4 ? `<button type="button" class="btn ghost sm" data-played-all>${L('Pokaż wszystkie', 'Show all')}</button>` : ''}</details>` : ''}
+      ${r?.tracks?.length > 1 ? `<details class="card mu-played"${window.innerWidth > 820 ? ' open' : ''}><summary><h3>${L('Tego dnia słuchane', 'Played that day')} <span class="muted">${plays(r.plays || 0)}</span></h3></summary><ul class="mu-list">${r.tracks.map((s, i) => playedRow(s, i, i >= 5)).join('')}</ul>${r.tracks.length > 5 || moreThanSaved(r) ? `<button type="button" class="btn ghost sm" data-played-all>${L('Pokaż wszystkie', 'Show all')}</button>` : ''}</details>` : ''}
     </div>
     <section class="card tp-card"><div class="row-between"><h3>${L('Najczęściej', 'Top')}</h3><div class="seg sm" data-period>${PERIODS().map(([k, l], i) => `<a href="#" data-per="${k}" class="${i === 0 ? 'on' : ''}">${l}</a>`).join('')}</div></div>
       <div data-top><p class="muted small">${L('Wczytywanie…', 'Loading…')}</p></div></section>
@@ -234,6 +242,7 @@ function spotifyImportModal(ctx) {
 export function mount(el, p, ctx) {
   const t = MU.musicToday();
   const d = /^\d{4}-\d{2}-\d{2}$/.test(p.d || '') && p.d <= t ? p.d : t;
+  let played = null; // pełna lista utworów dnia, gdy już pobrana
   loadTop(el, 'week'); // ListenBrainz albo własne dane (np. z importu Spotify)
   if (MU.ready()) {
     MU.syncIfStale().then((n) => { if (n) ctx.rerender(); });
@@ -247,7 +256,7 @@ export function mount(el, p, ctx) {
       el.querySelector('[data-top]').innerHTML = `<p class="muted small">${L('Wczytywanie…', 'Loading…')}</p>`;
       loadTop(el, a.dataset.per);
     } else if (a.dataset.pick) {
-      const s = MU.dayRec(d)?.tracks?.[Number(a.dataset.pick)];
+      const s = (played || MU.dayRec(d)?.tracks)?.[Number(a.dataset.pick)];
       if (s) { await MU.pick(d, s); ctx.rerender(); }
     } else if (a.dataset.action === 'song-choose') chooseSong(d, ctx);
     else if (a.dataset.action === 'cfg') cfgModal(ctx);
@@ -257,7 +266,16 @@ export function mount(el, p, ctx) {
   });
   el.addEventListener('change', (e) => { if (e.target.matches('[data-mu-date]') && e.target.value) ctx.go('muzyka', { d: e.target.value }); });
   sortableTable(el.querySelector('.mu-table'), { store: 'dpd.sort.muRated', key: 'date', dir: 'desc' });
-  el.querySelector('[data-played-all]')?.addEventListener('click', (e) => { el.querySelectorAll('.mu-played li[hidden]').forEach((li) => { li.hidden = false; }); e.target.remove(); });
+  el.querySelector('[data-played-all]')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget, ul = el.querySelector('.mu-played .mu-list'), r = MU.dayRec(d), n = (l) => sum(l.map((x) => x.n || 0));
+    if (moreThanSaved(r)) {
+      btn.disabled = true; btn.textContent = L('Wczytywanie…', 'Loading…');
+      const all = await MU.dayTracks(d).catch(() => []);
+      if (n(all) > n(r.tracks)) { played = all; ul.innerHTML = all.map((s, i) => playedRow(s, i, false)).join(''); btn.remove(); return; }
+      btn.insertAdjacentHTML('beforebegin', `<p class="muted small">${L('Z tego dnia zapisały się tylko najczęściej słuchane piosenki.', 'Only the most played songs were saved for this day.')}</p>`);
+    }
+    ul.querySelectorAll('li[hidden]').forEach((li) => { li.hidden = false; }); btn.remove();
+  });
   el.querySelector('[data-mu-more]')?.addEventListener('click', (e) => {
     const hid = [...el.querySelectorAll('.mu-table tr[hidden]')];
     hid.slice(0, PAGE).forEach((tr) => { tr.hidden = false; });

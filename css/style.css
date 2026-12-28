@@ -1370,6 +1370,10 @@ a.rate-link { display: inline-block; padding: 4px 0; margin: -4px 0; }
 .mu-played > summary::after { content: '▾'; color: var(--muted); transition: transform .15s; }
 .mu-played:not([open]) > summary::after { transform: rotate(-90deg); }
 .mu-played[open] > summary { margin-bottom: 12px; }
+.mu-played > p { margin: 12px 0 0; }
+.mu-played .mu-list li > .mu-sp { flex: none; }
+/* telefon: miejsce dla tytułów; piosenkę dnia zmienia się tam przez „zmień” */
+@media (max-width: 690px) { .mu-played [data-pick] { display: none; } }
 
 /* Muzyka: więcej oddechu w karcie piosenki dnia i przy ocenach */
 .mu-day .mu-song { gap: 16px; }
