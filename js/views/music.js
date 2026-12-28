@@ -292,7 +292,7 @@ function chooseSong(d, ctx) {
     <details class="mu-manual"><summary>${L('Nie ma na liście? Wpisz ręcznie', 'Not on the list? Type it in')}</summary>
       <form class="form" data-manual><div class="row2"><label>${L('Tytuł', 'Title')}<input name="t" required></label><label>${L('Wykonawca', 'Artist')}<input name="a"></label></div>
       <div class="form-actions"><button class="btn sm">${L('Ustaw jako piosenkę dnia', 'Set as song of the day')}</button></div></form></details>
-    ${r?.pick ? `<div class="form-actions left"><button class="btn ghost sm" data-reset>${L('Wróć do najczęściej słuchanej', 'Back to most played')}</button></div>` : ''}`);
+    ${MU.isPicked(r) ? `<div class="form-actions left"><button class="btn ghost sm" data-reset>${L('Wróć do najczęściej słuchanej', 'Back to most played')}</button></div>` : ''}`);
   const qIn = m.querySelector('[data-q]'), list = m.querySelector('[data-list]');
   const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const cur = MU.songOf(r);
