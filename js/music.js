@@ -72,7 +72,7 @@ function dedupe(ls) {
     if (!lastfm(l)) continue;
     const t = Number(l.listened_at);
     const twin = keys(l).flatMap((k) => direct.get(k) || []).filter((x) => !used.has(x) && x.listened_at >= t - 120 && x.listened_at <= t + 2400).sort((a, b) => a.listened_at - b.listened_at)[0];
-    if (twin) { used.add(twin); drop.add(l); }
+    if (twin) { used.add(twin); drop.add(l); if (!img(twin.track_metadata) && img(l.track_metadata)) twin.track_metadata.mbid_mapping = l.track_metadata.mbid_mapping; } // okładka bywa tylko przy tym z Last.fm
   }
   return ls.filter((l) => !drop.has(l));
 }
@@ -88,8 +88,8 @@ export function sync(onProgress) {
     let from = 0;
     // zmieniona godzina początku dnia: całą historię z ListenBrainz dzielimy na dni od nowa; was[godzina][dzień] = odsłuchy według godziny, z którą dzień był liczony
     const h = dayStart(), moved = !!c.syncedTo && (c.ds || 0) !== h, was = Object.fromEntries(db.list('music').map((r) => [r.data.ds || 0, {}]));
-    // v5: bez powtórek z Last.fm – jednorazowo pobieramy całą historię jeszcze raz (oceny i wybory zostają)
-    if (c.syncedTo && c.v === 5 && !moved) from = startOf(dayOfTs(c.syncedTo * 1000, h), h);
+    // v6: bez powtórek z Last.fm (z zachowaniem okładek) – jednorazowo pobieramy całą historię jeszcze raz (oceny i wybory zostają)
+    if (c.syncedTo && c.v === 6 && !moved) from = startOf(dayOfTs(c.syncedTo * 1000, h), h);
     const days = {}, heard = [];
     let maxUts = c.syncedTo || 0, maxTs = Math.floor(Date.now() / 1000) + 60, page = 0, got = 0;
     for (;;) {
@@ -132,7 +132,7 @@ export function sync(onProgress) {
     });
     for (const d of new Set(Object.values(was).flatMap((x) => Object.keys(x)))) if (!days[d] && rawRec(d) && known(d) && !imported(d)) items.push(emptied(d, h));
     for (let i = 0; i < items.length; i += 400) await db.saveMany(items.slice(i, i + 400));
-    await db.saveSettings({ ...M.settings(), musicCfg: { ...cfg(), syncedTo: maxUts, syncedAt: Date.now(), v: 5, ds: h } });
+    await db.saveSettings({ ...M.settings(), musicCfg: { ...cfg(), syncedTo: maxUts, syncedAt: Date.now(), v: 6, ds: h } });
     return items.length;
   })().finally(() => { running = null; });
   return running;
