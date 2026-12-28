@@ -16,7 +16,8 @@ export const musicToday = () => dayOfTs(Date.now());
 const rawRec = (d) => db.get(`music:${d}`)?.data || null; // zapis bez łączenia (do ponownego zapisu)
 export const dayRec = (d) => { const r = db.get(`music:${d}`)?.data; return r ? { ...r, tracks: mergeSongs(r.tracks) } : null; };
 // Piosenka dnia: wybrana ręcznie, inaczej najczęściej słuchana
-export const songOf = (r) => (r ? r.pick || mergeSongs(r.tracks)[0] || null : null); // piosenka dnia: najczęściej słuchana (albo wybrana)
+// Wybrana: liczba odsłuchań z bieżącego zapisu dnia, nie z chwili wyboru (poza 8 najczęstszymi jej nie znamy, więc bez liczby)
+export const songOf = (r) => { if (!r) return null; const all = mergeSongs(r.tracks); return r.pick ? { ...r.pick, n: all.find((x) => sameSong(x, r.pick))?.n } : all[0] || null; };
 
 export const ready = () => !!cfg().user;
 
