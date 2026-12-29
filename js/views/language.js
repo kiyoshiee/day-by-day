@@ -307,30 +307,45 @@ function cfgModal(ctx) {
 
 // mode: brak = co wybrane dziś (albo nowy mem dnia), 'random' = przelosuj, 'day' = wróć do mema dnia
 async function showMeme(el, mode) {
-  const box = el.querySelector('[data-meme] .meme-body');
-  if (!box) return;
-  const btns = el.querySelectorAll('[data-meme] .meme-acts button'); btns.forEach((b) => { b.disabled = true; });
+  const card = el.querySelector('[data-meme]');
+  if (!card) return;
+  const box = card.querySelector('.meme-body');
+  const btns = card.querySelectorAll('.meme-acts button'); btns.forEach((b) => { b.disabled = true; });
   const rec = await (mode ? pickMeme(mode) : currentMeme());
   if (!box.isConnected) return;
-  btns.forEach((b) => { b.disabled = false; });
   const m = rec?.meme, isDay = rec?.mode === 'day';
-  el.querySelector('[data-meme-title]').textContent = isDay ? L('Mem dnia', 'Meme of the day') : L('Losowy mem', 'Random meme');
-  el.querySelector('[data-action="meme-day"]').hidden = isDay || !rec;
+  // przy losowaniu stary mem zostaje, aż nowy się wczyta (najwyżej 5 s) – inaczej karty pod nim skaczą
+  if (mode && m) {
+    const pre = new Image(); pre.referrerPolicy = 'no-referrer'; pre.src = m.img;
+    await Promise.race([pre.decode().catch(() => {}), new Promise((r) => { setTimeout(r, 5000); })]);
+    if (!box.isConnected) return;
+  }
+  btns.forEach((b) => { b.disabled = false; });
+  card.querySelector('[data-meme-title]').textContent = isDay ? L('Mem dnia', 'Meme of the day') : L('Losowy mem', 'Random meme');
+  card.querySelector('[data-action="meme-day"]').hidden = isDay || !rec;
   const age = m?.age == null ? '' : m.age < 1 ? L(' · z ostatniej doby', ' · from the last day') : ` · ${L(`sprzed ${Math.round(m.age)} ${plural(Math.round(m.age), 'dnia', 'dni', 'dni')}`, `${Math.round(m.age)} ${Math.round(m.age) === 1 ? 'day' : 'days'} old`)}`;
   box.innerHTML = m
     ? `<a href="${esc(m.link)}" target="_blank" rel="noopener" class="meme-link" aria-label="${esc(L('Mem na Reddicie: ', 'Meme on Reddit: ') + m.title)}"><img src="${esc(m.img)}" alt="" loading="lazy" referrerpolicy="no-referrer"></a>
        <p class="small"><b>${esc(m.title)}</b> <span class="muted">· r/${esc(m.sub)}${age}</span></p>`
     : '';
   // brak mema albo obrazek się nie wczytał (blokada, brak internetu) – chowamy całą kartę zamiast samego podpisu
-  const card = box.closest('[data-meme]');
   const img = box.querySelector('img');
   if (!img) { card.hidden = true; return; }
   img.addEventListener('error', () => { card.hidden = true; }, { once: true });
   if (img.complete && !img.naturalWidth) card.hidden = true;
 }
 
-export function mount(el, p, ctx) {
+// Każdy zapis przerysowuje całą zakładkę. Wczytaną kartę mema przenosimy do nowego widoku, żeby nie migała.
+let memeCard = null, memeKey = '';
+function keepMeme(el) {
+  const fresh = el.querySelector('[data-meme]'), key = [today(), document.documentElement.lang, ...memeSubs()].join();
+  if (fresh && memeKey === key && !memeCard.hidden && memeCard.querySelector('img')) { fresh.replaceWith(memeCard); return; }
+  memeCard = fresh; memeKey = fresh ? key : '';
   showMeme(el);
+}
+
+export function mount(el, p, ctx) {
+  keepMeme(el);
   if (p.addword) { history.replaceState(null, '', '#/jezyk'); wordForm({}, ctx); }
   const f = el.querySelector('[data-form="log"]');
   const save = async () => {
