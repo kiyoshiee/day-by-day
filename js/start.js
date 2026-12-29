@@ -90,8 +90,8 @@ const chip = (attr, key, on, label) => `<button type="button" class="pill${on ? 
 
 // Zrzuty na zmyślonych danych: img/start/<zakładka>-<język>-<motyw>.webp, z „-tel” dla telefonu.
 // Na karcie są małe, kliknięcie je powiększa.
-const SHOTS = () => [['finanse', L('Finanse', 'Finances')], ['podroze', L('Podróże', 'Travel')], ['muzyka', L('Muzyka', 'Music')]];
-const shotImg = (k, t) => ['light', 'dark'].map((m) => { const f = `img/start/${k}-${L('pl', 'en')}-${m}`; return `<picture class="shot-${m}"><source media="(max-width: 820px)" srcset="${f}-tel.webp"><img src="${f}.webp" loading="lazy" alt="${L(`Zakładka ${t}, przykładowe dane`, `${t} tab, sample data`)}"></picture>`; }).join('');
+const SHOTS = () => [['wspominki', L('Wspominki', 'Memories')], ['finanse', L('Finanse', 'Finances')], ['muzyka', L('Muzyka', 'Music')], ['podroze', L('Podróże', 'Travel')]];
+const shotImg = (k, t) => ['light', 'dark'].map((m) => { const f = `img/start/${k}-${L('pl', 'en')}-${m}`; return `<picture class="shot-${m}"><source media="(max-width: 520px)" srcset="${f}-tel.webp"><img src="${f}.webp" loading="lazy" alt="${L(`Zakładka ${t}, przykładowe dane`, `${t} tab, sample data`)}"></picture>`; }).join('');
 
 // Opis aplikacji dla kogoś, kto dostał sam link
 function aboutHtml() {

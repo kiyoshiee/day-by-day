@@ -51,7 +51,7 @@ function daySummary(date, idx) {
   if (geoN) bits.push(`${ico('compass')} ${geoN}`);
   const sc = M.dayScore(date, idx);
   if (day.place) bits.unshift(`${ico('mapPin')} ${esc(day.place)}`);
-  if (sc.done) bits.push(L(`✓ ${sc.done}/${sc.total} nawyków`, `✓ ${sc.done}/${sc.total} habits`));
+  if (sc.done) bits.push(`✓ ${sc.done}/${sc.total} ${plural(sc.total, 'nawyk', 'nawyki', 'nawyków', ['habit', 'habits'])}`);
   return `${day.note ? `<p class="quote">${ico('edit')} ${esc(day.note)}</p>` : ''}${day.gratitude ? `<p class="small grat-line">${ico('heart')} ${esc(day.gratitude)}</p>` : ''}${bits.length ? `<p class="muted small">${bits.join(' · ')}</p>` : ''}`;
 }
 
