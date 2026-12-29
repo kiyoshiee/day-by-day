@@ -3,7 +3,7 @@
 
 import * as db from './db.js';
 import * as M from './model.js';
-import { icon, toast } from './ui.js';
+import { icon, toast, openModal } from './ui.js';
 import { esc } from './util.js';
 import { L, APP_NAME } from './i18n.js';
 import { APK_URL, APK } from './config.js';
@@ -88,6 +88,11 @@ const moduleKeys = (k) => (k === 'aktywnosci' ? ['bieganie', 'rower', 'aktywnosc
 
 const chip = (attr, key, on, label) => `<button type="button" class="pill${on ? ' on' : ''}" ${attr}="${esc(key)}" aria-pressed="${on}">${on ? icon('check', 14) : ''}${esc(label)}</button>`;
 
+// Zrzuty na zmyślonych danych: img/start/<zakładka>-<język>-<motyw>.webp, z „-tel” dla telefonu.
+// Na karcie są małe, kliknięcie je powiększa.
+const SHOTS = () => [['finanse', L('Finanse', 'Finances')], ['podroze', L('Podróże', 'Travel')], ['muzyka', L('Muzyka', 'Music')]];
+const shotImg = (k, t) => ['light', 'dark'].map((m) => { const f = `img/start/${k}-${L('pl', 'en')}-${m}`; return `<picture class="shot-${m}"><source media="(max-width: 820px)" srcset="${f}-tel.webp"><img src="${f}.webp" loading="lazy" alt="${L(`Zakładka ${t}, przykładowe dane`, `${t} tab, sample data`)}"></picture>`; }).join('');
+
 // Opis aplikacji dla kogoś, kto dostał sam link
 function aboutHtml() {
   const items = [
@@ -95,11 +100,14 @@ function aboutHtml() {
     ['home', L('Dom i życie', 'Home & life'), L('Wydatki i budżet na każdy miesiąc, przepisy ze zdjęciami i plan tego, co ugotujesz. Składniki z przepisu dodasz od razu do listy zakupów.', 'Spending and a monthly budget, recipes with photos and a plan of what to cook. Ingredients go straight from a recipe to your shopping list.')],
     ['camera', L('Wspomnienia i ludzie', 'Memories and people'), L('Zdjęcie z każdego dnia, piosenka dnia ze Spotify i mapa odwiedzonych miast i krajów. Do tego urodziny bliskich i pomysły na prezenty.', 'A photo for every day, a song of the day from Spotify and a map of the cities and countries you’ve been to. Plus birthdays and gift ideas.')],
   ];
+  const shot = ([k, t]) => `<figure><button type="button" data-start-shot="${k}" aria-label="${L(`Powiększ: ${t}`, `Enlarge: ${t}`)}">${shotImg(k, t)}</button><figcaption class="muted small">${t}</figcaption></figure>`;
   return `<div class="start-about">
       <h4>${L(`Czym jest ${APP_NAME()}?`, `What is ${APP_NAME()}?`)}</h4>
       <p>${L('To Twój prywatny dziennik całego życia. Codziennie zapisujesz po trochu, a aplikacja robi z tego wykresy i statystyki, np. na co idą pieniądze, czego słuchasz najczęściej albo w które dni tygodnia nawyki idą Ci najlepiej. Na koniec roku (i każdego tygodnia) dostajesz podsumowanie.', 'It’s your own private log of your whole life. You add a little every day and the app turns it into charts and stats, like where your money goes, what you listen to most or which weekdays are best for your habits. You get a summary at the end of the year (and every week).')}</p>
       <ul>${items.map(([ic, t, d]) => `<li>${icon(ic, 22)}<div><b>${t}</b><p>${d}</p></div></li>`).join('')}</ul>
       <p class="muted small">${L('Są też zakładki na wagę, geocaching i magię karcianą. Włączasz tylko te, których używasz.<br>Aplikacja działa bez internetu i nie ma reklam.', 'There are also tabs for weight, geocaching and card magic. Turn on only the ones you use.<br>The app works offline and has no ads.')}</p>
+      <div class="start-shots"><b>${L('Zobacz, jak to wygląda', 'See what it looks like')}</b> <span class="muted small">${L('(przykładowe dane, kliknij, żeby powiększyć)', '(sample data, click to enlarge)')}</span>
+        <div>${SHOTS().map(shot).join('')}</div></div>
     </div>`;
 }
 
@@ -114,6 +122,7 @@ export function startCard() {
     <div class="start-top"><h3 id="start-h">${user ? L('Konto gotowe. Wybierz, czego używasz', 'Your account is ready. Pick what you use') : L('Zacznij tutaj', 'Start here')}</h3>
       <div class="start-opts">
         <div class="start-opt"><span>${L('Język', 'Language')}</span><div class="pills start-lang" role="group" aria-label="${L('Język', 'Language')}">${[['pl', 'Polski'], ['en', 'English']].map(([k, l]) => `<button type="button" class="pill${lang === k ? ' on' : ''}" data-start-lang="${k}" aria-pressed="${lang === k}">${l}</button>`).join('')}</div></div>
+        <div class="start-opt"><span>${L('Motyw', 'Theme')}</span><div class="pills start-lang" role="group" aria-label="${L('Motyw', 'Theme')}">${[['auto', L('Jak system', 'System')], ['light', L('Jasny', 'Light')], ['dark', L('Ciemny', 'Dark')]].map(([k, l]) => `<button type="button" class="pill${s.theme === k ? ' on' : ''}" data-start-theme="${k}" aria-pressed="${s.theme === k}">${l}</button>`).join('')}</div></div>
         <div class="start-opt start-nav"><span>Menu</span><div class="pills start-lang" role="group" aria-label="${L('Menu w telefonie', 'Phone menu')}">${[['drawer', L('Z boku', 'Side')], ['bottom', L('Na dole', 'Bottom')]].map(([k, l]) => `<button type="button" class="pill${navMode() === k ? ' on' : ''}" data-start-nav="${k}" aria-pressed="${navMode() === k}">${l}</button>`).join('')}</div></div>
       </div>
       <button type="button" class="icon-btn sm" data-start="close" aria-label="${L('Zamknij kartę', 'Close this card')}" title="${L('Zamknij', 'Close')}">${icon('close', 16)}</button></div>
@@ -147,6 +156,8 @@ export function bindStart(el, rerender) {
     const s = M.settings();
     if (b.dataset.start) { localStorage.setItem(START_KEY, '1'); if (b.dataset.start === 'done') toast(L('Gotowe. Resztę zmienisz w Ustawieniach.', 'Done. Change the rest in Settings.')); rerender(); return; }
     if (b.dataset.startLang) { await db.saveSettings({ ...s, lang: b.dataset.startLang }); db.setUserLang(b.dataset.startLang); rerender(); return; }
+    if (b.dataset.startTheme) { await db.saveSettings({ ...s, theme: b.dataset.startTheme }); rerender(); return; }
+    if (b.dataset.startShot) { const [k, t] = SHOTS().find(([x]) => x === b.dataset.startShot); openModal(`<div class="start-shots zoom"><h2>${t}</h2>${shotImg(k, t)}</div>`).classList.add('xwide'); return; }
     if (b.dataset.startNav) { try { localStorage.setItem('dpd.nav', b.dataset.startNav); } catch { /* brak */ } rerender(); return; }
     if (b.dataset.startMod) {
       const keys = moduleKeys(b.dataset.startMod);
