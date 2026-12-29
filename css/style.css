@@ -3203,7 +3203,7 @@ label.set-row { cursor: pointer; }
 .start-about li p { color: var(--muted); font-size: 14px; line-height: 1.5; margin-top: 2px; }
 @media (max-width: 1100px) { .start-about ul { grid-template-columns: minmax(0, 1fr); gap: 16px; } }
 .start-shots { margin-top: 24px; }
-.start-shots > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 32px; margin-top: 12px; }
+.start-shots > div { display: grid; grid-template-columns: repeat(3, minmax(0, 260px)); justify-content: space-between; gap: 16px 24px; margin-top: 12px; }
 .start-shots figure { margin: 0; }
 .start-shots button { display: block; width: 100%; padding: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: none; cursor: zoom-in; }
 .start-shots button:hover { border-color: var(--muted); }
