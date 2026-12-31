@@ -1,6 +1,8 @@
 // „Co nowego” w Ustawieniach → O aplikacji. Najnowsze na górze, tylko zmiany, które widać; najwyżej 5 dat.
+// t = [pl, en]: jedno krótkie zdanie na pasek nad stroną (js/newsbar.js, wieczorem tego dnia). Bez t pasek się nie pokaże.
 export const NEWS = [
   { d: '2026-12-31',
+    t: ['przesuwanie zakładek palcem i wygodniejsza Kuchnia.', 'swipe between tabs and an easier Kitchen.'],
     pl: ['Na telefonie zmienisz zakładkę, na przykład z Dziennika na Przepisy, przesuwając palcem w bok.', 'Kuchnia: wyniki wyszukiwania zmieniają się już podczas pisania.', 'Kuchnia: przepis zaplanujesz i dodasz do zakupów przyciskami na górze karty. Zaplanujesz go też z dania w dzienniku.', 'Kuchnia: „Dodaj przepis” od razu proponuje import, a wyszukiwarka nie wymaga polskich znaków.', 'Kuchnia: dotknięcie zdjęcia w dzienniku otwiera danie, a ikona w rogu powiększa zdjęcie.'],
     en: ['On your phone, swipe sideways to switch tabs, for example from Journal to Recipes.', 'Kitchen: search results update as you type.', 'Kitchen: plan a recipe or add it to your shopping list with the buttons at the top. You can also plan it from a dish in your journal.', 'Kitchen: “Add recipe” now offers import right away, and search ignores accents.', 'Kitchen: tapping a photo in the journal opens the dish; the icon in its corner enlarges the photo.'] },
   { d: '2026-12-28',

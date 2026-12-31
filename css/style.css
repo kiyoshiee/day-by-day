@@ -3472,6 +3472,15 @@ button.dist-tile:hover { border-color: color-mix(in srgb, var(--c) 60%, var(--li
 /* Przesunięcie w bok po treści zmienia podzakładkę (js/app.js, setupTabSwipe); przewijanie w bok wewnątrz tabel i rzędów działa dalej */
 body, .content, .view { touch-action: pan-y pinch-zoom; }
 
+/* Pasek o nowościach nad stroną */
+.news-bar { display: flex; align-items: center; gap: 12px; max-width: 1240px; margin: 0 auto 20px; padding: 8px 8px 8px 16px; border-radius: 14px; font-size: 14px; background: color-mix(in srgb, var(--blue) 12%, var(--card)); border: 1px solid color-mix(in srgb, var(--blue) 30%, transparent); }
+.card:has(> .news) { scroll-margin-top: 16px; }
+.news-bar p { flex: 1; min-width: 0; margin: 0; }
+.news-bar a { font-weight: 600; white-space: nowrap; }
+.news-ic { display: grid; color: color-mix(in srgb, var(--blue) var(--ink), var(--text)); }
+.news-bar .icon-btn { border-color: transparent; background: none; }
+@media (min-width: 600px) and (max-width: 820px) { .news-bar { max-width: 640px; } }
+
 /* Kuchnia: szukanie na całą szerokość telefonu, równe filtry w obu zakładkach, przyciski u góry dania i przepisu */
 .k-results { min-width: 0; }
 .k-chips .chip { font-size: 12px; padding: 7px 12px; }

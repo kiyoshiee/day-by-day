@@ -49,7 +49,7 @@ const ago = (t) => {
 };
 
 // Dane z bazy: wspólne dla wszystkich działów, odświeżane po minucie
-const D = { rows: null, stats: null, err: '', at: 0 };
+const D = { rows: null, stats: null, newsOff: null, err: '', at: 0 };
 let sortBy = 'bytes';
 const SORTS = () => ({ bytes: L('Najwięcej zdjęć', 'Most photos'), last_sign_in_at: L('Ostatnio aktywne', 'Recently active'), records: L('Najwięcej wpisów', 'Most entries'), created_at: L('Najnowsze', 'Newest'), email: L('Alfabetycznie', 'A–Z') });
 const storage = () => (D.stats ? Number(D.stats.storage_bytes) : D.rows ? D.rows.reduce((s, r) => s + Number(r.bytes || 0), 0) : null);
@@ -195,6 +195,7 @@ async function loadAdmin(ctx) {
   await loadReports();
   try { D.rows = await db.rpc('admin_users'); D.err = ''; }
   catch (e) { D.rows = null; D.err = /admin_users|schema cache|function/i.test(e.message) ? L('Najpierw uruchom w Supabase SQL z pliku supabase/schema.sql, sekcja 7.', 'First run the SQL from supabase/schema.sql, section 7, in Supabase.') : e.message; }
+  if (D.rows) { try { D.newsOff = new Set(await db.rpc('admin_news_off')); } catch { D.newsOff = null; } }
   if (D.rows) { try { D.stats = (await db.rpc('admin_stats'))?.[0] || null; } catch { D.stats = null; } }
   if (location.hash.startsWith('#/admin')) ctx.rerender();
 }
@@ -203,11 +204,17 @@ function accountModal(r, ctx) {
   if (!r) return;
   const row = (a, b) => `<div class="set-row"><span>${a}</span><b>${b}</b></div>`;
   openModal(`<h2 class="adm-mail">${esc(r.email || '–')}</h2>
-    <div class="adm-facts">${row(L('Założone', 'Created'), date(r.created_at))}${row(L('Ostatnio', 'Last seen'), ago(r.last_sign_in_at))}${row(L('Wpisy', 'Entries'), count(r.records))}${row(L('Zdjęcia', 'Photos'), `${fmtMB(Number(r.bytes || 0))} MB`)}</div>
+    <div class="adm-facts">${row(L('Założone', 'Created'), date(r.created_at))}${row(L('Ostatnio', 'Last seen'), ago(r.last_sign_in_at))}${row(L('Wpisy', 'Entries'), count(r.records))}${row(L('Zdjęcia', 'Photos'), `${fmtMB(Number(r.bytes || 0))} MB`)}<label class="set-row"><span class="set-txt"><span>${L('Pasek „Co nowego”', '“What’s new” bar')}</span><small>${D.newsOff ? L('Najwyżej raz dziennie, wieczorem.', 'At most once a day, in the evening.') : L('Uruchom SQL, sekcja 10', 'Run SQL, section 10')}</small></span><span class="switch"><input type="checkbox" data-news ${D.newsOff?.has(r.id) ? '' : 'checked'}${D.newsOff ? '' : ' disabled'}><span></span></span></label></div>
     <form class="form"><label>${L('Limit zdjęć w MB', 'Photo limit in MB')}<input name="mb" inputmode="numeric" value="${Number(r.quota_mb) || ''}" placeholder="150"></label>
     <p class="muted small">${L('Od 10 do 2000. Puste pole to limit domyślny: 150 MB.', 'From 10 to 2000. Empty means the default: 150 MB.')}</p>
     <div class="form-actions"><button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {
     onMount(m) {
+      m.querySelector('[data-news]').onchange = async (e) => {
+        const i = e.target, off = !i.checked; i.disabled = true;
+        try { await db.rpc('admin_set_news', { uid: r.id, hide: off }); D.newsOff[off ? 'add' : 'delete'](r.id); toast(off ? L('Pasek wyłączony na tym koncie', 'Bar turned off for this account') : L('Pasek włączony na tym koncie', 'Bar turned on for this account')); }
+        catch (err) { i.checked = off; toast(err.message, 6000); }
+        i.disabled = false;
+      };
       m.querySelector('form').onsubmit = async (e) => {
         e.preventDefault();
         const v = e.target.mb.value.trim(), n = v === '' ? null : Math.round(Number(v.replace(',', '.')));

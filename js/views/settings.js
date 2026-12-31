@@ -129,14 +129,14 @@ function apkCard() {
     <p class="muted small">${L('Zakładki i ustawienia odświeżają się same. Aktualizacji wymagają tylko widżety, limity i powiadomienia.', 'Tabs and settings refresh by themselves. Only widgets, limits and notifications need an update.')}</p>
     <p class="muted small">${L('Kalendarz Google podłącz raz w Chrome, na tym samym koncie. Dyktować możesz z widżetu Zakupy, a w pozostałych miejscach w Chrome.', 'Connect Google Calendar once in Chrome, with the same account. You can dictate from the Shopping widget, elsewhere only in Chrome.')}</p></section>`;
 }
-function appCard() {
+function appCard(p = {}) {
   const n = db.allRecords().filter((r) => !r.deleted && !/^settings/.test(r.kind || r.id)).length; // bez rekordu ustawień
   const again = !db.sync.user && startHidden() ? setRow(L('Karta „Zacznij tutaj”', '“Start here” card'), L('Szybkie ustawienie zakładek i nawyków na Dziś.', 'Quick setup of tabs and habits on Today.'), `<button class="btn sm ghost" data-action="start-again">${L('Pokaż', 'Show')}</button>`) : '';
   return `<section class="card about">
     <p>${L(`„${APP_NAME()}” to prywatny dziennik: nawyki, sport, finanse, przepisy i wspomnienia. Działa też bez internetu.`, `“${APP_NAME()}” is a private log of your habits, sport, finances, recipes and memories. It works without internet too.`)}</p>
     ${setRow(L('Twoje wpisy', 'Your entries'), '', `<b>${n}</b>`)}${again}</section>
     ${inApk() ? apkCard() : `<section class="card"><h3>${L('Aplikacja na telefonie', 'App on your phone')}</h3>${phoneAppHtml()}</section>`}
-    <section class="card"><details class="settings-hist news"><summary>${L('Co nowego', 'What’s new')}<span class="muted">${fmtDateShort(NEWS[0].d)}</span></summary>${NEWS.map((x) => `<h4>${fmtDateShort(x.d)}</h4><ul>${L(x.pl, x.en).map((i) => `<li>${esc(i)}</li>`).join('')}</ul>`).join('')}</details></section>`;
+    <section class="card"><details class="settings-hist news"${p.nowe ? ' open' : ''}><summary>${L('Co nowego', 'What’s new')}<span class="muted">${fmtDateShort(NEWS[0].d)}</span></summary>${NEWS.map((x) => `<h4>${fmtDateShort(x.d)}</h4><ul>${L(x.pl, x.en).map((i) => `<li>${esc(i)}</li>`).join('')}</ul>`).join('')}</details></section>`;
 }
 
 // Poprzednie wersje ustawień (nazwy, kolejność zakładek, nawyki, limity) – zapisywane automatycznie raz dziennie
@@ -368,6 +368,7 @@ function habitForm(i, ctx) {
 }
 
 export function mount(el, p, ctx) {
+  if (p.nowe) setTimeout(() => el.querySelector('.news')?.closest('.card').scrollIntoView({ block: 'start' }), 60); // z paska o nowościach
   bindWeatherSet(el, ctx);
   bindAgent(el);
   bindReport(el, ctx);

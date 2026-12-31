@@ -29,6 +29,7 @@ import * as goalsView from './views/goals.js';
 import * as notesView from './views/notes.js';
 import * as peopleView from './views/people.js';
 import { isOwner, refreshOwner } from './owner.js';
+import { newsBar } from './newsbar.js';
 import { openReports, loadReports } from './report.js';
 import { weatherChip, weatherOn, syncWeather } from './weather.js';
 import { navMode } from './start.js';
@@ -288,6 +289,7 @@ function render() {
   if (!off && ok) { try { view.mount?.(el, current.params, { rerender: render, go }); } catch (e) { failed(e); } }
   hydrateImages(el);
   addWeatherChip(el);
+  newsBar();
 }
 export const rerender = render;
 
