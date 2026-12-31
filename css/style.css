@@ -2445,6 +2445,18 @@ a.card.yr-wrap-card { display: flex; flex-direction: column; align-items: flex-s
 .sidebar { gap: 16px; padding-top: 24px; padding-bottom: 16px; }
 .nav-group { margin: 12px 12px 2px; }
 #side-nav .nav-item { padding: 6px 12px; }
+/* Niższe okno na komputerze: ciaśniejsze pozycje, żeby całe menu mieściło się bez paska przewijania */
+@media (min-width: 821px) and (max-height: 920px) {
+  #side-nav .nav-item { padding-block: 5px; }
+  .nav-group { margin-top: 10px; }
+}
+@media (min-width: 821px) and (max-height: 855px) {
+  .sidebar { gap: 12px; padding-top: 16px; padding-bottom: 12px; }
+  .sidebar .egg { top: 14px; }
+  #side-nav .nav-item { padding-block: 3px; }
+  .nav-group { margin-top: 8px; }
+  .nav-sep { margin-block: 8px 6px; }
+}
 /* Plan roku – karta na „Dziś” */
 .plan-card { position: relative; overflow: hidden; margin-bottom: 16px; border-color: color-mix(in srgb, var(--amber) 30%, var(--line));
   background: var(--card); }
