@@ -5,7 +5,7 @@ import * as db from '../db.js';
 import { pageTitle, PALETTE } from '../model.js';
 import { donut, barChart } from '../charts.js';
 import { icon, openModal, closeModal, formData, toast, savedToast, deletedToast, emptyState } from '../ui.js';
-import { today, addDays, weekStart, fmtDate, esc, itemTitle, parseISO, dowMon, DOW_SHORT, MONTHS, MONTHS_SHORT, dm } from '../util.js';
+import { today, addDays, weekStart, fmtDate, esc, itemTitle, fmtDow, parseISO, dowMon, DOW_SHORT, MONTHS, MONTHS_SHORT, dm } from '../util.js';
 import { L } from '../i18n.js';
 
 const PRIOS = { get 1() { return L('Ważne', 'Important'); }, get 0() { return L('Normalne', 'Normal'); } };
@@ -70,20 +70,13 @@ export function bindLate(el, ctx) {
 // zadanie co miesiąc: dzień miesiąca zmienia się tylko razem z terminem w oknie zadania (przełożenie na jutro go nie rusza)
 const repOf = (f, x = {}) => (f.rep ? { rep: 'm', repDay: x.rep && x.repDay && x.due === f.due ? x.repDay : Number(f.due.slice(8)) } : { rep: null, repDay: null });
 
-// Pod liczbą dnia: dziś / jutro / pojutrze, dalej dzień tygodnia; przy zaległych miesiąc, bo „ile dni temu” stoi pod treścią
-function dayCol(day, d, x) {
-  const w = !x.done && day < d ? MONTHS_SHORT[Number(day.slice(5, 7)) - 1]
-    : x.done ? null : day === d ? L('dziś', 'today') : day === addDays(d, 1) ? L('jutro', 'tomorrow') : day === addDays(d, 2) ? L('pojutrze', '') : null;
-  return `<span class="task-day${w?.length > 5 ? ' wide' : ''}"><b>${Number(day.slice(8))}</b><small>${w || DOW_SHORT[dowMon(parseISO(day))].toLowerCase()}</small></span>`;
-}
-
-// z lewej dzień: termin, a przy zrobionych dzień zrobienia
-function item(t, d) {
+// z lewej dzień: termin, a przy zrobionych dzień zrobienia. Pod liczbą miesiąc, a gdy miesiąc jest w nagłówku (byMonth), dzień tygodnia
+function item(t, d, byMonth = false) {
   const x = t.data, day = x.done ? String(x.doneAt || '').slice(0, 10) : x.due;
   const late = !x.done && x.due && x.due < d;
   return `<li class="task${x.done ? ' done' : ''}${x.prio == 1 ? ' prio' : ''}" ${x.list ? `style="--lc:${listColor(x.list)}"` : ''}>
     <button class="tick sm${x.done ? ' on' : ''}" data-action="done" data-id="${t.id}" aria-label="${L('Zrobione', 'Done')}">${icon('check', 14)}</button>
-    ${day ? dayCol(day, d, x) : ''}
+    ${day ? `<span class="task-day"><b>${Number(day.slice(8))}</b><small>${byMonth ? DOW_SHORT[dowMon(parseISO(day))].toLowerCase() : MONTHS_SHORT[Number(day.slice(5, 7)) - 1]}</small></span>` : ''}
     <button class="task-body" data-action="edit" data-id="${t.id}">
       <span class="task-title">${x.prio == 1 ? `<span class="prio-flag" title="${L('Ważne', 'Important')}">${icon('flag', 13)}</span>` : ''}${esc(x.title)}</span>
       <span class="task-meta">
@@ -115,7 +108,9 @@ export function render(p, { embedded = false } = {}) {
     ['later', L('Później', 'Later'), open.filter((t) => t.data.due > we)],
     ['none', L('Bez terminu', 'No due date'), open.filter((t) => !t.data.due)],
   ];
-  const months = (l) => [...new Set(l.map((t) => t.data.due.slice(0, 7)))].map((m) => `<h4 class="task-month">${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}</h4><ul class="task-list">${l.filter((t) => t.data.due.startsWith(m)).map((t) => item(t, d)).join('')}</ul>`).join('');
+  const months = (l) => [...new Set(l.map((t) => t.data.due.slice(0, 7)))].map((m) => `<h4 class="task-month">${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}</h4><ul class="task-list">${l.filter((t) => t.data.due.startsWith(m)).map((t) => item(t, d, true)).join('')}</ul>`).join('');
+  const dayName = (x) => (x === addDays(d, 1) ? L('jutro', 'tomorrow') : x === addDays(d, 2) ? L('pojutrze', fmtDow(x)) : fmtDow(x));
+  const days = (l) => [...new Set(l.map((t) => t.data.due))].sort().map((x) => `<h4 class="task-month">${dayName(x)}</h4><ul class="task-list">${l.filter((t) => t.data.due === x).map((t) => item(t, d)).join('')}</ul>`).join('');
   const weekTasks = all.filter((t) => inList(t) && ((t.data.due && t.data.due >= ws && t.data.due <= we) || (t.data.done && t.data.doneAt >= ws && t.data.doneAt <= we)));
   const weekDone = weekTasks.filter((t) => t.data.done).length;
   const doneAll = all.filter((t) => t.data.done && inList(t));
@@ -152,9 +147,9 @@ export function render(p, { embedded = false } = {}) {
         <small class="qa-hint muted" data-hint>${L('<b>dziś</b>, <b>jutro</b>, <b>pt</b> – termin · <b>#lista</b> – lista · <b>!</b> – ważne', '<b>today</b>, <b>tomorrow</b>, <b>fri</b> – due date · <b>#list</b> – list · <b>!</b> – important')}</small>
       </form>
       ${listChips}
-      ${groups.filter(([, , l]) => l.length).map(([k, name, l]) => `<section class="card task-group g-${k}"><h3>${name} <span class="count">${l.length}</span>${k === 'late' ? lateAllBtn(l.length) : ''}</h3>${k === 'later' ? months(l.sort(sortFn)) : `<ul class="task-list">${l.sort(sortFn).map((t) => item(t, d)).join('')}</ul>`}</section>`).join('')
+      ${groups.filter(([, , l]) => l.length).map(([k, name, l]) => `<section class="card task-group g-${k}"><h3>${name} <span class="count">${l.length}</span>${k === 'late' ? lateAllBtn(l.length) : ''}</h3>${k === 'later' ? months(l.sort(sortFn)) : k === 'week' ? days(l.sort(sortFn)) : `<ul class="task-list">${l.sort(sortFn).map((t) => item(t, d)).join('')}</ul>`}</section>`).join('')
         || `<div class="card">${emptyState(all.length ? L('Wszystko zrobione.', 'All done.') : L('Brak zadań.', 'No tasks yet.'))}</div>`}
-      ${done.length ? `<details class="card task-group g-done"><summary><h3>${L('Zrobione', 'Done')} <span class="count">${doneAll.length}</span></h3></summary>${doneGroups.map(({ m, l }, i) => `<details class="month-group"${i ? '' : ' open'}><summary><b>${m ? `${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}` : L('bez daty', 'no date')}</b><span class="muted small">${l.length}</span></summary><ul class="task-list">${l.map((t) => item(t, d)).join('')}</ul></details>`).join('')}</details>` : ''}
+      ${done.length ? `<details class="card task-group g-done"><summary><h3>${L('Zrobione', 'Done')} <span class="count">${doneAll.length}</span></h3></summary>${doneGroups.map(({ m, l }, i) => `<details class="month-group"${i ? '' : ' open'}><summary><b>${m ? `${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}` : L('bez daty', 'no date')}</b><span class="muted small">${l.length}</span></summary><ul class="task-list">${l.map((t) => item(t, d, true)).join('')}</ul></details>`).join('')}</details>` : ''}
     </div>
     <aside class="stack">
       <div class="card stat-card col">

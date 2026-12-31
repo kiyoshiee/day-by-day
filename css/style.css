@@ -542,7 +542,6 @@ h3 + .task-month { margin-top: 12px; }
 .g-done .month-group > summary b::first-letter { text-transform: uppercase; }
 .g-done .task-list li.done span { text-decoration: none; }
 .g-done .task-day b { color: var(--text); }
-.task-group:has(.task-day.wide) .task-day { width: 56px; }
 .task-day { flex: none; width: 32px; display: grid; justify-items: center; line-height: 1.2; }
 .task-day b { font-size: 17px; font-weight: 700; }
 .task-day small { font-size: 12px; color: var(--muted); }
