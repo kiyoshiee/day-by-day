@@ -919,7 +919,10 @@ small.up, .up { color: var(--good-txt); } small.down { color: var(--accent-txt);
 .pf-img img { display: block; width: 176px; height: 99px; object-fit: cover; border-radius: 10px; background: var(--track); }
 @media (max-width: 690px) { .pf-img img { width: 128px; height: 84px; } }
 .pf-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
-.pf-in { flex: 1 1 140px; width: auto; min-width: 0; padding: 6px 10px; }
+.pf-chips[hidden] { display: none; }
+.pf-own { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.pf-own input { flex: 1; min-width: 0; padding: 8px 10px; }
+.pf-bar { position: sticky; bottom: calc(-24px - env(safe-area-inset-bottom)); z-index: 2; margin: 0; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); background: var(--card); }
 .dd-geo > summary { list-style: none; cursor: pointer; }
 .dd-geo > summary::-webkit-details-marker { display: none; }
 .dd-geo > summary h4 { display: inline-flex; gap: 8px; align-items: center; margin: 0; }

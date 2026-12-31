@@ -563,19 +563,38 @@ function placesModal() {
     if (!ys.length) { closeModal(); toast(L('Wszystkie miejsca uzupełnione', 'All places filled in')); return; }
     box.innerHTML = ys.map((y) => { const l = todo.filter((x) => x.d.startsWith(y)); return `<details class="month-group" data-y="${y}"${y === (ys.includes(openY) ? openY : ys[0]) ? ' open' : ''}><summary><b>${y}</b><span class="muted small">${l.length} ${plural(l.length, 'dzień', 'dni', 'dni', ['day', 'days'])}</span></summary>
       <ul class="pf-list">${l.map(({ d, cities }) => `<li data-d="${d}"><button type="button" class="pf-img" title="${L('Powiększ', 'Enlarge')}" aria-label="${L('Powiększ zdjęcie', 'Enlarge photo')}"><img data-blob="${esc(db.get(frameId(d)).data.path)}" data-zoomimg alt="" loading="lazy"></button><div><b>${fmtDate(d)}</b><div class="pf-chips">${cities.map((c) => `<button type="button" class="chip sm${cities.length === 1 ? ' on' : ''}" data-c="${esc(c)}" aria-pressed="${cities.length === 1}">${esc(c)}</button>`).join('')}<button type="button" class="link-btn small" data-other>${L('inne', 'other')}</button><button type="button" class="link-btn small" data-skip>${L('pomiń', 'skip')}</button></div></div></li>`).join('')}</ul>
-      <div class="form-actions"><button type="button" class="btn" data-save></button></div></details>`; }).join('');
+      <div class="form-actions pf-bar"><button type="button" class="btn" data-save></button></div></details>`; }).join('');
     box.querySelectorAll('details').forEach((g) => { count(g); const h = () => { if (g.open && !g.dataset.h) { g.dataset.h = 1; hydrateImages(g); } }; g.addEventListener('toggle', h); h(); });
   };
-  const chosen = (li) => li.querySelector('input')?.value.trim() || [...li.querySelectorAll('.chip.on')].map((c) => c.dataset.c).join(', ');
+  const chosen = (li) => (li.querySelector('input') ? li.querySelector('input').value.trim() : [...li.querySelectorAll('.chip.on')].map((c) => c.dataset.c).join(', '));
   const count = (g) => { const n = [...g.querySelectorAll('li')].filter(chosen).length, b = g.querySelector('[data-save]'); b.textContent = L(`Zapisz zaznaczone (${n})`, `Save selected (${n})`); b.disabled = !n; };
   const put = (items) => db.saveMany(items.map(([d, patch]) => { const cur = db.getDay(d); return { kind: 'day', id: `day:${d}`, data: { ...cur, h: cur.h || {}, ...patch, date: d } }; }));
+  // jeden dzień załatwiony (zapisany albo pominięty): znika z listy, reszta zaznaczeń zostaje
+  const finish = async (li, patch) => {
+    const g = li.closest('details'); await put([[li.dataset.d, patch]]); li.remove();
+    const n = g.querySelectorAll('li').length; if (!n) { draw(); return; }
+    count(g); g.querySelector('summary span').textContent = `${n} ${plural(n, 'dzień', 'dni', 'dni', ['day', 'days'])}`;
+  };
+  const saveOwn = async (li) => { const v = chosen(li); if (!v) { li.querySelector('input').focus(); return; } await finish(li, { place: v }); toast(L(`Zapisano: ${v}`, `Saved: ${v}`)); };
+  // „inne”: własne miejsce zapisuje się od razu (Zapisz albo Enter), Esc wraca do propozycji
+  const own = (li, on) => {
+    li.querySelector('.pf-own')?.remove(); li.querySelector('.pf-chips').hidden = on;
+    if (on) { li.querySelector('.pf-chips').insertAdjacentHTML('afterend', `<div class="pf-own"><input placeholder="${L('np. Poznań', 'e.g. Berlin')}" aria-label="${L('Miejsce', 'Place')}" autocomplete="off"><button type="button" class="btn sm" data-ownsave>${L('Zapisz', 'Save')}</button></div>`); li.querySelector('input').focus(); }
+    count(li.closest('details'));
+  };
+  box.addEventListener('keydown', (e) => {
+    if (!e.target.matches('.pf-own input')) return;
+    if (e.key === 'Enter') { e.preventDefault(); saveOwn(e.target.closest('li')); }
+    if (e.key === 'Escape') { e.preventDefault(); own(e.target.closest('li'), false); }
+  });
   box.addEventListener('input', (e) => count(e.target.closest('details')));
   box.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b) return;
     const g = b.closest('details'), li = b.closest('li');
     if (b.dataset.c) { const on = b.classList.toggle('on'); b.setAttribute('aria-pressed', on); count(g); }
-    else if ('other' in b.dataset) { b.insertAdjacentHTML('beforebegin', `<input class="pf-in" placeholder="${L('np. Poznań', 'e.g. Berlin')}" aria-label="${L('Miejsce', 'Place')}">`); li.querySelectorAll('.chip').forEach((c) => c.remove()); b.remove(); li.querySelector('input').focus(); count(g); }
-    else if ('skip' in b.dataset) { await put([[li.dataset.d, { placeSkip: true }]]); li.remove(); if (g.querySelector('li')) { count(g); const n = g.querySelectorAll('li').length; g.querySelector('summary span').textContent = `${n} ${plural(n, 'dzień', 'dni', 'dni', ['day', 'days'])}`; } else draw(); }
+    else if ('other' in b.dataset) own(li, true);
+    else if ('ownsave' in b.dataset) saveOwn(li);
+    else if ('skip' in b.dataset) finish(li, { placeSkip: true });
     else if ('save' in b.dataset) {
       const items = [...g.querySelectorAll('li')].map((x) => [x.dataset.d, { place: chosen(x) }]).filter(([, p]) => p.place);
       await put(items); toast(L(`Zapisane miejsca: ${items.length}`, `Places saved: ${items.length}`)); draw(g.dataset.y);
