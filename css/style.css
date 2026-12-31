@@ -3038,8 +3038,9 @@ input[type=date]:not([data-native]):not([data-filled])[value=""]::-webkit-dateti
 
 /* Wspominki: pod kartami lat – wcześniejszy rok i skok do dowolnego dnia */
 .frames-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px 16px; margin-top: 4px; }
-.frames-jump { white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
-.frames-jump input[type=date] { width: auto; }
+.day-pick { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 12px; cursor: pointer; white-space: nowrap; }
+.day-pick:hover { background: var(--card-2); }
+.day-pick .icon, .day-pick svg { color: var(--muted); }
 
 /* ---------- Karta „Zacznij” (Dziś, osoby bez konta) ---------- */
 

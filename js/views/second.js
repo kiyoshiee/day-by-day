@@ -60,6 +60,8 @@ function dayTab(md, from) {
   const idx = M.buildIndex();
   const t = today();
   const ys = years(from), oldest = ys[ys.length - 1], od = Number(from) && Number(from) <= oldest ? `&od=${oldest}` : '';
+  // kalendarz przy dacie otwiera się na oglądanym dniu (ostatni rok, w którym ten dzień już był; 29 lutego tylko w przestępnym)
+  let py = Number(t.slice(0, 4)); while (!isValidDate(`${py}-${md}`) || `${py}-${md}` > t) py--;
   const cards = ys.map((y) => {
     const date = `${y}-${md}`;
     if (!isValidDate(date)) return '';
@@ -75,14 +77,13 @@ function dayTab(md, from) {
   }).join('');
   return `<div class="toolbar">
       <a class="icon-btn" href="#/migawki?d=${shiftMD(md, -1)}${od}" aria-label="${L('Poprzedni dzień', 'Previous day')}" title="${L('Poprzedni dzień', 'Previous day')}">${icon('left')}</a>
-      <h2 class="month-title">${mdLabel(md)}</h2>
+      <h2 class="month-title"><label class="date-pick day-pick" title="${L('Wybierz dzień', 'Pick a day')}">${mdLabel(md)} ${icon('calendar', 18)}<input type="date" data-action="jump" value="${py}-${md}" required aria-label="${L('Wybierz dzień', 'Pick a day')}"></label></h2>
       <a class="icon-btn" href="#/migawki?d=${shiftMD(md, 1)}${od}" aria-label="${L('Następny dzień', 'Next day')}" title="${L('Następny dzień', 'Next day')}">${icon('right')}</a>
       ${todayBtn('#/migawki', md === t.slice(5))}
     </div>
     <div class="frames-grid">${cards}</div>
     <div class="frames-more">
       <a class="btn ghost sm" href="#/migawki?d=${md}&od=${oldest - 1}">${icon('left', 16)} ${L(`Pokaż też ${oldest - 1}`, `Also show ${oldest - 1}`)}</a>
-      <label class="frames-jump">${L('albo wybierz dzień', 'or pick a day')}<input type="date" data-action="jump" max="${t}" value="" aria-label="${L('Przejdź do dnia', 'Go to a day')}"></label>
     </div>`;
 }
 
