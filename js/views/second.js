@@ -10,7 +10,7 @@ import { today, iso, fmtDate, esc, daysInYear, MONTHS, MONTHS_GEN, cap, fmtNum, 
 import { L, plural, locale } from '../i18n.js';
 import * as MU from '../music.js';
 import * as yearView from './year.js';
-import { citiesByDay, knownCity, addVisit, searchCities } from './travel.js';
+import { bindZoomImg, citiesByDay, knownCity, addVisit, searchCities } from './travel.js';
 
 const nFrames = (n) => `${n} ${plural(n, 'klatka', 'klatki', 'klatek', ['frame', 'frames'])}`;
 const nFramesAcc = (n) => `${n} ${plural(n, 'klatkę', 'klatki', 'klatek', ['frame', 'frames'])}`;
@@ -556,12 +556,13 @@ function placesTodo() {
 function placesModal() {
   const m = openModal(`<h2>${L('Miejsca ze skrytek', 'Places from caches')}</h2>
     <p class="muted small">${L('Dni z jednym miastem są już zaznaczone. Przy kilku wybierz właściwe. Dzień bez wyboru zostaje na później.', 'Days with one city are already selected. With several, pick the right ones. Days with nothing selected stay for later.')}</p><div data-years></div>`, { wide: true });
+  bindZoomImg(m);
   const box = m.querySelector('[data-years]');
   const draw = (openY) => {
     const todo = placesTodo(), ys = [...new Set(todo.map((x) => x.d.slice(0, 4)))];
     if (!ys.length) { closeModal(); toast(L('Wszystkie miejsca uzupełnione', 'All places filled in')); return; }
     box.innerHTML = ys.map((y) => { const l = todo.filter((x) => x.d.startsWith(y)); return `<details class="month-group" data-y="${y}"${y === (ys.includes(openY) ? openY : ys[0]) ? ' open' : ''}><summary><b>${y}</b><span class="muted small">${l.length} ${plural(l.length, 'dzień', 'dni', 'dni', ['day', 'days'])}</span></summary>
-      <ul class="pf-list">${l.map(({ d, cities }) => `<li data-d="${d}"><img data-blob="${esc(db.get(frameId(d)).data.path)}" alt="" loading="lazy"><div><b>${fmtDate(d)}</b><div class="pf-chips">${cities.map((c) => `<button type="button" class="chip sm${cities.length === 1 ? ' on' : ''}" data-c="${esc(c)}" aria-pressed="${cities.length === 1}">${esc(c)}</button>`).join('')}<button type="button" class="link-btn small" data-other>${L('inne', 'other')}</button><button type="button" class="link-btn small" data-skip>${L('pomiń', 'skip')}</button></div></div></li>`).join('')}</ul>
+      <ul class="pf-list">${l.map(({ d, cities }) => `<li data-d="${d}"><button type="button" class="pf-img" title="${L('Powiększ', 'Enlarge')}" aria-label="${L('Powiększ zdjęcie', 'Enlarge photo')}"><img data-blob="${esc(db.get(frameId(d)).data.path)}" data-zoomimg alt="" loading="lazy"></button><div><b>${fmtDate(d)}</b><div class="pf-chips">${cities.map((c) => `<button type="button" class="chip sm${cities.length === 1 ? ' on' : ''}" data-c="${esc(c)}" aria-pressed="${cities.length === 1}">${esc(c)}</button>`).join('')}<button type="button" class="link-btn small" data-other>${L('inne', 'other')}</button><button type="button" class="link-btn small" data-skip>${L('pomiń', 'skip')}</button></div></div></li>`).join('')}</ul>
       <div class="form-actions"><button type="button" class="btn" data-save></button></div></details>`; }).join('');
     box.querySelectorAll('details').forEach((g) => { count(g); const h = () => { if (g.open && !g.dataset.h) { g.dataset.h = 1; hydrateImages(g); } }; g.addEventListener('toggle', h); h(); });
   };

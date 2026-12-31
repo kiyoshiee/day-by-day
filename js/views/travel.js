@@ -425,6 +425,11 @@ export function render(p) {
 }
 
 // ---------- Okna ----------
+// Zdjęcie [data-zoomimg] w oknie: kliknięcie pokazuje je duże nad oknem
+export function bindZoomImg(m) {
+  m.addEventListener('click', (e) => { const img = e.target.closest('[data-zoomimg]') || e.target.querySelector?.(':scope > [data-zoomimg]'); if (!img || !img.src) return; const o = document.createElement('div'); o.className = 'tv-zoomimg'; o.innerHTML = `<img src="${img.src}" alt="">`; const close = () => { o.remove(); document.removeEventListener('keydown', key, true); }; const key = (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); close(); } }; o.onclick = close; document.addEventListener('keydown', key, true); document.body.appendChild(o); });
+}
+
 export async function searchCities(q, near) {
   const u = new URLSearchParams({ q, format: 'jsonv2', addressdetails: '1', limit: '6', featureType: 'settlement', 'accept-language': [placeLang(), isPL() ? 'pl' : 'en', 'en'].join(',') });
   // near: szukamy tylko w okolicy (ok. 50 km) – przy przepinaniu pinezki
@@ -530,7 +535,7 @@ function placeModal(id, ctx) {
     </form></details>`);
   m.classList.add('tv-cmodal');
   // powiększenie klatki z Sekund (nakładka nad kartą miasta; klik albo Esc zamyka)
-  m.addEventListener('click', (e) => { const img = e.target.closest('[data-zoomimg]'); if (!img || !img.src) return; const o = document.createElement('div'); o.className = 'tv-zoomimg'; o.innerHTML = `<img src="${img.src}" alt="">`; const close = () => { o.remove(); document.removeEventListener('keydown', key, true); }; const key = (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); close(); } }; o.onclick = close; document.addEventListener('keydown', key, true); document.body.appendChild(o); });
+  bindZoomImg(m);
   m.querySelector('[data-alldays]')?.addEventListener('click', (e) => { m.querySelector('[data-days]').innerHTML = dayTimeline(visits, caches, Infinity); e.target.remove(); hydrateImages(m); });
   const save = async (patch) => { await db.save('place', { ...p, visits, ...patch }, id); };
   // Przepięcie pinezki na inne miasto (np. import skrytek przypisał złą miejscowość)
