@@ -534,7 +534,7 @@ details[open] summary { margin-bottom: 8px; }
 .prio-flag { color: var(--accent-txt); display: inline-flex; }
 .task-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; align-items: center; }
 .task-meta:empty { display: none; }
-.due { font-size: 14px; font-weight: 600; color: var(--text); }
+.due { font-size: 12px; font-weight: 600; color: var(--text); }
 .rep-tag { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
 .task-month { margin: 20px 0 4px; font: 600 14px var(--font); color: var(--muted); }
 .task-month::first-letter { text-transform: uppercase; }
@@ -542,11 +542,10 @@ h3 + .task-month { margin-top: 12px; }
 .g-done .month-group > summary b::first-letter { text-transform: uppercase; }
 .g-done .task-list li.done span { text-decoration: none; }
 .g-done .task-day b { color: var(--text); }
-.task-day { flex: none; width: 28px; display: grid; justify-items: center; line-height: 1.2; }
+.task-group:has(.task-day.wide) .task-day { width: 56px; }
+.task-day { flex: none; width: 32px; display: grid; justify-items: center; line-height: 1.2; }
 .task-day b { font-size: 17px; font-weight: 700; }
 .task-day small { font-size: 12px; color: var(--muted); }
-.due.today { color: var(--text); }
-.due.today::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 1.5px; background: var(--accent); margin-right: 6px; vertical-align: 1px; }
 .due.late { color: var(--accent-txt); }
 .list-tag { font-size: 12px; font-weight: 600; color: var(--lc, var(--muted)); }
 .note-prev { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
