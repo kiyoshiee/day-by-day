@@ -30,6 +30,7 @@ import * as notesView from './views/notes.js';
 import * as peopleView from './views/people.js';
 import { isOwner, refreshOwner } from './owner.js';
 import { newsBar } from './newsbar.js';
+import { rollTasks } from './repeat.js';
 import { openReports, loadReports } from './report.js';
 import { weatherChip, weatherOn, syncWeather } from './weather.js';
 import { navMode } from './start.js';
@@ -372,6 +373,7 @@ async function start() {
     window.scrollTo(0, current.route === prev && !((prev === 'ustawienia' || prev === 'admin') && prevS !== current.params.s) ? y : 0);
   });
   db.onChange((src) => {
+    rollTasks(); // odhaczone zadania „co miesiąc” dostają następne, skądkolwiek przyszło odhaczenie
     if (src === 'remote') rerenderSafely();
     else if (src === 'auth') { render(); refreshOwner().then((ch) => ch && render()); db.setUserLang(document.documentElement.lang); if (db.sync.recovery || RECOVERY) { RECOVERY = false; db.sync.recovery = false; settingsView.newPassModal(); } }
     else { document.querySelectorAll('.sync-slot').forEach((el) => (el.innerHTML = syncBadge())); updateNavCounts(); }

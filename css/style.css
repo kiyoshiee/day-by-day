@@ -534,7 +534,14 @@ details[open] summary { margin-bottom: 8px; }
 .prio-flag { color: var(--accent-txt); display: inline-flex; }
 .task-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; align-items: center; }
 .task-meta:empty { display: none; }
-.due { font-size: 12px; font-weight: 500; color: var(--muted); }
+.due { font-size: 14px; font-weight: 600; color: var(--text); }
+.rep-tag { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
+.task-month { margin: 20px 0 4px; font: 600 14px var(--font); color: var(--muted); }
+.task-month::first-letter { text-transform: uppercase; }
+h3 + .task-month { margin-top: 12px; }
+.task-day { flex: none; width: 28px; display: grid; justify-items: center; line-height: 1.2; }
+.task-day b { font-size: 17px; font-weight: 700; }
+.task-day small { font-size: 12px; color: var(--muted); }
 .due.today { color: var(--text); }
 .due.today::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 1.5px; background: var(--accent); margin-right: 6px; vertical-align: 1px; }
 .due.late { color: var(--accent-txt); }
@@ -1441,9 +1448,11 @@ button.mu-badge:hover { transform: scale(1.08); box-shadow: 0 0 0 2px var(--line
 /* Zadania: pole treści rośnie z tekstem; termin z przyciskiem „usuń” i szybkimi datami */
 textarea.grow { resize: none; overflow: hidden; min-height: 42px; line-height: 1.4; font: inherit; }
 .qa-row textarea.grow { flex: 1; min-width: 0; padding: 10px 12px; }
-.due-row { display: flex; align-items: center; gap: 8px; }
-.due-row input { flex: 1; min-width: 0; }
-.due-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.due-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.due-row input { flex: 1 1 150px; min-width: 0; }
+.due-chips { display: flex; gap: 6px; }
+.due-chips .chip.sm { padding-inline: 10px; white-space: nowrap; }
+.row2.pair { grid-template-columns: 1fr 1fr; }
 @media (max-width: 820px) { .quick-add.big textarea[name=title] { flex-basis: 100%; } }
 
 /* Menu boczne: przewija się, gdy wszystkie zakładki nie mieszczą się na wysokość ekranu (logo i status zostają na miejscu) */

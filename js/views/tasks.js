@@ -5,7 +5,7 @@ import * as db from '../db.js';
 import { pageTitle, PALETTE } from '../model.js';
 import { donut, barChart } from '../charts.js';
 import { icon, openModal, closeModal, formData, toast, savedToast, deletedToast, emptyState } from '../ui.js';
-import { today, addDays, weekStart, fmtDate, esc, itemTitle, parseISO, dowMon, DOW_SHORT, dm } from '../util.js';
+import { today, addDays, weekStart, fmtDate, esc, itemTitle, parseISO, dowMon, DOW_SHORT, MONTHS, dm } from '../util.js';
 import { L } from '../i18n.js';
 
 const PRIOS = { get 1() { return L('Ważne', 'Important'); }, get 0() { return L('Normalne', 'Normal'); } };
@@ -67,15 +67,21 @@ export function bindLate(el, ctx) {
   });
 }
 
-function item(t, d) {
+// zadanie co miesiąc: dzień miesiąca zmienia się tylko razem z terminem w oknie zadania (przełożenie na jutro go nie rusza)
+const repOf = (f, x = {}) => (f.rep ? { rep: 'm', repDay: x.rep && x.repDay && x.due === f.due ? x.repDay : Number(f.due.slice(8)) } : { rep: null, repDay: null });
+
+// byMonth: w „Później” dzień stoi z lewej, bo miesiąc jest w nagłówku
+function item(t, d, byMonth = false) {
   const x = t.data;
   const late = !x.done && x.due && x.due < d;
   return `<li class="task${x.done ? ' done' : ''}${x.prio == 1 ? ' prio' : ''}" ${x.list ? `style="--lc:${listColor(x.list)}"` : ''}>
     <button class="tick sm${x.done ? ' on' : ''}" data-action="done" data-id="${t.id}" aria-label="${L('Zrobione', 'Done')}">${icon('check', 14)}</button>
+    ${byMonth ? `<span class="task-day"><b>${Number(x.due.slice(8))}</b><small>${DOW_SHORT[dowMon(parseISO(x.due))].toLowerCase()}</small></span>` : ''}
     <button class="task-body" data-action="edit" data-id="${t.id}">
       <span class="task-title">${x.prio == 1 ? `<span class="prio-flag" title="${L('Ważne', 'Important')}">${icon('flag', 13)}</span>` : ''}${esc(x.title)}</span>
       <span class="task-meta">
-        ${x.due ? `<span class="due${late ? ' late' : x.due === d ? ' today' : ''}">${dueLabel(x.due, d)}</span>` : ''}
+        ${x.due && !byMonth ? `<span class="due${late ? ' late' : x.due === d ? ' today' : ''}">${dueLabel(x.due, d)}</span>` : ''}
+        ${x.rep ? `<span class="rep-tag">${icon('repeat', 13)} ${L('co miesiąc', 'monthly')}</span>` : ''}
         ${x.list ? `<span class="list-tag">#${esc(x.list)}</span>` : ''}
         ${x.note ? `<span class="note-prev">${esc(x.note.slice(0, 60))}</span>` : ''}
       </span>
@@ -102,6 +108,7 @@ export function render(p, { embedded = false } = {}) {
     ['later', L('Później', 'Later'), open.filter((t) => t.data.due > we)],
     ['none', L('Bez terminu', 'No due date'), open.filter((t) => !t.data.due)],
   ];
+  const months = (l) => [...new Set(l.map((t) => t.data.due.slice(0, 7)))].map((m) => `<h4 class="task-month">${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}</h4><ul class="task-list">${l.filter((t) => t.data.due.startsWith(m)).map((t) => item(t, d, true)).join('')}</ul>`).join('');
   const weekTasks = all.filter((t) => inList(t) && ((t.data.due && t.data.due >= ws && t.data.due <= we) || (t.data.done && t.data.doneAt >= ws && t.data.doneAt <= we)));
   const weekDone = weekTasks.filter((t) => t.data.done).length;
   const doneAll = all.filter((t) => t.data.done && inList(t));
@@ -137,7 +144,7 @@ export function render(p, { embedded = false } = {}) {
         <small class="qa-hint muted" data-hint>${L('<b>dziś</b>, <b>jutro</b>, <b>pt</b> – termin · <b>#lista</b> – lista · <b>!</b> – ważne', '<b>today</b>, <b>tomorrow</b>, <b>fri</b> – due date · <b>#list</b> – list · <b>!</b> – important')}</small>
       </form>
       ${listChips}
-      ${groups.filter(([, , l]) => l.length).map(([k, name, l]) => `<section class="card task-group g-${k}"><h3>${name} <span class="count">${l.length}</span>${k === 'late' ? lateAllBtn(l.length) : ''}</h3><ul class="task-list">${l.sort(sortFn).map((t) => item(t, d)).join('')}</ul></section>`).join('')
+      ${groups.filter(([, , l]) => l.length).map(([k, name, l]) => `<section class="card task-group g-${k}"><h3>${name} <span class="count">${l.length}</span>${k === 'late' ? lateAllBtn(l.length) : ''}</h3>${k === 'later' ? months(l.sort(sortFn)) : `<ul class="task-list">${l.sort(sortFn).map((t) => item(t, d)).join('')}</ul>`}</section>`).join('')
         || `<div class="card">${emptyState(all.length ? L('Wszystko zrobione.', 'All done.') : L('Brak zadań.', 'No tasks yet.'))}</div>`}
       ${done.length ? `<details class="card task-group g-done"><summary><h3>${L('Zrobione', 'Done')} <span class="count">${doneAll.length}</span></h3></summary><ul class="task-list">${done.map((t) => item(t, d)).join('')}</ul></details>` : ''}
     </div>
@@ -155,11 +162,14 @@ export function render(p, { embedded = false } = {}) {
   </div>`;
 }
 
+const NEED_DUE = () => L('Ustaw termin, żeby zadanie mogło się powtarzać', 'Set a due date so the task can repeat');
+
 // Nowe zadanie z kalendarza (termin podpowiedziany wybranym dniem; „jutro”, „#lista”, „!” działają jak zawsze)
 export function newTaskModal(due, ctx) {
   openModal(`<h2>${L('Nowe zadanie', 'New task')}</h2><form class="form" data-form="new">
     <label>${L('Co trzeba zrobić?', 'What needs doing?')}<textarea name="title" rows="1" class="grow" placeholder="${L('np. zadzwonić do mamy #dom !', 'e.g. call mum #home !')}" required></textarea></label>
-    <label>${L('Termin', 'Due date')}<input type="date" name="due" value="${due || ''}"></label>
+    <div class="row2"><label>${L('Termin', 'Due date')}<input type="date" name="due" value="${due || ''}"></label>
+    <label>${L('Powtarzanie', 'Repeat')}<select name="rep"><option value="">${L('Nie', 'No')}</option><option value="m">${L('Co miesiąc', 'Every month')}</option></select></label></div>
     <small class="muted">${L('<b>#lista</b> – lista · <b>!</b> – ważne · słowo <b>jutro</b>/<b>pt</b> zmienia termin', '<b>#list</b> – list · <b>!</b> – important · <b>tomorrow</b>/<b>fri</b> changes the date')}</small>
     <div class="form-actions"><button class="btn">${icon('plus', 16)} ${L('Dodaj zadanie', 'Add task')}</button></div></form>`, {
     onMount(m) {
@@ -168,7 +178,8 @@ export function newTaskModal(due, ctx) {
         e.preventDefault();
         const f = formData(e.target), q = parseQuick(f.title || '');
         if (!q.title) { toast(L('Wpisz treść zadania', 'Enter the task')); return; }
-        await db.save('task', { title: q.title, due: q.due || f.due || null, done: false, prio: q.prio, list: q.list || null, created: today() });
+        if (f.rep && !q.due && !f.due) { toast(NEED_DUE()); return; }
+        await db.save('task', { title: q.title, due: q.due || f.due || null, done: false, prio: q.prio, list: q.list || null, created: today(), ...(f.rep ? repOf({ rep: f.rep, due: q.due || f.due }) : {}) });
         closeModal(); ctx.rerender(); toast(L('Dodano zadanie', 'Task added'));
       };
     },
@@ -180,10 +191,11 @@ export function editModal(t, ctx) {
   const lists = [...new Set(db.list('task').map((r) => r.data.list).filter(Boolean))];
   openModal(`<h2>${itemTitle(x.title, L('Edytuj zadanie', 'Edit task'))}</h2><form class="form" data-form="edit">
     <label>${L('Treść', 'Task')}<textarea name="title" rows="2" class="grow" placeholder="${L('Co trzeba zrobić?', 'What needs doing?')}" required>${esc(x.title)}</textarea></label>
-    <div class="row2"><label>${L('Termin', 'Due date')}<span class="due-row"><input type="date" name="due" value="${x.due || ''}"><button type="button" class="icon-btn sm" data-due="" title="${L('Usuń termin', 'Remove the due date')}" aria-label="${L('Usuń termin', 'Remove the due date')}">${icon('close', 16)}</button></span><span class="due-chips">${[[today(), L('Dziś', 'Today')], [addDays(today(), 1), L('Jutro', 'Tomorrow')], [addDays(today(), 7), L('Za tydzień', 'In a week')], ['', L('Bez terminu', 'No due date')]].map(([v, l]) => `<button type="button" class="chip sm" data-due="${v}">${l}</button>`).join('')}</span></label>
+    <label>${L('Termin', 'Due date')}<span class="due-row"><input type="date" name="due" value="${x.due || ''}"><span class="due-chips">${[[today(), L('Dziś', 'Today')], [addDays(today(), 1), L('Jutro', 'Tomorrow')], [addDays(today(), 7), L('Za tydzień', 'In a week')], ['', L('Bez terminu', 'No due date')]].map(([v, l]) => `<button type="button" class="chip sm" data-due="${v}">${l}</button>`).join('')}</span></span></label>
+    <div class="row2 pair"><label>${L('Powtarzanie', 'Repeat')}<select name="rep"><option value="">${L('Nie', 'No')}</option><option value="m"${x.rep ? ' selected' : ''}>${L('Co miesiąc', 'Every month')}</option></select></label>
     <label>${L('Priorytet', 'Priority')}<select name="prio">${Object.entries(PRIOS).map(([v, l]) => `<option value="${v}"${(x.prio || 0) == v ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>
-    <label>${L('Lista', 'List')}<input name="list" value="${esc(x.list || '')}" list="task-lists" placeholder="${L('np. dom, praca, zakupy', 'e.g. home, work, shopping')}"><datalist id="task-lists">${lists.map((l) => `<option value="${esc(l)}">`).join('')}</datalist></label>
-    <label>${L('Notatka', 'Note')}<textarea name="note" rows="3" placeholder="${L('Szczegóły, linki, kolejne kroki…', 'Details, links, next steps…')}">${esc(x.note || '')}</textarea></label>
+    ${lists.length ? `<label>${L('Lista', 'List')}<input name="list" value="${esc(x.list || '')}" list="task-lists" placeholder="${L('np. dom, praca, zakupy', 'e.g. home, work, shopping')}"><datalist id="task-lists">${lists.map((l) => `<option value="${esc(l)}">`).join('')}</datalist></label>` : ''}
+    <label>${L('Notatka', 'Note')}<textarea name="note" rows="3" class="grow" data-nl placeholder="${L('Szczegóły, linki, kolejne kroki…', 'Details, links, next steps…')}">${esc(x.note || '')}</textarea></label>
     <div class="form-actions"><button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button><button class="btn">${L('Zapisz', 'Save')}</button></div>
   </form>`, {
     onMount(m) {
@@ -193,7 +205,8 @@ export function editModal(t, ctx) {
         e.preventDefault();
         const f = formData(e.target);
         if (!f.title.trim()) { toast(L('Wpisz treść zadania', 'Enter the task')); return; }
-        await db.save('task', { ...x, title: f.title.trim(), due: f.due || null, prio: Number(f.prio), list: f.list.trim().replace(/^#/, '').toLowerCase() || null, note: f.note.trim() }, t.id);
+        if (f.rep && !f.due) { toast(NEED_DUE()); return; }
+        await db.save('task', { ...x, title: f.title.trim(), due: f.due || null, prio: Number(f.prio), list: (f.list || '').trim().replace(/^#/, '').toLowerCase() || null, note: f.note.trim(), ...(f.rep || x.rep ? repOf(f, x) : {}) }, t.id);
         closeModal(); ctx.rerender(); savedToast();
       };
       m.querySelector('[data-del]').onclick = async () => { if (!confirm(L('Usunąć to zadanie?', 'Delete this task?'))) return; await db.remove(t.id); closeModal(); ctx.rerender(); deletedToast(); };
@@ -201,12 +214,12 @@ export function editModal(t, ctx) {
   });
 }
 
-// Pole treści rośnie razem z tekstem (zamiast przewijać w bok); Enter zapisuje, Shift+Enter = nowa linia
+// Pole treści rośnie razem z tekstem (zamiast przewijać w bok); Enter zapisuje, Shift+Enter = nowa linia (w notatce, data-nl, Enter to zawsze nowa linia)
 function bindGrow(root) {
   root.querySelectorAll('textarea.grow').forEach((t) => {
     const fit = () => { t.style.height = 'auto'; t.style.height = `${t.scrollHeight + 2}px`; };
     t.addEventListener('input', fit);
-    t.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); t.form?.requestSubmit(); } });
+    if (!('nl' in t.dataset)) t.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); t.form?.requestSubmit(); } });
     requestAnimationFrame(fit);
   });
 }

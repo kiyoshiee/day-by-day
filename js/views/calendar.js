@@ -187,7 +187,7 @@ export function render(p) {
   const hid = hidden();
   // Wydarzenia z Google + lokalne, które nie zostały jeszcze wysłane do Google (ukryte urodziny itp. pomijamy)
   const all = [...(gEvents || []), ...local.filter((e) => !e.gid || !gEvents)].filter((e) => !hid.has(e.gid)).sort(evSort);
-  // zadania z terminem: otwarte + zrobione (przekreślone w dniu terminu)
+  // zadania z terminem: na liście tylko otwarte, w miesiącu po wybraniu dnia także zrobione (przekreślone)
   const allT = hasT ? db.list('task') : [], tasks = allT.filter((r) => r.data.due), openT = tasks.filter((r) => !r.data.done);
   const late = openT.filter((r) => r.data.due < t).sort((a, b) => a.data.due.localeCompare(b.data.due));
   const hasClient = !!clientId();
@@ -223,7 +223,7 @@ export function render(p) {
       const to = ends[ends.length - 1];
       return `<section class="ev-day${d === t ? ' is-today' : ''}${to ? ' is-range' : ''}"><div class="ev-date">${dm_(d)}${to ? `<i class="ev-date-line" aria-hidden="true"></i>${dm_(to)}` : ''}</div>
       <div class="ev-col"><h3>${dayLabel(d)}${to ? ` <span class="muted">– ${fmtDow(to)}</span>` : ''}</h3>
-      <ul class="ev-list">${up.filter((e) => e.shown === d).map((e) => item(e, true)).join('')}${tasks.filter((r) => r.data.due === d).map(taskItem).join('')}</ul></div></section>`;
+      <ul class="ev-list">${up.filter((e) => e.shown === d).map((e) => item(e, true)).join('')}${openT.filter((r) => r.data.due === d).map(taskItem).join('')}</ul></div></section>`;
     }).join('')
       : emptyState(L('Nic zaplanowanego na najbliższe tygodnie.', 'Nothing planned for the coming weeks.'));
     // zaległe zadania na górze listy (inaczej znikałyby z oczu, bo lista zaczyna się od dziś)
