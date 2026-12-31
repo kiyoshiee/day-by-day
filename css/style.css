@@ -3469,6 +3469,9 @@ button.dist-tile:hover { border-color: color-mix(in srgb, var(--c) 60%, var(--li
 .modal > p:has(+ .form-actions) { margin-bottom: 0; }
 .modal > p + .form-actions { margin-top: 20px; }
 
+/* Przesunięcie w bok po treści zmienia podzakładkę (js/app.js, setupTabSwipe); przewijanie w bok wewnątrz tabel i rzędów działa dalej */
+body, .content, .view { touch-action: pan-y pinch-zoom; }
+
 /* Kuchnia: szukanie na całą szerokość telefonu, równe filtry w obu zakładkach, przyciski u góry dania i przepisu */
 .k-results { min-width: 0; }
 .k-chips .chip { font-size: 12px; padding: 7px 12px; }

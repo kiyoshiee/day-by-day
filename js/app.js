@@ -360,6 +360,7 @@ async function start() {
     }
   });
   setupDrawerSwipe();
+  setupTabSwipe();
   setupPullRefresh();
   window.addEventListener('hashchange', () => {
     setDrawer(false, false); // jesteśmy już na nowej zakładce, więc nic nie cofamy
@@ -477,6 +478,72 @@ function setupDrawerSwipe() {
     if (horiz) setDrawer(open0 ? dx > -60 : dx > 60);
     x0 = null;
   });
+  document.addEventListener('touchcancel', () => { if (x0 !== null) { side.classList.remove('dragging'); side.style.transform = ''; x0 = null; } });
+}
+
+// Podzakładki: przesunięcie palcem w bok po treści otwiera następną albo poprzednią. Działa wszędzie, gdzie jest pasek .seg.block z linkami.
+function setupTabSwipe() {
+  const view = () => document.getElementById('view'); // render() podmienia ten element, więc za każdym razem szukamy go od nowa
+  const EDGE = 24, DRAWER = 90, NEED = 70; // px: gest „wstecz” systemu, pas menu bocznego, ruch potrzebny do zmiany
+  let s = null;
+  const bar = () => { const b = view().querySelector('.seg.block:not(.acc-seg)'); return b && (b.closest('.shop-tabrow') || b); };
+  // treść pod paskiem (bez pływającego przycisku), czyli to, co jedzie za palcem
+  const body = (b) => { const o = []; for (let n = b?.nextElementSibling; n; n = n.nextElementSibling) if (!n.matches('.fab')) o.push(n); return o; };
+  const move = (els, x, op) => els.forEach((n) => { n.style.transform = x ? `translateX(${x}px)` : ''; n.style.opacity = op; });
+  const slide = (els, from) => els.forEach((n) => n.animate([{ transform: `translateX(${from}px)`, opacity: 0.4 }, { transform: 'none', opacity: 1 }], { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 180, easing: 'ease-out' }));
+  // (dotyk w puste miejsce pod krótką treścią trafia w element nad #view i też się liczy)
+  // mapy, suwaki, pole w trakcie pisania, przeciąganie i wszystko, co samo przewija się w bok, ma pierwszeństwo
+  const owned = (t) => {
+    for (let n = t; n && n.id !== 'view'; n = n.parentElement) {
+      if (n.matches('input[type=range], input:focus, textarea:focus, select:focus, [contenteditable=true], [draggable=true], .leaflet-container, [data-hscroll]')) return true;
+      const c = getComputedStyle(n);
+      if (c.touchAction === 'none' || (/auto|scroll/.test(c.overflowX) && n.scrollWidth > n.clientWidth + 1)) return true;
+    }
+    return false;
+  };
+  // wpisany, a niezapisany tekst przepadłby przy zmianie zakładki (szukanie jest w adresie, więc nie)
+  const typed = () => [...view().querySelectorAll('input[type=text], input:not([type]), textarea')].some((i) => i.value !== i.defaultValue);
+  const stop = () => { if (s?.on) { move(s.els, 0, ''); slide(s.els, s.x); } s = null; };
+  document.addEventListener('touchstart', (e) => {
+    stop();
+    const t = e.touches[0], b = bar();
+    if (e.touches.length !== 1 || !b || !(view().contains(e.target) || e.target.contains(view())) || t.clientX < EDGE || t.clientX > innerWidth - EDGE) return;
+    if (current.busy || document.body.classList.contains('drawer-open') || document.querySelector('.modal-wrap, .story') || owned(e.target) || typed()) return;
+    const links = [...b.querySelectorAll('.seg.block > a, :scope > a')], i = links.findIndex((a) => a.classList.contains('on'));
+    if (i < 0) return;
+    const menu = t.clientX <= DRAWER && document.body.classList.contains('nav-drawer') && innerWidth <= 820;
+    s = { x0: t.clientX, y0: t.clientY, t0: e.timeStamp, prev: menu ? null : links[i - 1], next: links[i + 1], b, els: null, on: false, x: 0, dx: 0 };
+  }, { passive: true });
+  document.addEventListener('touchmove', (e) => {
+    if (!s) return;
+    if (e.touches.length !== 1) { stop(); return; }
+    s.dx = e.touches[0].clientX - s.x0;
+    if (!s.on) {
+      const ax = Math.abs(s.dx), ay = Math.abs(e.touches[0].clientY - s.y0);
+      if (ax < 10 && ay < 10) return;
+      if (ax < ay * 1.5 || !(s.dx < 0 ? s.next : s.prev)) { s = null; return; } // przewijanie w pionie albo skrajna zakładka
+      s.on = true; s.els = body(s.b);
+    }
+    const to = s.dx < 0 ? s.next : s.prev;
+    s.x = to ? Math.max(-90, Math.min(90, s.dx * 0.5)) : 0;
+    move(s.els, s.x, 1 - Math.abs(s.x) / 180);
+  }, { passive: true });
+  document.addEventListener('touchend', (e) => {
+    if (!s?.on) { s = null; return; }
+    const { dx, t0 } = s, to = dx < 0 ? s.next : s.prev;
+    if (!to?.isConnected || Math.abs(dx) < (e.timeStamp - t0 < 250 ? NEED / 2 : NEED)) { stop(); return; }
+    s = null;
+    addEventListener('hashchange', () => {
+      const b = bar(); if (!b) return;
+      // z głębi długiej listy wracamy na początek nowej zakładki
+      if (b.getBoundingClientRect().top < 0) { b.style.scrollMarginTop = '80px'; b.scrollIntoView({ block: 'start', behavior: 'instant' }); }
+      const seg = b.matches('.seg') ? b : b.querySelector('.seg'), on = seg.querySelector('a.on');
+      if (on) seg.scrollLeft = on.offsetLeft - (seg.clientWidth - on.offsetWidth) / 2;
+      slide(body(b), dx < 0 ? 60 : -60);
+    }, { once: true });
+    to.click();
+  });
+  document.addEventListener('touchcancel', stop);
 }
 
 // Pogoda na dziś w małym nagłówku nad tytułem każdej zakładki (Dziś ma własną, dla oglądanego dnia)
