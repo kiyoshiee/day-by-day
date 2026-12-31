@@ -10,6 +10,7 @@ import { today, iso, fmtDate, esc, daysInYear, MONTHS, MONTHS_GEN, cap, fmtNum, 
 import { L, plural, locale } from '../i18n.js';
 import * as MU from '../music.js';
 import * as yearView from './year.js';
+import { citiesByDay, knownCity, addVisit, searchCities } from './travel.js';
 
 const nFrames = (n) => `${n} ${plural(n, 'klatka', 'klatki', 'klatek', ['frame', 'frames'])}`;
 const nFramesAcc = (n) => `${n} ${plural(n, 'klatkę', 'klatki', 'klatek', ['frame', 'frames'])}`;
@@ -138,6 +139,7 @@ function importTab(y) {
       <p class="muted small">${L('Wskazówka: jeśli film z iPhone\'a (HEVC/.mov) się nie otwiera, wyeksportuj go jako MP4 (H.264) albo otwórz tę stronę w Safari na telefonie.', 'Tip: if an iPhone video (HEVC/.mov) won\'t open, export it as MP4 (H.264) or open this page in Safari on your phone.')}</p>
     </section>
   </div>
+  ${((n) => (n ? `<div class="card tv-cta"><div><b>${L('Miejsca ze skrytek', 'Places from caches')}</b><p class="muted small">${L(`${n} ${plural(n, 'dzień', 'dni', 'dni')} ze zdjęciem bez miejsca. Propozycje pochodzą z miast w Podróżach.`, `${n} ${n === 1 ? 'day' : 'days'} with a photo but no place. Suggestions come from your cities in Travel.`)}</p></div><button type="button" class="btn ghost" data-action="places">${icon('geo', 16)} ${L('Przejrzyj', 'Review')}</button></div>` : ''))(placesTodo().length)}
   <details class="card mu-played import-frames" hidden>
     <summary><h3 class="ft"></h3></summary>
     <p class="muted small fhint"></p>
@@ -163,7 +165,7 @@ function lightbox(date) {
     const i = all.indexOf(d);
     const m = openModal(`<div class="lightbox"><img data-blob="${esc(f.data.path)}" alt="">
       <div class="row-between"><button class="icon-btn" data-nav="${all[i - 1] || ''}" ${i > 0 ? '' : 'disabled'} aria-label="${L('Poprzednia klatka', 'Previous frame')}" title="${L('Poprzednia klatka', 'Previous frame')}">${icon('left')}</button>
-      <div class="center"><b>${fmtDate(d)}</b>${daySummary(d, M.buildIndex())}</div>
+      <div class="center"><b>${fmtDate(d)}</b><div data-daysum>${daySummary(d, M.buildIndex())}</div></div>
       <button class="icon-btn" data-nav="${all[i + 1] || ''}" ${i < all.length - 1 ? '' : 'disabled'} aria-label="${L('Następna klatka', 'Next frame')}" title="${L('Następna klatka', 'Next frame')}">${icon('right')}</button></div>
       ${dayDetails(d)}
       <div class="center"><a class="btn ghost sm" href="#/migawki?d=${d.slice(5)}" data-close>${L('Ten dzień w innych latach', 'This day in other years')}</a>
@@ -445,6 +447,7 @@ export function mount(el, p, ctx) {
   el.addEventListener('click', (e) => {
     const t = e.target.closest('[data-action="zoom"]');
     if (t) lightbox(t.dataset.date);
+    if (e.target.closest('[data-action="places"]')) placesModal();
   });
   el.addEventListener('change', async (e) => {
     const t = e.target;
@@ -487,14 +490,102 @@ function dayDetails(d) {
     ${habits.length ? `<div class="dd-sec"><h4>${L('Nawyki', 'Habits')}</h4><div class="dd-habits">${chips}</div></div>` : ''}
     ${weekly ? `<div class="dd-sec"><h4>${L('Tygodniowe (cały tydzień)', 'Weekly (whole week)')}</h4><div class="dd-habits">${weekly}</div></div>` : ''}
     ${geoHtml}
-    <label class="dd-place">${ico('mapPin')} <input data-place value="${esc(day.place || '')}" placeholder="${L('Miejsce (opcjonalnie)', 'Place (optional)')}" aria-label="${L('Miejsce', 'Place')}"></label>
+    <div class="dd-place" data-placebox></div>
     ${day.mood || day.energy ? `<p class="small muted">${day.mood ? `${L('Nastrój', 'Mood')} ${MOOD_FACES[day.mood - 1] || ''}` : ''}${day.mood && day.energy ? ' · ' : ''}${day.energy ? `${L('Energia', 'Energy')} ${day.energy}/5` : ''}</p>` : ''}
     <div class="dd-sec" data-events ${local.length ? '' : 'hidden'}><h4>${L('Kalendarz', 'Calendar')}</h4><ul class="dd-events">${evHtml(local)}</ul></div>
   </div>`;
 }
+const withTravel = () => M.moduleOn('podroze');
+// Miejsce dnia: zapisane widać jako tekst z ołówkiem, pole otwiera się dopiero na życzenie
+let placeDirty = false;
+function bindPlace(m, d) {
+  const box = m.querySelector('[data-placebox]');
+  const view = (saved) => {
+    const place = db.getDay(d).place || '', near = place || !withTravel() ? [] : citiesByDay()[d] || [];
+    // po zapisaniu proponujemy miasto, którego w Podróżach tego dnia nie ma
+    const there = (citiesByDay()[d] || []).map((x) => x.toLowerCase());
+    const miss = saved && withTravel() ? place.split(',').map((x) => x.trim()).find((x) => x && !there.includes(x.toLowerCase())) : null;
+    box.innerHTML = place
+      ? `<div class="dd-prow">${ico('mapPin')} <span class="dd-pname">${esc(place)}</span><button type="button" class="icon-btn sm" data-pedit title="${L('Zmień miejsce', 'Change place')}" aria-label="${L('Zmień miejsce', 'Change place')}">${icon('edit', 16)}</button></div>
+        ${miss ? `<div class="dd-prow"><button type="button" class="chip-btn" data-ptravel="${esc(miss)}">${icon('plus', 14)} ${L(`Dodaj ${esc(miss)} do Podróży`, `Add ${esc(miss)} to Travel`)}</button></div><div data-pres></div>` : ''}`
+      : `<div class="dd-prow">${ico('mapPin')} ${near.length ? `<span class="muted">${L('Z Podróży tego dnia:', 'From Travel that day:')}</span>${near.map((c) => `<button type="button" class="chip-btn" data-pset="${esc(c)}">${icon('check', 14)} ${esc(c)}</button>`).join('')}<button type="button" class="link-btn small" data-pedit>${L('inne miejsce', 'another place')}</button>` : `<button type="button" class="link-btn small" data-pedit>${L('Dodaj miejsce', 'Add a place')}</button>`}</div>`;
+  };
+  const save = async (place) => {
+    await db.updateDay(d, { place });
+    m.querySelector('[data-daysum]').innerHTML = daySummary(d, M.buildIndex());
+    if (!placeDirty) { placeDirty = true; document.addEventListener('dpd:modalclose', () => { placeDirty = false; setTimeout(() => ctxRef?.rerender(), 50); }, { once: true }); } // karta pod oknem też pokaże miejsce
+    view(!!place);
+  };
+  const edit = () => {
+    const old = db.getDay(d).place || '';
+    box.innerHTML = `<form class="dd-prow">${ico('mapPin')} <input name="place" value="${esc(old)}" placeholder="${L('np. Poznań', 'e.g. Berlin')}" aria-label="${L('Miejsce', 'Place')}" autocomplete="off"><button class="btn sm">${L('Zapisz', 'Save')}</button></form>`;
+    const f = box.querySelector('form'), i = f.place;
+    let done = false;
+    const commit = () => { if (done) return; done = true; const v = i.value.trim(); if (v === old) view(); else save(v); };
+    f.onsubmit = (e) => { e.preventDefault(); commit(); };
+    i.onchange = commit; // kliknięcie obok też zapisuje
+    i.onkeydown = (e) => { if (e.key === 'Escape') { e.preventDefault(); done = true; view(); } };
+    i.focus(); i.setSelectionRange(old.length, old.length);
+  };
+  box.addEventListener('click', async (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if ('pedit' in b.dataset) edit();
+    else if (b.dataset.pset) save(b.dataset.pset);
+    else if (b.dataset.ptravel) {
+      const q = b.dataset.ptravel, known = knownCity(q);
+      if (known) { await addVisit(known, d); view(true); return; }
+      const res = box.querySelector('[data-pres]');
+      res.innerHTML = `<p class="muted small">${L('Wyszukiwanie…', 'Searching…')}</p>`;
+      try {
+        const list = await searchCities(q);
+        res.innerHTML = list.length ? `<ul class="tv-list tv-results">${list.map((x, i) => `<li><button type="button" data-i="${i}"><span class="tv-main"><b>${esc(x.name)}</b><small class="muted">${esc([x.region, x.country].filter(Boolean).join(', '))}</small></span></button></li>`).join('')}</ul>`
+          : `<p class="muted small">${L('Nie ma takiego miasta na mapie.', 'No such city on the map.')}</p>`;
+        res.onclick = async (ev) => { const r = ev.target.closest('[data-i]'); if (!r) return; ev.stopPropagation(); await addVisit(list[Number(r.dataset.i)], d); view(); };
+      } catch { res.innerHTML = `<p class="small late">${L('Wyszukiwarka nie odpowiada (brak internetu?).', 'Search is not responding (offline?).')}</p>`; }
+    }
+  });
+  view();
+}
+
+// Miejsca ze skrytek: dni ze zdjęciem bez miejsca, w których Podróże znają miasto. Karta w „Import filmu” znika, gdy nic nie zostało
+function placesTodo() {
+  if (!withTravel() || !M.moduleOn('geo')) return [];
+  const by = citiesByDay();
+  return db.list('frame').map((f) => f.date).filter((d) => by[d] && !db.getDay(d).place && !db.getDay(d).placeSkip).sort().reverse().map((d) => ({ d, cities: by[d] }));
+}
+function placesModal() {
+  const m = openModal(`<h2>${L('Miejsca ze skrytek', 'Places from caches')}</h2>
+    <p class="muted small">${L('Dni z jednym miastem są już zaznaczone. Przy kilku wybierz właściwe. Dzień bez wyboru zostaje na później.', 'Days with one city are already selected. With several, pick the right ones. Days with nothing selected stay for later.')}</p><div data-years></div>`, { wide: true });
+  const box = m.querySelector('[data-years]');
+  const draw = (openY) => {
+    const todo = placesTodo(), ys = [...new Set(todo.map((x) => x.d.slice(0, 4)))];
+    if (!ys.length) { closeModal(); toast(L('Wszystkie miejsca uzupełnione', 'All places filled in')); return; }
+    box.innerHTML = ys.map((y) => { const l = todo.filter((x) => x.d.startsWith(y)); return `<details class="month-group" data-y="${y}"${y === (ys.includes(openY) ? openY : ys[0]) ? ' open' : ''}><summary><b>${y}</b><span class="muted small">${l.length} ${plural(l.length, 'dzień', 'dni', 'dni', ['day', 'days'])}</span></summary>
+      <ul class="pf-list">${l.map(({ d, cities }) => `<li data-d="${d}"><img data-blob="${esc(db.get(frameId(d)).data.path)}" alt="" loading="lazy"><div><b>${fmtDate(d)}</b><div class="pf-chips">${cities.map((c) => `<button type="button" class="chip sm${cities.length === 1 ? ' on' : ''}" data-c="${esc(c)}" aria-pressed="${cities.length === 1}">${esc(c)}</button>`).join('')}<button type="button" class="link-btn small" data-other>${L('inne', 'other')}</button><button type="button" class="link-btn small" data-skip>${L('pomiń', 'skip')}</button></div></div></li>`).join('')}</ul>
+      <div class="form-actions"><button type="button" class="btn" data-save></button></div></details>`; }).join('');
+    box.querySelectorAll('details').forEach((g) => { count(g); const h = () => { if (g.open && !g.dataset.h) { g.dataset.h = 1; hydrateImages(g); } }; g.addEventListener('toggle', h); h(); });
+  };
+  const chosen = (li) => li.querySelector('input')?.value.trim() || [...li.querySelectorAll('.chip.on')].map((c) => c.dataset.c).join(', ');
+  const count = (g) => { const n = [...g.querySelectorAll('li')].filter(chosen).length, b = g.querySelector('[data-save]'); b.textContent = L(`Zapisz zaznaczone (${n})`, `Save selected (${n})`); b.disabled = !n; };
+  const put = (items) => db.saveMany(items.map(([d, patch]) => { const cur = db.getDay(d); return { kind: 'day', id: `day:${d}`, data: { ...cur, h: cur.h || {}, ...patch, date: d } }; }));
+  box.addEventListener('input', (e) => count(e.target.closest('details')));
+  box.addEventListener('click', async (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const g = b.closest('details'), li = b.closest('li');
+    if (b.dataset.c) { const on = b.classList.toggle('on'); b.setAttribute('aria-pressed', on); count(g); }
+    else if ('other' in b.dataset) { b.insertAdjacentHTML('beforebegin', `<input class="pf-in" placeholder="${L('np. Poznań', 'e.g. Berlin')}" aria-label="${L('Miejsce', 'Place')}">`); li.querySelectorAll('.chip').forEach((c) => c.remove()); b.remove(); li.querySelector('input').focus(); count(g); }
+    else if ('skip' in b.dataset) { await put([[li.dataset.d, { placeSkip: true }]]); li.remove(); if (g.querySelector('li')) { count(g); const n = g.querySelectorAll('li').length; g.querySelector('summary span').textContent = `${n} ${plural(n, 'dzień', 'dni', 'dni', ['day', 'days'])}`; } else draw(); }
+    else if ('save' in b.dataset) {
+      const items = [...g.querySelectorAll('li')].map((x) => [x.dataset.d, { place: chosen(x) }]).filter(([, p]) => p.place);
+      await put(items); toast(L(`Zapisane miejsca: ${items.length}`, `Places saved: ${items.length}`)); draw(g.dataset.y);
+    }
+  });
+  document.addEventListener('dpd:modalclose', () => setTimeout(() => ctxRef?.rerender(), 50), { once: true });
+  draw();
+}
+
 function bindDayDetails(m, d) {
-  const inp = m.querySelector('[data-place]');
-  inp?.addEventListener('change', () => db.updateDay(d, { place: inp.value.trim() }));
+  bindPlace(m, d);
   // Wydarzenia z Kalendarza Google dociągamy w tle (także dla dawnych dat)
   import('./calendar.js').then(async ({ googleEventsOn }) => {
     const list = await googleEventsOn(d);

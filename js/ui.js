@@ -229,7 +229,7 @@ export function openModal(html, { onMount, wide = false } = {}) {
   onMount?.(modal);
   // pole z autofocus ma pierwszeństwo (np. minuty w nowej sesji – data jest już dzisiejsza)
   const first = modal.querySelector('[autofocus]') || modal.querySelector('input:not([type=hidden]):not([type=file]), textarea, select');
-  if (first && window.matchMedia('(min-width: 820px)').matches) first.focus();
+  if (first && window.matchMedia('(min-width: 820px)').matches) { first.focus(); try { first.setSelectionRange(first.value.length, first.value.length); } catch { /* data, liczba, lista */ } } // kursor za tekstem
   else if (!modal.contains(document.activeElement)) { try { modal.focus({ preventScroll: true }); } catch { /* brak */ } }
   return modal;
 }

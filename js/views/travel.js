@@ -425,7 +425,7 @@ export function render(p) {
 }
 
 // ---------- Okna ----------
-async function searchCities(q, near) {
+export async function searchCities(q, near) {
   const u = new URLSearchParams({ q, format: 'jsonv2', addressdetails: '1', limit: '6', featureType: 'settlement', 'accept-language': [placeLang(), isPL() ? 'pl' : 'en', 'en'].join(',') });
   // near: szukamy tylko w okolicy (ok. 50 km) – przy przepinaniu pinezki
   if (near) { u.set('viewbox', [near.lon - 0.7, near.lat + 0.45, near.lon + 0.7, near.lat - 0.45].join(',')); u.set('bounded', '1'); }
@@ -435,6 +435,23 @@ async function searchCities(q, near) {
     name: x.name || x.display_name.split(',')[0], lat: Number(x.lat), lon: Number(x.lon), cc: (x.address?.country_code || '').toUpperCase(),
     region: x.address?.state || x.address?.region || x.address?.county || '', country: x.address?.country || '',
   })).filter((x) => x.cc);
+}
+
+// Miasta z Podróży, w których się było danego dnia (dla Wspominek)
+export const citiesByDay = () => { const o = {}; for (const p of places()) for (const v of p.visits) (o[v] ||= []).push(p.name); return o; };
+export const knownCity = (name) => places().find((x) => x.name.toLowerCase() === name.toLowerCase());
+
+// Pobyt w mieście. To samo miasto (nazwa + kraj, blisko siebie) dostaje kolejną datę zamiast duplikatu
+export async function addVisit(c, date, note = '') {
+  const same = places().find((x) => x.cc === c.cc && (x.name.toLowerCase() === c.name.toLowerCase() || km(x, c) < 3));
+  if (same) {
+    const visits = [...new Set([...same.visits, ...(date ? [date] : [])])].sort();
+    await db.save('place', { ...db.get(same.id).data, visits, note: [same.note, note].filter(Boolean).join('\n') }, same.id);
+    toast(L(`Dopisano pobyt: ${same.name}`, `Stay added: ${same.name}`));
+  } else {
+    await db.save('place', { name: c.name, cc: c.cc, lat: c.lat, lon: c.lon, region: c.region, visits: date ? [date] : [], note });
+    toast(L(`Dodano: ${c.name}`, `Added: ${c.name}`));
+  }
 }
 
 function addCity(ctx) {
@@ -469,16 +486,7 @@ function addCity(ctx) {
   m.querySelector('[data-save]').onsubmit = async (e) => {
     e.preventDefault(); if (!picked) return;
     const d = formData(e.target);
-    // to samo miasto (nazwa + kraj, blisko siebie) – dopisujemy pobyt zamiast duplikatu
-    const same = places().find((x) => x.cc === picked.cc && (x.name.toLowerCase() === picked.name.toLowerCase() || km(x, picked) < 3));
-    if (same) {
-      const visits = [...new Set([...same.visits, ...(d.date ? [d.date] : [])])].sort();
-      await db.save('place', { ...db.get(same.id).data, visits, note: [same.note, d.note.trim()].filter(Boolean).join('\n') }, same.id);
-      toast(L(`Dopisano pobyt: ${same.name}`, `Stay added: ${same.name}`));
-    } else {
-      await db.save('place', { name: picked.name, cc: picked.cc, lat: picked.lat, lon: picked.lon, region: picked.region, visits: d.date ? [d.date] : [], note: d.note.trim() });
-      toast(L(`Dodano: ${picked.name}`, `Added: ${picked.name}`));
-    }
+    await addVisit(picked, d.date, d.note.trim());
     closeModal(); ctx.rerender();
   };
 }
