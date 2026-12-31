@@ -40,7 +40,7 @@ const CHAT_PROMPT_EN = `Export the recipe(s) from this conversation as a single 
 Servings: 2
 Time: 1 h 5 min
 Tags: tag1, tag2
-Category: dinner
+Category: lunch
 Source: chat
 
 One or two sentences of description (optional).
@@ -82,7 +82,7 @@ Rules:
 - Heat: describe it in words (lowest, low, medium, medium-high, high), never as a number on a scale – I cook on gas.
 - Each sub-step begins with what it is about and a colon (an ingredient or action: "Onion:", "Spices:", "Stewing:") and is concrete: amounts, heat in words, time, how to tell it is done. Merge trivial micro-steps into one (e.g. "Buckwheat: rinse in a sieve and put in a separate pot" is one step, not two). Use as many sub-steps as the stage really needs – no fewer, no more.
 - Time is the realistic total time including washing, peeling and chopping, e.g. "45 min" or "1 h 15 min". Count it for a home cook working without hurry, not the optimistic cookbook figure; it is usually more than the frying and baking alone. If the conversation mentioned my actual time or a realistic time for me, use that. The stage times must add up to the total time. Servings is a number.
-- Category is exactly one of: breakfast, lunch, dinner, dessert, snack, other. Tags: 2–5 short words (cuisine, main ingredient, e.g. vegetarian).
+- Category is exactly one of: breakfast, lunch, dinner, dessert, snack, other. Use lunch for a main hot meal (Polish: obiad) and dinner only for a light evening meal (Polish: kolacja). Tags: 2–5 short words (cuisine, main ingredient, e.g. vegetarian).
 - Do not invent anything that was not in the conversation; if something is unknown (e.g. time), leave that line out.
 - Notes: only the essentials – what can go wrong, a key technique, a useful swap, storage and reheating. Leave out the obvious and decorative (serving suggestions, flavour descriptions, "enjoy"); fewer is better, and skip the section if nothing important remains. Format: a bulleted list ("- "), one short tip per line (max 1–2 sentences), each starting with a one- or two-word topic and a colon (e.g. Frying:, Sauce:, Storage:, Reheating:). Group similar tips under the same topic word.
 - Plain text inside lines: no bold, emoji or links (except the URL in Source).`;
