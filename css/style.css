@@ -907,6 +907,7 @@ small.up, .up { color: var(--good-txt); } small.down { color: var(--accent-txt);
 .dd-events { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 14px; }
 .dd-time { display: inline-block; min-width: 54px; font-weight: 600; font-size: 13px; color: var(--muted); }
 .day-details:not(:has(.dd-sec:not([hidden]), p, .dd-place)) { display: none; } /* nic do pokazania – bez pustej ramki */
+.ds-bit { display: inline-block; max-width: 100%; } /* ikonka i jej liczba zawsze w jednej linii */
 .dd-place { display: grid; gap: 8px; font-size: 14px; }
 .dd-prow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .dd-pname { min-width: 0; overflow-wrap: anywhere; }
