@@ -922,6 +922,12 @@ small.up, .up { color: var(--good-txt); } small.down { color: var(--accent-txt);
 .pf-chips[hidden] { display: none; }
 .pf-own { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
 .pf-own input { flex: 1; min-width: 0; padding: 8px 10px; }
+.tv-fix { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; justify-items: start; margin-top: 6px; }
+.tv-fix p { margin: 0; }
+.tv-fix label { display: flex; align-items: center; gap: 8px; }
+.tv-fix .tv-results { width: 100%; margin: 0; }
+.tv-fix .tv-results small { white-space: normal; }
+.pf-list li:has(.tv-fix) { align-items: flex-start; }
 .pf-bar { position: sticky; bottom: calc(-24px - env(safe-area-inset-bottom)); z-index: 2; margin: 0; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); background: var(--card); }
 .dd-geo > summary { list-style: none; cursor: pointer; }
 .dd-geo > summary::-webkit-details-marker { display: none; }

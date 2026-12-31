@@ -10,7 +10,7 @@ import { today, iso, fmtDate, esc, daysInYear, MONTHS, MONTHS_GEN, cap, fmtNum, 
 import { L, plural, locale } from '../i18n.js';
 import * as MU from '../music.js';
 import * as yearView from './year.js';
-import { bindZoomImg, citiesByDay, knownCity, addVisit, searchCities } from './travel.js';
+import { bindZoomImg, citiesByDay, travelGap, travelPanel } from './travel.js';
 
 const nFrames = (n) => `${n} ${plural(n, 'klatka', 'klatki', 'klatek', ['frame', 'frames'])}`;
 const nFramesAcc = (n) => `${n} ${plural(n, 'klatkę', 'klatki', 'klatek', ['frame', 'frames'])}`;
@@ -502,19 +502,23 @@ function bindPlace(m, d) {
   const box = m.querySelector('[data-placebox]');
   const view = (saved) => {
     const place = db.getDay(d).place || '', near = place || !withTravel() ? [] : citiesByDay()[d] || [];
-    // po zapisaniu proponujemy miasto, którego w Podróżach tego dnia nie ma
-    const there = (citiesByDay()[d] || []).map((x) => x.toLowerCase());
-    const miss = saved && withTravel() ? place.split(',').map((x) => x.trim()).find((x) => x && !there.includes(x.toLowerCase())) : null;
+    // miasto, którego Podróże tego dnia nie mają: proponujemy po zapisaniu, a gdy mają inne, to zawsze
+    const gap = place && withTravel() ? travelGap(d, place) : { miss: [], wrong: [] }, miss = gap.miss[0] && (saved || gap.wrong.length) ? gap.miss[0] : null;
     box.innerHTML = place
       ? `<div class="dd-prow">${ico('mapPin')} <span class="dd-pname">${esc(place)}</span><button type="button" class="icon-btn sm" data-pedit title="${L('Zmień miejsce', 'Change place')}" aria-label="${L('Zmień miejsce', 'Change place')}">${icon('edit', 16)}</button></div>
-        ${miss ? `<div class="dd-prow"><button type="button" class="chip-btn" data-ptravel="${esc(miss)}">${icon('plus', 14)} ${L(`Dodaj ${esc(miss)} do Podróży`, `Add ${esc(miss)} to Travel`)}</button></div><div data-pres></div>` : ''}`
+        ${miss ? `<div class="dd-prow"><button type="button" class="chip-btn" data-ptravel>${gap.wrong.length ? `${icon('edit', 14)} ${L(`Popraw w Podróżach (jest: ${esc(gap.wrong.join(', '))})`, `Fix in Travel (now: ${esc(gap.wrong.join(', '))})`)}` : `${icon('plus', 14)} ${L(`Dodaj ${esc(miss)} do Podróży`, `Add ${esc(miss)} to Travel`)}`}</button></div>` : ''}`
       : `<div class="dd-prow">${ico('mapPin')} ${near.length ? `<span class="muted">${L('Z Podróży tego dnia:', 'From Travel that day:')}</span>${near.map((c) => `<button type="button" class="chip-btn" data-pset="${esc(c)}">${icon('check', 14)} ${esc(c)}</button>`).join('')}<button type="button" class="link-btn small" data-pedit>${L('inne miejsce', 'another place')}</button>` : `<button type="button" class="link-btn small" data-pedit>${L('Dodaj miejsce', 'Add a place')}</button>`}</div>`;
+  };
+  const fixTravel = () => {
+    box.querySelector('[data-ptravel]').parentElement.outerHTML = '<div class="tv-fix" data-pres></div>';
+    travelPanel(box.querySelector('[data-pres]'), d, db.getDay(d).place, () => view());
   };
   const save = async (place) => {
     await db.updateDay(d, { place });
     m.querySelector('[data-daysum]').innerHTML = daySummary(d, M.buildIndex());
     if (!placeDirty) { placeDirty = true; document.addEventListener('dpd:modalclose', () => { placeDirty = false; setTimeout(() => ctxRef?.rerender(), 50); }, { once: true }); } // karta pod oknem też pokaże miejsce
     view(!!place);
+    if (withTravel() && place && travelGap(d, place).miss.length && travelGap(d, place).wrong.length) fixTravel();
   };
   const edit = () => {
     const old = db.getDay(d).place || '';
@@ -531,18 +535,7 @@ function bindPlace(m, d) {
     const b = e.target.closest('button'); if (!b) return;
     if ('pedit' in b.dataset) edit();
     else if (b.dataset.pset) save(b.dataset.pset);
-    else if (b.dataset.ptravel) {
-      const q = b.dataset.ptravel, known = knownCity(q);
-      if (known) { await addVisit(known, d); view(true); return; }
-      const res = box.querySelector('[data-pres]');
-      res.innerHTML = `<p class="muted small">${L('Wyszukiwanie…', 'Searching…')}</p>`;
-      try {
-        const list = await searchCities(q);
-        res.innerHTML = list.length ? `<ul class="tv-list tv-results">${list.map((x, i) => `<li><button type="button" data-i="${i}"><span class="tv-main"><b>${esc(x.name)}</b><small class="muted">${esc([x.region, x.country].filter(Boolean).join(', '))}</small></span></button></li>`).join('')}</ul>`
-          : `<p class="muted small">${L('Nie ma takiego miasta na mapie.', 'No such city on the map.')}</p>`;
-        res.onclick = async (ev) => { const r = ev.target.closest('[data-i]'); if (!r) return; ev.stopPropagation(); await addVisit(list[Number(r.dataset.i)], d); view(); };
-      } catch { res.innerHTML = `<p class="small late">${L('Wyszukiwarka nie odpowiada (brak internetu?).', 'Search is not responding (offline?).')}</p>`; }
-    }
+    else if ('ptravel' in b.dataset) fixTravel();
   });
   view();
 }
@@ -566,16 +559,23 @@ function placesModal() {
       <div class="form-actions pf-bar"><button type="button" class="btn" data-save></button></div></details>`; }).join('');
     box.querySelectorAll('details').forEach((g) => { count(g); const h = () => { if (g.open && !g.dataset.h) { g.dataset.h = 1; hydrateImages(g); } }; g.addEventListener('toggle', h); h(); });
   };
-  const chosen = (li) => (li.querySelector('input') ? li.querySelector('input').value.trim() : [...li.querySelectorAll('.chip.on')].map((c) => c.dataset.c).join(', '));
+  const chosen = (li) => (li.dataset.saved ? '' : li.querySelector('.pf-own input') ? li.querySelector('.pf-own input').value.trim() : [...li.querySelectorAll('.chip.on')].map((c) => c.dataset.c).join(', '));
   const count = (g) => { const n = [...g.querySelectorAll('li')].filter(chosen).length, b = g.querySelector('[data-save]'); b.textContent = L(`Zapisz zaznaczone (${n})`, `Save selected (${n})`); b.disabled = !n; };
   const put = (items) => db.saveMany(items.map(([d, patch]) => { const cur = db.getDay(d); return { kind: 'day', id: `day:${d}`, data: { ...cur, h: cur.h || {}, ...patch, date: d } }; }));
   // jeden dzień załatwiony (zapisany albo pominięty): znika z listy, reszta zaznaczeń zostaje
   const finish = async (li, patch) => {
-    const g = li.closest('details'); await put([[li.dataset.d, patch]]); li.remove();
+    const g = li.closest('details'); if (patch) await put([[li.dataset.d, patch]]); li.remove();
     const n = g.querySelectorAll('li').length; if (!n) { draw(); return; }
     count(g); g.querySelector('summary span').textContent = `${n} ${plural(n, 'dzień', 'dni', 'dni', ['day', 'days'])}`;
   };
-  const saveOwn = async (li) => { const v = chosen(li); if (!v) { li.querySelector('input').focus(); return; } await finish(li, { place: v }); toast(L(`Zapisano: ${v}`, `Saved: ${v}`)); };
+  const saveOwn = async (li) => { const v = chosen(li); if (!v) { li.querySelector('.pf-own input').focus(); return; }
+    await put([[li.dataset.d, { place: v }]]); toast(L(`Zapisano: ${v}`, `Saved: ${v}`));
+    if (!travelGap(li.dataset.d, v).miss.length) { finish(li); return; }
+    // skoro propozycja była zła, od razu poprawiamy ten dzień w Podróżach
+    li.dataset.saved = 1; count(li.closest('details'));
+    const host = li.querySelector('.pf-own'); host.className = 'tv-fix';
+    travelPanel(host, li.dataset.d, v, () => finish(li));
+  };
   // „inne”: własne miejsce zapisuje się od razu (Zapisz albo Enter), Esc wraca do propozycji
   const own = (li, on) => {
     li.querySelector('.pf-own')?.remove(); li.querySelector('.pf-chips').hidden = on;

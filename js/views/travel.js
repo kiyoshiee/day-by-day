@@ -444,10 +444,63 @@ export async function searchCities(q, near) {
 
 // Miasta z Podróży, w których się było danego dnia (dla Wspominek)
 export const citiesByDay = () => { const o = {}; for (const p of places()) for (const v of p.visits) (o[v] ||= []).push(p.name); return o; };
-export const knownCity = (name) => places().find((x) => x.name.toLowerCase() === name.toLowerCase());
+
+// Miejsce wpisane we Wspominkach a Podróże: miss = nazwy, których tego dnia nie ma w Podróżach, wrong = miasta z Podróży, których nie ma w miejscu
+export function travelGap(d, place) {
+  const names = String(place || '').split(',').map((x) => x.trim()).filter(Boolean), there = citiesByDay()[d] || [];
+  const has = (l, x) => l.some((y) => y.toLowerCase() === x.toLowerCase());
+  return { miss: names.filter((x) => !has(there, x)), wrong: there.filter((x) => !has(names, x)) };
+}
+
+// Dzień trafia do wskazanego miasta, a znika z miast „from”. Poprawkę pamiętamy (travel.dayFix), żeby ponowny import skrytek jej nie cofnął
+async function moveDay(c, d, from) {
+  const all = places(), old = all.filter((x) => from.includes(x.name) && x.visits.includes(d));
+  const geo = old.filter((x) => x.src === 'geo');
+  if (geo.length) {
+    const fix = { ...cfg().dayFix, [d]: { ...cfg().dayFix?.[d], ...Object.fromEntries(geo.map((x) => [rnKey(x.name, x.cc), { n: c.name, cc: c.cc, r: c.region || '' }])) } };
+    await db.saveSettings({ ...M.settings(), travel: { ...cfg(), dayFix: fix } });
+  }
+  for (const x of old) {
+    const visits = x.visits.filter((v) => v !== d);
+    if (!visits.length && x.src === 'geo' && !x.note) await db.remove(x.id);
+    else await db.save('place', { ...db.get(x.id).data, visits }, x.id);
+  }
+  // tylko ta sama nazwa: sąsiednia wieś (bliżej niż 3 km) to tutaj inne miejsce
+  const same = all.find((x) => x.cc === c.cc && x.name.toLowerCase() === c.name.toLowerCase() && km(x, c) < 30);
+  if (same) await db.save('place', { ...db.get(same.id).data, visits: [...new Set([...same.visits, d])].sort() }, same.id);
+  else await db.save('place', { name: c.name, cc: c.cc, lat: c.lat, lon: c.lon, region: c.region || '', visits: [d], note: '', ...(geo.length ? { src: 'geo', v: RG_VER } : {}) });
+}
+
+// Panel pod zapisanym miejscem: wybór miejscowości z mapy i przeniesienie dnia w Podróżach. done() po wyborze albo rezygnacji
+export async function travelPanel(host, d, place, done) {
+  const { miss, wrong } = travelGap(d, place), q = miss[0];
+  if (!q) { done(); return; }
+  // szukamy w okolicy skrytek z tego dnia (albo miasta, które Podróże miały wtedy)
+  const near = realFinds().find((f) => f.date === d && Number.isFinite(f.lat)) || places().find((x) => x.visits.includes(d));
+  host.innerHTML = `<p class="muted small">${L('Wyszukiwanie…', 'Searching…')}</p>`;
+  let list = places().filter((x) => x.name.toLowerCase() === q.toLowerCase() && (!near || km(x, near) < 50)).slice(0, 1);
+  try { if (!list.length && near) list = await searchCities(q, near); if (!list.length) list = await searchCities(q); } catch { list = null; }
+  if (!host.isConnected) return;
+  const names = wrong.join(', ');
+  host.innerHTML = `${list?.length ? `<p class="small">${L(`Która to miejscowość? Trafi do Podróży z datą ${fmtDate(d)}.`, `Which town is it? It goes to Travel with the date ${fmtDate(d)}.`)}</p>
+    ${wrong.length ? `<label class="inline small"><input type="checkbox" data-wrong${wrong.length === 1 ? ' checked' : ''}> ${L(`Usuń ten dzień z: ${esc(names)}`, `Remove this day from: ${esc(names)}`)}</label>` : ''}
+    <ul class="tv-list tv-results">${list.map((x, i) => `<li><button type="button" data-i="${i}"><span class="tv-flag">${flag(x.cc)}</span><span class="tv-main"><b>${esc(x.name)}</b><small class="muted">${esc([regionName(plRegion(x.cc, x.region)), near ? `${fmtNum(km(x, near), 0)} km ${near.gc ? L('od skrytki', 'from the cache') : L(`od: ${near.name}`, `from ${near.name}`)}` : ''].filter(Boolean).join(' · '))}</small></span></button></li>`).join('')}</ul>`
+    : `<p class="small late">${list ? L(`Nie ma na mapie miejscowości „${esc(q)}”.`, `No town called “${esc(q)}” on the map.`) : L('Wyszukiwarka nie odpowiada (brak internetu?).', 'Search is not responding (offline?).')}</p>`}
+    <button type="button" class="link-btn small" data-nope>${L('Nie zmieniaj Podróży', 'Leave Travel as it is')}</button>`;
+  host.onclick = async (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    e.stopPropagation(); host.onclick = null;
+    if (b.dataset.i) {
+      const c = list[Number(b.dataset.i)], from = host.querySelector('[data-wrong]')?.checked ? wrong : [];
+      await moveDay(c, d, from);
+      toast(from.length ? L(`W Podróżach: ${names} → ${c.name}`, `In Travel: ${names} → ${c.name}`) : L(`Dodano do Podróży: ${c.name}`, `Added to Travel: ${c.name}`));
+    }
+    done();
+  };
+}
 
 // Pobyt w mieście. To samo miasto (nazwa + kraj, blisko siebie) dostaje kolejną datę zamiast duplikatu
-export async function addVisit(c, date, note = '') {
+async function addVisit(c, date, note = '') {
   const same = places().find((x) => x.cc === c.cc && (x.name.toLowerCase() === c.name.toLowerCase() || km(x, c) < 3));
   if (same) {
     const visits = [...new Set([...same.visits, ...(date ? [date] : [])])].sort();
@@ -802,6 +855,9 @@ function assignFinds(list = rgList()) {
     // ręczna poprawka miasta (ołówek w karcie miasta) – działa też po ponownym imporcie
     const fx = a && !a.none && a.n && renames()[rnKey(a.n, a.cc)];
     if (fx) a = { ...a, n: fx.n, cc: fx.cc, r: fx.r };
+    // miejsce dnia poprawione we Wspominkach
+    const df = a && !a.none && a.n && cfg().dayFix?.[f.date]?.[rnKey(a.n, a.cc)];
+    if (df) a = { ...a, n: df.n, cc: df.cc, r: df.r };
     return { f, a };
   });
 }
