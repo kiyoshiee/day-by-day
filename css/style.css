@@ -2328,10 +2328,10 @@ h1, h2, h3 { overflow-wrap: break-word; }
 }
 .btn.today-jump.is-hidden { visibility: hidden; pointer-events: none; }
 /* Kuchnia: zdjęcie dania da się powiększyć (ikonka w rogu) */
-.meal-img[data-zoom] { cursor: zoom-in; }
-.meal-zoom { position: absolute; top: 8px; right: 8px; display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 10px; background: rgba(0, 0, 0, .55); color: #fff; backdrop-filter: blur(4px); opacity: .85; transition: opacity .15s, background .15s; pointer-events: none; }
+.meal-zoom { position: absolute; top: 8px; right: 8px; display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 10px; background: rgba(0, 0, 0, .55); color: #fff; backdrop-filter: blur(4px); opacity: .85; transition: opacity .15s, background .15s; cursor: zoom-in; }
 .meal-zoom small { font-size: 12px; font-weight: 600; }
-.meal-img[data-zoom]:hover .meal-zoom { opacity: 1; background: rgba(0, 0, 0, .75); }
+.meal-zoom::after { content: ''; position: absolute; inset: -8px -8px -12px -12px; }
+.meal-zoom:hover { opacity: 1; background: rgba(0, 0, 0, .75); }
 /* Kopia zapasowa: folder + przycisk w komunikacie */
 .bk-dir { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 12px 0 4px; padding: 10px 12px; border-radius: 12px; background: var(--card-2); }
 .bk-dir .bk-acts { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -3469,13 +3469,20 @@ button.dist-tile:hover { border-color: color-mix(in srgb, var(--c) 60%, var(--li
 .modal > p:has(+ .form-actions) { margin-bottom: 0; }
 .modal > p + .form-actions { margin-top: 20px; }
 
-/* Kuchnia: szukanie na całą szerokość telefonu, przyciski u góry dania i przepisu, import/eksport pod listą */
+/* Kuchnia: szukanie na całą szerokość telefonu, równe filtry w obu zakładkach, przyciski u góry dania i przepisu */
 .k-results { min-width: 0; }
-.k-files { display: flex; gap: 8px; }
+.k-chips .chip { font-size: 12px; padding: 7px 12px; }
+.view-kuchnia .recipe-filters { margin: 0; gap: 16px; }
 .act-row { display: flex; gap: 8px; }
 .act-btn { flex: 1 1 0; min-width: 0; max-width: 150px; min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 8px 4px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--card-2); color: var(--text); font: 600 13px/1.2 var(--font); text-align: center; cursor: pointer; }
 .act-btn:hover, .act-btn[aria-expanded=true] { border-color: var(--muted-2); }
-.act-btn.on svg { color: var(--orange); }
+.act-btn { --c: var(--violet); }
+.act-btn[data-plan] { --c: var(--blue); } .act-btn[data-shop] { --c: var(--green); } .act-btn[data-recipe], .act-btn[data-imp] { --c: var(--orange); } .act-btn[data-again] { --c: var(--teal); } .act-btn[data-more] { --c: var(--muted); }
+.act-btn svg { color: color-mix(in srgb, var(--c) var(--ink), var(--text)); }
+.act-btn.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 14%, var(--card-2)); }
+.act-wide .act-btn { max-width: none; min-height: 84px; padding: 12px 8px; }
+.cook-go { background: color-mix(in srgb, var(--orange) 70%, #000); color: #fff; }
+.cook-ok svg { color: var(--good-txt); }
 .modal > .act-row { margin-bottom: 16px; }
 .rv-acts { display: grid; gap: 12px; }
 .rv-acts .cook-bar { margin-top: 0; }
