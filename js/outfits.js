@@ -184,16 +184,18 @@ export function laundry(clothes, wears, date) {
  * → { items: [rzeczy], plan: [[rzeczy dnia]], missing: [{ cat, need, have }] }
  */
 export function pack({ clothes, wears = [], date, days, occ = '', temp = 15, rain = false }) {
-  const need = needs(bandOf(temp), rain), stats = wearStats(wears, date), live = clothes.filter(ready);
+  const need = needs(bandOf(temp), rain), stats = wearStats(wears, date), live = clothes.filter((x) => ready(x.state === 'wash' ? { ...x, state: 'ok' } : x)); // pranie zdąży wrócić, ale czyste wygrywa
   const ok = (x) => { const r = need[x.cat]; return !!r && (x.warm || 2) >= r[0] && (x.warm || 2) <= r[1] && fitsOcc(x, occ); };
   const of = (...cats) => live.filter((x) => cats.includes(x.cat) && ok(x));
   const calm = (x) => colorScore([x]) - ((x.colors || []).some((c) => COLORS[c] && !COLORS[c][1]) ? 1 : 0); // spokojne kolory łączą się z większą liczbą rzeczy
-  const fit = (x, rest) => (rest.length ? rest.reduce((s, r) => s + colorScore([x, r]), 0) / rest.length : 0) + calm(x) + (rain && x.rain ? 2 : 0) + Math.min(5, stats.get(x.id)?.n || 0) * 0.1; // lubiane rzeczy wygrywają remisy
+  const fit = (x, rest) => (rest.length ? rest.reduce((s, r) => s + colorScore([x, r]), 0) / rest.length : 0) + calm(x) - (x.state === 'wash' ? 4 : 0) + (rain && x.rain ? 2 : 0) + Math.min(5, stats.get(x.id)?.n || 0) * 0.1; // lubiane rzeczy wygrywają remisy
   const take = (list, n, rest) => { const out = [], left = [...list]; while (out.length < n && left.length) { left.sort((a, b) => fit(b, rest) - fit(a, rest) || (a.id < b.id ? -1 : 1)); out.push(left.shift()); } return out; };
   const missing = [], want = (cat, list, n, rest) => { const got = take(list, n, rest); if (got.length < n) missing.push({ cat, need: n, have: got.length }); return got; };
 
   const bottoms = take(of('bottom'), Math.ceil(days / RULES.pack.bottom), of('top'));
-  const pool = bottoms.length ? of('top', 'full') : of('full'), bases = want(pool.length || bottoms.length ? 'top' : 'full', pool, days, bottoms);
+  // bez dołów zostają sukienki; kto ma same góry, temu brakuje tylko dołu
+  const pool = bottoms.length ? of('top', 'full') : of('full'), bases = pool.length || bottoms.length ? want(bottoms.length ? 'top' : 'full', pool, days, bottoms) : [];
+  if (!pool.length && !bottoms.length && !of('top').length) missing.push({ cat: 'top', need: days, have: 0 });
   const nBottom = Math.ceil(bases.filter((x) => x.cat === 'top').length / RULES.pack.bottom); bottoms.length = Math.min(bottoms.length, nBottom);
   if (bottoms.length < nBottom || (!bottoms.length && !bases.length)) missing.push({ cat: 'bottom', need: Math.max(1, nBottom), have: bottoms.length });
   const shoes = want('shoes', of('shoes'), days >= RULES.pack.shoes ? 2 : 1, [...bases, ...bottoms]);
@@ -206,7 +208,7 @@ export function pack({ clothes, wears = [], date, days, occ = '', temp = 15, rai
 }
 
 // Okazja odgadnięta z nazwy wydarzenia; gdy nie wiadomo, każda
-const word = (w) => new RegExp(`(?<!\\p{L})(${w})`, 'iu'); // od początku słowa: „zabieg” to nie „bieg”
+const word = (w) => new RegExp(`(^|[^\\p{L}])(${w})`, 'iu'); // od początku słowa: „zabieg” to nie „bieg”; bez (?<!…), bo Safari przed 16.4 tego nie zna i nie ruszyłaby cała aplikacja
 const GUESS = [['sport', word('trening|bieg|siłown|mecz|basen|fitness|jog[ai]|półmaraton|run(?!\\p{L})|gym|workout|match')], ['work', word('spotkani|klient|rozmow|konferenc|szkoleni|prezentac|prac[aąyę](?!\\p{L})|biur|meeting|client|interview|conference|office')], ['out', word('urodzin|imprez|kolacj|koncert|teatr|kin[oa](?!\\p{L})|wesel|randk|party|birthday|dinner|concert|wedding|date night')]];
 export const guessOcc = (title) => GUESS.find(([, re]) => re.test(title || ''))?.[0] || '';
 
