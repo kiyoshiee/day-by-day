@@ -119,9 +119,9 @@ export function suggest({ clothes, outfits = [], wears = [], date, occ = '', tem
   const under = (over, used = []) => (first && isBase(first) && first.cat === 'top' ? first : bodies.map((x) => [x, single(x) + neck(x, over) - (used.includes(x.id) ? 20 : 0)]).sort((a, b) => b[1] - a[1])[0]?.[0]);
   const tees = P.top.filter(isTee), plain = (t, s) => !(t.print && (s.print || (s.colors || []).includes('multi'))), shirts = P.top.filter(isShirt);
   for (const t of P.top) if (!isBase(t) && !isShirt(t) || isTee(t)) add([t]);
-  // Sukienka: sama, z warstwą, a na chłód z golfem pod spodem (gruba dopiero poniżej 5°); lekka w chłód tylko tak
+  // Sukienka: sama, z warstwą, a na chłód z golfem pod spodem (gruba dopiero poniżej 5° i tylko z cienkim); lekka w chłód tylko tak
   const light = need.full?.[0] > 1 && first?.cat !== 'full' ? live.filter((x) => x.cat === 'full' && x.warm === 1 && fitsOcc(x, occ) && typeOf(x) !== 'gown') : [], roll = temp <= 12 ? bodies.filter((x) => typeOf(x) === 'tneck') : [];
-  for (const f of [...P.full, ...light]) { if (!light.includes(f)) add([f]); for (const l of P.layer) add([f, l]); if (((f.warm || 2) === 1 || temp < DRESS_COLD) && typeOf(f) !== 'gown') for (const t of two(roll, f)) { add([t, f]); for (const l of P.layer) if (!isCover(l)) add([t, f, l]); } }
+  for (const f of [...P.full, ...light]) { if (!light.includes(f)) add([f]); for (const l of P.layer) add([f, l]); if (((f.warm || 2) === 1 || temp < DRESS_COLD) && typeOf(f) !== 'gown') for (const t of two((f.warm || 2) === 1 ? roll : roll.filter((x) => x.warm !== 3), f)) { add([t, f]); for (const l of P.layer) if (!isCover(l)) add([t, f, l]); } }
   for (const s of shirts) { add([shirtAlone() && temp > COLD ? null : under(s), s], 'in'); if (typeOf(s) === 'shirt') for (const t of two((first && isTee(first) ? [first] : bodies.filter((x) => isTee(x) && typeOf(x) !== 'tneck' && fitsOcc(x, occ))).filter((t) => plain(t, s)), s, 'open')) add([t, s], 'open'); }
   for (const l of P.layer) {
     if (isCover(l)) add([under(l), l]); else for (const t of first && isTee(first) ? [first] : two(tees, l)) add([t, l]);
