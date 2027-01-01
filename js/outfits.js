@@ -1,10 +1,10 @@
 // Szafa: reguły dobierania zestawów. Bez ekranu i bez bazy, więc da się je sprawdzić testem.
-// Rekordy: cloth { name, cat, type (TYPES), colors[], print (ma nadruk), warm 1-3, occ[], rain, photo, back (zdjęcie tyłu), state: 'ok'|'wash'|'off', price, added, todo }
+// Rekordy: cloth { name, cat, type (TYPES), colors[], print (ma nadruk), fit ('slim'|'loose'|''), warm 1-3, occ[], rain, photo, back (zdjęcie tyłu), state: 'ok'|'wash'|'off', price, added, todo }
 //          outfit { items[], how ('open' koszula rozpięta, 'in' zapięta i wpuszczona), occ, fav, no (nie łącz), by: 'me'|'claude', note }, wear:<data> { date, items[], occ }
 //          inspo { photo, link, note, need: [{ cat, color }], by }, pack:now { days, temp, rain, occ, items[], done[] }
 
-import { TYPES, typesOf, typeOf, isShirt, isTee, isBase, isCover, howOf, layered, shown, face, fam, pairOf, colorScore, pairScore, wearable, occScore, warmScore, shoeSeason, reason } from './style.js';
-export { TYPES, typesOf, typeOf, isShirt, isTee, isBase, howOf, shown, face, colorScore, wearable };
+import { TYPES, typesOf, typesFor, typeOf, setWardrobe, shirtAlone, isShirt, isTee, isBase, isCover, isSkirt, tights, howOf, layered, shown, face, fam, pairOf, colorScore, pairScore, fitScore, wearable, occScore, warmScore, COLD, season, reason } from './style.js';
+export { TYPES, typesOf, typesFor, typeOf, setWardrobe, isSkirt, isShirt, isTee, isBase, howOf, shown, face, colorScore, wearable };
 
 // Ile Szafy widać: 0 nic, 1 katalog ubrań, 2 + zestawy, 3 + wnioski, 4 + inspiracje, 5 + pranie, pakowanie i strój na wydarzenie. Kolejny etap = zmiana tej liczby.
 const LIVE = 0;
@@ -38,7 +38,7 @@ export const bandOf = (t) => (RULES.bands.find(([from]) => t >= from) || RULES.b
 // Rekord z konektora może mieć inny kształt, niż się spodziewamy; jeden taki nie może zepsuć Szafy ani Dziś
 const arr = (v) => (Array.isArray(v) ? v : typeof v === 'string' && v ? [v] : []);
 export const clean = {
-  cloth: (x) => ({ ...x, name: String(x.name ?? ''), cat: CATS.includes(x.cat) ? x.cat : '', type: Object.hasOwn(TYPES, x.type || '') && TYPES[x.type].cat === x.cat ? x.type : '', print: !!x.print, colors: arr(x.colors).filter((c) => Object.hasOwn(COLORS, c)).slice(0, 2), occ: arr(x.occ).filter((o) => OCCS.includes(o)), warm: [1, 2, 3].includes(Number(x.warm)) ? Number(x.warm) : 2, state: ['wash', 'off'].includes(x.state) ? x.state : 'ok', todo: !!x.todo || !CATS.includes(x.cat) }),
+  cloth: (x) => ({ ...x, name: String(x.name ?? ''), cat: CATS.includes(x.cat) ? x.cat : '', type: Object.hasOwn(TYPES, x.type || '') && TYPES[x.type].cat === x.cat ? x.type : '', print: !!x.print, fit: ['slim', 'loose'].includes(x.fit) ? x.fit : '', colors: arr(x.colors).filter((c) => Object.hasOwn(COLORS, c)).slice(0, 2), occ: arr(x.occ).filter((o) => OCCS.includes(o)), warm: [1, 2, 3].includes(Number(x.warm)) ? Number(x.warm) : 2, state: ['wash', 'off'].includes(x.state) ? x.state : 'ok', todo: !!x.todo || !CATS.includes(x.cat) }),
   outfit: (x) => ({ ...x, how: ['open', 'in'].includes(x.how) ? x.how : '', items: [...new Set(arr(x.items))] }),
   wear: (x) => ({ ...x, items: [...new Set(arr(x.items))] }),
   pack: (x) => ({ ...x, days: Math.min(14, Math.max(1, Math.round(Number(x.days)) || 1)), items: [...new Set(arr(x.items))], done: arr(x.done) }),
@@ -84,7 +84,7 @@ const fitsOcc = (x, occ) => !occ || !(x.occ || []).length || x.occ.includes(occ)
 /**
  * Propozycje zestawów.
  * { clothes, outfits, wears, date, occ, temp, rain, start (id rzeczy, od której zaczynamy), seed, skip (klucze już pokazanych), limit }
- * → { list: [{ items, how, score, why[], tip, gap[] }], missing: [{ cat, why: 'none'|'occ'|'temp' }] }
+ * → { list: [{ items, how, score, why[], tip, legs ('thin'|'thick' rajstopy), gap[] }], missing: [{ cat, why: 'none'|'occ'|'temp' }] }
  */
 export function suggest({ clothes, outfits = [], wears = [], date, occ = '', temp = 15, rain = false, start = '', seed = 0, skip = [], limit = RULES.show }) {
   const band = bandOf(temp), need = needs(temp, rain), stats = wearStats(wears, date);
@@ -106,7 +106,7 @@ export function suggest({ clothes, outfits = [], wears = [], date, occ = '', tem
   // rzecz, od której zaczynasz, wchodzi zawsze, także wbrew pogodzie i okazji
   const pool = (cat) => {
     if (first?.cat === cat) return [first];
-    return live.filter((x) => x.cat === cat && fitsOcc(x, occ) && okTemp(x)).map((x) => [x, single(x)]).sort((a, b) => b[1] - a[1]).slice(0, ['bottom', 'shoes', 'outer'].includes(cat) ? 8 : RULES.pool).map(([x]) => x);
+    return live.filter((x) => x.cat === cat && fitsOcc(x, occ) && okTemp(x)).map((x) => [x, single(x) + season(x, temp) + occScore([x], occ)]).sort((a, b) => b[1] - a[1]).slice(0, ['bottom', 'shoes', 'outer'].includes(cat) ? 8 : RULES.pool).map(([x]) => x);
   };
   const P = Object.fromEntries(CATS.map((c) => [c, pool(c)]));
   const why = (cat) => { const all = live.filter((x) => x.cat === cat); return !all.length ? 'none' : !all.some((x) => fitsOcc(x, occ)) ? 'occ' : 'temp'; };
@@ -115,19 +115,21 @@ export function suggest({ clothes, outfits = [], wears = [], date, occ = '', tem
   const uppers = [], add = (items, how = '', minus = 0) => { items = items.filter(Boolean); if (layered(items) && (!first || !['top', 'layer', 'full'].includes(first.cat) || items.includes(first))) uppers.push({ items, how, s: -minus }); };
   const nice = (items, how) => colorScore(items, how) + items.reduce((a, x) => a + single(x), 0) / items.length, two = (list, x, how) => [...list].sort((a, b) => nice([b, x], how) - nice([a, x], how)).slice(0, 2);
   // Co pod spód: widać najwyżej kołnierz, więc decyduje, czego dawno nie było; biel i szarość wyglądają przy szyi najlepiej, a nadruk i tak się chowa
-  const bodies = live.filter((x) => x.cat === 'top' && isBase(x)), neck = (x, over) => { const k = x.colors?.[0], o = over.colors?.[0]; return (k === 'white' ? 0.5 : k === 'grey' ? 0.4 : k && k === o ? -0.3 : 0) - ({ A: 1, C: 0.3 }[k && o ? pairOf(k, o) : 'W'] || 0) + (typeOf(x) === 'under' ? (isShirt(over) ? 0.6 : 0) : 0); };
+  const bodies = live.filter((x) => x.cat === 'top' && isBase(x)), neck = (x, over) => { const k = x.colors?.[0], o = over.colors?.[0]; return (k === 'white' ? 0.5 : k === 'grey' ? 0.4 : k && k === o ? -0.3 : 0) - ({ A: 1, C: 0.3 }[k && o ? pairOf(k, o) : 'W'] || 0) + (typeOf(x) === 'under' && isShirt(over) ? 0.6 : 0) - (typeOf(x) === 'tneck' && (isShirt(over) || typeOf(over) === 'hoodie') ? 5 : 0); };
   const under = (over, used = []) => (first && isBase(first) && first.cat === 'top' ? first : bodies.map((x) => [x, single(x) + neck(x, over) - (used.includes(x.id) ? 20 : 0)]).sort((a, b) => b[1] - a[1])[0]?.[0]);
   const tees = P.top.filter(isTee), plain = (t, s) => !(t.print && (s.print || (s.colors || []).includes('multi'))), shirts = P.top.filter(isShirt);
   for (const t of P.top) if (!isBase(t) && !isShirt(t) || isTee(t)) add([t]);
-  for (const f of P.full) { add([f]); for (const l of P.layer) add([f, l]); }
-  for (const s of shirts) { add([under(s), s], 'in'); if (typeOf(s) === 'shirt') for (const t of two((first && isTee(first) ? [first] : bodies.filter((x) => isTee(x) && fitsOcc(x, occ))).filter((t) => plain(t, s)), s, 'open')) add([t, s], 'open'); }
+  // Sukienka: sama, z warstwą, a na chłód z cienkim golfem pod spodem; lekka w chłód tylko tak
+  const light = need.full?.[0] > 1 && first?.cat !== 'full' ? live.filter((x) => x.cat === 'full' && x.warm === 1 && fitsOcc(x, occ) && typeOf(x) !== 'gown') : [], roll = temp <= 12 ? bodies.filter((x) => typeOf(x) === 'tneck') : [];
+  for (const f of [...P.full, ...light]) { if (!light.includes(f)) add([f]); for (const l of P.layer) add([f, l]); if ((f.warm || 2) === 1 && typeOf(f) !== 'gown') for (const t of two(roll, f)) { add([t, f]); for (const l of P.layer) if (!isCover(l)) add([t, f, l]); } }
+  for (const s of shirts) { add([shirtAlone() && temp > COLD ? null : under(s), s], 'in'); if (typeOf(s) === 'shirt') for (const t of two((first && isTee(first) ? [first] : bodies.filter((x) => isTee(x) && typeOf(x) !== 'tneck' && fitsOcc(x, occ))).filter((t) => plain(t, s)), s, 'open')) add([t, s], 'open'); }
   for (const l of P.layer) {
     if (isCover(l)) add([under(l), l]); else for (const t of first && isTee(first) ? [first] : two(tees, l)) add([t, l]);
-    if (!['hoodie', 'zip'].includes(typeOf(l))) for (const s of two(P.top.filter((x) => isShirt(x) || typeOf(x) === 'polo'), l)) add([isShirt(s) && under(s), s, l], '', typeOf(l) === 'sweater' ? 1.2 : 0);
+    if (!['hoodie', 'zip'].includes(typeOf(l))) for (const s of two(P.top.filter((x) => isShirt(x) || ['polo', 'blouse', 'crop', 'tunic'].includes(typeOf(x))), l)) add([isShirt(s) && !(shirtAlone() && temp > COLD) && under(s), s, l], '', typeOf(l) === 'sweater' ? 1.2 : 0);
   }
   uppers.sort((a, b) => nice(b.items, b.how) + b.s - nice(a.items, a.how) - a.s);
-  const bases = [];
-  for (const u of uppers.slice(0, 24)) if (u.items.some((x) => x.cat === 'full')) { if (first?.cat !== 'bottom') bases.push(u); } else for (const b of P.bottom) bases.push({ ...u, items: [...u.items, b] });
+  const bases = [], dressed = (u) => u.items.some((x) => x.cat === 'full'); // sukienki i osobno góry, żeby jedne nie wypchnęły drugich
+  for (const u of [...uppers.filter((x) => !dressed(x)).slice(0, 24), ...uppers.filter(dressed).slice(0, 24)]) if (u.items.some((x) => x.cat === 'full')) { if (first?.cat !== 'bottom') bases.push(u); } else for (const b of P.bottom) bases.push({ ...u, items: [...u.items, b] });
   const missing = [];
   if (!bases.length) for (const c of first?.cat === 'full' ? ['full'] : ['top', 'bottom']) if (c === 'bottom' ? !P[c].length : !uppers.length) missing.push({ cat: c, why: why(c) });
   if (!P.shoes.length) missing.push({ cat: 'shoes', why: why('shoes') });
@@ -148,7 +150,7 @@ export function suggest({ clothes, outfits = [], wears = [], date, occ = '', tem
       if (first?.cat === 'outer' || need.outer) { const o = best(items, P.outer.filter((x) => !level || wearable([...items, x], sport)), how) || best(items, P.outer, how); if (o) items.push(o); }
       const heat = warmScore(items, temp); if (level > 1 && heat.bad) continue;
       const inside = items.filter((x) => x.cat !== 'outer'), sum = inside.reduce((a, x) => a + w(x), 0), fresh = inside.reduce((a, x) => a + single(x) * w(x), 0) / sum;
-      let score = look * 2 + Math.min(0, colorScore(items, how) - look) * 0.5 + pairScore(items, sport).s * 0.7 + occScore(items, occ) + heat.s + (base.s || 0) + fresh * 2 + shoeSeason(shoes, temp) * (sport ? 0.2 : 1) + habit(shoes);
+      let score = look * 2 + Math.min(0, colorScore(items, how) - look) * 0.5 + (pairScore(items, sport).s + fitScore(items, sport)) * 0.7 + occScore(items, occ) + heat.s + (base.s || 0) + fresh * 2 + items.reduce((a, x) => a + season(x, temp) * (sport && x.cat === 'shoes' ? 0.2 : 1) * (w(x) < 0.5 ? 0 : 1), 0) + habit(shoes);
       if (liked.has(key)) score += 1.5;
       out.push({ items, how, score, key, look });
     }
@@ -159,7 +161,8 @@ export function suggest({ clothes, outfits = [], wears = [], date, occ = '', tem
   // trzy różne propozycje: inna góra i inny dół, potem ta sama koszula noszona inaczej, potem luźniej
   const list = [], take = (ok) => { for (const o of out) { if (list.length >= limit) return; if (!list.includes(o) && ok(o)) list.push(o); } };
   const low = (o) => o.items.find((x) => ['bottom', 'full'].includes(x.cat)), f = (o) => face(o.items), calm = (o) => o.look > -1.5, same = (l, o) => f(l) === f(o) && l.how === o.how;
-  const differ = [(o) => list.every((l) => f(l) !== f(o) && low(l) !== low(o)), (o) => list.every((l) => f(l) !== f(o)), (o) => list.every((l) => !same(l, o) && low(l) !== low(o)), (o) => list.every((l) => !same(l, o)), (o) => list.every((l) => l.key !== o.key)];
+  const shirtOf = (o) => o.items.find((x) => x.cat === 'top' && !isBase(x)), fresh = (o) => list.every((l) => !shirtOf(o) || shirtOf(l) !== shirtOf(o)); // ta sama koszula nie wychodzi w każdej propozycji pod inną marynarką
+  const differ = [(o) => fresh(o) && list.every((l) => f(l) !== f(o) && low(l) !== low(o)), (o) => fresh(o) && list.every((l) => f(l) !== f(o)), (o) => list.every((l) => f(l) !== f(o) && low(l) !== low(o)), (o) => list.every((l) => f(l) !== f(o)), (o) => list.every((l) => !same(l, o) && low(l) !== low(o)), (o) => list.every((l) => !same(l, o)), (o) => list.every((l) => l.key !== o.key)];
   const near = (o) => o.score > out[0].score - 3.5;
   for (const d of differ) take((o) => near(o) && calm(o) && d(o)); // różnorodność nie może wciskać słabych zestawów
   for (const d of differ) take((o) => calm(o) && d(o)); // gryzące się kolory dopiero, gdy nic innego nie zostało
@@ -172,7 +175,7 @@ export function suggest({ clothes, outfits = [], wears = [], date, occ = '', tem
     const extra = best(o.items, P.extra, o.how); // dodatek tylko, gdy nie psuje kolorów
     if (extra && (first?.cat === 'extra' || colorScore([...o.items, extra], o.how) >= colorScore(o.items, o.how))) o.items.push(extra);
     const top = face(o.items); o.items.sort((a, b) => (b === top) - (a === top) || CATS.indexOf(a.cat) - CATS.indexOf(b.cat)); // najpierw to, co robi zestaw
-    o.why = []; o.tip = reason(o.items, o.how);
+    o.why = []; o.tip = reason(o.items, o.how); o.legs = tights(o.items, temp);
     if (rain && o.items.some((x) => x.rain)) o.why.push('rain');
     if (liked.has(o.key)) o.why.push('liked');
     const old = o.items.find((x) => { const st = stats.get(x.id); return st && daysBetween(st.last, date) >= RULES.forgotten; });
@@ -189,7 +192,7 @@ export function swaps({ clothes, items, cat, id = '', how = '', wears = [], date
   return clothes.filter((x) => ready(x) && x.cat === cat && !items.some((i) => i.id === x.id)).map((x) => {
     const r = need[cat], cold = r && ((x.warm || 2) < r[0] || (x.warm || 2) > r[1]), st = stats.get(x.id);
     const recent = st && daysBetween(st.last, date) < (RULES.rest[cat] || 0);
-    return { x, off: !!cold, bad: !wearable([...rest, x], occ === 'sport'), s: colorScore([...rest, x], how) * 2 + pairScore([...rest, x], occ === 'sport').s * 0.7 + (x.cat === 'shoes' ? shoeSeason(x, temp) : 0) - (wearable([...rest, x], occ === 'sport') ? 0 : 20) - (cold ? 30 : 0) - (fitsOcc(x, occ) ? 0 : 5) - (recent ? 3 : 0) + (rain && x.rain ? 2 : 0) };
+    return { x, off: !!cold, bad: !wearable([...rest, x], occ === 'sport'), s: colorScore([...rest, x], how) * 2 + (pairScore([...rest, x], occ === 'sport').s + fitScore([...rest, x], occ === 'sport')) * 0.7 + season(x, temp) - (wearable([...rest, x], occ === 'sport') ? 0 : 20) - (cold ? 30 : 0) - (fitsOcc(x, occ) ? 0 : 5) - (recent ? 3 : 0) + (rain && x.rain ? 2 : 0) };
   }).sort((a, b) => b.s - a.s);
 }
 
