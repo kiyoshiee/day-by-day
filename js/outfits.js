@@ -1,5 +1,5 @@
 // Szafa: reguły dobierania zestawów. Bez ekranu i bez bazy, więc da się je sprawdzić testem.
-// Rekordy: cloth { name, cat, colors[], warm 1-3, occ[], rain, photo, state: 'ok'|'wash'|'off', price, added, todo }
+// Rekordy: cloth { name, cat, colors[], warm 1-3, occ[], rain, photo, back (zdjęcie tyłu), state: 'ok'|'wash'|'off', price, added, todo }
 //          outfit { items[], occ, fav, no (nie łącz), by: 'me'|'claude', note }, wear:<data> { date, items[], occ }
 //          inspo { photo, link, note, need: [{ cat, color }], by }, pack:now { days, temp, rain, occ, items[], done[] }
 
@@ -143,7 +143,9 @@ export function suggest({ clothes, outfits = [], wears = [], date, occ = '', tem
   const list = [], take = (ok) => { for (const o of out) { if (list.length >= limit) return; if (!list.includes(o) && ok(o)) list.push(o); } };
   const shared = (a, b) => a.items.filter((x) => ['top', 'bottom', 'full'].includes(x.cat) && b.items.includes(x)).length;
   const top = (o) => o.items.find((x) => ['top', 'full'].includes(x.cat));
-  take((o) => list.every((l) => shared(l, o) === 0)); take((o) => list.every((l) => top(l) !== top(o))); take((o) => list.every((l) => shared(l, o) <= 1 && l.key !== o.key)); take((o) => list.every((l) => l.key !== o.key));
+  const calm = (o) => colorScore(o.items) > -3, differ = [(o) => list.every((l) => shared(l, o) === 0), (o) => list.every((l) => top(l) !== top(o)), (o) => list.every((l) => shared(l, o) <= 1 && l.key !== o.key), (o) => list.every((l) => l.key !== o.key)];
+  for (const d of differ) take((o) => calm(o) && d(o)); // gryzące się kolory dopiero, gdy nic innego nie zostało
+  for (const d of differ) take(d);
   for (const o of list) {
     const extra = best(o.items, P.extra); // dodatek tylko, gdy nie psuje kolorów
     if (extra && (first?.cat === 'extra' || colorScore([...o.items, extra]) >= colorScore(o.items))) o.items.push(extra);
@@ -275,7 +277,7 @@ export function colorName(rgb) {
 // Cień i połysk zmieniają odcień, nie kolor: granat z czarnym cieniem to dalej granat, a brązowa skóra to nie wzór
 const SHADE = { navy: 'blue', denim: 'blue', sky: 'blue', blue: 'blue', brown: 'brown', beige: 'brown', olive: 'brown', orange: 'brown', red: 'red', burgundy: 'red', pink: 'red' };
 const NEUTRAL = ['black', 'white', 'grey'];
-// Piksele RGBA → najwyżej dwa główne kolory (drugi tylko, gdy zajmuje co najmniej jedną czwartą); trzy różne grupy barw = wzór
+// Piksele RGBA → najwyżej dwa główne kolory (drugi tylko, gdy zajmuje co najmniej jedną czwartą); trzy różne grupy barw, z których żadna nie przeważa = wzór
 export function mainColors(px) {
   const g = {}, step = 4 * Math.max(1, Math.round(px.length / 4 / 6007)); let all = 0; // ok. 6 tys. próbek wystarcza
   for (let i = 0; i < px.length; i += step) {
@@ -284,7 +286,7 @@ export function mainColors(px) {
     x.k++; x.r += px[i]; x.g += px[i + 1]; x.b += px[i + 2]; all++;
   }
   const top = Object.values(g).sort((a, b) => b.k - a.k), tone = (l) => l.reduce((n, x) => n + x.k, 0) / all >= 0.12;
-  if (top.filter((x) => !NEUTRAL.includes(x.f) && tone([x])).length + tone(top.filter((x) => NEUTRAL.includes(x.f))) >= 3) return ['multi'];
+  if (top[0]?.k < all / 2 && top.filter((x) => !NEUTRAL.includes(x.f) && tone([x])).length + tone(top.filter((x) => NEUTRAL.includes(x.f))) >= 3) return ['multi'];
   // nazwa z uśrednionego koloru grupy, więc światło i cień się znoszą
   return [...new Set(top.filter((x, i) => i === 0 || (i === 1 && x.k / all >= 0.25)).map((x) => colorName([x.r / x.k, x.g / x.k, x.b / x.k])))];
 }

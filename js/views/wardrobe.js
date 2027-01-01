@@ -28,7 +28,7 @@ const END = { top: 'a', layer: 'a', shoes: 'e', outer: 'e' }; // „Góra (czarn
 const inCat = (c, cat) => { const e = isPL() && END[cat]; return e ? c.replace(/([kg])i$/, e === 'e' ? '$1ie' : '$1a').replace(/[yi]$/, e) : c; };
 const nameOf = (x) => { if (x.name) return x.name; const c = (x.colors || []).map((k) => COLOR()[k]).filter(Boolean).map((k) => inCat(k, x.cat)).join(L(' i ', ' and ')); return `${CAT()[x.cat] || L('Nowa rzecz', 'New item')}${c ? ` (${c})` : ''}`; };
 const nItems = (n) => `${n} ${L(plural(n, 'rzecz', 'rzeczy', 'rzeczy'), n === 1 ? 'item' : 'items')}`;
-const pic = (x, cls = '') => `<span class="sz-pic ${cls}">${icon(CAT_ICON[x?.cat] || 'shirt', 24)}${x?.photo ? `<img data-blob="${esc(x.photo)}" alt="">` : ''}</span>`;
+const pic = (x, cls = '') => `<span class="sz-pic ${cls}">${icon(CAT_ICON[x?.cat] || 'shirt', 24)}${x?.photo ? `<img data-blob="${esc(x.photo)}" alt="">` : ''}${x?.back && !cls ? `<span class="sz-back"><img data-blob="${esc(x.back)}" alt="${L('Tył', 'Back')}"></span>` : ''}</span>`;
 const swatch = (c) => `<i class="sz-dot" style="background:${O.COLORS[c]?.[0] || 'var(--track)'}"></i>`;
 const safeLink = (u) => (/^https:\/\//i.test(u || '') ? u : '');
 
@@ -177,10 +177,10 @@ async function addPhotos(files, ctx) {
   for (const [i, f] of files.entries()) {
     bar.innerHTML = `<span>${L(`Zdjęcie ${i + 1} z ${files.length}`, `Photo ${i + 1} of ${files.length}`)}</span><span class="pbar"><span style="width:${((i + 1) / files.length) * 100}%;background:var(--accent)"></span></span>`;
     try {
-      const img = await I.loadPhoto(f), cut = I.evenBackground(img) ? I.cutOut(img) : null, { blob, ext } = await I.toFile(cut || img, !!cut), photo = `clothes/${uid()}.${ext}`;
+      const img = await I.loadPhoto(f), cut = I.cutOut(img), { blob, ext } = await I.toFile(cut || img, !!cut), photo = `clothes/${uid()}.${ext}`;
       await db.putBlob(photo, blob);
       let orig = '';
-      if (cut) { const o = await I.toFile(img, false); orig = `clothes/${uid()}.jpg`; await db.putBlob(orig, o.blob); } // do poprawienia wycięcia; znika po opisaniu
+      if (cut && !I.hasAlpha(img)) { const o = await I.toFile(img, false); orig = `clothes/${uid()}.jpg`; await db.putBlob(orig, o.blob); } // do poprawienia wycięcia; znika po opisaniu
       await db.save('cloth', { photo, orig, colors: I.colorsOf(cut || img, !!cut), warm: 2, occ: [], state: 'ok', todo: true, added: today(), at: Date.now() }); ok++;
     } catch (e) { console.error(e); }
   }
@@ -191,22 +191,25 @@ async function addPhotos(files, ctx) {
 }
 function queue(ctx) { const next = clothes().filter((x) => x.todo).sort((a, b) => (a.at || 0) - (b.at || 0))[0]; if (next) form(next, ctx, true); else { closeModal(); ctx.rerender(); } }
 
-function photoField(m, x) {
-  const box = m.querySelector('[data-photo]'); let src = null, out = null, cut = false, tol = 34, dirty = false, timer = 0;
+// `back`: drugie zdjęcie w tym samym oknie, nie zmienia rozpoznanego koloru
+function photoField(m, x, sel = '[data-photo]', back = false) {
+  const box = m.querySelector(sel); let src = null, out = null, cut = false, tol = 34, dirty = false, timer = 0;
   const show = () => {
-    const can = src || x.orig || (x.photo && /\.jpg$/.test(x.photo));
+    const can = src ? !I.hasAlpha(src) : x.orig || /\.jpg$/.test(x.photo || '');
     box.innerHTML = `<div class="sz-pic big">${icon('shirt', 32)}${out ? '' : x.photo ? `<img data-blob="${esc(x.photo)}" alt="">` : ''}</div><div class="sz-pbtns">
       <button type="button" class="btn ghost sm" data-pick>${icon('camera', 16)} ${x.photo || src ? L('Zmień zdjęcie', 'Change photo') : L('Dodaj zdjęcie', 'Add photo')}</button>
+      ${x.photo || src ? `<button type="button" class="btn ghost sm" data-rot>${icon('repeat', 16)} ${L('Obróć', 'Rotate')}</button>` : ''}
       ${can ? `<label class="inline"><input type="checkbox" data-cut${cut ? ' checked' : ''}> ${L('Wytnij tło', 'Remove background')}</label>` : ''}
       ${can && cut ? `<label>${L('Ile tła usunąć', 'How much to remove')}<input type="range" data-tol min="12" max="80" value="${tol}"></label>` : ''}</div>`;
     if (out) box.querySelector('.sz-pic').append(I.toCanvas(out)); else hydrateImages(box);
-    box.querySelector('[data-pick]').onclick = () => pickFiles(false, async ([f]) => { try { src = await I.loadPhoto(f); } catch (e) { toast(e.message); return; } dirty = true; cut = I.evenBackground(src); apply(true); });
+    box.querySelector('[data-pick]').onclick = () => pickFiles(false, async ([f]) => { try { src = await I.loadPhoto(f); } catch (e) { toast(e.message); return; } dirty = true; cut = true; apply(!back); });
+    const t = box.querySelector('[data-rot]'); if (t) t.onclick = () => redo(true);
     const c = box.querySelector('[data-cut]'); if (c) c.onchange = () => { cut = c.checked; redo(); };
     const r = box.querySelector('[data-tol]'); if (r) r.oninput = () => { tol = Number(r.value); clearTimeout(timer); timer = setTimeout(redo, 120); };
   };
-  const redo = async () => { timer = 0; try { await source(); } catch { cut = !!x.orig; show(); toast(L('Nie udało się wczytać zdjęcia. Sprawdź internet.', 'Could not load the photo. Check your connection.')); return; } dirty = true; apply(); };
+  const redo = async (turn = false) => { clearTimeout(timer); timer = 0; try { await source(); } catch { cut = !!x.orig; show(); toast(L('Nie udało się wczytać zdjęcia. Sprawdź internet.', 'Could not load the photo. Check your connection.')); return; } if (turn) src = I.rotate(src); dirty = true; apply(); };
   // wycinamy zawsze z oryginału, nie z już wyciętego
-  const source = async () => { if (!src) { const u = await db.getBlobUrl(x.orig || x.photo); src = await I.loadPhoto(await (await fetch(u)).blob()); } };
+  const source = async () => { if (!src) { const u = await db.getBlobUrl(x.orig || x.photo); src = await I.loadPhoto(await (await fetch(u)).blob()); if (I.hasAlpha(src)) cut = true; } };
   const apply = (colors = false) => {
     const c = cut ? I.cutOut(src, tol) : null;
     if (cut && !c) { cut = false; toast(L('Tło jest zbyt podobne do ubrania. Zostawiam zdjęcie bez zmian.', 'The background is too similar to the item, so the photo stays as it is.'), 4000); }
@@ -223,9 +226,10 @@ function photoField(m, x) {
 const colorPick = (sel) => `<div class="sz-colors">${Object.keys(O.COLORS).map((c) => `<button type="button" class="sz-col${sel.includes(c) ? ' on' : ''}" data-col="${c}" aria-pressed="${sel.includes(c)}" aria-label="${COLOR()[c]}" title="${COLOR()[c]}">${swatch(c)}</button>`).join('')}</div>`;
 
 function form(x = {}, ctx, inQueue = false) {
-  let colors = [...(x.colors || [])]; const left = inQueue ? clothes().filter((c) => c.todo).length : 0;
+  let colors = [...(x.colors || [])], took = ''; const todo = clothes().filter((c) => c.todo && c.id !== x.id), left = inQueue ? todo.length + 1 : 0;
   openModal(`<h2>${x.id && !x.todo ? esc(nameOf(x)) : L('Nowa rzecz', 'New item')}</h2><form class="form">
     <div class="sz-photo" data-photo></div>
+    <div data-backbox></div>
     <fieldset><legend>${L('Co to jest?', 'What is it?')}</legend>${pills('cat', CAT(), x.cat || '', { toggleable: false })}</fieldset>
     <fieldset><legend>${L('Kolor', 'Colour')} <span class="muted" data-colname></span></legend><div data-colors></div></fieldset>
     <fieldset><legend>${L('Jak grzeje?', 'How warm is it?')}</legend>${pills('warm', WARM(), x.warm || 2, { toggleable: false })}</fieldset>
@@ -239,20 +243,33 @@ function form(x = {}, ctx, inQueue = false) {
       const f = m.querySelector('form'), take = photoField(m, x); let saving = false; bindPills(m);
       const paint = () => { m.querySelector('[data-colors]').innerHTML = colorPick(colors); m.querySelector('[data-colname]').textContent = colors.map((c) => COLOR()[c]).join(L(' i ', ' and ')) || L('wybierz najwyżej dwa', 'pick up to two'); };
       const rain = () => { m.querySelector('[data-rain]').hidden = !['shoes', 'outer'].includes(f.elements.cat.value); };
-      paint(); rain();
+      // Tył: z telefonu albo jedno ze zdjęć dodanych razem z tym; taka rzecz znika wtedy z listy do opisania
+      let takeBack = null;
+      const backField = (b, open = false) => {
+        const box = m.querySelector('[data-backbox]'), near = todo.filter((c) => c.photo).sort((a, c) => Math.abs((a.at || 0) - (x.at || 0)) - Math.abs((c.at || 0) - (x.at || 0))).slice(0, 4);
+        if (b) { box.innerHTML = `<fieldset><legend>${L('Tył', 'Back')}</legend><div class="sz-photo" data-back></div><button type="button" class="btn ghost sm" data-noback>${icon('trash', 16)} ${L('Usuń tył', 'Remove back')}</button></fieldset>`; takeBack = photoField(m, b, '[data-back]', true); return; }
+        takeBack = null;
+        box.innerHTML = open && near.length ? `<fieldset><legend>${L('Które zdjęcie pokazuje tył?', 'Which photo shows the back?')}</legend><div class="sz-acts">${near.map((c) => `<button type="button" class="sz-pick" data-useback="${c.id}" aria-label="${L('To jest tył', 'This is the back')}: ${esc(nameOf(c))}">${pic(c, 'sm')}</button>`).join('')}<button type="button" class="btn ghost sm" data-newback>${icon('camera', 16)} ${L('Inne zdjęcie', 'Another photo')}</button></div></fieldset>` : `<button type="button" class="btn ghost sm" data-addback${near.length ? '' : ' data-newback'}>${icon('plus', 16)} ${L('Dodaj zdjęcie tyłu', 'Add a photo of the back')}</button>`; hydrateImages(box);
+      };
+      paint(); rain(); backField(x.back ? { photo: x.back } : null);
       f.addEventListener('sz:colors', (e) => { colors = e.detail; paint(); });
       m.addEventListener('click', (e) => {
         const c = e.target.closest('[data-col]')?.dataset.col; if (c) { colors = colors.includes(c) ? colors.filter((y) => y !== c) : [...colors, c].slice(-2); paint(); m.querySelector(`[data-col="${c}"]`).focus(); }
         if (e.target.closest('[data-pill="cat"]')) rain();
+        if (e.target.closest('[data-newback]')) { backField({}); m.querySelector('[data-back] [data-pick]').click(); }
+        else if (e.target.closest('[data-addback]')) backField(null, true);
+        if (e.target.closest('[data-noback]')) { took = ''; backField(null); }
+        const u = e.target.closest('[data-useback]')?.dataset.useback; if (u) { const c = todo.find((y) => y.id === u); took = u; backField({ photo: c.photo, orig: c.orig }); }
       });
       f.onsubmit = async (e) => {
         e.preventDefault(); if (saving) return; const d = formData(f);
         if (!d.cat) { toast(L('Zaznacz, co to jest.', 'Choose what it is.')); return; }
         saving = true;
         try {
-          const { photo, old } = await take(), price = num(d.price);
-          await db.save('cloth', { ...(x.id ? db.get(x.id)?.data : { added: today() }), photo, orig: '', cat: d.cat, colors, warm: Number(d.warm) || 2, occ: O.OCCS.filter((o) => d[`occ_${o}`]), rain: !!d.rain && ['shoes', 'outer'].includes(d.cat), name: d.name.trim(), price: price > 0 ? price : null, state: d.state || x.state || 'ok', ...(x.state === 'wash' && d.state === 'ok' ? { washed: today() } : {}), todo: false }, x.id || null);
-          for (const o of old) await db.deleteBlob(o);
+          const { photo, old } = await take(), b = takeBack ? await takeBack() : { photo: '', old: [] }, price = num(d.price);
+          await db.save('cloth', { ...(x.id ? db.get(x.id)?.data : { added: today() }), photo, back: b.photo, orig: '', cat: d.cat, colors, warm: Number(d.warm) || 2, occ: O.OCCS.filter((o) => d[`occ_${o}`]), rain: !!d.rain && ['shoes', 'outer'].includes(d.cat), name: d.name.trim(), price: price > 0 ? price : null, state: d.state || x.state || 'ok', ...(x.state === 'wash' && d.state === 'ok' ? { washed: today() } : {}), todo: false }, x.id || null);
+          if (took) await db.remove(took);
+          for (const o of [...old, ...b.old, ...(x.back && x.back !== b.photo ? [x.back] : [])]) await db.deleteBlob(o);
         } catch (err) { saving = false; toast(err?.message || L('Nie udało się zapisać', 'Could not save')); return; }
         if (left > 1) { queue(ctx); return; }
         closeModal(); ctx.rerender(); savedToast();
@@ -260,7 +277,7 @@ function form(x = {}, ctx, inQueue = false) {
       m.querySelector('[data-from]')?.addEventListener('click', (e) => { e.preventDefault(); const h = e.currentTarget.getAttribute('href'); closeModal(); setTimeout(() => { location.hash = h; }, 60); });
       m.querySelector('[data-del]')?.addEventListener('click', async () => {
         if (!confirm(L('Usunąć tę rzecz z szafy? Jeśli już jej nie nosisz, możesz ją zamiast tego odłożyć.', 'Delete this item? If you just don’t wear it any more, you can put it away instead.'))) return;
-        await db.remove(x.id); for (const o of [x.photo, x.orig].filter(Boolean)) await db.deleteBlob(o);
+        await db.remove(x.id); for (const o of [x.photo, x.orig, x.back].filter(Boolean)) await db.deleteBlob(o);
         if (left > 1) { queue(ctx); return; }
         closeModal(); ctx.rerender(); deletedToast();
       });

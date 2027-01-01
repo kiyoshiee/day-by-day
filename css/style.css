@@ -3558,6 +3558,8 @@ body, .content, .view { touch-action: pan-y pinch-zoom; }
 .sz-pic { position: relative; display: grid; place-items: center; overflow: hidden; width: 100%; aspect-ratio: 1; border-radius: 12px; background: #d0ccc4; color: #77736b; }
 .sz-pic img, .sz-pic canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; } .sz-pic img.loaded, .sz-pic canvas { opacity: 1; } .sz-pic:has(img.loaded, canvas) svg { visibility: hidden; }
 .sz-pic.sm { width: 56px; flex: none; } .sz-pic.xs { width: 40px; flex: none; border-radius: 8px; } .sz-pic.xs svg { width: 16px; } .sz-pic.big { width: 160px; flex: none; }
+.sz-back { position: absolute; right: 4px; bottom: 4px; width: 38%; aspect-ratio: 1; border-radius: 8px; background: #bdb8ae; overflow: hidden; } .sz-back:not(:has(img.loaded)) { visibility: hidden; }
+.sz-pick { padding: 0; border: 0; border-radius: 12px; background: none; cursor: pointer; } [data-back] + [data-noback] { margin-top: 12px; }
 .sz-pic.none { background: var(--track); color: var(--muted); }
 .sz-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--text) 30%, transparent); flex: none; }
 .sz-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; }
