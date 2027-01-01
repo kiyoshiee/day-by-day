@@ -3604,10 +3604,11 @@ body, .content, .view { touch-action: pan-y pinch-zoom; }
 .bd-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .bd-slot { position: relative; }
 .form .bd-slot > label { position: relative; aspect-ratio: 2 / 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; margin: 0; border: 1.5px dashed var(--line); border-radius: 14px; background: var(--card-2); color: var(--muted); overflow: hidden; cursor: pointer; }
-.form .bd-slot.on > label { border-style: solid; }
-.bd-slot > label:focus-within { outline: 2px solid var(--mc); outline-offset: 2px; }
+.bd-slot > label:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 .bd-slot input[type=file] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.bd-pic { position: relative; display: block; width: 100%; aspect-ratio: 2 / 3; padding: 0; border: 1.5px solid var(--line); border-radius: 14px; background: var(--card-2); overflow: hidden; cursor: pointer; font: inherit; font-weight: 600; }
 .bd-slot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.bd-slots + p { margin: 0; }
 .bd-slot.on span { position: absolute; left: 8px; bottom: 8px; padding: 4px 8px; border-radius: 8px; background: rgba(0, 0, 0, .6); color: #fff; font-size: 12px; }
 .bd-slot .due-x { position: absolute; top: 6px; right: 6px; background: rgba(0, 0, 0, .6); color: #fff; }
 .bd-view { display: grid; gap: 16px; }
@@ -3617,9 +3618,25 @@ body, .content, .view { touch-action: pan-y pinch-zoom; }
 .bd-ang button.on { background: var(--text); color: var(--bg); }
 .bd-duo { display: grid; gap: 12px; } .bd-duo.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .bd-duo figure { margin: 0; min-width: 0; }
-.bd-ph { height: min(60vh, 620px); display: grid; place-items: center; border-radius: 14px; background: var(--card-2); overflow: hidden; text-align: center; }
-.bd-duo.two .bd-ph { height: auto; aspect-ratio: 2 / 3; max-height: 62vh; width: 100%; }
-.bd-ph img { width: 100%; height: 100%; min-height: 0; object-fit: contain; cursor: zoom-in; }
+.bd-ph { position: relative; width: min(100%, 40vh, 420px); aspect-ratio: 2 / 3; margin: 0 auto; display: grid; place-items: center; border-radius: 14px; background: var(--card-2); overflow: hidden; text-align: center; }
+.bd-ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; cursor: zoom-in; }
+.bd-ph img.fit, .bd-slot img.fit { inset: auto; height: auto; max-width: none; transform: translate(-50%, -50%); }
+/* ustawianie kadru */
+.modal.fitting > h2, .modal.fitting > form { display: none; }
+.modal.fitting > .bd-fit { display: grid; gap: 12px; }
+.bd-fit h2, .bd-fit p { margin: 0; } .bd-fit h2, .bd-fit p { padding-right: 44px; }
+.bd-fit .inline { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.bd-fit .form-actions { margin-top: 4px; }
+.bd-frame { width: min(100%, 34vh, 400px); touch-action: none; user-select: none; cursor: grab; }
+.bd-frame:active { cursor: grabbing; }
+.bd-frame img { pointer-events: none; }
+.bd-frame img[hidden] { display: none; }
+.bd-frame.over [data-cur] { opacity: .55; }
+.bd-frame svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; pointer-events: none; }
+.bd-frame .g-sh { stroke: rgba(0, 0, 0, .55); stroke-width: 3; }
+.bd-frame .g-ln { stroke: #fff; stroke-width: 1.2; stroke-dasharray: 5 3; }
+.bd-zoom { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; font-size: 14px; }
+.bd-zoom input { width: 100%; padding: 0; accent-color: var(--accent); }
 .bd-duo figcaption { display: grid; gap: 4px; justify-items: center; margin-top: 8px; }
 .bd-duo figcaption select { width: 100%; }
 .bd-facts { margin: 0; text-align: center; font-weight: 600; font-size: 14px; }
