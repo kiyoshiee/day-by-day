@@ -288,7 +288,7 @@ function render() {
       : view.render(current.params);
   } catch (e) { ok = false; failed(e); }
   old.replaceWith(el);
-  addPageSub(el, SPORT_ROUTES.includes(current.route) ? 'aktywnosci' : current.route);
+  addPageSub(el, SPORT_ROUTES.includes(current.route) && current.route !== 'cialo' ? 'aktywnosci' : current.route);
   // mount tylko po udanym render – inaczej szukałby elementów, których nie ma
   if (!off && ok) { try { view.mount?.(el, current.params, { rerender: render, go }); } catch (e) { failed(e); } }
   // wybrana zakładka widoczna, gdy pasek nie mieści się na telefonie

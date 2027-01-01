@@ -11,7 +11,8 @@ import { vacationBanner } from '../vacation.js';
 import { startCard, bindStart } from '../start.js';
 import { weatherChip, weatherOn, syncWeather, weatherOf } from '../weather.js';
 import * as MU from '../music.js';
-import { subsDueHtml } from '../subs.js';
+import { subsDueHtml, hideDue } from '../subs.js';
+import { picsDueHtml, picsLater } from './bodypics.js';
 import { birthdaysHtml } from './people.js';
 import { outfitTodayHtml } from './wardrobe.js';
 import { wrapCard } from './year.js';
@@ -199,7 +200,7 @@ export function render(params) {
       <span class="day-nav-add">${quickAddButton()}</span>
     </div>
   </header>
-  <div id="today-reminder" style="display:contents">${reminderBanner(d)}</div>${subsDueHtml(d)}${birthdaysHtml(d)}${outfitTodayHtml(d)}${vacationBanner(d)}
+  <div id="today-reminder" style="display:contents">${reminderBanner(d)}</div>${subsDueHtml(d)}${picsDueHtml(d)}${birthdaysHtml(d)}${outfitTodayHtml(d)}${vacationBanner(d)}
   ${isToday ? startCard() : ''}
   ${M.moduleOn('cele') ? planCard(d, cardWeek, cardNext) : ''}
   <div class="grid-3" id="today-top">${topCards(d)}</div>
@@ -271,6 +272,8 @@ export function mount(el, params, ctx) {
       inp.addEventListener('blur', () => setTimeout(() => { if (inp.isConnected) show(false); }, 150));
       return;
     }
+    if (t.dataset.action === 'subs-hide') { await hideDue(t.dataset.ids.split(' ')); ctx.rerender(); return; }
+    if (t.dataset.action === 'pic-later') { await picsLater(); ctx.rerender(); return; }
     if (t.dataset.action === 'quick-add') { quickAddModal(ctx); return; }
     if (t.dataset.action === 'mod-add') { openModuleForm(t.dataset.src, d, ctx); return; }
     if (t.dataset.action === 'gym') { const on = await toggleStrength(d); if (on) toast(L('Zapisane – liczy się też w planie', 'Saved – counts in the plan too')); ctx.rerender(); return; }
