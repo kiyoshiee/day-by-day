@@ -1,0 +1,133 @@
+// Szafa: wiedza o ubiorze, z której korzysta dobieranie zestawów (js/outfits.js). Same tabele i ocena, bez ekranu i bazy.
+// Skąd: poradniki męskiego stylu (m.in. FashionBeans, Real Men Real Style, Ape to Gentleman, Gentleman's Gazette, Mr Vintage), badanie PLOS ONE 2014
+// o dobieraniu kolorów, tabele ciepła ubrań (clo) i uwagi właściciela. Punkty i progi w stopniach to nasze przełożenie tych rad, nie liczby ze źródeł.
+
+// Rodzaj rzeczy: kategoria, elegancja (1 dres, 5 garnitur), ciepło w clo dla lekkiej / średniej / ciepłej, po ilu założeniach prać, sposób noszenia
+// closed = przez głowę, zakrywa to, co pod spodem; open = rozpinane. Pierwszy w kategorii jest domyślny, gdy rodzaju nie podano.
+export const TYPES = {
+  tee: { cat: 'top', f: 1.5, clo: [0.08, 0.09, 0.12], wash: 1 }, long: { cat: 'top', f: 1.5, clo: [0.12, 0.16, 0.2], wash: 1 }, under: { cat: 'top', f: 1, clo: [0.06, 0.09, 0.16], wash: 1 },
+  polo: { cat: 'top', f: 2.5, clo: [0.12, 0.17, 0.22], wash: 1 }, shirt: { cat: 'top', f: 2.5, clo: [0.2, 0.25, 0.32], wash: 3 }, dshirt: { cat: 'top', f: 4, clo: [0.2, 0.25, 0.3], wash: 3 },
+  hoodie: { cat: 'layer', f: 1.5, clo: [0.28, 0.34, 0.39], wash: 4, wear: 'closed' }, zip: { cat: 'layer', f: 1, clo: [0.28, 0.34, 0.39], wash: 4, wear: 'open' }, sweater: { cat: 'layer', f: 3, clo: [0.2, 0.28, 0.36], wash: 5, wear: 'closed' },
+  cardigan: { cat: 'layer', f: 3, clo: [0.2, 0.28, 0.36], wash: 5, wear: 'open' }, blazer: { cat: 'layer', f: 4, clo: [0.25, 0.35, 0.42], wash: 0, wear: 'open' },
+  jeans: { cat: 'bottom', f: 2, clo: [0.15, 0.24, 0.28], wash: 5 }, chinos: { cat: 'bottom', f: 3, clo: [0.15, 0.22, 0.28], wash: 4 }, joggers: { cat: 'bottom', f: 1, clo: [0.15, 0.24, 0.3], wash: 3 },
+  cargo: { cat: 'bottom', f: 1.5, clo: [0.15, 0.24, 0.28], wash: 4 }, dress: { cat: 'bottom', f: 4, clo: [0.15, 0.22, 0.28], wash: 4 }, shorts: { cat: 'bottom', f: 1, clo: [0.06, 0.08, 0.11], wash: 3 },
+  sneakers: { cat: 'shoes', f: 2, clo: [0.02, 0.04, 0.1] }, sport: { cat: 'shoes', f: 1, clo: [0.02, 0.04, 0.06] }, boots: { cat: 'shoes', f: 3, clo: [0.04, 0.06, 0.1] }, formal: { cat: 'shoes', f: 4, clo: [0.02, 0.04, 0.06] }, sandals: { cat: 'shoes', f: 1, clo: [0.01, 0.02, 0.02] },
+  jacket: { cat: 'outer', f: 2, clo: [0.25, 0.35, 0.55] }, parka: { cat: 'outer', f: 1.5, clo: [0.6, 0.7, 1] }, rain: { cat: 'outer', f: 1.5, clo: [0.2, 0.3, 0.5] }, coat: { cat: 'outer', f: 4, clo: [0.45, 0.6, 0.7] },
+};
+export const typesOf = (cat) => Object.keys(TYPES).filter((t) => TYPES[t].cat === cat);
+export const typeOf = (x) => (Object.hasOwn(TYPES, x.type || '') && TYPES[x.type].cat === x.cat ? x.type : typesOf(x.cat)[0] || '');
+const is = (x, ...t) => t.includes(typeOf(x));
+export const isShirt = (x) => is(x, 'shirt', 'dshirt');
+export const isTee = (x) => is(x, 'tee', 'long');
+export const isBase = (x) => is(x, 'tee', 'long', 'under'); // to, co może być przy ciele pod koszulą, bluzą i swetrem
+export const isCover = (x) => x.cat === 'layer' && TYPES[typeOf(x)].wear === 'closed';
+
+// ---------- Warstwy ----------
+// how: 'open' = koszula rozpięta na koszulce, 'in' = koszula zapięta i wpuszczona w spodnie, '' = zestaw bez koszuli na wierzchu
+export const howOf = (items, how = '') => { const s = items.find(isShirt); return !s || items.some((x) => x.cat === 'layer') ? '' : how === 'open' && !is(s, 'dshirt') && items.some(isTee) ? 'open' : 'in'; };
+/* Koszula nigdy nie idzie pod bluzę: jest po to, żeby ją było widać, a pod bluzą znika, jest sztywna, a kaptur zasłania kołnierzyk.
+   Pod swetrem może być, bo widać kołnierzyk. Najwyżej: coś przy ciele + koszula albo polo + jedna warstwa + okrycie. */
+export function layered(items) {
+  const n = (f) => items.filter(f).length, tops = items.filter((x) => x.cat === 'top'), collar = (x) => isShirt(x) || is(x, 'polo');
+  if (n((x) => x.cat === 'layer') > 1 || n(isBase) > 1 || tops.length - n(isBase) > 1) return false;
+  if (items.some((x) => is(x, 'hoodie', 'zip')) && tops.some(collar)) return false;
+  if (items.some((x) => is(x, 'polo')) && n(isBase)) return false;
+  return !(tops.length === 1 && is(tops[0], 'under') && !items.some((x) => x.cat === 'layer')); // sam podkoszulek to nie góra
+}
+// Ile danej rzeczy widać: 1 cała, 0,5 wystaje spod czegoś rozpiętego, 0,15 sam kołnierz
+export function shown(items, how = '') {
+  const closed = items.some(isCover), open = items.some((x) => x.cat === 'layer') && !closed, shirt = items.some(isShirt), h = howOf(items, how);
+  return (x) => (x.cat === 'outer' ? 0.5 : x.cat !== 'top' ? 1 : is(x, 'under') ? 0 : closed ? (isBase(x) ? (items.some((y) => y.cat === 'top' && !isBase(y)) ? 0 : 0.15) : 0.3) : isBase(x) && shirt ? (h === 'open' ? 0.5 : 0.15) : open ? 0.5 : 1);
+}
+// To, co robi zestaw: bluza albo sweter, koszula, a bez nich góra lub sukienka
+export const face = (items) => items.find((x) => x.cat === 'layer') || items.find((x) => x.cat === 'top' && !isBase(x)) || items.find((x) => ['top', 'full'].includes(x.cat));
+
+// ---------- Kolory ----------
+// 171 par: W pasuje, C zależy od odcienia, A unikaj
+const ORDER = ['black', 'white', 'grey', 'beige', 'brown', 'navy', 'denim', 'red', 'burgundy', 'pink', 'orange', 'yellow', 'green', 'olive', 'blue', 'sky', 'purple', 'multi'];
+const PAIRS = ['WWWWCCWCWCCCWWWWWW', 'WCWWWWWCWWWWWWWWWW', 'WWWWWWWWWWWWWWWWWW', 'WWWCWWWWWWWCWWWWWW', 'CWWWCWWWCWWWWWWWCW', 'CWWWWCCWWWWWWWWWWW', 'WWWWWCCWWWWWWWCWWW', 'CCWWWWWAAAAAACCCAC', 'WWWWCWWACCACCWWWAC', 'CWWWWWWACAACWWWWCC', 'CWWWWWWAAAAACCCCAC', 'CWWCWWWACCAACWWCCC', 'WWWWWWWACWCCCCWWCC', 'WWWWWWWCWWCWCCWWCW', 'WWWWWWCCWWCWWWWWCC', 'WWWWWWWCWWCCWWWCWC', 'WWWWCWWAACACCCCWAC', 'WWWWWWWCCCCCCWCCCA'];
+export const pairOf = (a, b) => PAIRS[ORDER.indexOf(a)]?.[ORDER.indexOf(b)] || 'W';
+// Ile kolor „waży” jako akcent (0 spokojny, 1 mocny) i jak jest jasny (0-100)
+const ACCENT = { olive: 0.25, sky: 0.25, burgundy: 0.5, green: 0.5, blue: 0.5, pink: 1, purple: 1, yellow: 1, orange: 1, red: 1, multi: 1 };
+const LIGHT = { black: 8, navy: 18, burgundy: 25, brown: 32, purple: 32, green: 36, blue: 40, denim: 40, olive: 42, red: 45, grey: 55, orange: 65, sky: 75, pink: 78, beige: 80, yellow: 82, white: 96 };
+const FAMILY = { black: 'n', white: 'n', grey: 'n', navy: 'blue', denim: 'blue', sky: 'blue', blue: 'blue', brown: 'earth', beige: 'earth', olive: 'earth', red: 'red', burgundy: 'red', pink: 'red' };
+export const fam = (k) => FAMILY[k] || k;
+const cols = (x) => (x.colors || []).filter((k) => ORDER.includes(k)), isMulti = (x) => cols(x).includes('multi');
+const light = (x) => { const c = cols(x); return !c.length || isMulti(x) ? null : c.length > 1 ? (LIGHT[c[0]] * 2 + LIGHT[c[1]]) / 3 : LIGHT[c[0]]; };
+// Odcień „prawie ten sam” wygląda na pomyłkę; czerń z czernią jest w porządku
+const step = (a, b) => { const p = light(a), q = light(b); if (p === null || q === null) return 0; const d = Math.abs(p - q); return d >= 25 ? 1 : d < 12 && fam(cols(a)[0]) === fam(cols(b)[0]) && !(cols(a)[0] === 'black' && cols(b)[0] === 'black') ? -1 : 0; };
+// Spokojna baza i jeden mocniejszy kolor, jeden wzór albo nadruk, wyraźna różnica jasności góry i dołu, powtórzony kolor na plus
+export function colorScore(items, how = '') {
+  const w = shown(items, how), seen = items.map((x) => [x, w(x)]).filter(([, k]) => k > 0);
+  let s = 0, accent = 0;
+  for (let i = 0; i < seen.length; i++) {
+    const [a, wa] = seen[i], ca = cols(a);
+    accent += wa * ca.reduce((m, k, n) => Math.max(m, (ACCENT[k] || 0) * (n ? 0.5 : 1)), 0);
+    for (let j = i + 1; j < seen.length; j++) ca.forEach((p, n) => cols(seen[j][0]).forEach((q, m) => { const v = pairOf(p, q); if (v !== 'W' && p !== q) s -= (v === 'A' ? 2 : 0.35) * Math.min(wa, seen[j][1]) * (n || m ? 0.4 : 1); }));
+  }
+  s += accent > 1.5 ? -0.5 - 2 * (accent - 1.5) : accent >= 0.4 && accent <= 1.25 ? 0.6 : 0;
+  const multi = seen.filter(([x, k]) => k >= 0.3 && isMulti(x)), prints = seen.filter(([x, k]) => k >= 0.5 && x.print && !isMulti(x));
+  if (multi.length > 1) s -= 6;
+  if (multi.length && prints.length) s -= 4; else if (prints.length > 1) s -= 3;
+  if (multi.length && seen.some(([x, k]) => k >= 0.5 && x.cat !== 'top' && !isMulti(x) && cols(x).some((c) => ACCENT[c] >= 0.5))) s -= 2; // wzór chce spokojnego towarzystwa; gładka koszulka pod nim może mieć kolor
+  const up = face(items), low = items.find((x) => x.cat === 'bottom'), sh = items.find((x) => x.cat === 'shoes');
+  if (up && low) { const d = step(up, low); s += d > 0 ? 0.5 : d * 1.5; }
+  if (low && sh && step(low, sh) < 0 && cols(sh)[0] !== 'white') s -= 0.8;
+  if (up && sh && cols(sh).some((k) => !['black', 'white', 'grey'].includes(k) && cols(up).includes(k))) s += 0.4;
+  return s;
+}
+
+// ---------- Co z czym (2 świetnie, 1 dobrze, 0 zależy, -1 unikaj, -2 nigdy) ----------
+const table = (head, rows) => Object.fromEntries(Object.entries(rows).map(([k, v]) => [k, Object.fromEntries(head.map((h, i) => [h, v[i]]))]));
+const LOW = ['jeans', 'chinos', 'dress', 'joggers', 'cargo', 'shorts'], UP = ['tee', 'long', 'polo', 'shirt', 'dshirt', 'zip', 'hoodie', 'sweater', 'cardigan', 'blazer'];
+const SHOES = table(LOW, { sneakers: [2, 2, 1, 2, 1, 2], sport: [-1, -1, -2, 0, 0, -1], boots: [2, 2, 0, -0.9, 2, -1], formal: [0, 2, 2, -1, -1, -1], sandals: [-1, 0, -2, 0, 0, 2] });
+const TOPS = table(LOW, {
+  tee: [2, 2, 0, 2, 2, 2], long: [2, 2, 0, 2, 2, 1], polo: [2, 2, 1, -1, 1, 2], shirt: [2, 2, 1, -1, 1, 1], dshirt: [1, 2, 2, -2, -1, -1],
+  zip: [2, 1, -1, 2, 2, 1], hoodie: [2, 1, -1, 2, 2, 1], sweater: [2, 2, 2, -1, 1, 0], cardigan: [2, 2, 2, -1, 1, 0], blazer: [1, 2, 2, -2, -1, -1],
+});
+const OUTER = table(UP, { jacket: [1, 1, 1, 2, 1, 1, 2, 2, 0, -1], parka: [1, 1, 1, 1, 1, 2, 2, 2, 1, -0.5], rain: [1, 1, 1, 1, 1, 1, 1, 1, 1, -1], coat: [0, 0, 1, 2, 2, 0, 0.5, 2, 2, 2] });
+const COAT = { joggers: -1, shorts: -2, sport: -1, sandals: -2 }; // płaszcz z dresem, szortami i butami do biegania
+// Suma ocen z tabel; `bad` = coś z czymś się wyklucza
+export function pairScore(items, sport = false) {
+  const up = face(items), by = (c) => items.find((x) => x.cat === c), low = by('bottom'), sh = by('shoes'), out = by('outer'), v = [];
+  if (sh && low) v.push(sport && typeOf(sh) === 'sport' ? 2 : SHOES[typeOf(sh)][typeOf(low)]);
+  if (up && low && up.cat !== 'full') v.push(TOPS[typeOf(up)][typeOf(low)]);
+  if (up && sh && up.cat !== 'full') { const gap = Math.abs(TYPES[typeOf(up)].f - TYPES[typeOf(sh)].f); v.push(gap >= 2.5 || (typeOf(sh) === 'sport' && gap >= 1.5) ? -1 : gap <= 1 ? 0.5 : 0); }
+  if (out && up && up.cat !== 'full') v.push(OUTER[typeOf(out)][typeOf(up)] * 0.5);
+  if (out && typeOf(out) === 'coat') for (const x of [low, sh]) if (x && COAT[typeOf(x)]) v.push(COAT[typeOf(x)]);
+  return { s: v.reduce((a, b) => a + b, 0), bad: v.some((x) => x <= -1) };
+}
+export const wearable = (items, sport = false) => layered(items) && !pairScore(items, sport).bad;
+// Elegancja, jakiej chce okazja [od, do], liczona ze średniej góry, dołu i butów
+const OCC_F = { work: [2, 3.5], out: [2.2, 4], sport: [1, 1.5] };
+export function occScore(items, occ) {
+  const r = OCC_F[occ], l = [face(items), ...items.filter((x) => ['bottom', 'shoes'].includes(x.cat))].filter((x) => x && typeOf(x)).map((x) => TYPES[typeOf(x)].f); if (!r || !l.length) return 0;
+  const m = l.reduce((a, b) => a + b, 0) / l.length; return -1.5 * Math.max(0, r[0] - m, m - r[1]);
+}
+
+// ---------- Ciepło ----------
+const FULL = [0.3, 0.45, 0.6]; // sukienka lub kombinezon
+const cloOf = (x) => (x.cat === 'extra' ? 0 : (x.cat === 'full' ? FULL : TYPES[typeOf(x)]?.clo || [0, 0, 0])[(x.warm || 2) - 1]);
+export const warmth = (items) => 0.06 + items.reduce((a, x) => a + cloOf(x), 0); // 0,06 = bielizna i skarpety
+const TARGET = [[-10, 1.5], [-5, 1.45], [0, 1.4], [5, 1.25], [10, 1.05], [15, 0.8], [20, 0.6], [25, 0.42], [30, 0.2]];
+export function target(t) { if (t <= -10) return 1.5; for (let i = 1; i < TARGET.length; i++) { const [b, y] = TARGET[i], [a, x] = TARGET[i - 1]; if (t <= b) return x + ((y - x) * (t - a)) / (b - a); } return 0.2; }
+// Do 8° sama koszulka pod kurtką nie wystarczy: musi być bluza, sweter albo koszula na koszulce (0,6 clo bez okrycia). Od 8 do 12° to tylko gorsza propozycja.
+export const COLD = 8;
+export function warmScore(items, t) {
+  const inside = warmth(items.filter((x) => x.cat !== 'outer')), thin = inside < 0.6, d = warmth(items) - target(t);
+  return { bad: t <= COLD && thin, s: (t > COLD && t <= 12 && thin ? -2 : 0) + (d < 0 ? 6 * d : 0) - (t >= 20 ? 8 : 2) * Math.max(0, d - (t >= 20 ? 0.15 : 0.6)) };
+}
+// Buty na temperaturę: od zera w dół tylko za kostkę, do ok. 7° też najlepiej, latem przewiewne
+const SEASON = { boots: [[0, 2], [7, 1.5], [14, 0], [22, -1], [99, -3]], sneakers: [[0, -3.5], [7, -2.5], [14, 0], [99, 0.5]], sport: [[0, -3], [7, -1.5], [99, 0]], formal: [[0, -2], [7, -0.5], [99, 0]], sandals: [[17, -4], [22, -1], [99, 0.5]] };
+export const shoeSeason = (x, t) => SEASON[typeOf(x)]?.find(([to]) => t <= to)?.[1] || 0;
+
+// Najważniejszy powód, dla którego to do siebie pasuje (zdania są w js/views/wardrobe.js)
+export function reason(items, how = '') {
+  const w = shown(items, how), up = face(items), low = items.find((x) => x.cat === 'bottom'), sh = items.find((x) => x.cat === 'shoes'), seen = items.filter((x) => w(x) >= 0.5);
+  if (colorScore(items, how) < -0.8) return '';
+  if (up && isMulti(up)) return howOf(items, how) === 'open' ? 'calmtee' : isShirt(up) ? 'pattern' : '';
+  if (seen.some((x) => x.print)) return 'print';
+  if (up && sh && cols(sh).some((k) => !['black', 'white', 'grey'].includes(k) && cols(up).includes(k))) return 'echo';
+  if (seen.filter((x) => cols(x).some((k) => ACCENT[k] >= 0.5)).length === 1) return 'accent';
+  return up && low && step(up, low) > 0 ? 'contrast' : '';
+}
