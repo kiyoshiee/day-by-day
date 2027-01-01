@@ -1,5 +1,5 @@
 // Subskrypcje i stałe opłaty (ręczna lista – bez zgadywania z transakcji).
-// Rekordy: sub:<id> -> { name, amount, cycle: 'w'|'m'|'q'|'y', next (data najbliższego obciążenia), paused?, note? }
+// Rekordy: sub:<id> -> { name, amount, cycle: 'w'|'m'|'q'|'y', next (data najbliższego obciążenia), paused?, note?, remind? (pasek na „Dziś”, domyślnie nie), hideFor? (termin, dla którego pasek zamknięto) }
 // Data „next” sama przesuwa się o okres, gdy minie – nie trzeba nic klikać po każdej płatności.
 import * as db from './db.js';
 import * as M from './model.js';
@@ -101,7 +101,7 @@ export function subsCard() {
     ${list.length ? `<div class="subs-sum"><div><small>${L('Miesięcznie', 'Per month')}</small><b>${money(pm)}</b></div><div><small>${L('Rocznie', 'Per year')}</small><b>${money(pm * 12)}</b></div><div><small>${L('W ciągu 7 dni', 'Next 7 days')}</small><b>${soon.length ? money(sum(soon.map((s) => s.amount))) : '–'}</b></div></div>
     <ul class="subs-list">${list.map((s) => { const n = s.due ? daysTo(s.due) : null, paid = isPaid(s); return `<li class="${s.paused ? 'paused' : ''}${paid ? ' paid' : ''}">${s.paused || !s.due ? '<span class="tick-sp"></span>' : `<button class="tick sm${paid ? ' on' : ''}" data-action="sub-paid" data-id="${s.id}" title="${paid ? L('Zapłacone – kliknij, żeby cofnąć', 'Paid – click to undo') : L(`Oznacz jako zapłacone (${fmtDate(s.due, false)})`, `Mark as paid (${fmtDate(s.due, false)})`)}">${icon('check', 13)}</button>`}<button data-action="sub-edit" data-id="${s.id}">
       <span class="sl-main"><b>${esc(s.name)}</b><small class="muted">${esc(CYCLES()[s.cycle] || '')}${s.paused ? ` · ${L('wstrzymana', 'paused')}` : s.due ? (paid ? ` · ✓ ${L('zapłacone', 'paid')} (${fmtDate(s.due, false)})` : ` · ${L('następna', 'next')} ${fmtDate(s.due, false)}`) : ''}</small></span>
-      ${(() => { const lc = !s.paused && lastCharge(s); return lc ? `<span class="sl-chg" title="${L(`Ostatnie obciążenie ${fmtDate(lc.date, false)}`, `Last charge ${fmtDate(lc.date, false)}`)}">${L("ostatnio", "last")} ${money(lc.amount, lc.amount % 1 ? 2 : 0)}</span>` : ""; })()}${!s.paused && !paid && n !== null && n <= 7 ? `<span class="sl-soon">${whenLabel(n)}</span>` : ''}<b class="sl-amt">${money(s.amount, s.amount % 1 ? 2 : 0)}</b></button></li>`; }).join('')}</ul>`
+      ${(() => { const lc = !s.paused && lastCharge(s); return lc ? `<span class="sl-chg" title="${L(`Ostatnie obciążenie ${fmtDate(lc.date, false)}`, `Last charge ${fmtDate(lc.date, false)}`)}">${L("ostatnio", "last")} ${money(lc.amount, lc.amount % 1 ? 2 : 0)}</span>` : ""; })()}${!s.paused && !paid && n !== null && n <= 7 ? `<span class="sl-soon">${whenLabel(n)}</span>` : ''}<b class="sl-amt">${money(s.amount, s.amount % 1 ? 2 : 0)}</b></button>${s.paused ? '<span class="sub-bell"></span>' : `<button class="sub-bell${s.remind ? ' on' : ''}" data-action="sub-bell" data-id="${s.id}" aria-pressed="${!!s.remind}" aria-label="${L('Przypominaj o płatności', 'Remind me about this payment')}: ${esc(s.name)}" title="${s.remind ? L('Przypomnienie na „Dziś” włączone', 'Reminder on Today is on') : L('Przypominaj na „Dziś”', 'Remind me on Today')}">${icon('bell', 16)}</button>`}</li>`; }).join('')}</ul>`
     : `<p class="muted small">${L('Netflix, Spotify, siłownia, telefon, ubezpieczenie… Wpisz je raz, a zobaczysz, ile kosztują w miesiąc i w rok oraz co niedługo się odnowi.', 'Netflix, Spotify, gym, phone, insurance… Add them once and see what they cost per month and per year, and what renews soon.')}</p>`}
     ${sug.length ? `<p class="small subs-sug-lbl">${sug.some((x) => x.auto) ? L('Wyglądają na stałe płatności (z Twoich transakcji) – dodać?', 'These look like recurring payments (from your transactions) – add them?') : L('Z Twoich transakcji w kategorii Subskrypcje:', 'From your transactions in Subscriptions:')}</p><div class="chips subs-sug">${sug.map((x) => `<span class="sub-sug"><button class="chip sm" data-action="sub-new" data-name="${esc(x.name)}" data-amount="${x.amount}" data-date="${x.date}" title="${x.auto ? L(`${x.n}× co miesiąc, ostatnio ${fmtDate(x.date, false)}`, `${x.n}× monthly, last ${fmtDate(x.date, false)}`) : ''}">+ ${esc(x.name)} <b>${money(x.amount, x.amount % 1 ? 2 : 0)}</b>${x.changed !== null && x.changed !== undefined ? ` <small class="sub-chg">${L('było', 'was')} ${money(x.changed, x.changed % 1 ? 2 : 0)}</small>` : ''}</button>${x.auto ? `<button class="sub-x" data-action="sub-ignore" data-key="${esc(x.key)}" title="${L('To nie jest stała płatność', 'Not a recurring payment')}" aria-label="${L('Ukryj', 'Hide')}">×</button>` : ''}</span>`).join('')}</div>` : ''}
   </section>`;
@@ -116,6 +116,7 @@ export function subForm(s = {}, ctx) {
       <label>${L('Najbliższa płatność', 'Next payment')}<input type="date" name="next" value="${nextDue({ ...s, next }) || next}" required></label></div>
     <label>${L('Jak często', 'How often')}</label>${pills('cycle', CYCLES(), s.cycle || 'm', { toggleable: false })}
     <label>${L('Notatka', 'Note')}<input name="note" value="${esc(s.note || '')}" placeholder="${L('np. plan rodzinny, do wypowiedzenia w marcu', 'e.g. family plan, cancel in March')}"></label>
+    <label class="inline"><input type="checkbox" name="remind"${s.remind ? ' checked' : ''}> ${L('Przypominaj na „Dziś” od 2 dni przed płatnością', 'Remind me on Today from 2 days before the payment')}</label>
     ${s.id ? `<label class="inline"><input type="checkbox" name="paused"${s.paused ? ' checked' : ''}> ${L('Wstrzymana (nie liczy się do sum)', 'Paused (not counted in totals)')}</label>` : ''}
     <div class="form-actions">${s.id ? `<button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button>` : ''}<button class="btn">${L('Zapisz', 'Save')}</button></div></form>`, {
     onMount(m) {
@@ -128,7 +129,7 @@ export function subForm(s = {}, ctx) {
         const keep = s.id && s.next && d.next === nextDue(s);
         const next = keep ? s.next : d.next, day = keep ? (s.day || Number(s.next.slice(8))) : Number(d.next.slice(8));
         if (!a || a <= 0) { toast(L('Podaj kwotę', 'Enter the amount')); return; }
-        await db.save('sub', { ...(s.id ? db.get(s.id)?.data : {}), name: d.name.trim(), amount: Math.round(a * 100) / 100, cycle: d.cycle || "m", next, day, note: d.note.trim(), paused: !!d.paused }, s.id || null);
+        await db.save('sub', { ...(s.id ? db.get(s.id)?.data : {}), name: d.name.trim(), amount: Math.round(a * 100) / 100, cycle: d.cycle || "m", next, day, note: d.note.trim(), paused: !!d.paused, remind: !!d.remind }, s.id || null);
         closeModal(); ctx.rerender(); savedToast();
       };
       m.querySelector('[data-del]')?.addEventListener('click', async () => { if (confirm(L('Usunąć tę subskrypcję?', 'Delete this subscription?'))) { await db.remove(s.id); closeModal(); ctx.rerender(); deletedToast(); } });
@@ -136,17 +137,22 @@ export function subForm(s = {}, ctx) {
   });
 }
 
-// Ekran Dziś: co odnawia się dziś / jutro / pojutrze
+// Ekran Dziś: co odnawia się dziś / jutro / pojutrze (tylko płatności z włączonym przypomnieniem, bez zamkniętych)
 export function subsDueHtml(d = today()) {
   if (d !== today() || !M.moduleOn('finanse')) return '';
-  const due = subs().filter((s) => !s.paused).map((s) => ({ ...s, due: nextDue(s) })).filter((s) => s.due && daysTo(s.due) <= 2 && !isPaid(s, s.due)).sort((a, b) => a.due.localeCompare(b.due));
+  const due = subs().filter((s) => !s.paused && s.remind).map((s) => ({ ...s, due: nextDue(s) })).filter((s) => s.due && daysTo(s.due) <= 2 && !isPaid(s, s.due) && s.hideFor !== s.due).sort((a, b) => a.due.localeCompare(b.due));
   if (!due.length) return '';
-  return `<a class="subs-due" href="#/finanse?tab=przeglad&sub=1">${icon('repeat', 16)}<span>${due.map((s) => `<b>${esc(s.name)}</b> ${money(s.amount, s.amount % 1 ? 2 : 0)} · ${whenLabel(daysTo(s.due))}`).join('<span class="sep">·</span>')}</span></a>`;
+  return `<div class="subs-due"><a href="#/finanse?tab=przeglad&sub=1">${icon('repeat', 16)}<span>${due.map((s) => `<b>${esc(s.name)}</b> ${money(s.amount, s.amount % 1 ? 2 : 0)} · ${whenLabel(daysTo(s.due))}`).join('<span class="sep">·</span>')}</span></a><button type="button" class="due-x" data-action="subs-hide" data-ids="${due.map((s) => s.id).join(' ')}" aria-label="${L('Zamknij przypomnienie', 'Dismiss reminder')}" title="${L('Zamknij przypomnienie', 'Dismiss reminder')}">${icon('close', 16)}</button></div>`;
+}
+// X na pasku: ukrywa tylko ten termin, następna płatność przypomni się znowu
+export async function hideDue(ids) {
+  for (const id of ids) { const r = db.get(id); if (r) await db.save('sub', { ...r.data, hideFor: nextDue(r.data) }, id); }
 }
 
 export function bindSubs(el, ctx) {
   el.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-action="sub-new"],[data-action="sub-edit"],[data-action="sub-ignore"],[data-action="sub-paid"]'); if (!t) return;
+    const t = e.target.closest('[data-action="sub-new"],[data-action="sub-edit"],[data-action="sub-ignore"],[data-action="sub-paid"],[data-action="sub-bell"]'); if (!t) return;
+    if (t.dataset.action === 'sub-bell') { const r = db.get(t.dataset.id); if (!r) return; const on = !r.data.remind; db.save('sub', { ...r.data, remind: on, hideFor: null }, r.id).then(() => { ctx.rerender(); toast(on ? L(`Przypomnę na „Dziś” 2 dni wcześniej: ${r.data.name}`, `You'll see it on Today 2 days before: ${r.data.name}`) : L(`Bez przypomnienia: ${r.data.name}`, `No reminder: ${r.data.name}`)); }); return; }
     if (t.dataset.action === 'sub-paid') { const r = db.get(t.dataset.id); if (!r) return; const s = { ...r.data }, due = nextDue(s); db.save('sub', { ...r.data, paidFor: isPaid(s, due) ? null : due }, r.id).then(() => { ctx.rerender(); if (!isPaid(s, due)) toast(L('Zapłacone ✓', 'Paid ✓')); }); return; }
     if (t.dataset.action === 'sub-ignore') { db.saveSettings({ ...M.settings(), subsIgnore: [...new Set([...(M.settings().subsIgnore || []), t.dataset.key])] }).then(() => ctx.rerender()); return; }
     if (t.dataset.action === 'sub-edit') { const r = db.get(t.dataset.id); if (r) subForm({ id: r.id, ...r.data }, ctx); return; }
