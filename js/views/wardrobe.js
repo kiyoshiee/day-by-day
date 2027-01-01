@@ -19,10 +19,10 @@ const COLOR = () => ({ black: L('czarny', 'black'), white: L('biały', 'white'),
 const TEMPS = () => [['-5', L('Mróz', 'Freezing')], ['6', L('Chłodno', 'Chilly')], ['13', L('Umiarkowanie', 'Mild')], ['20', L('Ciepło', 'Warm')], ['28', L('Upał', 'Hot')]];
 const CAT_ICON = { extra: 'umbrella' };
 
-const rows = (kind) => db.list(kind).map((r) => ({ id: r.id, ...r.data }));
+const rows = (kind) => db.list(kind).map((r) => O.clean[kind]({ ...r.data, id: r.id }));
 const clothes = () => rows('cloth').filter((x) => x.photo || x.name || x.cat);
-const wears = () => rows('wear').filter((x) => x.date && Array.isArray(x.items));
-const outfits = () => rows('outfit').filter((x) => Array.isArray(x.items));
+const wears = () => rows('wear').filter((x) => x.date);
+const outfits = () => rows('outfit');
 const nameOf = (x) => { if (x.name) return x.name; const c = (x.colors || []).map((k) => COLOR()[k]).filter(Boolean).join(L(' i ', ' and ')); return `${CAT()[x.cat] || L('Nowa rzecz', 'New item')}${c ? ` (${c})` : ''}`; };
 const nItems = (n) => `${n} ${L(plural(n, 'rzecz', 'rzeczy', 'rzeczy'), n === 1 ? 'item' : 'items')}`;
 const pic = (x, cls = '') => `<span class="sz-pic ${cls}">${icon(CAT_ICON[x?.cat] || 'shirt', 24)}${x?.photo ? `<img data-blob="${esc(x.photo)}" alt="">` : ''}</span>`;
@@ -33,20 +33,20 @@ const TABS = () => [['zestawy', L('Zestawy', 'Outfits'), 2], ['ubrania', L('Ubra
 const viewOf = (p) => { const t = TABS().map(([k]) => k); return t.includes(p.v) ? p.v : t.includes('zestawy') && clothes().some((x) => !x.todo) ? 'zestawy' : 'ubrania'; };
 
 // ---------- zestawy ----------
-// Propozycje są stałe dla tych samych ustawień; `edits` trzyma ręczne podmiany, dopóki ich nie zmienisz
-const S = { seed: 0, sig: '', edits: {} };
+// Propozycje liczymy raz na te same ustawienia i ubrania, więc zapisanie zestawu ich nie przestawia; `edits` trzyma ręczne podmiany
+const S = { seed: 0, sig: '', res: null, edits: {} };
 function situation(p) {
   const date = p.day === '1' ? addDays(today(), 1) : today(), w = weatherOf(date), manual = TEMPS().some(([v]) => v === p.t);
   const auto = !manual && !!w;
   return { date, w, auto, temp: auto ? O.feels(w[1], w[2]) : manual ? Number(p.t) : 13, rain: auto ? Number(w[3]) >= O.RULES.rainMm : p.rain === '1', occ: O.OCCS.includes(p.occ) ? p.occ : '', start: p.od || '' };
 }
 function proposals(p) {
-  const s = situation(p), sig = JSON.stringify([s.date, Math.round(s.temp), s.rain, s.occ, s.start, S.seed]);
-  if (sig !== S.sig) { S.sig = sig; S.edits = {}; }
-  const all = clothes(), r = O.suggest({ clothes: all, outfits: outfits(), wears: wears().filter((w) => w.date < s.date), ...s, seed: S.seed });
-  r.list.forEach((o, i) => { const e = S.edits[i]?.map((id) => all.find((x) => x.id === id)).filter(Boolean); if (e?.length) { o.items = e; o.why = []; o.gap = []; } });
-  return { s, ...r };
+  const s = situation(p), all = clothes(), sets = outfits(), past = wears().filter((w) => w.date < s.date), sig = JSON.stringify([s.date, Math.round(s.temp), s.rain, s.occ, s.start, S.seed, sets.filter((o) => o.no).map((o) => o.id), all.map((x) => [x.id, x.cat, x.colors, x.warm, x.occ, x.rain, x.state, x.todo]), past.map((w) => [w.date, w.items])]);
+  if (sig !== S.sig) { S.sig = sig; S.edits = {}; S.res = O.suggest({ clothes: all, outfits: sets, wears: past, ...s, seed: S.seed }); }
+  const now = (items) => items.map((i) => all.find((x) => x.id === (i.id || i))).filter(Boolean);
+  return { s, missing: S.res.missing, list: S.res.list.map((o, i) => (S.edits[i] ? { ...o, items: now(S.edits[i]), why: [], gap: [] } : { ...o, items: now(o.items) })) };
 }
+const setKey = (ids) => [...ids].sort().join('|');
 const collage = (items, { act = '' } = {}) => `<div class="sz-collage n${Math.min(items.length, 6)}">${items.map((x) => (act ? `<button type="button" data-action="${act}" data-id="${x.id}" aria-label="${L('Wymień', 'Swap')}: ${esc(nameOf(x))}" title="${esc(nameOf(x))}">${pic(x)}</button>` : `<span title="${esc(nameOf(x))}">${pic(x)}</span>`)).join('')}</div>`;
 const WHY = () => ({ rain: L('Na deszcz', 'Rain-ready'), liked: L('Lubisz to połączenie', 'You like this combo'), forgotten: L('Dawno nienoszone', 'Not worn in a while') });
 const GAP = () => ({ layer: L('Przyda się coś na wierzch, np. bluza.', 'You may want an extra layer, like a hoodie.'), outer: L('Nie masz okrycia na taką pogodę.', 'You have no outerwear for this weather.') });
@@ -56,8 +56,8 @@ function missingHtml(missing) {
   return `<section class="card"><h3>${L('Do zestawu czegoś brakuje', 'Something is missing for an outfit')}</h3><ul class="sz-miss">${missing.map(line).join('')}</ul></section>`;
 }
 function outfitsHtml(p) {
-  const all = clothes(), { s, list, missing } = proposals(p), worn = db.get(`wear:${s.date}`)?.data, byId = (ids) => ids.map((id) => all.find((x) => x.id === id)).filter(Boolean);
-  const first = s.start && all.find((x) => x.id === s.start), tomorrow = s.date !== today();
+  const all = clothes(), { s, list, missing } = proposals(p), worn = wears().find((w) => w.id === `wear:${s.date}`), byId = (ids) => ids.map((id) => all.find((x) => x.id === id)).filter(Boolean);
+  const first = s.start && all.find((x) => x.id === s.start && !x.todo && x.state === 'ok'), savedKeys = new Set(outfits().filter((o) => !o.no).map((o) => setKey(o.items))), tomorrow = s.date !== today();
   const q = (o) => { const n = { v: 'zestawy', day: p.day, occ: p.occ, t: p.t, rain: p.rain, od: p.od, ...o }; return `#/szafa?${new URLSearchParams(Object.entries(n).filter(([, v]) => v)).toString()}`; };
   const wTxt = s.w ? `${Math.round(s.w[1])}°${s.w[2] === null || s.w[2] === undefined ? '' : ` / ${Math.round(s.w[2])}°`}, ${wInfo(s.w[0])[isPL() ? 1 : 2]}` : '';
   const saved = outfits().filter((o) => !o.no && byId(o.items).length);
@@ -71,10 +71,10 @@ function outfitsHtml(p) {
       ${s.w || p.t ? '' : `<p class="muted small">${weatherOn() ? L('Nie mam jeszcze prognozy, więc dobieram na ok. 13°.', 'No forecast yet, so I’m assuming about 13°.') : L('Ustaw miasto w Ustawieniach, a pogoda wpisze się sama.', 'Set your city in Settings and the weather fills in by itself.')}</p>`}
     </section>
     ${worn ? `<section class="card sz-worn"><div class="row-between"><h3>${tomorrow ? L('Na jutro', 'For tomorrow') : L('Dziś na sobie', 'Wearing today')}</h3><button class="btn ghost sm" data-action="unwear" data-id="wear:${s.date}">${L('Cofnij', 'Undo')}</button></div><div class="sz-strip">${byId(worn.items).map((x) => pic(x, 'sm')).join('')}</div></section>` : ''}
-    ${missing.length ? missingHtml(missing) : `<section><div class="row-between sz-h"><h3>${L('Propozycje', 'Suggestions')}</h3><button class="btn ghost sm" data-action="more">${icon('repeat', 16)} ${L('Pokaż inne', 'Show others')}</button></div>
+    ${missing.length ? missingHtml(missing) : !list.length ? `<section class="card"><h3>${L('Propozycje', 'Suggestions')}</h3><p class="muted small">${L('Wszystkie pasujące połączenia są oznaczone jako „nie łącz”.', 'Every matching combo is marked “don’t pair”.')}</p><button class="btn ghost sm" data-action="unblock">${L('Przywróć odrzucone', 'Bring them back')}</button></section>` : `<section><div class="row-between sz-h"><h3>${L('Propozycje', 'Suggestions')}</h3><button class="btn ghost sm" data-action="more">${icon('repeat', 16)} ${L('Pokaż inne', 'Show others')}</button></div>
       <div class="sz-sets">${list.map((o, i) => `<article class="card sz-set" data-i="${i}">${collage(o.items, { act: 'swap' })}<p class="sz-names">${o.items.map((x) => esc(nameOf(x))).join(' · ')}</p>
         ${o.why.length || o.gap?.length ? `<div class="sz-notes">${o.why.map((w) => `<span class="link-tag">${WHY()[w]}</span>`).join('')}${(o.gap || []).map((g) => `<p class="muted small">${GAP()[g]}</p>`).join('')}</div>` : ''}
-        <div class="sz-acts">${wearBtn(`data-i="${i}"`)}<button class="icon-btn" data-action="fav" data-i="${i}" title="${L('Zapisz zestaw', 'Save outfit')}" aria-label="${L('Zapisz zestaw', 'Save outfit')}">${icon('heart', 18)}</button><button class="icon-btn" data-action="never" data-i="${i}" title="${L('Nie łącz tych rzeczy', 'Don’t pair these')}" aria-label="${L('Nie łącz tych rzeczy', 'Don’t pair these')}">${icon('close', 18)}</button></div></article>`).join('')}</div>
+        <div class="sz-acts">${wearBtn(`data-i="${i}"`)}<button class="icon-btn${savedKeys.has(setKey(o.items.map((x) => x.id))) ? ' sz-on' : ''}" data-action="fav" data-i="${i}" aria-pressed="${savedKeys.has(setKey(o.items.map((x) => x.id)))}" title="${L('Zapisz zestaw', 'Save outfit')}" aria-label="${L('Zapisz zestaw', 'Save outfit')}">${icon('heart', 18)}</button><button class="icon-btn" data-action="never" data-i="${i}" title="${L('Nie łącz tych rzeczy', 'Don’t pair these')}" aria-label="${L('Nie łącz tych rzeczy', 'Don’t pair these')}">${icon('close', 18)}</button></div></article>`).join('')}</div>
       <p class="muted small sz-tip">${L('Dotknij rzeczy w zestawie, żeby ją wymienić.', 'Tap an item to swap it.')}</p></section>`}
     <section class="card"><div class="row-between"><h3>${L('Zapisane zestawy', 'Saved outfits')}</h3><button class="btn ghost sm" data-action="compose">${icon('plus', 16)} ${L('Złóż własny', 'Build your own')}</button></div>
       ${saved.length ? `<ul class="sz-saved">${saved.map((o) => { const it = byId(o.items), gone = o.items.length - it.length; return `<li><div class="sz-strip">${it.map((x) => pic(x, 'sm')).join('')}</div><div class="sz-sinfo">${o.by === 'claude' ? `<span class="link-tag">${L('od Claude’a', 'from Claude')}</span>` : ''}${o.note ? `<p>${esc(o.note)}</p>` : ''}${gone ? `<p class="muted small">${L(`Rzeczy usunięte z szafy: ${gone}.`, `Items removed from the wardrobe: ${gone}.`)}</p>` : ''}<div class="sz-acts">${wearBtn(`data-outfit="${o.id}"`)}<button class="icon-btn" data-action="delset" data-id="${o.id}" title="${L('Usuń zestaw', 'Delete outfit')}" aria-label="${L('Usuń zestaw', 'Delete outfit')}">${icon('trash', 16)}</button></div></div></li>`; }).join('')}</ul>` : `<p class="muted small">${L('Zapisz propozycję sercem albo złóż zestaw z własnych rzeczy.', 'Save a suggestion with the heart or build an outfit yourself.')}</p>`}</section>
@@ -111,12 +111,13 @@ async function addPhotos(files, ctx) {
   }
   bar.remove();
   toast(ok === files.length ? L(`Dodane: ${nItems(ok)}`, `Added: ${nItems(ok)}`) : L(`Dodane: ${ok} z ${files.length}. Reszty nie dało się odczytać.`, `Added ${ok} of ${files.length}. The rest couldn’t be read.`), 4000);
-  ctx.rerender(); if (ok) queue(ctx);
+  if (!/^#\/szafa/.test(location.hash)) return; // ktoś przeszedł dalej: nie wyskakujemy z oknem
+  ctx.rerender(); if (ok && !document.querySelector('.modal-wrap')) queue(ctx);
 }
 function queue(ctx) { const next = clothes().filter((x) => x.todo).sort((a, b) => (a.at || 0) - (b.at || 0))[0]; if (next) form(next, ctx, true); else { closeModal(); ctx.rerender(); } }
 
 function photoField(m, x) {
-  const box = m.querySelector('[data-photo]'); let src = null, out = null, cut = false, tol = 34, dirty = false, fresh = false, timer = 0;
+  const box = m.querySelector('[data-photo]'); let src = null, out = null, cut = false, tol = 34, dirty = false, timer = 0;
   const show = () => {
     const can = src || x.orig || (x.photo && /\.jpg$/.test(x.photo));
     box.innerHTML = `<div class="sz-pic big">${icon('shirt', 32)}${out ? '' : x.photo ? `<img data-blob="${esc(x.photo)}" alt="">` : ''}</div><div class="sz-pbtns">
@@ -124,10 +125,11 @@ function photoField(m, x) {
       ${can ? `<label class="inline"><input type="checkbox" data-cut${cut ? ' checked' : ''}> ${L('Wytnij tło', 'Remove background')}</label>` : ''}
       ${can && cut ? `<label>${L('Ile tła usunąć', 'How much to remove')}<input type="range" data-tol min="12" max="80" value="${tol}"></label>` : ''}</div>`;
     if (out) box.querySelector('.sz-pic').append(I.toCanvas(out)); else hydrateImages(box);
-    box.querySelector('[data-pick]').onclick = () => pickFiles(false, async ([f]) => { try { src = await I.loadPhoto(f); } catch (e) { toast(e.message); return; } fresh = dirty = true; cut = I.evenBackground(src); apply(true); });
-    const c = box.querySelector('[data-cut]'); if (c) c.onchange = async () => { cut = c.checked; await source(); dirty = true; apply(); };
-    const r = box.querySelector('[data-tol]'); if (r) r.oninput = () => { tol = Number(r.value); clearTimeout(timer); timer = setTimeout(async () => { await source(); dirty = true; apply(); }, 120); };
+    box.querySelector('[data-pick]').onclick = () => pickFiles(false, async ([f]) => { try { src = await I.loadPhoto(f); } catch (e) { toast(e.message); return; } dirty = true; cut = I.evenBackground(src); apply(true); });
+    const c = box.querySelector('[data-cut]'); if (c) c.onchange = () => { cut = c.checked; redo(); };
+    const r = box.querySelector('[data-tol]'); if (r) r.oninput = () => { tol = Number(r.value); clearTimeout(timer); timer = setTimeout(redo, 120); };
   };
+  const redo = async () => { timer = 0; try { await source(); } catch { cut = !!x.orig; show(); toast(L('Nie udało się wczytać zdjęcia. Sprawdź internet.', 'Could not load the photo. Check your connection.')); return; } dirty = true; apply(); };
   // wycinamy zawsze z oryginału, nie z już wyciętego
   const source = async () => { if (!src) { const u = await db.getBlobUrl(x.orig || x.photo); src = await I.loadPhoto(await (await fetch(u)).blob()); } };
   const apply = (colors = false) => {
@@ -137,9 +139,10 @@ function photoField(m, x) {
   };
   cut = !!x.orig; show();
   return async () => {
+    if (timer) { clearTimeout(timer); await redo(); } // zapis tuż po ruszeniu suwaka
     if (!dirty) return { photo: x.photo || '', old: x.orig ? [x.orig] : [] };
     const { blob, ext } = await I.toFile(out, cut), photo = `clothes/${uid()}.${ext}`; await db.putBlob(photo, blob);
-    return { photo, old: [x.photo, x.orig].filter(Boolean), fresh };
+    return { photo, old: [x.photo, x.orig].filter(Boolean) };
   };
 }
 const colorPick = (sel) => `<div class="sz-colors">${Object.keys(O.COLORS).map((c) => `<button type="button" class="sz-col${sel.includes(c) ? ' on' : ''}" data-col="${c}" aria-pressed="${sel.includes(c)}" aria-label="${COLOR()[c]}" title="${COLOR()[c]}">${swatch(c)}</button>`).join('')}</div>`;
@@ -246,13 +249,13 @@ function ideasHtml() {
   const head = `<section class="card sz-ask"><div><h3>${L('Poproś Claude’a o pomysły', 'Ask Claude for ideas')}</h3><p class="muted small">${L('Claude z podłączonym Day by Day widzi opisy Twoich ubrań, ale nie zdjęcia.', 'Claude connected to Day by Day sees your clothes’ descriptions, not the photos.')}</p></div><button class="btn ghost sm" data-action="ask">${icon('copy', 16)} ${L('Skopiuj prośbę', 'Copy the request')}</button></section>`;
   if (!list.length) return `${head}<div class="card">${emptyState(L('Dodaj zdjęcie stroju, który Ci się podoba, i zaznacz, co na nim jest. Pokażę najbliższe rzeczy z Twojej szafy.', 'Add a photo of an outfit you like and mark what’s in it. You’ll see the closest items you own.'), `<button class="btn" data-action="idea">${icon('plus', 18)} ${L('Dodaj inspirację', 'Add an idea')}</button>`)}</div>`;
   return `${head}<div class="row-between sz-h"><h3>${L('Twoje inspiracje', 'Your ideas')}</h3><button class="btn sm" data-action="idea">${icon('plus', 16)} ${L('Dodaj', 'Add')}</button></div><div class="sz-ideas">${list.map((o) => {
-    const r = O.recreate((o.need || []).filter((n) => O.CATS.includes(n?.cat)), all), have = r.filter((x) => x.x).length, link = safeLink(o.link);
+    const r = O.recreate(o.need, all), have = r.filter((x) => x.x).length, link = safeLink(o.link);
     return `<article class="card sz-idea">${o.photo ? `<img class="sz-iphoto" data-blob="${esc(o.photo)}" alt="${L('Inspiracja', 'Idea')}">` : ''}<div class="sz-ibody">${o.by === 'claude' ? `<span class="link-tag">${L('od Claude’a', 'from Claude')}</span>` : ''}${o.note ? `<p>${esc(o.note)}</p>` : ''}${link ? `<a class="link-tag" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${ico('link')} ${L('Zobacz źródło', 'See the source')}</a>` : ''}
-      ${r.length ? `<ul class="sz-match">${r.map((n) => `<li>${n.x ? pic(n.x, 'xs') : `<span class="sz-pic xs none">${icon('close', 14)}</span>`}<span>${esc(needTxt(n.need))}<small>${n.x ? (n.exact ? L('masz', 'you have it') : L(`zamiast tego: ${nameOf(n.x)}`, `instead: ${nameOf(n.x)}`)) : L('nie masz nic podobnego', 'nothing similar')}</small></span></li>`).join('')}</ul>` : `<p class="muted small">${L('Zaznacz, co jest na zdjęciu, a dopasuję Twoje rzeczy.', 'Mark what’s in the photo to match your clothes.')}</p>`}
+      ${r.length ? `<ul class="sz-match">${r.map((n) => `<li>${n.x ? pic(n.x, 'xs') : `<span class="sz-pic xs none">${icon('close', 14)}</span>`}<span>${esc(needTxt(n.need))}<small>${n.x ? (n.exact ? L('masz', 'you have it') : L(`zamiast tego: ${esc(nameOf(n.x))}`, `instead: ${esc(nameOf(n.x))}`)) : L('nie masz nic podobnego', 'nothing similar')}</small></span></li>`).join('')}</ul>` : `<p class="muted small">${L('Zaznacz, co jest na zdjęciu, a dopasuję Twoje rzeczy.', 'Mark what’s in the photo to match your clothes.')}</p>`}
       <div class="sz-acts">${have > 1 ? `<button class="btn sm" data-action="ideaset" data-id="${o.id}">${L('Zapisz jako zestaw', 'Save as outfit')}</button>` : ''}<button class="btn ghost sm" data-action="ideaedit" data-id="${o.id}">${L('Edytuj', 'Edit')}</button></div></div></article>`; }).join('')}</div>`;
 }
 function ideaForm(x, ctx) {
-  let need = (x.need || []).filter((n) => O.CATS.includes(n?.cat)).map((n) => ({ ...n })), file = null;
+  let need = (x.need || []).map((n) => ({ ...n })), file = null;
   openModal(`<h2>${x.id ? L('Edytuj inspirację', 'Edit idea') : L('Nowa inspiracja', 'New idea')}</h2><form class="form"><div class="sz-photo"><div class="sz-pic big" data-pv>${icon('camera', 32)}${x.photo ? `<img data-blob="${esc(x.photo)}" alt="">` : ''}</div><div class="sz-pbtns"><button type="button" class="btn ghost sm" data-pick>${icon('camera', 16)} ${x.photo ? L('Zmień zdjęcie', 'Change photo') : L('Dodaj zdjęcie', 'Add photo')}</button></div></div>
     <fieldset><legend>${L('Co jest w tym stroju?', 'What’s in this outfit?')}</legend><div data-need></div><button type="button" class="btn ghost sm" data-more>${icon('plus', 16)} ${L('Dodaj element', 'Add a piece')}</button></fieldset>
     <label>${L('Notatka (opcjonalnie)', 'Note (optional)')}<input name="note" value="${esc(x.note || '')}" placeholder="${L('np. podoba mi się ta kurtka', 'e.g. I like this jacket')}"></label>
@@ -283,7 +286,7 @@ const ASK = () => L(`Zajrzyj przez konektor Day by Day do mojej szafy (rekordy "
 export function outfitTodayHtml(d = today()) {
   if (O.STAGE < 2 || d !== today() || !M.moduleOn('szafa') || !M.MODULES.szafa) return '';
   const all = clothes(); if (all.filter((x) => !x.todo).length < 3) return '';
-  const w = db.get(`wear:${d}`)?.data, items = w ? w.items.map((id) => all.find((x) => x.id === id)).filter(Boolean) : proposals({}).list[0]?.items || [];
+  const w = db.get(`wear:${d}`)?.data, items = w ? O.clean.wear(w).items.map((id) => all.find((x) => x.id === id)).filter(Boolean) : proposals({}).list[0]?.items || [];
   if (!items.length) return '';
   return `<a class="sz-today" href="#/szafa?v=zestawy"><span class="sz-strip">${items.slice(0, 5).map((x) => pic(x, 'xs')).join('')}</span><span>${w ? L('Dziś na sobie', 'Wearing today') : L('Propozycja na dziś', 'Today’s suggestion')}</span>${icon('right', 16)}</a>`;
 }
@@ -303,7 +306,8 @@ export function mount(el, p, ctx) {
   if (sel) sel.onchange = () => { const q = new URLSearchParams(Object.entries({ ...p, v: 'zestawy', t: sel.value }).filter(([, x]) => x)); location.hash = `#/szafa?${q}`; };
   el.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-action]'); if (!b) return;
-    const a = b.dataset.action, id = b.dataset.id, rec = () => { const r = db.get(id); return r && { id: r.id, ...r.data }; };
+    const a = b.dataset.action, id = b.dataset.id, rec = () => { const r = db.get(id); return r && O.clean[r.kind]?.({ ...r.data, id: r.id }); };
+    const isSaved = (items) => outfits().some((o) => !o.no && setKey(o.items) === setKey(items));
     const set = () => proposals(p).list[Number(b.dataset.i)]?.items.map((x) => x.id);
     if (a === 'photos') pickFiles(true, (f) => addPhotos(f, ctx));
     else if (a === 'new') form({}, ctx);
@@ -312,13 +316,14 @@ export function mount(el, p, ctx) {
     else if (a === 'more') { S.seed++; ctx.rerender(); }
     else if (a === 'swap') swapModal(Number(b.closest('[data-i]').dataset.i), id, p, ctx);
     else if (a === 'compose') composeModal(ctx);
-    else if (a === 'wear') { const s = situation(p), items = b.dataset.outfit ? db.get(b.dataset.outfit)?.data.items.filter((x) => db.get(x)) : set(); if (items?.length && await wear(s.date, items, s.occ)) ctx.rerender(); }
+    else if (a === 'wear') { const s = situation(p), items = b.dataset.outfit ? outfits().find((o) => o.id === b.dataset.outfit)?.items.filter((x) => db.get(x)) : set(); if (items?.length && await wear(s.date, items, s.occ)) ctx.rerender(); }
     else if (a === 'unwear' || a === 'delset') { await db.remove(id); ctx.rerender(); deletedToast(); }
-    else if (a === 'fav') { const items = set(); if (!items) return; if (outfits().some((o) => !o.no && [...o.items].sort().join() === [...items].sort().join())) { toast(L('Ten zestaw jest już zapisany.', 'This outfit is already saved.')); return; } await db.save('outfit', { items, occ: situation(p).occ, fav: true, by: 'me', created: today() }); ctx.rerender(); toast(L('Zestaw zapisany', 'Outfit saved')); }
-    else if (a === 'never') { const items = set(); if (!items || !confirm(L('Nie proponować więcej tej góry z tym dołem?', 'Stop suggesting this top with this bottom?'))) return; await db.save('outfit', { items, no: true, by: 'me', created: today() }); ctx.rerender(); }
+    else if (a === 'fav') { const items = set(); if (!items) return; if (isSaved(items)) { toast(L('Ten zestaw jest już zapisany.', 'This outfit is already saved.')); return; } await db.save('outfit', { items, occ: situation(p).occ, fav: true, by: 'me', created: today() }); ctx.rerender(); toast(L('Zestaw zapisany', 'Outfit saved')); }
+    else if (a === 'never') { const items = set(); if (!items || !confirm(items.some((x) => db.get(x)?.data.cat === 'full') ? L('Nie proponować więcej tej sukienki z tymi butami?', 'Stop suggesting this dress with these shoes?') : L('Nie proponować więcej tej góry z tym dołem?', 'Stop suggesting this top with this bottom?'))) return; await db.save('outfit', { items, no: true, by: 'me', created: today() }); ctx.rerender(); }
+    else if (a === 'unblock') { for (const o of outfits().filter((y) => y.no)) await db.remove(o.id); ctx.rerender(); }
     else if (a === 'idea') ideaForm({}, ctx);
     else if (a === 'ideaedit') { const x = rec(); if (x) ideaForm(x, ctx); }
-    else if (a === 'ideaset') { const x = rec(); if (!x) return; const items = O.recreate(x.need || [], clothes()).filter((n) => n.x).map((n) => n.x.id); await db.save('outfit', { items, note: x.note || '', fav: true, by: 'me', created: today() }); toast(L('Zestaw zapisany', 'Outfit saved')); }
+    else if (a === 'ideaset') { const x = rec(); if (!x) return; const items = O.recreate(x.need || [], clothes()).filter((n) => n.x).map((n) => n.x.id); if (isSaved(items)) { toast(L('Ten zestaw jest już zapisany.', 'This outfit is already saved.')); return; } await db.save('outfit', { items, note: x.note || '', fav: true, by: 'me', created: today() }); toast(L('Zestaw zapisany', 'Outfit saved')); }
     else if (a === 'ask') { try { await navigator.clipboard.writeText(ASK()); toast(L('Skopiowane. Wklej to w rozmowie z Claude’em.', 'Copied. Paste it into a chat with Claude.'), 3500); } catch { toast(L('Nie udało się skopiować.', 'Could not copy.')); } }
   });
 }

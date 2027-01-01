@@ -3597,3 +3597,5 @@ body, .content, .view { touch-action: pan-y pinch-zoom; }
 .view-szafa legend, .modal .form legend { padding: 0; margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--text); } .form legend .muted { font-weight: 500; }
 .form .chip-checks label.chip-check { flex-direction: row; align-items: center; color: var(--text); }
 .sz-busy { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 60; width: min(280px, calc(100vw - 32px)); display: grid; gap: 8px; padding: 12px 16px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); font-size: 14px; font-weight: 600; }
+.icon-btn.sz-on { color: var(--accent); }
+.icon-btn.sz-on svg { fill: currentColor; }

@@ -27,7 +27,15 @@ export const COLORS = {
   multi: ['conic-gradient(#cf2e2e, #edc53f, #2f8a4d, #2c62c9, #cf2e2e)', 0],
 };
 
-export const bandOf = (t) => RULES.bands.find(([from]) => t >= from)[1];
+export const bandOf = (t) => (RULES.bands.find(([from]) => t >= from) || RULES.bands[2])[1]; // bez temperatury: umiarkowanie
+// Rekord z konektora może mieć inny kształt, niż się spodziewamy; jeden taki nie może zepsuć Szafy ani Dziś
+const arr = (v) => (Array.isArray(v) ? v : typeof v === 'string' && v ? [v] : []);
+export const clean = {
+  cloth: (x) => ({ ...x, name: String(x.name ?? ''), cat: CATS.includes(x.cat) ? x.cat : '', colors: arr(x.colors).filter((c) => Object.hasOwn(COLORS, c)).slice(0, 2), occ: arr(x.occ).filter((o) => OCCS.includes(o)), warm: [1, 2, 3].includes(Number(x.warm)) ? Number(x.warm) : 2, state: ['wash', 'off'].includes(x.state) ? x.state : 'ok', todo: !!x.todo || !CATS.includes(x.cat) }),
+  outfit: (x) => ({ ...x, items: [...new Set(arr(x.items))] }),
+  wear: (x) => ({ ...x, items: [...new Set(arr(x.items))] }),
+  inspo: (x) => ({ ...x, need: (Array.isArray(x.need) ? x.need : []).filter((n) => CATS.includes(n?.cat) && Object.hasOwn(COLORS, n.color)) }),
+};
 export const feels = (max, min) => (min === null || min === undefined ? max : (2 * max + min) / 3); // dzień liczy się bardziej niż noc
 
 // Czego wymaga pogoda: dozwolone ciepło rzeczy [od, do] w kategorii; brak wpisu = tej warstwy nie zakładamy
@@ -85,7 +93,8 @@ export function suggest({ clothes, outfits = [], wears = [], date, occ = '', tem
   const band = bandOf(temp), need = needs(band, rain), stats = wearStats(wears, date);
   const live = clothes.filter(ready), first = live.find((x) => x.id === start) || null;
   const okTemp = (x) => { const r = need[x.cat]; return !!r && (x.warm || 2) >= r[0] && (x.warm || 2) <= r[1]; };
-  const single = (x) => {
+  const memo = new Map(), single = (x) => { if (!memo.has(x.id)) memo.set(x.id, rate(x)); return memo.get(x.id); };
+  const rate = (x) => {
     const st = stats.get(x.id), rest = RULES.rest[x.cat] || 0, ago = st ? daysBetween(st.last, date) : null;
     let s = 0;
     if (ago !== null && ago < rest) s -= 6 * (1 - ago / rest);
