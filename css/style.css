@@ -3599,6 +3599,7 @@ body, .content, .view { touch-action: pan-y pinch-zoom; }
 .view-szafa legend, .modal .form legend { padding: 0; margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--text); } .form legend .muted { font-weight: 500; }
 .form .chip-checks label.chip-check { flex-direction: row; align-items: center; color: var(--text); }
 .sz-busy { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 60; width: min(280px, calc(100vw - 32px)); display: grid; gap: 8px; padding: 12px 16px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); font-size: 14px; font-weight: 600; }
+.sz-ticks + p { margin: 16px 0 0; } p + .sz-ticks { margin-top: 16px; }
 .sz-ticks, .sz-ev { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; } .sz-tick, .sz-ev li { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .sz-tick > span:not(.sz-pic), .sz-ev li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .sz-tick small, .sz-ev small { display: block; margin-top: 2px; color: var(--muted); } .sz-tick .tick, .sz-ev .btn { flex: none; } .sz-tick .tick { --c: var(--mc); }
 .sz-pset { display: grid; grid-template-columns: repeat(2, minmax(0, 220px)); gap: 16px; } .sz-pset label { display: grid; gap: 8px; font-size: 13px; font-weight: 600; } span.sz-item { cursor: default; } .sz-ctl h3 { margin: 0; }

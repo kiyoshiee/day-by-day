@@ -24,7 +24,9 @@ const rows = (kind) => db.list(kind).map((r) => O.clean[kind]({ ...r.data, id: r
 const clothes = () => rows('cloth').filter((x) => x.photo || x.name || x.cat);
 const wears = () => rows('wear').filter((x) => x.date);
 const outfits = () => rows('outfit');
-const nameOf = (x) => { if (x.name) return x.name; const c = (x.colors || []).map((k) => COLOR()[k]).filter(Boolean).join(L(' i ', ' and ')); return `${CAT()[x.cat] || L('Nowa rzecz', 'New item')}${c ? ` (${c})` : ''}`; };
+const END = { top: 'a', layer: 'a', shoes: 'e', outer: 'e' }; // „Góra (czarna)”, „Buty (czarne)”
+const inCat = (c, cat) => { const e = isPL() && END[cat]; return e ? c.replace(/([kg])i$/, e === 'e' ? '$1ie' : '$1a').replace(/[yi]$/, e) : c; };
+const nameOf = (x) => { if (x.name) return x.name; const c = (x.colors || []).map((k) => COLOR()[k]).filter(Boolean).map((k) => inCat(k, x.cat)).join(L(' i ', ' and ')); return `${CAT()[x.cat] || L('Nowa rzecz', 'New item')}${c ? ` (${c})` : ''}`; };
 const nItems = (n) => `${n} ${L(plural(n, 'rzecz', 'rzeczy', 'rzeczy'), n === 1 ? 'item' : 'items')}`;
 const pic = (x, cls = '') => `<span class="sz-pic ${cls}">${icon(CAT_ICON[x?.cat] || 'shirt', 24)}${x?.photo ? `<img data-blob="${esc(x.photo)}" alt="">` : ''}</span>`;
 const swatch = (c) => `<i class="sz-dot" style="background:${O.COLORS[c]?.[0] || 'var(--track)'}"></i>`;
@@ -32,7 +34,7 @@ const safeLink = (u) => (/^https:\/\//i.test(u || '') ? u : '');
 
 const TABS = () => [['zestawy', L('Zestawy', 'Outfits'), 2], ['ubrania', L('Ubrania', 'Clothes'), 1], ['inspiracje', L('Inspiracje', 'Ideas'), 4], ['wnioski', L('Wnioski', 'Insights'), 3]].filter(([, , s]) => O.STAGE >= s);
 const EXTRA = ['pranie', 'pakowanie']; // widoki bez własnej zakładki
-const viewOf = (p) => { if (EXTRA.includes(p.v) && O.STAGE >= 5) return p.v; const t = TABS().map(([k]) => k); return t.includes(p.v) ? p.v : t.includes('zestawy') && clothes().some((x) => !x.todo) ? 'zestawy' : 'ubrania'; };
+const viewOf = (p) => { if (EXTRA.includes(p.v) && O.STAGE >= 5 && clothes().length) return p.v; const t = TABS().map(([k]) => k); return t.includes(p.v) ? p.v : t.includes('zestawy') && clothes().some((x) => !x.todo) ? 'zestawy' : 'ubrania'; };
 
 // ---------- zestawy ----------
 // Propozycje liczymy raz na te same ustawienia i ubrania, więc zapisanie zestawu ich nie przestawia; `edits` trzyma ręczne podmiany
