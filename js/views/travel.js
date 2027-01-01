@@ -890,6 +890,12 @@ async function applyGeoCities() {
     const o = (byCity[k] ||= { name: a.n, cc: a.cc, region: a.r, lat: 0, lon: 0, k: 0, visits: new Set() });
     o.lat += f.lat; o.lon += f.lon; o.k++; o.visits.add(f.date);
   }
+  // daty wpisane jako miejsce dnia (Wspominki) nie pochodzą ze skrytek, więc przechodzą do nowej listy
+  for (const p of places().filter((x) => x.src === 'geo')) {
+    const own = p.visits.filter((d) => !travelGap(d, db.getDay(d).place).wrong.includes(p.name)); if (!own.length) continue;
+    const o = (byCity[`${p.name.toLowerCase()}|${p.cc}`] ||= { name: p.name, cc: p.cc, region: p.region, lat: p.lat, lon: p.lon, k: 1, visits: new Set() });
+    own.forEach((d) => o.visits.add(d));
+  }
   // poprzednie miasta ze skrytek zastępujemy nowymi (ręcznie dodane zostają i dostają tylko nowe daty)
   const oldReg = {}; for (const p of db.list('place')) if (p.data.region) oldReg[p.id] = p.data.region; // region uzupełniony później nie ginie przy ponownym imporcie
   for (const p of places().filter((x) => x.src === 'geo')) await db.remove(p.id);
