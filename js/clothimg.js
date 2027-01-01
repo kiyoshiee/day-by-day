@@ -23,6 +23,19 @@ function border(img) {
   return { med, spread: dist[Math.floor(dist.length * 0.8)] };
 }
 
+// Po wycięciu zostają małe wyspy tła; zostawiamy tylko kawałki, które mają co najmniej 3% największego (druga z pary butów zostaje)
+function dropCrumbs(bg, q, w, h) {
+  const id = new Int32Array(w * h), size = [0];
+  for (let s = 0; s < w * h; s++) {
+    if (bg[s] || id[s]) continue;
+    const n = size.length; let head = 0, tail = 0; id[s] = n; q[tail++] = s;
+    while (head < tail) { const i = q[head++], x = i % w; for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) if (j >= 0 && j < w * h && !bg[j] && !id[j]) { id[j] = n; q[tail++] = j; } }
+    size.push(tail);
+  }
+  const min = size.reduce((a, b) => Math.max(a, b), 0) * 0.03;
+  for (let i = 0; i < w * h; i++) if (id[i] && size[id[i]] < min) bg[i] = 1;
+}
+
 // Wycina tło: rozlewa się od brzegów po pikselach podobnych do tła i do sąsiada (łagodny cień też jest tłem).
 // Zwraca nowy obraz z przezroczystością, przycięty do rzeczy, albo null, gdy to się nie udało.
 export function cutOut(img, tol = 34) {
@@ -40,7 +53,8 @@ export function cutOut(img, tol = 34) {
       const f = far(j); if (f < tol || (f < tol * 2 && step(i, j) < tol / 5)) push(j);
     }
   }
-  const left = 1 - tail / (w * h); if (left < 0.04 || left > 0.97) return null; // zjadło wszystko albo nic
+  dropCrumbs(bg, q, w, h);
+  const left = bg.reduce((n, v) => n - v, w * h) / (w * h); if (left < 0.04 || left > 0.97) return null; // zjadło wszystko albo nic
   const out = new ImageData(new Uint8ClampedArray(s), w, h); let x0 = w, y0 = h, x1 = 0, y1 = 0;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = y * w + x; if (bg[i]) { out.data[i * 4 + 3] = 0; continue; }

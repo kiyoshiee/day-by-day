@@ -216,7 +216,7 @@ const SWATCH = Object.entries(COLORS).filter(([k]) => !['multi', 'black', 'white
 export function colorName(rgb) {
   const [h, s, v] = hsv(rgb);
   if (v < 0.2) return 'black';
-  if (s < 0.1) return v > 0.85 ? 'white' : v < 0.28 ? 'black' : 'grey';
+  if (s < 0.1 || (s < 0.16 && v < 0.7)) return v > 0.85 ? 'white' : v < 0.28 ? 'black' : 'grey';
   let best = 'grey', bd = Infinity;
   for (const [k, [h2, s2, v2]] of SWATCH) {
     const dh = Math.min(Math.abs(h - h2), 360 - Math.abs(h - h2)) / 180;
@@ -225,11 +225,19 @@ export function colorName(rgb) {
   }
   return best;
 }
-// Piksele RGBA → najwyżej dwa główne kolory (drugi tylko, gdy zajmuje co najmniej jedną czwartą); cztery i więcej = wzór
+// Cień i połysk zmieniają odcień, nie kolor: granat z czarnym cieniem to dalej granat, a brązowa skóra to nie wzór
+const SHADE = { navy: 'blue', denim: 'blue', sky: 'blue', blue: 'blue', brown: 'brown', beige: 'brown', olive: 'brown', orange: 'brown', red: 'red', burgundy: 'red', pink: 'red' };
+const NEUTRAL = ['black', 'white', 'grey'];
+// Piksele RGBA → najwyżej dwa główne kolory (drugi tylko, gdy zajmuje co najmniej jedną czwartą); trzy różne grupy barw = wzór
 export function mainColors(px) {
-  const n = {}, step = 4 * Math.max(1, Math.round(px.length / 4 / 6007)); let all = 0; // ok. 6 tys. próbek wystarcza
-  for (let i = 0; i < px.length; i += step) { if (px[i + 3] < 128) continue; const c = colorName([px[i], px[i + 1], px[i + 2]]); n[c] = (n[c] || 0) + 1; all++; }
-  const top = Object.entries(n).sort((a, b) => b[1] - a[1]);
-  if (top.filter(([, k]) => k / all >= 0.08).length >= 4) return ['multi'];
-  return top.filter(([, k], i) => i === 0 || (i === 1 && k / all >= 0.25)).map(([c]) => c);
+  const g = {}, step = 4 * Math.max(1, Math.round(px.length / 4 / 6007)); let all = 0; // ok. 6 tys. próbek wystarcza
+  for (let i = 0; i < px.length; i += step) {
+    if (px[i + 3] < 128) continue;
+    const c = colorName([px[i], px[i + 1], px[i + 2]]), f = SHADE[c] || c, x = (g[f] ||= { f, k: 0, r: 0, g: 0, b: 0 });
+    x.k++; x.r += px[i]; x.g += px[i + 1]; x.b += px[i + 2]; all++;
+  }
+  const top = Object.values(g).sort((a, b) => b.k - a.k), tone = (l) => l.reduce((n, x) => n + x.k, 0) / all >= 0.12;
+  if (top.filter((x) => !NEUTRAL.includes(x.f) && tone([x])).length + tone(top.filter((x) => NEUTRAL.includes(x.f))) >= 3) return ['multi'];
+  // nazwa z uśrednionego koloru grupy, więc światło i cień się znoszą
+  return [...new Set(top.filter((x, i) => i === 0 || (i === 1 && x.k / all >= 0.25)).map((x) => colorName([x.r / x.k, x.g / x.k, x.b / x.k])))];
 }
