@@ -243,7 +243,7 @@ export function makeSport(cfg) {
     const bestMonth = monthsKm.indexOf(Math.max(...monthsKm));
     const ok = items.filter((r) => plausible(cfg, r));
     const bad = items.filter((r) => pace(r) && !plausible(cfg, r));
-    const recent = ok.filter((r) => r.km >= 2).slice(0, 30).reverse();
+    const recent = (isCur ? all.filter((r) => plausible(cfg, r)) : ok).filter((r) => r.km >= 2).slice(0, 30).reverse();
     const yrKm = sum(items.map((r) => r.km)), yrSec = sum(items.map((r) => r.sec));
     const okKm = sum(ok.map((r) => r.km)), okSec = sum(ok.map((r) => r.sec));
     const avgSpeed = okKm && okSec ? (cfg.speed === 'pace' ? fmtPace(okSec / okKm) : fmtKmh(okKm / (okSec / 3600))) : '–';
@@ -254,8 +254,9 @@ export function makeSport(cfg) {
     const sMin = speedVals.length ? Math.min(...speedVals) : 0, sMax = speedVals.length ? Math.max(...speedVals) : 0;
     const sPad = Math.max(cfg.speed === 'pace' ? 5 : 0.5, (sMax - sMin) * 0.08);
 
-    const list = `<section class="card runs-card"><h3>${L('Treningi', 'Workouts')}${sel === 'all' ? '' : ` ${sel}`} <span class="muted">${items.length}</span></h3>
-      ${items.length ? runRows(cfg, items, recs.concat(drecs), t) : emptyState(all.length ? L(`Brak treningów w ${sel === 'all' ? 'tym okresie' : sel}.`, `No workouts in ${sel === 'all' ? 'this period' : sel}.`) : L('Nie masz jeszcze treningów. Dodaj pierwszy albo wczytaj historię ze Stravy.', 'No workouts yet. Add your first one or load your Strava history.'))}
+    const fresh = isCur && !items.length && all.length > 0, shown = fresh ? all.slice(0, 5) : items; // na początku roku pokazujemy ostatnie treningi z poprzedniego
+    const list = `<section class="card runs-card"><h3>${fresh ? L('Ostatnie treningi', 'Recent workouts') : `${L('Treningi', 'Workouts')}${sel === 'all' ? '' : ` ${sel}`} <span class="muted">${items.length}</span>`}</h3>
+      ${shown.length ? runRows(cfg, shown, recs.concat(drecs), t) : emptyState(all.length ? L(`Brak treningów w ${sel === 'all' ? 'tym okresie' : sel}.`, `No workouts in ${sel === 'all' ? 'this period' : sel}.`) : L('Nie masz jeszcze treningów. Dodaj pierwszy albo wczytaj historię ze Stravy.', 'No workouts yet. Add your first one or load your Strava history.'))}
     </section>`, first = small(), plan = run1 ? planPanel(first) : '';
     return `<header class="page-head"><div><p class="eyebrow">${L('Aktywność', 'Activity')}</p><h1>${esc(pageTitle(cfg.route, cfg.title))}</h1></div>
       <div class="head-actions">${stravaBadge()}<button class="btn ghost" data-action="import" title="${L('Import z pliku activities.csv', 'Import from activities.csv')}">${icon('upload', 18)} ${L('Import ze Stravy', 'Import from Strava')}</button><button class="btn" data-action="add">${icon('plus', 18)} ${cfg.addLabel}</button></div></header>
@@ -272,7 +273,7 @@ export function makeSport(cfg) {
     <section class="sport-recs"><h2 class="section-title">${icon('trophy', 20)} ${L('Rekordy', 'Records')}${sel !== 'all' ? ` ${sel}` : ''}</h2>
       ${recs.length ? `<div class="recs">${recs.map(recTile(cfg, sel === 'all')).join('')}</div>
       ${distTiles(cfg, drecs, run1 ? predictions() : [], sel === 'all')}
-      ${bad.length ? `<p class="muted small">${L(`Pominięto w tempie, średnich i rekordach: ${bad.length} ${plural(bad.length, 'trening', 'treningi', 'treningów')} z niemożliwym wynikiem (błąd GPS albo zapomniany stoper)`, `Left out of pace, averages and records: ${bad.length} ${bad.length === 1 ? 'workout' : 'workouts'} with an impossible result (GPS glitch or a forgotten stopwatch)`)}: ${bad.slice(0, 5).map((r) => `<button class="link-btn" data-action="open" data-id="${r.id}">${fmtDate(r.date)} (${speedText(cfg, r)})</button>`).join(', ')}${bad.length > 5 ? '…' : ''}</p>` : ''}` : `<div class="card">${emptyState(L('Rekordy pojawią się po pierwszych treningach.', 'Records will show up after your first workouts.'))}</div>`}
+      ${bad.length ? `<p class="muted small">${L(`Pominięto w tempie, średnich i rekordach: ${bad.length} ${plural(bad.length, 'trening', 'treningi', 'treningów')} z niemożliwym wynikiem (błąd GPS albo zapomniany stoper)`, `Left out of pace, averages and records: ${bad.length} ${bad.length === 1 ? 'workout' : 'workouts'} with an impossible result (GPS glitch or a forgotten stopwatch)`)}: ${bad.slice(0, 5).map((r) => `<button class="link-btn" data-action="open" data-id="${r.id}">${fmtDate(r.date)} (${speedText(cfg, r)})</button>`).join(', ')}${bad.length > 5 ? '…' : ''}</p>` : ''}` : `<div class="card">${emptyState(L('Rekordy pojawią się po pierwszych treningach.', 'Records will show up after your first workouts.'), all.length ? `<a class="btn ghost sm" href="#/${cfg.route}?y=all">${L('Zobacz rekordy ze wszystkich lat', 'See all-time records')}</a>` : '')}</div>`}
     </section>
     <div class="grid-2">
       <div class="card"><h3>${chart1.title}</h3>${barChart({ values: chart1.values, labels: chart1.labels, color: cfg.color, fmt: (v) => fmtNum(v, 0), height: 170, highlightLast: isCur || sel === 'all', labelEvery: chart1.every, tips: chart1.tips })}</div>

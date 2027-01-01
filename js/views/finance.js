@@ -568,7 +568,6 @@ async function migrateFin(ctx) {
   migrating = false; if (n) ctx.rerender();
 }
 export function mount(el, p, ctx) {
-  { const sg = el.querySelector('.seg.block'), on = sg && sg.querySelector('a.on'); if (on && sg.scrollWidth > sg.clientWidth) sg.scrollLeft = on.offsetLeft - (sg.clientWidth - on.offsetWidth) / 2; }
   bindSubs(el, ctx);
   if (p.sub) { history.replaceState(null, "", location.hash.replace(/[&?]sub=1/, "")); setTimeout(() => el.querySelector(".subs-card")?.scrollIntoView({ block: "start", behavior: "smooth" }), 80); } // po przewinięciu strony na górę przez router
   migrateFin(ctx);

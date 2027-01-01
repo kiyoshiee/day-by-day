@@ -68,7 +68,7 @@ export function render(p) {
   const labs = cfg().labs || 0;
   const total = cfg().before + labs + sum(Object.keys(byDate).map(dayN));
   const heatYears = [...new Set([...Object.keys(byDate).map((d) => Number(d.slice(0, 4))), Number(t.slice(0, 4))])].sort();
-  const hy = heatYears.includes(Number(p.y)) ? Number(p.y) : Number(t.slice(0, 4));
+  const hy = heatYears.includes(Number(p.y)) ? Number(p.y) : Number((Object.keys(byDate).sort().pop() || t).slice(0, 4)); // ostatni rok ze skrytkami
   const yr = t.slice(0, 4);
   const yearDays = Object.keys(byDate).filter((d) => d.startsWith(yr));
   const yearFinds = sum(yearDays.map(dayN));
