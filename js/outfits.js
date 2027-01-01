@@ -1,12 +1,12 @@
 // Szafa: reguły dobierania zestawów. Bez ekranu i bez bazy, więc da się je sprawdzić testem.
 // Rekordy: cloth { name, cat, colors[], warm 1-3, occ[], rain, photo, state: 'ok'|'wash'|'off', price, added, todo }
 //          outfit { items[], occ, fav, no (nie łącz), by: 'me'|'claude', note }, wear:<data> { date, items[], occ }
-//          inspo { photo, link, note, need: [{ cat, color }], by }
+//          inspo { photo, link, note, need: [{ cat, color }], by }, pack:now { days, temp, rain, occ, items[], done[] }
 
-// Ile Szafy widać: 0 nic, 1 katalog ubrań, 2 + zestawy, 3 + wnioski, 4 + inspiracje. Kolejny etap = zmiana tej liczby.
+// Ile Szafy widać: 0 nic, 1 katalog ubrań, 2 + zestawy, 3 + wnioski, 4 + inspiracje, 5 + pranie, pakowanie i strój na wydarzenie. Kolejny etap = zmiana tej liczby.
 const LIVE = 0;
 const local = typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-export const STAGE = local ? Number(localStorage.getItem('dpd.szafa') ?? 4) : LIVE;
+export const STAGE = local ? Number(localStorage.getItem('dpd.szafa') ?? 5) : LIVE;
 
 // Wszystko, co można stroić po pierwszych tygodniach noszenia
 export const RULES = {
@@ -16,6 +16,9 @@ export const RULES = {
   forgotten: 60, // po tylu dniach bez noszenia rzecz jest „zapomniana”
   insightsFrom: 30, // od tylu zapisanych dni pokazujemy wnioski o noszeniu
   show: 3, // ile propozycji naraz
+  wash: { top: 1, full: 1, layer: 5, bottom: 4 }, // po ilu założeniach rzecz trafia na listę do prania (buty i okrycia nie trafiają)
+  washLook: 14, // rzecz bez zapisanego prania: patrzymy tylko na tyle ostatnich dni
+  pack: { bottom: 3, layer: 4, shoes: 4 }, // w podróży jeden dół na 3 dni, jedna warstwa na 4, druga para butów od 4 dni
   pool: 16, // ile najlepszych rzeczy z kategorii bierzemy do łączenia
 };
 export const CATS = ['top', 'layer', 'bottom', 'full', 'shoes', 'outer', 'extra'];
@@ -34,6 +37,7 @@ export const clean = {
   cloth: (x) => ({ ...x, name: String(x.name ?? ''), cat: CATS.includes(x.cat) ? x.cat : '', colors: arr(x.colors).filter((c) => Object.hasOwn(COLORS, c)).slice(0, 2), occ: arr(x.occ).filter((o) => OCCS.includes(o)), warm: [1, 2, 3].includes(Number(x.warm)) ? Number(x.warm) : 2, state: ['wash', 'off'].includes(x.state) ? x.state : 'ok', todo: !!x.todo || !CATS.includes(x.cat) }),
   outfit: (x) => ({ ...x, items: [...new Set(arr(x.items))] }),
   wear: (x) => ({ ...x, items: [...new Set(arr(x.items))] }),
+  pack: (x) => ({ ...x, days: Math.min(14, Math.max(1, Math.round(Number(x.days)) || 1)), items: [...new Set(arr(x.items))], done: arr(x.done) }),
   inspo: (x) => ({ ...x, need: (Array.isArray(x.need) ? x.need : []).filter((n) => CATS.includes(n?.cat) && Object.hasOwn(COLORS, n.color)) }),
 };
 export const feels = (max, min) => (min === null || min === undefined ? max : (2 * max + min) / 3); // dzień liczy się bardziej niż noc
@@ -164,6 +168,47 @@ export function swaps({ clothes, items, cat, wears = [], date, occ = '', temp = 
     return { x, off: !!cold, s: colorScore([...rest, x]) - (cold ? 10 : 0) - (fitsOcc(x, occ) ? 0 : 5) - (recent ? 3 : 0) + (rain && x.rain ? 2 : 0) };
   }).sort((a, b) => b.s - a.s);
 }
+
+// ---------- Pranie ----------
+// Rzeczy, które od ostatniego prania były na sobie co najmniej tyle razy, ile mówi RULES.wash
+export function laundry(clothes, wears, date) {
+  return clothes.filter((x) => ready(x) && RULES.wash[x.cat]).map((x) => {
+    const from = x.washed || new Date(Date.parse(`${date}T12:00:00Z`) - RULES.washLook * 864e5).toISOString().slice(0, 10);
+    return { x, n: new Set(wears.filter((w) => w.date > from && w.date <= date && (w.items || []).includes(x.id)).map((w) => w.date)).size };
+  }).filter((r) => r.n >= RULES.wash[r.x.cat]).sort((a, b) => CATS.indexOf(a.x.cat) - CATS.indexOf(b.x.cat) || b.n - a.n);
+}
+
+// ---------- Pakowanie ----------
+/**
+ * Co zabrać na `days` dni: góra na każdy dzień, reszta rzadziej, wszystko w kolorach, które się łączą.
+ * → { items: [rzeczy], plan: [[rzeczy dnia]], missing: [{ cat, need, have }] }
+ */
+export function pack({ clothes, wears = [], date, days, occ = '', temp = 15, rain = false }) {
+  const need = needs(bandOf(temp), rain), stats = wearStats(wears, date), live = clothes.filter(ready);
+  const ok = (x) => { const r = need[x.cat]; return !!r && (x.warm || 2) >= r[0] && (x.warm || 2) <= r[1] && fitsOcc(x, occ); };
+  const of = (...cats) => live.filter((x) => cats.includes(x.cat) && ok(x));
+  const calm = (x) => colorScore([x]) - ((x.colors || []).some((c) => COLORS[c] && !COLORS[c][1]) ? 1 : 0); // spokojne kolory łączą się z większą liczbą rzeczy
+  const fit = (x, rest) => (rest.length ? rest.reduce((s, r) => s + colorScore([x, r]), 0) / rest.length : 0) + calm(x) + (rain && x.rain ? 2 : 0) + Math.min(5, stats.get(x.id)?.n || 0) * 0.1; // lubiane rzeczy wygrywają remisy
+  const take = (list, n, rest) => { const out = [], left = [...list]; while (out.length < n && left.length) { left.sort((a, b) => fit(b, rest) - fit(a, rest) || (a.id < b.id ? -1 : 1)); out.push(left.shift()); } return out; };
+  const missing = [], want = (cat, list, n, rest) => { const got = take(list, n, rest); if (got.length < n) missing.push({ cat, need: n, have: got.length }); return got; };
+
+  const bottoms = take(of('bottom'), Math.ceil(days / RULES.pack.bottom), of('top'));
+  const pool = bottoms.length ? of('top', 'full') : of('full'), bases = want(pool.length || bottoms.length ? 'top' : 'full', pool, days, bottoms);
+  const nBottom = Math.ceil(bases.filter((x) => x.cat === 'top').length / RULES.pack.bottom); bottoms.length = Math.min(bottoms.length, nBottom);
+  if (bottoms.length < nBottom || (!bottoms.length && !bases.length)) missing.push({ cat: 'bottom', need: Math.max(1, nBottom), have: bottoms.length });
+  const shoes = want('shoes', of('shoes'), days >= RULES.pack.shoes ? 2 : 1, [...bases, ...bottoms]);
+  const layers = need.layer ? want('layer', of('layer'), Math.ceil(days / RULES.pack.layer), [...bases, ...bottoms]) : [];
+  const outer = need.outer ? want('outer', of('outer'), 1, [...bases, ...bottoms]) : [];
+  const pick = (list, rest, i) => [...list].map((x, k) => [x, colorScore([...rest, x]) - ((k + i) % list.length) * 0.05]).sort((a, b) => b[1] - a[1])[0]?.[0];
+  const plan = bases.map((b, i) => { const day = [b]; for (const l of [b.cat === 'full' ? [] : bottoms, shoes, layers, outer]) { const x = pick(l, day, i); if (x) day.push(x); } return day.sort((a, c) => CATS.indexOf(a.cat) - CATS.indexOf(c.cat)); });
+  const used = new Set(plan.flat()); // niczego, co nie wejdzie w żaden dzień, nie bierzemy
+  return { items: [...bases, ...bottoms, ...layers, ...shoes, ...outer].filter((x) => used.has(x)).sort((a, b) => CATS.indexOf(a.cat) - CATS.indexOf(b.cat)), plan, missing };
+}
+
+// Okazja odgadnięta z nazwy wydarzenia; gdy nie wiadomo, każda
+const word = (w) => new RegExp(`(?<!\\p{L})(${w})`, 'iu'); // od początku słowa: „zabieg” to nie „bieg”
+const GUESS = [['sport', word('trening|bieg|siłown|mecz|basen|fitness|jog[ai]|półmaraton|run(?!\\p{L})|gym|workout|match')], ['work', word('spotkani|klient|rozmow|konferenc|szkoleni|prezentac|prac[aąyę](?!\\p{L})|biur|meeting|client|interview|conference|office')], ['out', word('urodzin|imprez|kolacj|koncert|teatr|kin[oa](?!\\p{L})|wesel|randk|party|birthday|dinner|concert|wedding|date night')]];
+export const guessOcc = (title) => GUESS.find(([, re]) => re.test(title || ''))?.[0] || '';
 
 // ---------- Wnioski ----------
 const combos = (list) => {
