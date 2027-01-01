@@ -188,7 +188,17 @@ export const deletedToast = (what) => toast(what || L('Usunięto', 'Deleted'));
 let modalCleanup = null;
 // Gest/przycisk „wstecz” zamyka okno zamiast cofać stronę: przy otwarciu dokładamy wpis w historii
 // (ten sam adres), a „wstecz” tylko go zdejmuje. Okno zamknięte krzyżykiem zdejmuje wpis samo.
-window.addEventListener('popstate', (e) => { if (modalCleanup && !e.state?.modal) { modalCleanup(); modalCleanup = null; } });
+window.addEventListener('popstate', (e) => {
+  if (!modalCleanup || e.state?.modal) return;
+  if (!leaveOk()) { history.pushState({ ...(history.state || {}), modal: true }, ''); return; } // „wstecz” na telefonie: okno zostaje
+  modalCleanup(); modalCleanup = null;
+});
+// Dłuższy tekst wpisany w formularzu okna nie znika po przypadkowym „wstecz”, X, Esc ani kliknięciu w tło (data-draft = okno samo pamięta szkic)
+function leaveOk() {
+  const lost = [...document.querySelectorAll('.modal-wrap form:not([data-draft]) textarea')].some((t) => t.value.trim() !== t.defaultValue.trim() && t.value.trim().length > 20);
+  return !lost || confirm(L('Zamknąć bez zapisywania? Wpisany tekst przepadnie.', 'Close without saving? The text you typed will be lost.'));
+}
+const userClose = () => { if (modalCleanup && leaveOk()) closeModal(); };
 let modalOpener = null; // element, który miał fokus przed otwarciem okna – po zamknięciu wraca na niego
 export function openModal(html, { onMount, wide = false } = {}) {
   if (modalCleanup) { modalCleanup(true); modalCleanup = null; } // okno zamiast okna: wpis w historii zostaje
@@ -202,13 +212,13 @@ export function openModal(html, { onMount, wide = false } = {}) {
     <button type="button" class="icon-btn modal-x" data-close aria-label="${L('Zamknij', 'Close')}" title="${L('Zamknij', 'Close')}">${icon('close')}</button>${html}</div>`;
   document.body.appendChild(wrap);
   document.body.classList.add('no-scroll');
-  const onKey = (e) => { if (e.key === 'Escape' && !e.defaultPrevented) closeModal(); };
+  const onKey = (e) => { if (e.key === 'Escape' && !e.defaultPrevented) userClose(); };
   // Zamknięcie kliknięciem w tło tylko, gdy i naciśnięcie, i puszczenie było na tle
   // (zaznaczanie tekstu w polu z puszczeniem myszy poza oknem nie zamyka formularza).
   let downOnBg = false;
   wrap.addEventListener('pointerdown', (e) => { downOnBg = e.target === wrap; });
   wrap.addEventListener('click', (e) => {
-    if (e.target.closest('[data-close]') || (e.target === wrap && downOnBg)) closeModal();
+    if (e.target.closest('[data-close]') || (e.target === wrap && downOnBg)) userClose();
     downOnBg = false;
   });
   document.addEventListener('keydown', onKey);

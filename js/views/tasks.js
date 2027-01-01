@@ -9,15 +9,17 @@ import { today, addDays, weekStart, fmtDate, esc, itemTitle, fmtDow, parseISO, d
 import { L } from '../i18n.js';
 
 const PRIOS = { get 1() { return L('Ważne', 'Important'); }, get 0() { return L('Normalne', 'Normal'); } };
-const DOW_WORDS = [['pn', 'pon', 'poniedzialek', 'poniedziałek', 'mon', 'monday'], ['wt', 'wto', 'wtorek', 'tue', 'tues', 'tuesday'], ['sr', 'śr', 'sroda', 'środa', 'wed', 'weds', 'wednesday'], ['czw', 'cz', 'czwartek', 'thu', 'thur', 'thurs', 'thursday'], ['pt', 'pia', 'pią', 'piatek', 'piątek', 'fri', 'friday'], ['sb', 'sob', 'sobota', 'saturday', 'sat'], ['nd', 'ndz', 'niedz', 'niedziela', 'sunday', 'sun']];
+const DOW_WORDS = [['pn', 'pon', 'poniedzialek', 'poniedziałek', 'mon', 'monday'], ['wt', 'wto', 'wtorek', 'tue', 'tues', 'tuesday'], ['sr', 'śr', 'sroda', 'środa', 'srode', 'środę', 'wed', 'weds', 'wednesday'], ['czw', 'cz', 'czwartek', 'thu', 'thur', 'thurs', 'thursday'], ['pt', 'pia', 'pią', 'piatek', 'piątek', 'fri', 'friday'], ['sb', 'sob', 'sobota', 'sobote', 'sobotę', 'saturday', 'sat'], ['nd', 'ndz', 'niedz', 'niedziela', 'niedziele', 'niedzielę', 'sunday', 'sun']];
 
 const listColor = (name) => { let h = 0; for (const ch of name || '') h = (h * 31 + ch.charCodeAt(0)) >>> 0; return PALETTE[h % PALETTE.length]; };
 
 // "kupić mleko jutro #dom !" -> { title: 'kupić mleko', due: jutro, list: 'dom', prio: 1 }
 export function parseQuick(text, d = today()) {
   let due = null, list = null, prio = 0;
-  const words = text.trim().split(/\s+/).filter((w) => {
+  const all = text.trim().split(/\s+/), isDay = (w) => DOW_WORDS.some((ws) => ws.includes(String(w || '').toLowerCase().replace(/[.,]$/, '')));
+  const words = all.filter((w, i) => {
     const lw = w.toLowerCase().replace(/[.,]$/, '');
+    if (/^(w|we|on)$/.test(lw) && isDay(all[i + 1])) return false; // „w środę”: razem z dniem znika przyimek
     if (lw === '!' || lw === '!!') { prio = 1; return false; }
     if (/^#\S+/.test(w)) { list = w.slice(1).toLowerCase(); return false; }
     if (lw === 'dziś' || lw === 'dzis' || lw === 'dzisiaj' || lw === 'today' || lw === 'tonight') { due = d; return false; }
@@ -173,6 +175,7 @@ export function newTaskModal(due, ctx) {
     <label>${L('Co trzeba zrobić?', 'What needs doing?')}<textarea name="title" rows="1" class="grow" placeholder="${L('np. zadzwonić do mamy #dom !', 'e.g. call mum #home !')}" required></textarea></label>
     <div class="row2"><label>${L('Termin', 'Due date')}<input type="date" name="due" value="${due || ''}"></label>
     <label>${L('Powtarzanie', 'Repeat')}<select name="rep"><option value="">${L('Nie', 'No')}</option><option value="m">${L('Co miesiąc', 'Every month')}</option></select></label></div>
+    <label>${L('Notatka', 'Note')}<textarea name="note" rows="2" class="grow" data-nl placeholder="${L('Szczegóły, linki, kolejne kroki…', 'Details, links, next steps…')}"></textarea></label>
     <small class="muted">${L('<b>#lista</b> – lista · <b>!</b> – ważne · słowo <b>jutro</b>/<b>pt</b> zmienia termin', '<b>#list</b> – list · <b>!</b> – important · <b>tomorrow</b>/<b>fri</b> changes the date')}</small>
     <div class="form-actions"><button class="btn">${icon('plus', 16)} ${L('Dodaj zadanie', 'Add task')}</button></div></form>`, {
     onMount(m) {
@@ -182,7 +185,7 @@ export function newTaskModal(due, ctx) {
         const f = formData(e.target), q = parseQuick(f.title || '');
         if (!q.title) { toast(L('Wpisz treść zadania', 'Enter the task')); return; }
         if (f.rep && !q.due && !f.due) { toast(NEED_DUE()); return; }
-        await db.save('task', { title: q.title, due: q.due || f.due || null, done: false, prio: q.prio, list: q.list || null, created: today(), ...(f.rep ? repOf({ rep: f.rep, due: q.due || f.due }) : {}) });
+        await db.save('task', { title: q.title, due: q.due || f.due || null, done: false, prio: q.prio, list: q.list || null, created: today(), ...(f.note.trim() ? { note: f.note.trim() } : {}), ...(f.rep ? repOf({ rep: f.rep, due: q.due || f.due }) : {}) });
         closeModal(); ctx.rerender(); toast(L('Dodano zadanie', 'Task added'));
       };
     },
