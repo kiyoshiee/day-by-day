@@ -1,10 +1,10 @@
 // Szafa: reguły dobierania zestawów. Bez ekranu i bez bazy, więc da się je sprawdzić testem.
-// Rekordy: cloth { name, cat, type (TYPES), colors[], print (ma nadruk), fit ('slim'|'loose'|''), warm 1-3, occ[], rain, photo, back (zdjęcie tyłu), state: 'ok'|'wash'|'off', price, added, todo }
+// Rekordy: cloth { name, cat, type (TYPES), colors[], print (ma nadruk), fit ('slim'|'loose'|''), heel ('flat'|'low'|'high'|'', buty), warm 1-3, occ[], rain, photo, back (zdjęcie tyłu), state: 'ok'|'wash'|'off', price, added, todo }
 //          outfit { items[], how ('open' koszula rozpięta, 'in' zapięta i wpuszczona), occ, fav, no (nie łącz), by: 'me'|'claude', note }, wear:<data> { date, items[], occ }
 //          inspo { photo, link, note, need: [{ cat, color }], by }, pack:now { days, temp, rain, occ, items[], done[] }
 
-import { TYPES, typesOf, typesFor, typeOf, setWardrobe, shirtAlone, isShirt, isTee, isBase, isCover, isSkirt, tights, howOf, layered, shown, face, fam, pairOf, colorScore, pairScore, fitScore, wearable, occScore, warmScore, COLD, DRESS_COLD, season, reason } from './style.js';
-export { TYPES, typesOf, typesFor, typeOf, setWardrobe, isSkirt, isShirt, isTee, isBase, howOf, shown, face, colorScore, wearable };
+import { TYPES, typesOf, typesFor, typeOf, heelsFor, setWardrobe, shirtAlone, isShirt, isTee, isBase, isCover, isSkirt, tights, howOf, layered, shown, face, fam, pairOf, colorScore, pairScore, fitScore, wearable, occScore, warmScore, COLD, DRESS_COLD, season, reason } from './style.js';
+export { TYPES, typesOf, typesFor, typeOf, heelsFor, setWardrobe, isSkirt, isShirt, isTee, isBase, howOf, shown, face, colorScore, wearable };
 
 // Ile Szafy widać: 0 nic, 1 katalog ubrań, 2 + zestawy, 3 + wnioski, 4 + inspiracje, 5 + pranie, pakowanie i strój na wydarzenie. Kolejny etap = zmiana tej liczby.
 const LIVE = 2;
@@ -38,7 +38,7 @@ export const bandOf = (t) => (RULES.bands.find(([from]) => t >= from) || RULES.b
 // Rekord z konektora może mieć inny kształt, niż się spodziewamy; jeden taki nie może zepsuć Szafy ani Dziś
 const arr = (v) => (Array.isArray(v) ? v : typeof v === 'string' && v ? [v] : []);
 export const clean = {
-  cloth: (x) => ({ ...x, name: String(x.name ?? ''), cat: CATS.includes(x.cat) ? x.cat : '', type: Object.hasOwn(TYPES, x.type || '') && TYPES[x.type].cat === x.cat ? x.type : '', print: !!x.print, fit: ['slim', 'loose'].includes(x.fit) ? x.fit : '', colors: arr(x.colors).filter((c) => Object.hasOwn(COLORS, c)).slice(0, 2), occ: arr(x.occ).filter((o) => OCCS.includes(o)), warm: [1, 2, 3].includes(Number(x.warm)) ? Number(x.warm) : 2, state: ['wash', 'off'].includes(x.state) ? x.state : 'ok', todo: !!x.todo || !CATS.includes(x.cat) }),
+  cloth: (x) => ({ ...x, name: String(x.name ?? ''), cat: CATS.includes(x.cat) ? x.cat : '', type: Object.hasOwn(TYPES, x.type || '') && TYPES[x.type].cat === x.cat ? x.type : '', print: !!x.print, fit: ['slim', 'loose'].includes(x.fit) ? x.fit : '', heel: ['flat', 'low', 'high'].includes(x.heel) ? x.heel : '', colors: arr(x.colors).filter((c) => Object.hasOwn(COLORS, c)).slice(0, 2), occ: arr(x.occ).filter((o) => OCCS.includes(o)), warm: [1, 2, 3].includes(Number(x.warm)) ? Number(x.warm) : 2, state: ['wash', 'off'].includes(x.state) ? x.state : 'ok', todo: !!x.todo || !CATS.includes(x.cat) }),
   outfit: (x) => ({ ...x, how: ['open', 'in'].includes(x.how) ? x.how : '', items: [...new Set(arr(x.items))] }),
   wear: (x) => ({ ...x, items: [...new Set(arr(x.items))] }),
   pack: (x) => ({ ...x, days: Math.min(14, Math.max(1, Math.round(Number(x.days)) || 1)), items: [...new Set(arr(x.items))], done: arr(x.done) }),

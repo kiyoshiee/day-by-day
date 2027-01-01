@@ -137,10 +137,15 @@ export function fitScore(items, sport = false) {
   if (is(low, 'leggings') && !sport && a <= 0 && !['layer'].includes(up.cat)) return -1.5; // legginsy chcą czegoś dłuższego albo luźniejszego na górze
   return a > 0 && b > 0 ? -1 : a * b < 0 ? 0.7 : short && b > 0 ? 0.5 : 0;
 }
+// Obcas: jakie wysokości mają sens przy danych butach (pole w formularzu). Im krótszy dół, tym niższy obcas: wysoki do mini to minus na co dzień, na wyjście bez kary.
+// Czółenka bez podanej wysokości liczymy jak wysokie. Przy kozakach i botkach porady się różnią, więc wysoki obcas jest tylko słabszy niż płaski.
+const HEELS = { heels: ['low', 'high'], hsand: ['low', 'high'], tall: ['flat', 'low', 'high'], chelsea: ['flat', 'low', 'high'] };
+export const heelsFor = (type) => (MODE !== 'm' && Object.hasOwn(HEELS, type || '') ? HEELS[type] : []);
+const shoeScore = (sh, body, evening) => (!evening && is(body, 'mini', 'dmini') && (sh.heel || (is(sh, 'heels') ? 'high' : '')) === 'high' && Object.hasOwn(HEELS, typeOf(sh)) ? (is(sh, 'heels', 'hsand') ? -0.5 : 0.5) : cell(SHOES, sh, body));
 // Suma ocen z tabel; `bad` = coś z czymś się wyklucza, `evening` = wyjście
 export function pairScore(items, sport = false, evening = false) {
   const up = face(items), by = (c) => items.find((x) => x.cat === c), low = by('bottom'), sh = by('shoes'), out = by('outer'), full = by('full'), body = full || low, v = [];
-  if (sh && body) v.push(sport && typeOf(sh) === 'sport' ? 2 : !evening && is(sh, 'heels') && is(body, 'mini', 'dmini') ? -0.5 : cell(SHOES, sh, body)); // im krótszy dół, tym niższy obcas; na wyjście szpilki do mini są w porządku
+  if (sh && body) v.push(sport && typeOf(sh) === 'sport' ? 2 : shoeScore(sh, body, evening));
   if (full) v.push(up === full ? 2 : cell(OVER, up, full)); // sukienka sama jest już gotową górą i dołem
   if (up && low && up !== full) v.push(cell(TOPS, up, low));
   if (up && sh && !full) { const gap = Math.abs(TYPES[typeOf(up)].f - TYPES[typeOf(sh)].f); v.push(gap >= (MODE === 'm' ? 2.5 : 3) || (typeOf(sh) === 'sport' && gap >= 1.5) ? -1 : gap <= 1 ? 0.5 : 0); }
