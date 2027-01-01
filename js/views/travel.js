@@ -438,7 +438,7 @@ export async function searchCities(q, near) {
   if (!r.ok) throw new Error(String(r.status));
   return (await r.json()).map((x) => ({
     name: x.name || x.display_name.split(',')[0], lat: Number(x.lat), lon: Number(x.lon), cc: (x.address?.country_code || '').toUpperCase(),
-    region: x.address?.state || x.address?.region || x.address?.county || '', country: x.address?.country || '',
+    region: x.address?.state || x.address?.region || x.address?.county || '', country: x.address?.country || '', imp: x.importance || 0,
   })).filter((x) => x.cc);
 }
 
@@ -469,6 +469,24 @@ async function moveDay(c, d, from) {
   const same = all.find((x) => x.cc === c.cc && x.name.toLowerCase() === c.name.toLowerCase() && km(x, c) < 30);
   if (same) await db.save('place', { ...db.get(same.id).data, visits: [...new Set([...same.visits, d])].sort() }, same.id);
   else await db.save('place', { name: c.name, cc: c.cc, lat: c.lat, lon: c.lon, region: c.region || '', visits: [d], note: '', ...(geo.length ? { src: 'geo', v: RG_VER } : {}) });
+}
+
+// Miejsce dnia trafia do Podróży samo, gdy wiadomo, o które miasto chodzi: jest już w Podróżach albo na mapie wyraźnie wygrywa z imiennikami.
+// Zwraca false, gdy trzeba zapytać (kilka podobnych miejscowości, brak wyników, brak internetu)
+export async function addDayTo(d, place, still) {
+  const added = []; let ok = true;
+  for (const q of travelGap(d, place).miss) {
+    const same = (x) => x.name.toLowerCase() === q.toLowerCase(), known = places().filter(same);
+    let c = known.length === 1 ? known[0] : null;
+    if (!known.length) {
+      const l = (await searchCities(q).catch(() => [])).sort((a, b) => b.imp - a.imp);
+      if (!still()) return true; // w trakcie szukania miejsce zmieniono
+      if (l[0] && same(l[0]) && (l.length === 1 || (l[0].imp >= 0.5 && l[0].imp - l[1].imp >= 0.1))) c = l[0];
+    }
+    if (c) { await moveDay(c, d, []); added.push(c.name); } else ok = false;
+  }
+  if (added.length) toast(L(`Dopisano do Podróży: ${added.join(", ")}`, `Added to Travel: ${added.join(", ")}`), 3000);
+  return ok;
 }
 
 // Panel pod zapisanym miejscem: wybór miejscowości z mapy i przeniesienie dnia w Podróżach. done() po wyborze albo rezygnacji

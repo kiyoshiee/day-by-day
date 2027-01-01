@@ -10,7 +10,7 @@ import { today, iso, fmtDate, esc, daysInYear, MONTHS, MONTHS_GEN, cap, fmtNum, 
 import { L, plural, locale } from '../i18n.js';
 import * as MU from '../music.js';
 import * as yearView from './year.js';
-import { bindZoomImg, citiesByDay, travelGap, travelPanel } from './travel.js';
+import { addDayTo, bindZoomImg, citiesByDay, travelGap, travelPanel } from './travel.js';
 
 const nFrames = (n) => `${n} ${plural(n, 'klatka', 'klatki', 'klatek', ['frame', 'frames'])}`;
 const nFramesAcc = (n) => `${n} ${plural(n, 'klatkę', 'klatki', 'klatek', ['frame', 'frames'])}`;
@@ -509,25 +509,28 @@ const withTravel = () => M.moduleOn('podroze');
 let placeDirty = false;
 function bindPlace(m, d) {
   const box = m.querySelector('[data-placebox]');
-  const view = (saved) => {
+  const view = () => {
     const place = db.getDay(d).place || '', near = place || !withTravel() ? [] : citiesByDay()[d] || [];
-    // miasto, którego Podróże tego dnia nie mają: proponujemy po zapisaniu, a gdy mają inne, to zawsze
-    const gap = place && withTravel() ? travelGap(d, place) : { miss: [], wrong: [] }, miss = gap.miss[0] && (saved || gap.wrong.length) ? gap.miss[0] : null;
+    // Podróże mają tego dnia inne miasto: dajemy poprawić (brakujące dopisuje się samo po zapisaniu)
+    const gap = place && withTravel() ? travelGap(d, place) : { miss: [], wrong: [] }, fix = gap.miss.length && gap.wrong.length;
     box.innerHTML = place
       ? `<div class="dd-prow">${ico('mapPin')} <span class="dd-pname">${esc(place)}</span><button type="button" class="icon-btn sm" data-pedit title="${L('Zmień miejsce', 'Change place')}" aria-label="${L('Zmień miejsce', 'Change place')}">${icon('edit', 16)}</button></div>
-        ${miss ? `<div class="dd-prow"><button type="button" class="chip-btn" data-ptravel>${gap.wrong.length ? `${icon('edit', 14)} ${L(`Popraw w Podróżach (jest: ${esc(gap.wrong.join(', '))})`, `Fix in Travel (now: ${esc(gap.wrong.join(', '))})`)}` : `${icon('plus', 14)} ${L(`Dodaj ${esc(miss)} do Podróży`, `Add ${esc(miss)} to Travel`)}`}</button></div>` : ''}`
+        ${fix ? `<div class="dd-prow"><button type="button" class="chip-btn" data-ptravel>${icon('edit', 14)} ${L(`Popraw w Podróżach (jest: ${esc(gap.wrong.join(', '))})`, `Fix in Travel (now: ${esc(gap.wrong.join(', '))})`)}</button></div>` : ''}`
       : `<div class="dd-prow">${ico('mapPin')} ${near.length ? `<span class="muted">${L('Z Podróży tego dnia:', 'From Travel that day:')}</span>${near.map((c) => `<button type="button" class="chip-btn" data-pset="${esc(c)}">${icon('check', 14)} ${esc(c)}</button>`).join('')}<button type="button" class="link-btn small" data-pedit>${L('inne miejsce', 'another place')}</button>` : `<button type="button" class="link-btn small" data-pedit>${L('Dodaj miejsce', 'Add a place')}</button>`}</div>`;
   };
   const fixTravel = () => {
-    box.querySelector('[data-ptravel]').parentElement.outerHTML = '<div class="tv-fix" data-pres></div>';
+    box.querySelector('[data-ptravel]')?.parentElement.remove();
+    box.insertAdjacentHTML('beforeend', '<div class="tv-fix" data-pres></div>');
     travelPanel(box.querySelector('[data-pres]'), d, db.getDay(d).place, () => view());
   };
   const save = async (place) => {
     await db.updateDay(d, { place });
     m.querySelector('[data-daysum]').innerHTML = daySummary(d, M.buildIndex());
     if (!placeDirty) { placeDirty = true; document.addEventListener('dpd:modalclose', () => { placeDirty = false; setTimeout(() => ctxRef?.rerender(), 50); }, { once: true }); } // karta pod oknem też pokaże miejsce
-    view(!!place);
-    if (withTravel() && place && travelGap(d, place).miss.length && travelGap(d, place).wrong.length) fixTravel();
+    view();
+    if (!withTravel() || !place || !travelGap(d, place).miss.length) return;
+    const still = () => db.getDay(d).place === place;
+    if ((travelGap(d, place).wrong.length || !await addDayTo(d, place, still)) && still() && box.querySelector('[data-pedit]')) fixTravel();
   };
   const edit = () => {
     const old = db.getDay(d).place || '';
