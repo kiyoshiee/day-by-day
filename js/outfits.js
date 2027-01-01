@@ -7,7 +7,7 @@ import { TYPES, typesOf, typesFor, typeOf, setWardrobe, shirtAlone, isShirt, isT
 export { TYPES, typesOf, typesFor, typeOf, setWardrobe, isSkirt, isShirt, isTee, isBase, howOf, shown, face, colorScore, wearable };
 
 // Ile Szafy widać: 0 nic, 1 katalog ubrań, 2 + zestawy, 3 + wnioski, 4 + inspiracje, 5 + pranie, pakowanie i strój na wydarzenie. Kolejny etap = zmiana tej liczby.
-const LIVE = 0;
+const LIVE = 2;
 const local = typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 export const STAGE = local ? Number(localStorage.getItem('dpd.szafa') ?? 5) : LIVE;
 
