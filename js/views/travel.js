@@ -53,11 +53,6 @@ const plRegion = (cc, r) => { if (cc === 'MT' && MT_REG[r]) return MT_REG[r][isP
 const MT_REG = { 'Gozo Region': ['Gozo', 'Gozo'], 'Northern Region': ['Region Północny', 'Northern'], 'Eastern Region': ['Region Wschodni', 'Eastern'], 'Southern Region': ['Region Południowy', 'Southern'], 'Western Region': ['Region Zachodni', 'Western'], 'Port Region': ['Region Portowy', 'Port'] };
 const places = () => db.list('place').map((r) => ({ id: r.id, ...r.data, region: plRegion(r.data.cc, r.data.region), visits: [...(r.data.visits || [])].sort() }));
 
-// Dni miasta liczone jako pobyt. Dzień, który trafił tu tylko przez miejsce we Wspominkach (bez skrytki i bez ręcznego dodania), pokazuje się w mieście, ale się nie liczy
-export function stayDays() {
-  const finds = new Set(realFinds().map((f) => f.date));
-  return (p) => (p.visits || []).filter((d) => finds.has(d) || p.own?.includes(d) || !inPlace(d, p.name));
-}
 const inPlace = (d, name) => String(db.getDay(d).place || '').split(',').some((x) => x.trim().toLowerCase() === name.toLowerCase());
 const addOwn = (p, d) => [...new Set([...(p.own || []), d])].sort(); // własna data: dodana ręcznie w Podróżach
 
@@ -89,8 +84,7 @@ function geoCountries() {
 function visited() {
   const map = {};
   const add = (cc, date, src) => { if (!cc) return; const o = (map[cc] ||= { cc, first: null, cities: 0, visits: 0, src: new Set() }); o.src.add(src); if (date && (!o.first || date < o.first)) o.first = date; };
-  const st = stayDays();
-  for (const p of places()) { add(p.cc, p.visits[0], 'city'); map[p.cc].cities++; map[p.cc].visits += p.visits.length ? st(p).length : 1; }
+  for (const p of places()) { add(p.cc, p.visits[0], 'city'); map[p.cc].cities++; map[p.cc].visits += p.visits.length || 1; }
   for (const r of db.list('country')) add(r.data.cc, r.data.first || null, 'manual');
   const geo = geoCountries();
   for (const [cc, o] of Object.entries(geo)) add(cc, o.first, 'geo');
@@ -119,10 +113,10 @@ function mapSvg(vis, pl, view) {
   const paths = WORLD.shapes.map((s) => `<path d="${s.d}" class="tv-c${vis[s.id] ? ' on' : ''}" data-cc="${s.id}"><title>${esc(cName(s.id))}${vis[s.id] ? ' ✓' : ''}</title></path>`).join('');
   // małe państwa bez kształtu w tej skali (Malta, Singapur…) – kropka, jeśli odwiedzone
   const tiny = Object.keys(vis).filter((cc) => WORLD.countries[cc]?.ll && (!hasShape.has(cc) || (WORLD.countries[cc].area || 0) < 2500)).map((cc) => { const [x, y] = proj(WORLD.countries[cc].ll[1], WORLD.countries[cc].ll[0]); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.2" class="tv-tiny${hasShape.has(cc) ? ' has-shape' : ''}" data-cc="${cc}"><title>${esc(cName(cc))}</title></circle>`; }).join('');
-  // wielkość kropki rośnie lekko z liczbą pobytów, dom jest największy i ma swój kolor; ważniejsze są na wierzchu
-  const st = stayDays(), home = homeCity(), isHome = (p) => !!home && home.name === p.name && home.cc === p.cc;
-  const list = pl.map((p) => ({ p, h: isHome(p), n: st(p).length })).sort((a, b) => a.h - b.h || a.n - b.n);
-  const dots = list.map(({ p, h, n }) => { const [x, y] = proj(p.lon, p.lat); return `<circle cx="${x.toFixed(4)}" cy="${y.toFixed(4)}" r="2.6" data-f="${h ? 1.7 : n > 3 ? 1.35 : n > 1 ? 1.1 : 0.85}" class="tv-dot${h ? ' home' : ''}" data-place="${p.id}"></circle>`; }).join('');
+  // kropki prawie równe, dom wyróżnia kolor; ważniejsze (dom, więcej dni) są na wierzchu i mają pierwszeństwo w tłoku
+  const home = homeCity(), isHome = (p) => !!home && home.name === p.name && home.cc === p.cc;
+  const list = pl.map((p) => ({ p, h: isHome(p), n: p.visits.length })).sort((a, b) => a.h - b.h || a.n - b.n);
+  const dots = list.map(({ p, h, n }) => { const [x, y] = proj(p.lon, p.lat); return `<circle cx="${x.toFixed(4)}" cy="${y.toFixed(4)}" r="2.6" data-f="${h ? 1.3 : n > 3 ? 1.15 : 1}" class="tv-dot${h ? ' home' : ''}" data-place="${p.id}"></circle>`; }).join('');
   const labels = list.reverse().map(({ p, h }) => `<text class="tv-label${h ? ' home' : ''}" data-for="${p.id}" display="none">${esc(p.name)}</text>`).join('');
   return `<div class="tv-mapbox"><svg class="tv-map" viewBox="${view}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${L('Mapa odwiedzonych krajów', 'Map of visited countries')}">${paths}${tiny}<g class="tv-dots">${dots}</g><g class="tv-labels">${labels}</g></svg>
     <div class="tv-zoom"><button type="button" data-zoom="in" aria-label="${L('Przybliż', 'Zoom in')}">+</button><button type="button" data-zoom="out" aria-label="${L('Oddal', 'Zoom out')}">−</button></div></div>`;
@@ -137,33 +131,43 @@ function setVB(svg, vb) {
   const v = [x, y, w, h];
   svg.setAttribute('viewBox', v.map((n) => n.toFixed(4)).join(' '));
   const k = w / 1000; // kropki mają stały rozmiar na ekranie (nie puchną przy przybliżaniu)
-  // przy przybliżaniu kropki rosną na ekranie, ale wolniej niż mapa (łatwo w nie trafić, a nie zasłaniają)
-  const rd = (2.6 * Math.pow(k, 0.7)).toFixed(5), rt = (3.4 * Math.pow(k, 0.7)).toFixed(5);
+  // kropki mają na ekranie stały rozmiar, z bliska odrobinę większy (łatwiej trafić)
+  const box = svg.getBoundingClientRect(), px = (box.width && Math.min(box.width / w, box.height / h)) || 1;
+  const rd = (3 + 1.5 * Math.min(1, Math.max(0, Math.log2(200 / w) / 5))) / px, rt = (3.4 * Math.pow(k, 0.7)).toFixed(5);
   svg.classList.toggle('zoomed', w < 160); // przybliżone: małe kraje widać już po kształcie, więc bez dodatkowej kropki
   svg.querySelectorAll('.tv-dot').forEach((c) => c.setAttribute('r', (rd * (c.dataset.f || 1)).toFixed(5)));
   svg.querySelectorAll('.tv-tiny').forEach((c) => c.setAttribute('r', rt));
   if (savedView) savedView.vb = v;
-  cancelAnimationFrame(labelRaf); labelRaf = requestAnimationFrame(() => placeLabels(svg, w));
+  cancelAnimationFrame(mapRaf); mapRaf = requestAnimationFrame(() => tidyMap(svg, w));
   return v;
 }
-// Nazwy miast: z daleka tylko dom, po przybliżeniu też inne (najpierw częściej odwiedzane), o ile nie zasłonią kropki ani innej nazwy
-let labelRaf = 0;
-function placeLabels(svg, w) {
+let mapRaf = 0;
+// Na ekranie, w kolejności ważności (dom, potem miasta z większą liczbą dni): kropki nie nachodzą na siebie, schowana pojawia się po przybliżeniu.
+// Nazw jest tylko kilka i z dużym odstępem; resztę pokazuje najechanie albo dotknięcie
+function tidyMap(svg, w) {
   const m = svg.getScreenCTM(); if (!m || !svg.isConnected) return;
-  const r = svg.getBoundingClientRect(), dots = new Map(), taken = [{ x0: r.width - 48, x1: r.width, y0: r.height - 92, y1: r.height }]; // róg z przyciskami + i −
-  for (const c of svg.querySelectorAll('.tv-dot')) { const d = { x: c.cx.baseVal.value * m.a + m.e - r.left, y: c.cy.baseVal.value * m.d + m.f - r.top, r: c.r.baseVal.value * m.a }; if (d.x > 0 && d.y > 0 && d.x < r.width && d.y < r.height) dots.set(c.dataset.place, d); }
-  const hit = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
-  const boxes = [...dots].map(([id, d]) => ({ id, x0: d.x - d.r, x1: d.x + d.r, y0: d.y - d.r, y1: d.y + d.r }));
-  for (const t of svg.querySelectorAll('.tv-label')) { // w kolejności ważności, dom pierwszy
-    const id = t.dataset.for, d = dots.get(id), home = t.classList.contains('home'); let ok = null;
-    if (d && (home || w < 160)) {
-      const H = 16, W = t.textContent.length * (home ? 8 : 7) + 4, g = d.r + 3;
-      const at = [[d.x + g, d.y - H / 2], [d.x - g - W, d.y - H / 2], [d.x - W / 2, d.y - g - H], [d.x - W / 2, d.y + g]].map(([x, y]) => ({ x0: x, x1: x + W, y0: y, y1: y + H })).filter((b) => b.x0 > 0 && b.x1 < r.width && b.y0 > 0 && b.y1 < r.height);
-      ok = at.find((b) => !taken.some((o) => hit(b, o)) && !boxes.some((o) => o.id !== id && hit(b, o))) || (home ? at[0] : null);
+  const r = svg.getBoundingClientRect(), shown = [];
+  for (const c of [...svg.querySelectorAll('.tv-dot')].reverse()) {
+    const d = { id: c.dataset.place, x: c.cx.baseVal.value * m.a + m.e - r.left, y: c.cy.baseVal.value * m.d + m.f - r.top, r: c.r.baseVal.value * m.a };
+    const hide = shown.some((o) => Math.hypot(o.x - d.x, o.y - d.y) < o.r + d.r + 1);
+    c.classList.toggle('off', hide); if (!hide) shown.push(d);
+  }
+  const hit = (a, b, g) => a.x0 - g < b.x1 && a.x1 + g > b.x0 && a.y0 - g < b.y1 && a.y1 + g > b.y0;
+  const corner = { x0: r.width - 48, x1: r.width, y0: r.height - 92, y1: r.height }, taken = []; // róg z przyciskami + i −
+  const at = new Map(shown.map((d) => [d.id, d])), max = Math.max(4, Math.round((r.width * r.height) / 50000));
+  for (const t of svg.querySelectorAll('.tv-label')) {
+    const d = at.get(t.dataset.for), home = t.classList.contains('home'); let ok = null;
+    if (d && (home || (w < 110 && taken.length < max))) {
+      const W = t.textContent.length * 6.6 + 4, g = d.r + 5;
+      const free = (b) => !shown.some((o) => o !== d && hit(b, { x0: o.x - o.r, x1: o.x + o.r, y0: o.y - o.r, y1: o.y + o.r }, 2));
+      const sides = [[d.x + g, 'start'], [d.x - g - W, 'end']].map(([x, side]) => ({ side, x0: x, x1: x + W, y0: d.y - 7, y1: d.y + 7 })).filter((b) => b.x0 > 4 && b.x1 < r.width - 4 && b.y0 > 4 && b.y1 < r.height - 4 && !hit(b, corner, 0) && !taken.some((o) => hit(b, o, 18)));
+      ok = sides.find(free) || (home ? sides[0] : null);
+      // nazwa domu jest zawsze, więc to kropki pod nią się chowają
+      if (ok && home) for (const o of shown.filter((o) => o !== d && hit(ok, { x0: o.x - o.r, x1: o.x + o.r, y0: o.y - o.r, y1: o.y + o.r }, 1))) { shown.splice(shown.indexOf(o), 1); at.delete(o.id); svg.querySelector(`.tv-dot[data-place="${CSS.escape(o.id)}"]`).classList.add('off'); }
     }
     if (!ok) { t.setAttribute('display', 'none'); continue; }
-    taken.push(ok); t.removeAttribute('display');
-    t.setAttribute('x', ((ok.x0 + ok.x1) / 2 + r.left - m.e) / m.a); t.setAttribute('y', (ok.y0 + 12 + r.top - m.f) / m.d); t.setAttribute('font-size', (home ? 13 : 12) / m.a);
+    taken.push(ok); t.removeAttribute('display'); t.setAttribute('text-anchor', ok.side);
+    t.setAttribute('x', ((ok.side === 'start' ? ok.x0 : ok.x1) + r.left - m.e) / m.a); t.setAttribute('y', (d.y + 4 + r.top - m.f) / m.d); t.setAttribute('font-size', 12 / m.a);
   }
 }
 function zoomAt(svg, factor, cx, cy) {
@@ -216,10 +220,10 @@ function bindMap(el) {
     const touch = e.pointerType ? e.pointerType !== 'mouse' : matchMedia('(pointer: coarse)').matches;
     const l = near(e.clientX, e.clientY, touch ? 26 : 12); if (!l.length) return;
     e.stopPropagation();
-    const hm = l.find((o) => o.c.classList.contains('home') && o.d <= o.c.r.baseVal.value * svg.getScreenCTM().a); // trafienie w kropkę domu otwiera dom, bez pytania o sąsiadów
+    const hm = l.find((o) => o.c.classList.contains('home') && o.d <= (touch ? 14 : 8)); // trafienie w kropkę domu otwiera dom, bez pytania o sąsiadów
     if (hm) { hm.c.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: -1 })); return; }
     // kilka miast pod palcem i żadne wyraźnie bliżej: krótka lista do wyboru, a przy większym skupisku mapa przybliża się dokładnie do niego
-    if (l[1] && (l[1].d - l[0].d < (touch ? 8 : 3) || gap(l[0], l[1]) < (touch ? 14 : 5))) {
+    if (l[1] && (l.some((o) => o.d < 10 && o.c.classList.contains('off')) || l[1].d - l[0].d < (touch ? 8 : 3) || gap(l[0], l[1]) < (touch ? 14 : 5))) {
       const vb = svg.getAttribute('viewBox').split(/\s+/).map(Number), xs = l.map((o) => o.c.cx.baseVal.value), ys = l.map((o) => o.c.cy.baseVal.value);
       const w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys), W = Math.max(MIN_W, w * 1.5, (h * 1.5 * vb[2]) / vb[3]);
       if (l.length > 6 && W < vb[2] * 0.8) { const H = (W * vb[3]) / vb[2]; setVB(svg, [(Math.max(...xs) + Math.min(...xs)) / 2 - W / 2, (Math.max(...ys) + Math.min(...ys)) / 2 - H / 2, W, H]); return; }
@@ -233,14 +237,14 @@ function bindMap(el) {
   // Podpowiedź po najechaniu na kropkę miasta: nazwa, kraj, ostatnia wizyta, liczba pobytów
   const box = svg.closest('.tv-mapbox');
   const tip = document.createElement('div'); tip.className = 'tv-tip'; tip.hidden = true; box.appendChild(tip);
-  const byId = new Map(places().map((p) => [p.id, p])), st = stayDays();
+  const byId = new Map(places().map((p) => [p.id, p]));
   const home = homeCity();
   const show = (e) => {
-    const d = svg.classList.contains('dragging') ? null : near(e.clientX, e.clientY, 12)[0]?.c; svg.style.cursor = d ? 'pointer' : ''; if (!d || svg.classList.contains('dragging')) { tip.hidden = true; return; }
+    const d = svg.classList.contains('dragging') ? null : near(e.clientX, e.clientY, 12).find((o) => !o.c.classList.contains('off'))?.c; svg.style.cursor = d ? 'pointer' : ''; if (!d || svg.classList.contains('dragging')) { tip.hidden = true; return; }
     const p = byId.get(d.dataset.place); if (!p) return;
-    const isHome = home && home.name === p.name && home.cc === p.cc, n = st(p).length;
+    const isHome = home && home.name === p.name && home.cc === p.cc, n = p.visits.length;
     tip.innerHTML = `<b>${flag(p.cc)} ${esc(p.name)}</b><span class="muted">${esc([p.region, cName(p.cc)].filter(Boolean).join(', '))}</span>
-      <span>${isHome ? `${ico('home')} ${L('dom', 'home')}` : p.visits.length ? `${L('ostatnio', 'last visited')} <b>${fmtDate(p.visits.at(-1))}</b>${n > 1 ? ` · ${n} ${plural(n, 'pobyt', 'pobyty', 'pobytów', ['stay', 'stays'])}` : ''}` : L('bez daty', 'no date')}</span>`;
+      <span>${isHome ? `${ico('home')} ${L('dom', 'home')}` : p.visits.length ? `${L('ostatnio', 'last visited')} <b>${fmtDate(p.visits.at(-1))}</b>${n > 1 ? ` · ${n} ${plural(n, 'dzień', 'dni', 'dni', ['day', 'days'])}` : ''}` : L('bez daty', 'no date')}</span>`;
     const r = box.getBoundingClientRect();
     tip.hidden = false;
     const x = Math.min(r.width - tip.offsetWidth - 6, Math.max(6, e.clientX - r.left + 12)), y = Math.max(6, e.clientY - r.top - tip.offsetHeight - 10);
@@ -360,7 +364,7 @@ function cityGroups(pl) {
     && (!FL.ccont || (WORLD.countries[p.cc] && contOf(WORLD.countries[p.cc]) === FL.ccont)));
   if (!rows.length) return `<div class="card">${emptyState(L('Nic nie pasuje do filtra.', 'Nothing matches this filter.'))}</div>`;
   const last = (p) => (FL.cy ? p.visits.filter((v) => v.startsWith(FL.cy)) : p.visits).at(-1) || '';
-  const st = stayDays(), cmp = { recent: (a, b) => last(b).localeCompare(last(a)), az: (a, b) => a.name.localeCompare(b.name, locale()), most: (a, b) => st(b).length - st(a).length || a.name.localeCompare(b.name, locale()) }[FL.cs];
+  const cmp = { recent: (a, b) => last(b).localeCompare(last(a)), az: (a, b) => a.name.localeCompare(b.name, locale()), most: (a, b) => b.visits.length - a.visits.length || a.name.localeCompare(b.name, locale()) }[FL.cs];
   const groups = {};
   for (const p of rows) (groups[p.cc] ||= []).push(p);
   const order = Object.keys(groups).sort((a, b) => (FL.cs === 'recent' ? Math.max(...groups[b].map(last).map((d) => +d.replace(/-/g, '') || 0)) - Math.max(...groups[a].map(last).map((d) => +d.replace(/-/g, '') || 0)) : FL.cs === 'most' ? groups[b].length - groups[a].length : 0) || cName(a).localeCompare(cName(b), locale()));
@@ -439,7 +443,7 @@ export function render(p) {
   return `${head}
   <div class="grid-4 kpis tv-kpis">
     <div class="card kpi"><small>${L('Kraje', 'Countries')}</small><strong>${ccs.length}</strong><span class="muted small">${L(`${fmtNum((unVisited / unCount) * 100, 1)}% z ${unCount} państw ONZ`, `${fmtNum((unVisited / unCount) * 100, 1)}% of ${unCount} UN members`)}</span>${progressBar(unVisited / unCount)}</div>
-    <div class="card kpi"><small>${L('Miasta', 'Cities')}</small><strong>${pl.length}</strong><span class="muted small">${((n) => `${n} ${plural(n, 'pobyt', 'pobyty', 'pobytów', ['stay', 'stays'])}`)(((st) => pl.reduce((s, x) => s + (x.visits.length ? st(x).length : 1), 0))(stayDays()))}</span></div>
+    <div class="card kpi"><small>${L('Miasta', 'Cities')}</small><strong>${pl.length}</strong><span class="muted small">${((hc, n) => (hc ? L(`${n} za granicą`, `${n} abroad`) : ''))(Object.values(vis).find((v) => v.home)?.cc, pl.filter((x) => !vis[x.cc]?.home).length)}</span></div>
     <div class="card kpi"><small>${L('Kontynenty', 'Continents')}</small><strong>${conts.size}<span class="unit-s">/6</span></strong><span class="muted small">${[...conts].map((k) => CONT[k]).join(', ') || '–'}</span></div>
     <div class="card kpi"><small>${L(`Nowe w ${y}`, `New in ${y}`)}</small><strong>${newYear.length}</strong><span class="muted small">${newYear.slice(0, 4).map((v) => flag(v.cc)).join(' ') || '–'}</span></div>
   </div>
@@ -612,10 +616,9 @@ function placeModal(id, ctx) {
   // Skrytki w tym mieście (przypisane przy imporcie; przy mieście dodanym ręcznie – w promieniu 3 km)
   const caches = assignFinds().filter(({ f, a }) => (a && !a.none && a.cc === p.cc && a.n.toLowerCase() === p.name.toLowerCase()) || (p.src !== 'geo' && km(f, p) < 3)).map(({ f }) => f).sort((a, b) => b.date.localeCompare(a.date));
   const tag = (ic, txt, cls = '') => `<span class="tv-tag ${cls}">${ic} ${txt}</span>`;
-  const stays = stayDays()({ ...p, visits });
   const tags = [
     isHome ? tag(ico('home'), L('dom', 'home'), 'home') : '',
-    stays.length ? tag(ico('calendar'), `<b>${stays.length}</b> ${plural(stays.length, 'pobyt', 'pobyty', 'pobytów', ['stay', 'stays'])}`) : '',
+    visits.length ? tag(ico('calendar'), `<b>${visits.length}</b> ${plural(visits.length, 'dzień', 'dni', 'dni', ['day', 'days'])}`) : '',
     !isHome && visits[0] ? tag(ico('plane'), `${L('pierwszy raz', 'first time')} <b>${fmtDate(visits[0])}</b>`) : '',
     visits.length > 1 ? tag(ico('clock'), `${L('ostatnio', 'last')} <b>${fmtDate(visits.at(-1))}</b>`) : '',
     caches.length ? tag(ico('compass'), `<b>${caches.length}</b> ${plural(caches.length, 'skrytka', 'skrytki', 'skrytek', ['cache', 'caches'])}`, 'geo') : '',
@@ -631,13 +634,13 @@ function placeModal(id, ctx) {
       <div data-rnres></div></form>
     <div class="tv-tags">${tags}</div>
     ${p.note ? `<p class="tv-fun tv-pnote">${esc(p.note)}</p>` : ''}
-    ${visits.length ? `<details class="tv-cities" open><summary>${L('Dni w tym mieście', 'Days in this city')} <span class="muted small">(${visits.length})</span></summary><div data-days></div>${stays.length < visits.length ? `<p class="muted small">${L('Dni z etykietą „Wspominki” mają tu zdjęcie, ale nie liczą się jako pobyt.', 'Days labelled “Memories” show their photo here but don’t count as a stay.')}</p>` : ''}</details>` : ''}
+    ${visits.length ? `<details class="tv-cities" open><summary>${L('Dni w tym mieście', 'Days in this city')} <span class="muted small">(${visits.length})</span></summary><div data-days></div></details>` : ''}
     ${caches.length ? `<details class="tv-cities"><summary>${L(`Skrytki (${caches.length})`, `Caches (${caches.length})`)}</summary><ul class="tv-list tv-finds">${caches.map((f) => `<li><span class="tv-main"><a href="https://coord.info/${esc(f.gc)}" target="_blank" rel="noopener"><b>${esc(f.name || f.gc)}</b></a><small class="muted">${fmtDate(f.date)} · ${esc(f.gc)}${f.d ? ` · D${f.d}/T${f.t}` : ''}</small></span></li>`).join('')}</ul></details>` : ''}
     <details class="tv-cities tv-edit"><summary>${L('Edytuj', 'Edit')}</summary>
     <form class="form">
       <label>${L('Pobyty', 'Stays')}</label>
       ${visits.length > 12 ? `<div>${years.map((y) => `<details class="tv-vyear"><summary>${y} <span class="muted small">(${inYear(y).length})</span></summary>${visitList(inYear(y))}</details>`).join('')}</div>` : visitList(visits)}
-      <div class="row2"><label>${L('Dodaj pobyt', 'Add a stay')}<input type="date" name="date"></label><label>&nbsp;<button type="button" class="btn ghost" data-add>${icon('plus', 16)} ${L('Dodaj', 'Add')}</button></label></div>
+      <div class="row2"><label>${L('Dodaj dzień', 'Add a day')}<input type="date" name="date"></label><label>&nbsp;<button type="button" class="btn ghost" data-add>${icon('plus', 16)} ${L('Dodaj', 'Add')}</button></label></div>
       <label>${L('Notatka', 'Note')}<textarea name="note" rows="3" placeholder="${L('Co tam było fajnego?', 'What was great there?')}">${esc(p.note || '')}</textarea></label>
       <div class="form-actions">
         <button type="button" class="btn ghost danger" data-del>${icon('trash', 16)} ${L('Usuń', 'Delete')}</button>
@@ -652,7 +655,7 @@ function placeModal(id, ctx) {
   const drawDays = (y, all) => {
     const l = (byYear ? inYear(y) : visits).slice().reverse(), cut = !all && l.length > 4;
     dbox.innerHTML = `${byYear ? `<div class="tv-years" role="group" aria-label="${L('Rok', 'Year')}">${years.map((x) => `<button type="button" class="chip sm${x === y ? ' on' : ''}" data-y="${x}" aria-pressed="${x === y}">${x} <b>${inYear(x).length}</b></button>`).join('')}</div>` : ''}
-      <div class="tv-days">${dayTimeline(cut ? l.slice(0, 3) : l, caches, stays)}</div>${cut ? `<button type="button" class="btn ghost sm" data-all>${byYear ? L(`Pokaż cały ${y} (${l.length})`, `Show all of ${y} (${l.length})`) : L(`Pokaż wszystkie dni (${l.length})`, `Show all days (${l.length})`)}</button>` : ''}`;
+      <div class="tv-days">${dayTimeline(cut ? l.slice(0, 3) : l, caches)}</div>${cut ? `<button type="button" class="btn ghost sm" data-all>${byYear ? L(`Pokaż cały ${y} (${l.length})`, `Show all of ${y} (${l.length})`) : L(`Pokaż wszystkie dni (${l.length})`, `Show all days (${l.length})`)}</button>` : ''}`;
     hydrateImages(dbox);
   };
   if (dbox) {
@@ -691,7 +694,7 @@ function placeModal(id, ctx) {
     };
   };
   m.querySelector('[data-add]').onclick = async () => { const v = m.querySelector('[name=date]').value; if (!v) return; await save({ visits: [...new Set([...visits, v])].sort(), own: addOwn(p, v) }); placeModal(id, ctx); ctx.rerender(); savedToast(L('Dodano pobyt', 'Stay added')); };
-  m.querySelectorAll('[data-rm]').forEach((b) => { b.onclick = async () => { if (!confirm(L('Usunąć ten pobyt?', 'Delete this stay?'))) return; const gone = visits[Number(b.dataset.rm)]; await save({ visits: visits.filter((v) => v !== gone), ...(p.own ? { own: p.own.filter((v) => v !== gone) } : {}) }); placeModal(id, ctx); ctx.rerender(); deletedToast(); }; });
+  m.querySelectorAll('[data-rm]').forEach((b) => { b.onclick = async () => { if (!confirm(L('Usunąć ten dzień?', 'Delete this day?'))) return; const gone = visits[Number(b.dataset.rm)]; await save({ visits: visits.filter((v) => v !== gone), ...(p.own ? { own: p.own.filter((v) => v !== gone) } : {}) }); placeModal(id, ctx); ctx.rerender(); deletedToast(); }; });
   m.querySelector('[data-del]').onclick = async () => { if (!confirm(L(`Usunąć „${p.name}”?`, `Delete “${p.name}”?`))) return; await db.remove(id); closeModal(); ctx.rerender(); deletedToast(); };
   m.querySelector('[data-home]').onclick = async () => { await db.saveSettings({ ...M.settings(), travel: { ...cfg(), home: { name: p.name, lat: p.lat, lon: p.lon, cc: p.cc } } }); toast(L(`Dom: ${p.name}`, `Home: ${p.name}`)); closeModal(); ctx.rerender(); };
   // data wpisana w „Dodaj pobyt” liczy się też bez kliknięcia „Dodaj”
@@ -1028,9 +1031,9 @@ function cardCities(pl, sort, lastFn) {
   const last = lastFn || ((p) => p.visits.at(-1) || '');
   const home = homeCity();
   const isHome = (p) => home && home.cc === p.cc && home.name === p.name;
-  const st = stayDays(), cmp = { most: (a, b) => st(b).length - st(a).length || a.name.localeCompare(b.name, locale()), recent: (a, b) => last(b).localeCompare(last(a)), az: (a, b) => a.name.localeCompare(b.name, locale()) }[sort] || (() => 0);
+  const cmp = { most: (a, b) => b.visits.length - a.visits.length || a.name.localeCompare(b.name, locale()), recent: (a, b) => last(b).localeCompare(last(a)), az: (a, b) => a.name.localeCompare(b.name, locale()) }[sort] || (() => 0);
   return [...pl].sort(cmp).map((p) => `<li><button class="tv-ctile${isHome(p) ? ' home' : ''}" data-place="${p.id}"><b>${isHome(p) ? `${ico('home')} ` : ''}${esc(p.name)}</b>${p.region ? `<small class="muted">${esc(regionName(p.region))}</small>` : ''}
-    <span class="tv-cmeta"><span>${isHome(p) ? L('dom', 'home') : p.visits.length ? fmtDate(last(p) || p.visits.at(-1)) : L('bez daty', 'no date')}</span>${!isHome(p) && st(p).length > 1 ? `<span class="tv-badge" title="${L('pobyty', 'stays')}">${st(p).length}×</span>` : ''}</span></button></li>`).join('');
+    <span class="tv-cmeta"><span>${isHome(p) ? L('dom', 'home') : p.visits.length ? fmtDate(last(p) || p.visits.at(-1)) : L('bez daty', 'no date')}</span>${!isHome(p) && p.visits.length > 1 ? `<span class="tv-badge" title="${L('dni', 'days')}">${p.visits.length}×</span>` : ''}</span></button></li>`).join('');
 }
 
 // Domyślny układ miast w kraju: przy wielu miastach – według regionów (województw itp.)
@@ -1050,7 +1053,7 @@ function groupList(pl, sort, last) {
 const monthTitle = (ym, withYear) => { const s = parseISO(`${ym}-01`).toLocaleDateString(locale(), { month: 'long' }); return `${s[0].toUpperCase()}${s.slice(1)}${withYear ? ` ${ym.slice(0, 4)}` : ''}`; };
 // Oś dni pobytu w mieście: co aplikacja wie o każdym dniu (skrytki w tym mieście, sport, dania,
 // zdanie dnia, klatka z Sekund). Wpisy poza skrytkami nie mają miejsca – to „ten dzień”.
-function dayTimeline(days, caches, stays) {
+function dayTimeline(days, caches) {
   const by = (kind) => { const m = {}; for (const r of db.list(kind)) (m[r.data.date] ||= []).push(r.data); return m; };
   const runs = by('run'), rides = by('ride'), acts = by('act'), meals = by('meal'), magic = by('magic');
   const cacheBy = {}; for (const c of caches) (cacheBy[c.date] ||= []).push(c);
@@ -1068,6 +1071,6 @@ function dayTimeline(days, caches, stays) {
     ].filter(Boolean).join('');
     const note = day.note ? `<p class="tv-dnote">${L('„', '“')}${esc(day.note)}”</p>` : '';
     const frame = db.get(`frame:${d}`)?.data;
-    return `${head}<div class="tv-day">${frame?.path ? `<img class="tv-dframe" data-blob="${esc(frame.path)}" data-zoomimg alt="" title="${L('Powiększ', 'Enlarge')}">` : ''}<div class="tv-dbody"><b>${fmtDate(d)}${stays.includes(d) ? '' : ` <span class="tv-dchip">${L('Wspominki', 'Memories')}</span>`}</b>${chips ? `<div class="tv-dchips">${chips}</div>` : ''}${note}${!chips && !note ? `<span class="muted small">${L('brak innych wpisów z tego dnia', 'no other entries that day')}</span>` : ''}</div></div>`;
+    return `${head}<div class="tv-day">${frame?.path ? `<img class="tv-dframe" data-blob="${esc(frame.path)}" data-zoomimg alt="" title="${L('Powiększ', 'Enlarge')}">` : ''}<div class="tv-dbody"><b>${fmtDate(d)}</b>${chips ? `<div class="tv-dchips">${chips}</div>` : ''}${note}${!chips && !note ? `<span class="muted small">${L('brak innych wpisów z tego dnia', 'no other entries that day')}</span>` : ''}</div></div>`;
   }).join('');
 }

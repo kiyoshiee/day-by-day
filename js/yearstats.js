@@ -1,6 +1,5 @@
 // Statystyki całego roku ze wszystkich modułów – dla strony „Twój rok” (mapa ciepła + opowieść).
 import * as db from './db.js';
-import { stayDays } from './views/travel.js';
 import * as M from './model.js';
 import { today, addDays, sum } from './util.js';
 import { outsBetween, brandOf } from './stats.js';
@@ -94,7 +93,7 @@ export function yearSummary(y) {
   S.tasks = db.list('task').filter((r) => r.data.done && ok(r.data.doneAt)).length;
   // Podróże
   const places = db.list('place').map((r) => ({ ...r.data, visits: [...(r.data.visits || [])].sort() }));
-  const st = stayDays(); S.cities = places.filter((p) => st(p).some(ok)).length;
+  S.cities = places.filter((p) => p.visits.some(ok)).length;
   const firstByCc = {}; for (const p of places) for (const v of p.visits) if (p.cc && (!firstByCc[p.cc] || v < firstByCc[p.cc])) firstByCc[p.cc] = v;
   S.newCountries = Object.entries(firstByCc).filter(([, d]) => ok(d)).map(([cc]) => cc);
   // Muzyka
@@ -130,7 +129,7 @@ export function yearSummary(y) {
   S.topArtists = rank(arts, 5);
   S.topGroups = Object.values(gs).filter((g) => g.v > 0).sort((a, b) => b.v - a.v).slice(0, 4).map((g) => ({ name: g.name, v: g.v }));
   S.weights = body.map((b) => Number(b.kg));
-  S.topCities = places.map((p) => ({ name: p.name, v: st(p).filter(ok).length })).filter((p) => p.v).sort((a, b) => b.v - a.v).slice(0, 5);
+  S.topCities = places.map((p) => ({ name: p.name, v: p.visits.filter(ok).length })).filter((p) => p.v).sort((a, b) => b.v - a.v).slice(0, 5);
   const frs = db.list('frame').filter((r) => ok(r.data.date) && r.data.path).sort((a, b) => a.data.date.localeCompare(b.data.date));
   S.framePaths = frs.length <= 9 ? frs.map((r) => r.data.path) : [...Array(9)].map((_, i) => frs[Math.round((i * (frs.length - 1)) / 8)].data.path);
   // Najpełniejszy dzień: najwięcej różnych rzeczy naraz, przy remisie więcej ruchu
