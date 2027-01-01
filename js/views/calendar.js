@@ -336,7 +336,8 @@ function eventForm(e = {}, ctx) {
           }
         } else if (e.gid) { toast(L('Wydarzenie z Google – zmiana wymaga połączenia z kalendarzem', 'Google event – changing it needs the calendar connection'), 4000); return; }
         const saved = await db.save('event', { ...(e.id ? db.get(e.id)?.data : {}), ...x }, e.id || null);
-        closeModal(); ctx.rerender();
+        closeModal();
+        if (!e.id && /^#\/kalendarz\?.*v=tasks/.test(location.hash)) location.hash = '#/kalendarz?v=list'; else ctx.rerender(); // nowe wydarzenie od razu widać na liście
         if (!google) savedToast();
         return saved;
       };

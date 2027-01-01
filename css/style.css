@@ -2742,6 +2742,7 @@ a.card.yr-wrap-card { display: flex; flex-direction: column; align-items: flex-s
 .toolbar.mu-daynav .mu-dpick { flex: 0 0 auto; min-width: 190px; justify-content: center; }
 .cal-nav { margin-bottom: 16px; }
 @media (max-width: 690px) { .month-title, .toolbar.mu-daynav .mu-dpick { min-width: 0; flex: 1; } }
+@media (max-width: 420px) { .toolbar:has(> .month-title) { gap: 8px; }   .fin-month .tj-arrow { display: none; } .fin-month .month-title { font-size: 16px; min-width: min-content; white-space: normal; overflow-wrap: normal; word-break: normal; line-height: 1.2; } } /* „December 2026” obok „Today” */
 .gl-meters { flex-wrap: wrap; gap: 8px 16px; }
 .gl-m { flex: 0 1 auto; max-width: none; height: auto; background: none; border-radius: 0; overflow: visible; display: flex; flex-direction: column; gap: 4px; min-width: 64px; }
 .gl-m em { font-style: normal; font-size: 12px; color: var(--muted); white-space: nowrap; }
@@ -3337,7 +3338,7 @@ label.set-row { cursor: pointer; }
   .mu-table thead tr { display: flex; gap: 16px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
   .mu-table th { padding: 0; border: 0; }
   .mu-table th:last-child { margin-left: auto; }
-  .mu-table tbody tr:not([hidden]) { display: grid; grid-template-columns: 52px 24px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .mu-table tbody tr:not([hidden]) { display: grid; grid-template-columns: 64px 20px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
   .mu-table td { padding: 0; border: 0; min-width: 0; }
 }
 .adm-acct > .pbar { flex: none; }

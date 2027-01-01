@@ -9,7 +9,7 @@ import * as db from '../db.js';
 import * as M from '../model.js';
 import { barChart, lineChart, progressBar } from '../charts.js';
 import { icon, ico, openModal, closeModal, toast, savedToast, deletedToast, pills, bindPills, emptyState, todayBtn } from '../ui.js';
-import { today, esc, itemTitle, num, sum, fmtNum, fmtDate, fmtDow, cap, MONTHS, MONTHS_SHORT, DOW_SHORT, dm } from '../util.js';
+import { today, esc, itemTitle, num, sum, fmtNum, fmtDate, fmtDow, cap, pad, MONTHS, MONTHS_SHORT, DOW_SHORT, dm } from '../util.js';
 import { L, plural, isPL } from '../i18n.js';
 import { GROUPS, OUT, catInfo, catSelect, fcIcon, syncCatPick, isSpecial, isPayback, forcedCat, canon } from '../fincats.js';
 import { markImported, importBadge } from '../imports.js';
@@ -95,13 +95,13 @@ function yearTab(p) {
   const maxC = Math.max(1, ...cats.map((x) => x.v));
   const payees = topPayees(outs, 8);
   const big = outs.filter((x) => x.amount > 0).sort((a, b) => b.amount - a.amount).slice(0, 5);
-  const prevY = all.filter((x) => x.date.startsWith(String(Number(y) - 1)) && real(x) && x.type === 'out'), pOut = sum(prevY.map((x) => x.amount));
+  const prevY = all.filter((x) => x.date.startsWith(String(Number(y) - 1)) && real(x) && x.type === 'out' && (y !== t.slice(0, 4) || x.date.slice(5) <= t.slice(5))), pOut = sum(prevY.map((x) => x.amount));
   const dY = pOut ? Math.round(((out - pOut) / pOut) * 100) : null;
   const MS = MONTHS_SHORT.map((s) => cap(s));
   return `${nav}
   <div class="grid-4 kpis">
     <div class="card kpi"><small>${L('Przychody', 'Income')}</small><strong>${money(inc)}</strong><span class="muted small">${L(`średnio ${money(inc / nAct)} / mies.`, `avg ${money(inc / nAct)} / mo`)}</span></div>
-    <div class="card kpi"><small>${L('Wydatki', 'Expenses')}</small><strong>${money(out)}</strong><span class="muted small">${dY === null ? L(`średnio ${money(avgOut)} / mies.`, `avg ${money(avgOut)} / mo`) : `<span class="${dY > 0 ? 'late' : 'ok-txt'}">${dY > 0 ? '▲' : '▼'} ${Math.abs(dY)}%</span> ${L(`vs ${Number(y) - 1}`, `vs ${Number(y) - 1}`)}`}</span></div>
+    <div class="card kpi"><small>${L('Wydatki', 'Expenses')}</small><strong>${money(out)}</strong><span class="muted small">${dY === null ? L(`średnio ${money(avgOut)} / mies.`, `avg ${money(avgOut)} / mo`) : `<span class="${dY > 0 ? 'late' : 'ok-txt'}">${dY > 0 ? '▲' : '▼'} ${Math.abs(dY)}%</span> ${y === t.slice(0, 4) ? L(`vs ten sam okres ${Number(y) - 1}`, `vs same period in ${Number(y) - 1}`) : `vs ${Number(y) - 1}`}`}</span></div>
     <div class="card kpi"><small>${L('Zaoszczędzone', 'Saved')}</small><strong class="${bal < 0 ? 'neg' : 'pos'}">${bal < 0 ? '−' : '+'}${money(Math.abs(bal))}</strong><span class="muted small">${rate === null || rate < 0 ? '&nbsp;' : L(`${rate}% przychodów`, `${rate}% of income`)}</span></div>
     <div class="card kpi"><small>${L('Najdroższy miesiąc', 'Most expensive month')}</small><strong class="kpi-sm">${hi >= 0 ? `${MS[hi]} <span class="muted">${money(mOut[hi])}</span>` : '–'}</strong><span class="muted small">${lo >= 0 && lo !== hi ? L(`najtańszy: ${MS[lo]} ${money(mOut[lo])}`, `cheapest: ${MS[lo]} ${money(mOut[lo])}`) : '&nbsp;'}</span></div>
   </div>
@@ -126,9 +126,9 @@ function overviewTab(p) {
   const m = /^\d{4}-\d{2}$/.test(p.m || '') ? p.m : t.slice(0, 7);
   const all = txs().map(net);
   if (!all.length) return `<div class="card">${emptyState(L('Dodaj wydatek albo wczytaj historię z banku. Zobaczysz, na co idą pieniądze, jak wypada miesiąc i czy mieścisz się w budżecie.', 'Add an expense or load your bank history. You’ll see where your money goes, how the month looks and whether you’re within budget.'), `<button class="btn ghost" data-action="import-bank">${icon('upload', 18)} ${L('Import z banku', 'Bank import')}</button><button class="btn" data-action="add-out">${icon('plus', 18)} ${L('Pierwszy wydatek', 'First expense')}</button>`)}</div>${subsCard()}`;
-  const cur = all.filter((x) => monthKey(x.date) === m && real(x)), prev = all.filter((x) => monthKey(x.date) === shiftMonth(m, -1) && real(x));
+  const cur = all.filter((x) => monthKey(x.date) === m && real(x));
   const tot = (list, type) => sum(list.filter((x) => x.type === type).map((x) => x.amount));
-  const inc = tot(cur, 'in'), out = tot(cur, 'out'), bal = inc - out, pOut = tot(prev, 'out');
+  const inc = tot(cur, 'in'), out = tot(cur, 'out'), bal = inc - out;
   const rate = inc ? Math.round((bal / inc) * 100) : null;
   const daysIn = new Date(Number(m.slice(0, 4)), Number(m.slice(5)), 0).getDate();
   const isCur = m === t.slice(0, 7), dayNow = isCur ? Number(t.slice(8)) : daysIn;
@@ -163,18 +163,21 @@ function overviewTab(p) {
   const topMerch = topPayees(outs);
   // --- zmiany w kategoriach względem poprzedniego miesiąca ---
   const catSum = (list) => { const o = {}; for (const x of list) o[x.cat] = (o[x.cat] || 0) + x.amount; return o; };
-  const cNow = catSum(outs), cPrev = catSum(prevOuts);
+  // bieżący miesiąc porównujemy z tymi samymi dniami poprzedniego
+  const pDay = isCur ? Math.min(dayNow, pDays) : pDays, prevSame = prevOuts.filter((x) => Number(x.date.slice(8)) <= pDay);
+  const vs = isCur && pDay < pDays ? `vs ${pDay > 1 ? '1–' : ''}${fmtDate(`${pm}-${pad(pDay)}`, false)}` : L('vs poprzedni miesiąc', 'vs last month');
+  const cNow = catSum(outs), cPrev = catSum(isCur && !outs.length ? [] : prevSame);
   const changes = [...new Set([...Object.keys(cNow), ...Object.keys(cPrev)])].map((k) => ({ k, now: cNow[k] || 0, prev: cPrev[k] || 0, d: (cNow[k] || 0) - (cPrev[k] || 0) })).filter((x) => Math.abs(x.d) >= 20).sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 5);
   // --- dni tygodnia: średnie wydatki w danym dniu tygodnia z 3 ostatnich miesięcy ---
   const m3 = [m, shiftMonth(m, -1), shiftMonth(m, -2)], wd = [0, 0, 0, 0, 0, 0, 0], wdN = [0, 0, 0, 0, 0, 0, 0];
   for (const k of m3) { const dIn = new Date(Number(k.slice(0, 4)), Number(k.slice(5)), 0).getDate(); for (let i = 1; i <= dIn; i++) { const d = `${k}-${String(i).padStart(2, '0')}`; if (d > t) break; const w = (new Date(Number(k.slice(0, 4)), Number(k.slice(5)) - 1, i).getDay() + 6) % 7; wdN[w]++; } }
   for (const x of all) if (m3.includes(monthKey(x.date)) && x.type === 'out' && real(x) && x.date <= t) { const [y, mo, dd] = x.date.split('-').map(Number); wd[(new Date(y, mo - 1, dd).getDay() + 6) % 7] += x.amount; }
   const wdAvg = wd.map((v, i) => (wdN[i] ? Math.round(v / wdN[i]) : 0)), wdTop = wdAvg.indexOf(Math.max(...wdAvg));
-  const delta = pOut ? Math.round(((out - pOut) / pOut) * 100) : null;
+  const pOut = sum(prevSame.map((x) => x.amount)), delta = pOut > 0 && (!isCur || outs.length) ? Math.round(((out - pOut) / pOut) * 100) : null;
   return `<div class="toolbar fin-month"><a class="icon-btn" href="#/finanse?tab=przeglad&m=${shiftMonth(m, -1)}" aria-label="${L('Poprzedni miesiąc', 'Previous month')}">${icon('left')}</a><h2 class="month-title">${monthLabel(m)}</h2><a class="icon-btn${m >= t.slice(0, 7) ? ' disabled' : ''}" href="#/finanse?tab=przeglad&m=${shiftMonth(m, 1)}" aria-label="${L('Następny miesiąc', 'Next month')}">${icon('right')}</a>${todayBtn('#/finanse?tab=przeglad', m === today().slice(0, 7))}</div>
   <div class="grid-4 kpis">
     <div class="card kpi"><small>${L('Przychody', 'Income')}</small><strong>${money(inc)}</strong><span class="muted small">${(() => { const n = cur.filter((x) => x.type === 'in').length; return L(`${n} ${plural(n, 'wpływ', 'wpływy', 'wpływów')}`, `${n} ${n === 1 ? 'entry' : 'entries'}`); })()}</span></div>
-    <div class="card kpi"><small>${L('Wydatki', 'Expenses')}</small><strong>${money(out)}</strong><span class="muted small">${delta === null ? '&nbsp;' : `<span class="${delta > 0 ? 'late' : 'ok-txt'}">${delta > 0 ? '▲' : '▼'} ${Math.abs(delta)}%</span> ${L('vs poprzedni miesiąc', 'vs last month')}`}</span></div>
+    <div class="card kpi"><small>${L('Wydatki', 'Expenses')}</small><strong>${money(out)}</strong><span class="muted small">${delta === null ? '&nbsp;' : `<span class="${delta > 0 ? 'late' : 'ok-txt'}">${delta > 0 ? '▲' : '▼'} ${Math.abs(delta)}%</span> ${vs}`}</span></div>
     <div class="card kpi"><small>${L('Bilans', 'Balance')}</small><strong class="${bal < 0 ? 'neg' : 'pos'}">${bal < 0 ? '−' : '+'}${money(Math.abs(bal))}</strong><span class="muted small">${rate === null || rate < 0 ? '&nbsp;' : L(`oszczędzasz ${rate}% przychodów`, `saving ${rate}% of income`)}</span></div>
     <div class="card kpi"><small>${isCur ? L('Prognoza wydatków', 'Spending forecast') : L('Średnio dziennie', 'Daily average')}</small><strong>${money(isCur ? forecast : perDay)}</strong><span class="muted small">${isCur ? L(`${money(perDay)} dziennie`, `${money(perDay)} a day`) : '&nbsp;'}</span></div>
   </div>
@@ -201,13 +204,13 @@ function overviewTab(p) {
   <div class="grid-2 fin-grid">
     <section class="card"><div class="row-between"><h3>${L('Tempo wydatków', 'Spending pace')}</h3><span class="legend"><i style="--c:#ef4444"></i>${L('ten miesiąc', 'this month')} <i style="--c:#94a3b8"></i>${L('poprzedni', 'last month')}</span></div>
       ${lineChart({ series: [{ values: cum, color: '#ef4444', area: true }, { values: cumP, color: '#94a3b8', dash: true }], labels: days.map((d) => String(Number(d.slice(8)))), height: 160, labelEvery: 5, yFmt: (v) => (v >= 1000 ? `${fmtNum(v / 1000, 1)}k` : v), tips: days.map((d, i) => `${dm(d)}: ${money(cum[i] ?? 0)} · ${L('poprz.', 'prev.')} ${money(cumP[i] ?? 0)}`) })}
-      <p class="muted small fin-note">${cum[todayIdx] == null ? '' : paceDiff > 0 ? L(`Do tego dnia wydatki są o <b class="late">${money(paceDiff)} wyższe</b> niż w poprzednim miesiącu.`, `By this day you spent <b class="late">${money(paceDiff)} more</b> than last month.`) : L(`Do tego dnia wydatki są o <b class="ok-txt">${money(-paceDiff)} niższe</b> niż w poprzednim miesiącu.`, `By this day you spent <b class="ok-txt">${money(-paceDiff)} less</b> than last month.`)}</p></section>
+      <p class="muted small fin-note">${cum[todayIdx] == null || (isCur && !outs.length) ? '' : paceDiff > 0 ? L(`Do tego dnia wydatki są o <b class="late">${money(paceDiff)} wyższe</b> niż w poprzednim miesiącu.`, `By this day you spent <b class="late">${money(paceDiff)} more</b> than last month.`) : L(`Do tego dnia wydatki są o <b class="ok-txt">${money(-paceDiff)} niższe</b> niż w poprzednim miesiącu.`, `By this day you spent <b class="ok-txt">${money(-paceDiff)} less</b> than last month.`)}</p></section>
     <section class="card"><h3>${L('Ostatnie 6 miesięcy według grup', 'Last 6 months by group')}</h3>
       <div class="stack-bars">${stack.map((s) => { const tot = sum(s.parts.map((p) => p.v)); return `<div class="sb-col${s.k === m ? ' cur' : ''}" data-tip="${esc([`${monthLabel(s.k)}: ${money(tot)}`, ...[...s.parts].sort((a, b) => b.v - a.v).map((p) => `${L(p.g[2], p.g[3])}: ${money(p.v)}`)].join('\n'))}"><span class="sb-v">${tot ? (tot >= 1000 ? `${fmtNum(tot / 1000, 1)}k` : Math.round(tot)) : ''}</span><div class="sb-bar" style="--h:${(tot / maxStack).toFixed(3)}">${s.parts.map((p) => `<i style="flex:${p.v};background:${p.g[4]}" data-tip="${esc(`${L(p.g[2], p.g[3])}: ${money(p.v)}\n${partPct(p.v, tot)} · ${monthLabel(s.k)}`)}"></i>`).join('')}</div><small>${MONTHS_SHORT[Number(s.k.slice(5)) - 1]}</small></div>`; }).join('')}</div>
       <div class="legend sb-legend">${GROUPS.filter((g) => stack.some((s) => s.parts.some((p) => p.g === g))).map((g) => `<span><i style="--c:${g[4]}"></i>${esc(L(g[2], g[3]))}</span>`).join('')}</div></section>
   </div>
   <div class="grid-2 fin-grid">
-    <section class="card"><h3>${L('Co się zmieniło vs poprzedni miesiąc', 'What changed vs last month')}</h3>${changes.length ? `<ul class="fin-rank">${changes.map((x) => { const c = catInfo('out', x.k); return `<li><span class="fr-ic">${c.emoji}</span><span class="fr-n">${esc(c.name)}<small class="muted">${money(x.prev)} → ${money(x.now)}</small></span><b class="${x.d > 0 ? 'late' : 'ok-txt'}">${x.d > 0 ? '▲ +' : '▼ −'}${money(Math.abs(x.d))}</b></li>`; }).join('')}</ul>` : `<p class="muted small">${L('Bez dużych zmian.', 'No big changes.')}</p>`}</section>
+    <section class="card"><h3>${L('Co się zmieniło', 'What changed')} ${vs}</h3>${changes.length ? `<ul class="fin-rank">${changes.map((x) => { const c = catInfo('out', x.k); return `<li><span class="fr-ic">${c.emoji}</span><span class="fr-n">${esc(c.name)}<small class="muted">${money(x.prev)} → ${money(x.now)}</small></span><b class="${x.d > 0 ? 'late' : 'ok-txt'}">${x.d > 0 ? '▲ +' : '▼ −'}${money(Math.abs(x.d))}</b></li>`; }).join('')}</ul>` : `<p class="muted small">${L('Bez dużych zmian.', 'No big changes.')}</p>`}</section>
     <section class="card"><h3>${L('Dni tygodnia', 'Days of the week')}</h3><p class="muted small fin-sub">${L('średnie wydatki z 3 miesięcy', 'average spending, last 3 months')}</p>${barChart({ values: wdAvg, labels: L(DOW_SHORT, ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']), color: '#f97316', fmt: (v) => (v ? Math.round(v) : ''), height: 120, labelEvery: 1, tips: wdAvg.map((v, i) => `${L(DOW_SHORT, ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])[i]}: ${money(v)}`) })}
         ${Math.max(...wdAvg) > 0 ? `<p class="muted small fin-note">${L(`Najwięcej wydajesz <b>${L(['w poniedziałki', 'we wtorki', 'w środy', 'w czwartki', 'w piątki', 'w soboty', 'w niedziele'][wdTop], ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'][wdTop])}</b> – średnio ${money(wdAvg[wdTop])} dziennie w ostatnich 3 miesiącach.`, `You spend the most on <b>${L(['poniedziałki', 'wtorki', 'środy', 'czwartki', 'piątki', 'soboty', 'niedziele'][wdTop], ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'][wdTop])}</b> – ${money(wdAvg[wdTop])} a day on average over the last 3 months.`)}</p>` : ''}</section>
   </div>

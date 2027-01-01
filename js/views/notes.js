@@ -120,7 +120,7 @@ function docHtml(rid, n) {
       </span>
     </div>
     <div class="nd-page">
-      <textarea class="nd-title" rows="1" placeholder="${L('Bez tytułu', 'Untitled')}" autocomplete="off">${esc(n.title || '')}</textarea>
+      <textarea class="nd-title" rows="1" placeholder="${L('Bez tytułu', 'Untitled')}" aria-label="${L('Tytuł notatki', 'Note title')}" autocomplete="off">${esc(n.title || '')}</textarea>
       <div class="nd-meta"><small class="muted nd-when">${n.updated ? L(`Zmieniono ${fmtWhen(n.updated)}`, `Edited ${fmtWhen(n.updated)}`) : L('Nowa notatka', 'New note')}</small>
         ${noteTags(n).map((t) => pill(t, (n.tags || []).includes(t))).join('')}
         <button type="button" class="nb-addtag" data-addtag>+ ${L('etykieta', 'tag')}</button><form class="nb-tagf" hidden><input class="nb-tagin" placeholder="${L('etykieta', 'tag')}" aria-label="${L('Nowa etykieta', 'New tag')}" autocomplete="off" autocapitalize="none" enterkeyhint="done" maxlength="30"><button class="nb-tagok" aria-label="${L('Dodaj etykietę', 'Add tag')}">${icon('check', 16)}</button></form></div>
@@ -144,7 +144,8 @@ export function render(p = {}) {
   const q = (p.q || '').trim().toLowerCase(), tag = (p.tag || '').toLowerCase();
   const all = notes().sort(sortNotes);
   const tagCount = {}; for (const r of all) for (const t of noteTags(r.data)) tagCount[t] = (tagCount[t] || 0) + 1;
-  const list = all.filter((r) => (!tag || noteTags(r.data).includes(tag)) && (!q || `${r.data.title || ''}\n${r.data.body || ''}`.toLowerCase().includes(q)));
+  const pages = q || tag ? all : all.filter((r) => !r.data.inbox); // myśli z „Do posortowania” nie powtarzają się na liście stron
+  const list = pages.filter((r) => (!tag || noteTags(r.data).includes(tag)) && (!q || `${r.data.title || ''}\n${r.data.body || ''}`.toLowerCase().includes(q)));
   const tags = Object.entries(tagCount).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const selId = p.n === 'new' ? 'new' : (p.n && db.get(p.n) ? p.n : (wide() ? list[0]?.id || 'new' : null));
   const open = !!p.n;
@@ -154,11 +155,11 @@ export function render(p = {}) {
     ${inboxCard(all)}
     <div class="nb${open ? ' has-open' : ''}">
       <aside class="nb-list card">
-        <div class="nb-list-h"><h3>${L('Strony', 'Pages')} <small class="muted">${all.length || ''}</small></h3><a class="nd-new" href="${link(p, { n: 'new' })}" title="${L('Nowa notatka', 'New note')}" aria-label="${L('Nowa notatka', 'New note')}">${icon('plus', 18)}</a></div>
+        <div class="nb-list-h"><h3>${L('Strony', 'Pages')} <small class="muted">${pages.length || ''}</small></h3><a class="nd-new" href="${link(p, { n: 'new' })}" title="${L('Nowa notatka', 'New note')}" aria-label="${L('Nowa notatka', 'New note')}">${icon('plus', 18)}</a></div>
         <div class="nb-find"><label class="nt-search">${icon('search', 16)}<input type="search" name="q" value="${esc(p.q || '')}" placeholder="${L('Szukaj', 'Search')}" aria-label="${L('Szukaj w notatkach', 'Search notes')}"></label>${tags.length ? `<button type="button" class="nb-tags" data-tags aria-expanded="${tagsOpen}" aria-controls="nb-filter" title="${L('Etykiety', 'Tags')}" aria-label="${L('Filtruj po etykiecie', 'Filter by tag')}">${icon('tag', 16)}</button>` : ''}</div>
         ${tag ? `<a class="nb-active" href="${link({ q: p.q })}" style="--tc:${tagCol(tag)}" aria-label="${L(`Usuń filtr: ${esc(tag)}`, `Clear filter: ${esc(tag)}`)}">${esc(tag)} ${icon('close', 12)}</a>` : ''}
         ${tags.length ? `<div class="nb-filter" id="nb-filter"${tagsOpen ? '' : ' hidden'}><a href="${link({ q: p.q })}" class="${tag ? '' : 'on'}">${L('Wszystkie', 'All')}</a>${tags.map(([t, c]) => `<a href="${link({ q: p.q }, { tag: t })}" class="${t === tag ? 'on' : ''}" style="--tc:${tagCol(t)}">${esc(t)} <small>${c}</small></a>`).join('')}</div>` : ''}
-        <div class="nb-rows">${selId === 'new' ? `<a class="nb-row on" href="${link(p, { n: 'new' })}"><span class="nb-row-t"><b>${L('Nowa notatka', 'New note')}</b></span><span class="nb-row-p">&nbsp;</span></a>` : ''}${!all.length ? (selId === 'new' ? '' : `<p class="muted nb-none">${L('Pusto. Wpisz myśl w polu wyżej albo kliknij +.', 'Empty. Type a thought above or click +.')}</p>`)
+        <div class="nb-rows">${selId === 'new' ? `<a class="nb-row on" href="${link(p, { n: 'new' })}"><span class="nb-row-t"><b>${L('Nowa notatka', 'New note')}</b></span><span class="nb-row-p">&nbsp;</span></a>` : ''}${!pages.length ? (selId === 'new' ? '' : `<p class="muted nb-none">${L('Pusto. Wpisz myśl w polu wyżej albo kliknij +.', 'Empty. Type a thought above or click +.')}</p>`)
           : !list.length ? `<p class="muted nb-none">${L('Nic nie pasuje.', 'Nothing matches.')}</p>` : list.map((r) => row(r, r.id === selId, p)).join('')}</div>
       </aside>
       <section class="nb-page">${open ? `<a class="nb-back" href="${link(p)}">${icon('left', 16)} ${L('Wszystkie notatki', 'All notes')}</a>` : ''}<div class="nb-doc" data-page="${selId || ''}"></div>${open ? `<button type="button" class="fab nd-save" data-save>${icon('check', 22)}<span>${L('Zapisz', 'Save')}</span></button>` : ''}</section>
