@@ -3,6 +3,7 @@
 import * as db from './db.js';
 import { addDays, parseISO, dowMon, weekStart, today, sum } from './util.js';
 import { L, locale, isPL, plural, withLang } from './i18n.js';
+import { STAGE } from './outfits.js';
 
 export const PALETTE = ['#7c6cf2', '#4f8ff7', '#2ec4b6', '#22c55e', '#f5a524', '#fb7a3c', '#ef4444', '#ec4899', '#a855f7', '#14b8a6', '#38bdf8', '#e11d48'];
 
@@ -18,6 +19,7 @@ export const MODULES = {
   aktywnosci: mod('Aktywności', 'Activities', 'kajak, squash, siłownia i wszystko inne ze Stravy', 'kayak, squash, gym and everything else from Strava'),
   cialo: mod('Ciało', 'Body', 'waga, trend, BMI, waga a ruch', 'weight, trend, BMI, weight vs exercise'),
   magia: mod('Magia karciana', 'Card magic', 'sesje ćwiczeń, biblioteka: tricks, sleights, flourishes', 'practice sessions, library: tricks, sleights, flourishes'),
+  ...(STAGE ? { szafa: mod('Szafa', 'Wardrobe', 'zdjęcia ubrań i zestawy pod pogodę', 'photos of your clothes and outfits for the weather') } : {}),
   kuchnia: mod('Kuchnia', 'Kitchen', 'dania ze zdjęciami i ocenami, książka przepisów', 'dishes with photos and ratings, recipe book'),
   zadania: mod('Zadania', 'Tasks', 'lista zadań z terminami', 'to-do list with due dates'),
   zakupy: mod('Zakupy', 'Shopping', 'lista zakupów, dyktowanie, składniki z przepisów', 'shopping list, dictation, ingredients from recipes'),
@@ -53,7 +55,7 @@ export const DEFAULT_SETTINGS = {
   lang: /^pl\b/i.test(navigator.language || '') ? 'pl' : 'en', // nowa osoba: język przeglądarki
   // Start nowej osoby: najczęstsze zakładki włączone; niszowe (magia, geocaching, język)
   // wyłączone – włącza się je w karcie „Zacznij” albo w Ustawieniach. Nawyk modułu jest włączony tylko z modułem.
-  modules: { ...Object.fromEntries(Object.keys(MODULES).map((k) => [k, true])), magia: false, geo: false, jezyk: false },
+  modules: { ...Object.fromEntries(Object.keys(MODULES).map((k) => [k, true])), magia: false, geo: false, jezyk: false, szafa: false },
   habits: [
     { id: 'sen', name: 'Sen', type: 'number', unit: 'h', goal: 7.5, color: '#a855f7', active: true },
     { id: 'woda', name: 'Woda', type: 'check', color: '#38bdf8', active: true },
@@ -89,7 +91,7 @@ export function settings() {
   const { theme: _t, lang: _l, tv: _v, ...tpl } = db.template() || {};
   const s = db.getSettings({ ...DEFAULT_SETTINGS, ...tpl });
   // Kto ma już własne ustawienia, a w zapisie brak jakiegoś modułu, ma go włączonego jak dawniej (wyłączone są tylko u nowych osób)
-  const allOn = Object.fromEntries(Object.keys(MODULES).map((k) => [k, true]));
+  const allOn = { ...Object.fromEntries(Object.keys(MODULES).map((k) => [k, true])), szafa: false }; // Szafa: każdy włącza ją sam
   s.modules = { ...(db.get('settings')?.data ? allOn : DEFAULT_SETTINGS.modules), ...(s.modules || {}) };
   if (!Array.isArray(s.habits)) s.habits = structuredClone(DEFAULT_SETTINGS.habits); // uszkodzony zapis – bez wywracania widoków
   const raw = db.get('settings')?.data;
@@ -137,7 +139,9 @@ export const TABS = {
   get ludzie() { return L('Ludzie', 'People'); },
   get muzyka() { return L('Muzyka', 'Music'); },
   get sekunda() { return L('Wspominki', 'Memories'); },
+  get szafa() { return L('Szafa', 'Wardrobe'); },
 };
+if (!STAGE) delete TABS.szafa;
 // Dawne domyślne nazwy Migawek – zapisane w ustawieniach traktujemy jak „brak własnej nazwy”
 const DEFAULT_NAMES = { sekunda: ['daily snippets', 'snapshots', 'migawki', 'sekunda', 'wspominki', 'memories'] };
 // Własna nazwa zakładki; pusta albo równa domyślnej (w którymkolwiek języku) = domyślna, zależna od języka
@@ -165,7 +169,7 @@ export const tabOrder = (s = settings()) => {
 export const NAV_GROUPS = () => [
   { id: 'day', label: L('Na co dzień', 'Everyday'), keys: ['dzis', 'kalendarz', 'zadania', 'zakupy', 'notatki'] },
   { id: 'me', label: L('Rozwój i ruch', 'Growth & movement'), keys: ['cele', 'nawyki', 'aktywnosci', 'bieganie', 'rower', 'cialo', 'jezyk', 'magia'] },
-  { id: 'life', label: L('Dom i życie', 'Home & life'), keys: ['kuchnia', 'finanse', 'muzyka'] },
+  { id: 'life', label: L('Dom i życie', 'Home & life'), keys: ['kuchnia', 'szafa', 'finanse', 'muzyka'] },
   { id: 'world', label: L('Świat i wspomnienia', 'World & memories'), keys: ['sekunda', 'podroze', 'geo', 'ludzie'] },
 ];
 export const navGroupOf = (k) => { const g = NAV_GROUPS(); const i = g.findIndex((x) => x.keys.includes(k)); return i < 0 ? g.length - 1 : i; };
@@ -379,6 +383,7 @@ export const PAGE_SUBS = {
   get magia() { return L('Ćwiczenia z kartami i biblioteka sztuczek.', 'Card practice and your trick library.'); },
   get kuchnia() { return L('Co gotujesz, przepisy i plan posiłków.', 'What you cook, recipes and meal plans.'); },
   get finanse() { return L('Na co idą pieniądze i ile zostało do końca miesiąca.', 'Where your money goes and how much is left this month.'); },
+  get szafa() { return L('Twoje ubrania i zestawy pod pogodę.', 'Your clothes and outfits for the weather.'); },
   get ludzie() { return L('Urodziny bliskich i pomysły na prezent.', 'Birthdays and gift ideas.'); },
   get muzyka() { return L('Czego słuchasz i co z tego wychodzi w statystykach.', 'What you listen to and what the stats say about it.'); },
   get sekunda() { return L('Zdjęcie z każdego dnia, wspomnienia sprzed lat i podsumowanie roku.', 'A photo from each day, memories from past years and your year in review.'); },

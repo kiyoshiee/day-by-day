@@ -83,7 +83,7 @@ const fresh = () => !!localStorage.getItem(NEW_KEY) && db.allRecords().filter((r
 export const showStart = () => !localStorage.getItem(START_KEY) && (!db.sync.user || fresh());
 
 // Zakładki do wyboru na starcie (Aktywności włączają też Bieganie, Rower i Ciało – jak w Ustawieniach)
-const START_MODULES = ['kalendarz', 'zakupy', 'notatki', 'kuchnia', 'finanse', 'muzyka', 'aktywnosci', 'sekunda', 'podroze', 'ludzie', 'jezyk', 'magia', 'geo'];
+const START_MODULES = ['kalendarz', 'zakupy', 'notatki', 'kuchnia', 'finanse', 'muzyka', 'aktywnosci', 'sekunda', 'podroze', 'ludzie', 'jezyk', 'magia', 'geo', ...(M.MODULES.szafa ? ['szafa'] : [])];
 const moduleKeys = (k) => (k === 'aktywnosci' ? ['bieganie', 'rower', 'aktywnosci', 'cialo'] : [k]);
 
 const chip = (attr, key, on, label) => `<button type="button" class="pill${on ? ' on' : ''}" ${attr}="${esc(key)}" aria-pressed="${on}">${on ? icon('check', 14) : ''}${esc(label)}</button>`;

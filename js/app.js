@@ -28,6 +28,8 @@ import * as adminView from './views/admin.js';
 import * as goalsView from './views/goals.js';
 import * as notesView from './views/notes.js';
 import * as peopleView from './views/people.js';
+import * as wardrobe from './views/wardrobe.js';
+import { STAGE } from './outfits.js';
 import { isOwner, refreshOwner } from './owner.js';
 import { newsBar } from './newsbar.js';
 import { rollTasks } from './repeat.js';
@@ -57,6 +59,7 @@ const ROUTES = {
   podroze: { label: 'Podróże', icon: 'globe', view: travel },
   finanse: { label: 'Finanse', icon: 'wallet', view: finance },
   ludzie: { label: 'Ludzie', icon: 'users', view: peopleView },
+  ...(STAGE ? { szafa: { label: 'Szafa', icon: 'shirt', view: wardrobe } } : {}),
   muzyka: { label: 'Muzyka', icon: 'music', view: music },
   sekunda: { label: 'Wspominki', icon: 'film', view: second },
   rok: { label: 'Twój rok', icon: 'star', view: yearView }, // poza menu: z „Dziś”, Nawyki → Rok, Finanse → Rok

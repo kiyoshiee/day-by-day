@@ -79,7 +79,7 @@ export function syncWeather({ history = false } = {}) {
     const s = store(); let changed = false;
     try {
       if (Date.now() - s.recentAt > 3 * 3600e3) {
-        Object.assign(s.days, await fetchRange(`https://api.open-meteo.com/v1/forecast?latitude=${l.lat}&longitude=${l.lon}&past_days=92&forecast_days=1&${DAILY}`));
+        Object.assign(s.days, await fetchRange(`https://api.open-meteo.com/v1/forecast?latitude=${l.lat}&longitude=${l.lon}&past_days=92&forecast_days=2&${DAILY}`));
         s.recentAt = Date.now(); changed = true;
       }
       if (history) {

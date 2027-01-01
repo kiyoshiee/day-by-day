@@ -92,7 +92,7 @@ function modulesCard() {
 }
 
 // „Ostatni wpis: …” zamiast opisu modułu, gdy są już wpisy – widać, czego się nie używa (najnowsza zmiana w rekordach tego modułu)
-const MOD_KINDS = { bieganie: ['run'], rower: ['ride'], aktywnosci: ['act'], cialo: ['body'], magia: ['magic', 'trick'], kuchnia: ['meal', 'recipe'], zadania: ['task'], zakupy: ['shop'], notatki: ['note'], ludzie: ['person'], kalendarz: ['event'], jezyk: ['lang', 'word'], geo: ['geo', 'cache'], podroze: ['place', 'country'], finanse: ['tx', 'sub', 'asset'], muzyka: ['music'], sekunda: ['frame'] };
+const MOD_KINDS = { bieganie: ['run'], rower: ['ride'], aktywnosci: ['act'], cialo: ['body'], magia: ['magic', 'trick'], kuchnia: ['meal', 'recipe'], zadania: ['task'], zakupy: ['shop'], notatki: ['note'], ludzie: ['person'], kalendarz: ['event'], jezyk: ['lang', 'word'], geo: ['geo', 'cache'], podroze: ['place', 'country'], finanse: ['tx', 'sub', 'asset'], muzyka: ['music'], sekunda: ['frame'], szafa: ['cloth', 'outfit', 'wear'] };
 let lastCache = null;
 function lastEntry(k) {
   if (!MOD_KINDS[k]) return '';

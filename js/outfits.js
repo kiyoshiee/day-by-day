@@ -1,0 +1,226 @@
+// Szafa: reguły dobierania zestawów. Bez ekranu i bez bazy, więc da się je sprawdzić testem.
+// Rekordy: cloth { name, cat, colors[], warm 1-3, occ[], rain, photo, state: 'ok'|'wash'|'off', price, added, todo }
+//          outfit { items[], occ, fav, no (nie łącz), by: 'me'|'claude', note }, wear:<data> { date, items[], occ }
+//          inspo { photo, link, note, need: [{ cat, color }], by }
+
+// Ile Szafy widać: 0 nic, 1 katalog ubrań, 2 + zestawy, 3 + wnioski, 4 + inspiracje. Kolejny etap = zmiana tej liczby.
+const LIVE = 0;
+const local = typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+export const STAGE = local ? Number(localStorage.getItem('dpd.szafa') ?? 4) : LIVE;
+
+// Wszystko, co można stroić po pierwszych tygodniach noszenia
+export const RULES = {
+  bands: [[24, 'hot'], [17, 'warm'], [10, 'mild'], [3, 'cool'], [-99, 'cold']], // temperatura odczuwana w dzień od…
+  rainMm: 1, // od tylu mm szukamy rzeczy na deszcz
+  rest: { top: 4, full: 4, layer: 2, bottom: 2, shoes: 0, outer: 0, extra: 0 }, // ile dni rzecz odpoczywa po noszeniu
+  forgotten: 60, // po tylu dniach bez noszenia rzecz jest „zapomniana”
+  insightsFrom: 30, // od tylu zapisanych dni pokazujemy wnioski o noszeniu
+  show: 3, // ile propozycji naraz
+  pool: 16, // ile najlepszych rzeczy z kategorii bierzemy do łączenia
+};
+export const CATS = ['top', 'layer', 'bottom', 'full', 'shoes', 'outer', 'extra'];
+export const OCCS = ['day', 'work', 'out', 'sport'];
+// [kolor do pokazania, czy spokojny (pasuje do wszystkiego)]
+export const COLORS = {
+  black: ['#1d1d20', 1], white: ['#f7f7f5', 1], grey: ['#8f9297', 1], beige: ['#d6c3a1', 1], brown: ['#74502f', 1], navy: ['#1f2d4d', 1], denim: ['#54739b', 1],
+  red: ['#cf2e2e', 0], burgundy: ['#6d1f33', 0], pink: ['#eb9dbb', 0], orange: ['#e67a2a', 0], yellow: ['#edc53f', 0], green: ['#2f8a4d', 0], olive: ['#6b6b3a', 0], blue: ['#2c62c9', 0], sky: ['#9cc7e8', 0], purple: ['#7a4fb0', 0],
+  multi: ['conic-gradient(#cf2e2e, #edc53f, #2f8a4d, #2c62c9, #cf2e2e)', 0],
+};
+
+export const bandOf = (t) => RULES.bands.find(([from]) => t >= from)[1];
+export const feels = (max, min) => (min === null || min === undefined ? max : (2 * max + min) / 3); // dzień liczy się bardziej niż noc
+
+// Czego wymaga pogoda: dozwolone ciepło rzeczy [od, do] w kategorii; brak wpisu = tej warstwy nie zakładamy
+const NEED = {
+  hot: { top: [1, 1], full: [1, 1], bottom: [1, 2], shoes: [1, 2] },
+  warm: { top: [1, 2], full: [1, 2], bottom: [1, 2], shoes: [1, 2] },
+  mild: { top: [1, 3], full: [1, 3], bottom: [2, 3], shoes: [1, 3], layer: [1, 2] },
+  cool: { top: [1, 3], full: [2, 3], bottom: [2, 3], shoes: [2, 3], layer: [1, 3], outer: [2, 3] },
+  cold: { top: [1, 3], full: [2, 3], bottom: [2, 3], shoes: [2, 3], layer: [2, 3], outer: [3, 3] },
+};
+export function needs(band, rain) {
+  const n = { ...NEED[band] };
+  if (rain && !n.outer) n.outer = band === 'mild' ? [1, 2] : [1, 1];
+  return n;
+}
+
+// Kolory zestawu: najwyżej trzy, w tym jeden mocny; drugi wzór albo drugi mocny kolor obniża ocenę
+export function colorScore(items) {
+  const all = new Set(items.flatMap((x) => x.colors || [])), strong = [...all].filter((c) => COLORS[c] && !COLORS[c][1]);
+  const patterns = items.filter((x) => (x.colors || []).includes('multi')).length;
+  let s = 0;
+  if (strong.length === 1) s += 0.1;
+  if (strong.length === 2) s -= 3;
+  if (strong.length > 2) s -= 7;
+  if (patterns > 1) s -= 6;
+  if (all.size > 3) s -= 2 * (all.size - 3);
+  return s;
+}
+
+const daysBetween = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 864e5);
+// Ostatnie założenie i liczba założeń każdej rzeczy (do dnia `date` włącznie)
+export function wearStats(wears, date) {
+  const m = new Map();
+  for (const w of wears) {
+    if (!w.date || w.date > date) continue;
+    for (const id of new Set(w.items || [])) { const o = m.get(id) || { n: 0, last: '' }; o.n++; if (w.date > o.last) o.last = w.date; m.set(id, o); }
+  }
+  return m;
+}
+const pairKey = (a, b) => [a, b].sort().join('|');
+// Trzon zestawu (góra + dół albo sukienka + buty): po nim poznajemy „nie łącz” i powtórki
+export const coreKey = (items) => { const id = (c) => items.find((x) => x.cat === c)?.id; return id('full') ? pairKey(id('full'), id('shoes') || '') : pairKey(id('top') || '', id('bottom') || ''); };
+// Stały „los” z tekstu: te same dane i to samo `seed` dają te same propozycje
+const hash = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h = Math.imul(h ^ (h >>> 15), 2246822507); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
+
+const ready = (x) => !x.todo && (x.state || 'ok') === 'ok' && CATS.includes(x.cat);
+const fitsOcc = (x, occ) => !occ || !(x.occ || []).length || x.occ.includes(occ);
+
+/**
+ * Propozycje zestawów.
+ * { clothes, outfits, wears, date, occ, temp, rain, start (id rzeczy, od której zaczynamy), seed, limit }
+ * → { list: [{ items, score, why[] }], missing: [{ cat, why: 'none'|'occ'|'temp' }] }
+ */
+export function suggest({ clothes, outfits = [], wears = [], date, occ = '', temp = 15, rain = false, start = '', seed = 0, limit = RULES.show }) {
+  const band = bandOf(temp), need = needs(band, rain), stats = wearStats(wears, date);
+  const live = clothes.filter(ready), first = live.find((x) => x.id === start) || null;
+  const okTemp = (x) => { const r = need[x.cat]; return !!r && (x.warm || 2) >= r[0] && (x.warm || 2) <= r[1]; };
+  const single = (x) => {
+    const st = stats.get(x.id), rest = RULES.rest[x.cat] || 0, ago = st ? daysBetween(st.last, date) : null;
+    let s = 0;
+    if (ago !== null && ago < rest) s -= 6 * (1 - ago / rest);
+    if (ago === null || ago >= RULES.forgotten) s += 1;
+    if (rain && ['shoes', 'outer'].includes(x.cat)) s += x.rain ? 3 : -2;
+    if (occ && (x.occ || []).length === 1 && x.occ[0] === occ) s += 1;
+    return s + hash(`${seed}:${date}:${x.id}`) * 3;
+  };
+  // rzecz, od której zaczynasz, wchodzi zawsze, także wbrew pogodzie i okazji
+  const pool = (cat) => {
+    if (first?.cat === cat) return [first];
+    return live.filter((x) => x.cat === cat && fitsOcc(x, occ) && okTemp(x)).map((x) => [x, single(x)]).sort((a, b) => b[1] - a[1]).slice(0, RULES.pool).map(([x]) => x);
+  };
+  const P = Object.fromEntries(CATS.map((c) => [c, pool(c)]));
+  const why = (cat) => { const all = live.filter((x) => x.cat === cat); return !all.length ? 'none' : !all.some((x) => fitsOcc(x, occ)) ? 'occ' : 'temp'; };
+
+  const bases = [];
+  if (!['top', 'bottom'].includes(first?.cat)) for (const f of P.full) bases.push([f]);
+  if (first?.cat !== 'full') for (const t of P.top) for (const b of P.bottom) bases.push([t, b]);
+  const missing = [];
+  if (!bases.length) for (const c of first?.cat === 'full' ? ['full'] : ['top', 'bottom']) if (!P[c].length) missing.push({ cat: c, why: why(c) });
+  if (!P.shoes.length) missing.push({ cat: 'shoes', why: why('shoes') });
+  if (missing.length) return { list: [], missing };
+
+  const blocked = new Set(outfits.filter((o) => o.no).map((o) => coreKey(o.items.map((id) => clothes.find((x) => x.id === id)).filter(Boolean))));
+  const liked = new Set(outfits.filter((o) => o.fav).map((o) => coreKey(o.items.map((id) => clothes.find((x) => x.id === id)).filter(Boolean))));
+  const best = (items, list) => list.map((x) => [x, colorScore([...items, x]) + single(x)]).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+
+  const out = [];
+  for (const base of bases) for (const shoes of P.shoes) {
+    const items = [...base, shoes], key = coreKey(items);
+    if (blocked.has(key)) continue;
+    const thick = base.some((x) => (x.warm || 2) === 3 && x.cat !== 'bottom'); // gruby sweter zastępuje warstwę
+    if (first?.cat === 'layer' || (need.layer && !thick)) { const l = best(items, P.layer); if (l) items.push(l); }
+    if (first?.cat === 'outer' || need.outer) { const o = best(items, P.outer); if (o) items.push(o); }
+    let score = colorScore(items) * 1.5 + items.reduce((a, x) => a + single(x), 0) / items.length * 2;
+    if (liked.has(key)) score += 1.5;
+    out.push({ items, score, key });
+  }
+  out.sort((a, b) => b.score - a.score);
+  // trzy różne propozycje: najpierw bez powtórzonej góry i dołu, potem luźniej
+  const list = [], take = (ok) => { for (const o of out) { if (list.length >= limit) return; if (!list.includes(o) && ok(o)) list.push(o); } };
+  const shared = (a, b) => a.items.filter((x) => ['top', 'bottom', 'full'].includes(x.cat) && b.items.includes(x)).length;
+  const top = (o) => o.items.find((x) => ['top', 'full'].includes(x.cat));
+  take((o) => list.every((l) => shared(l, o) === 0)); take((o) => list.every((l) => top(l) !== top(o))); take((o) => list.every((l) => shared(l, o) <= 1 && l.key !== o.key)); take((o) => list.every((l) => l.key !== o.key));
+  for (const o of list) {
+    const extra = best(o.items, P.extra); // dodatek tylko, gdy nie psuje kolorów
+    if (extra && (first?.cat === 'extra' || colorScore([...o.items, extra]) >= colorScore(o.items))) o.items.push(extra);
+    o.items.sort((a, b) => CATS.indexOf(a.cat) - CATS.indexOf(b.cat));
+    o.why = [];
+    if (rain && o.items.some((x) => x.rain)) o.why.push('rain');
+    if (liked.has(o.key)) o.why.push('liked');
+    const old = o.items.find((x) => { const st = stats.get(x.id); return st && daysBetween(st.last, date) >= RULES.forgotten; });
+    if (old) o.why.push('forgotten');
+    const gap = ['layer', 'outer'].filter((c) => need[c] && !o.items.some((x) => x.cat === c) && !(c === 'layer' && o.items.some((x) => x.warm === 3 && ['top', 'full'].includes(x.cat))));
+    o.gap = gap; // brakuje np. ciepłej kurtki: zestaw pokazujemy, ale mówimy o tym
+  }
+  return { list, missing: [] };
+}
+
+// Zamienniki jednej rzeczy w zestawie, od najlepiej pasujących; rzeczy nie na tę pogodę na końcu
+export function swaps({ clothes, items, cat, wears = [], date, occ = '', temp = 15, rain = false }) {
+  const need = needs(bandOf(temp), rain), rest = items.filter((x) => x.cat !== cat), stats = wearStats(wears, date);
+  return clothes.filter((x) => ready(x) && x.cat === cat && !items.some((i) => i.id === x.id)).map((x) => {
+    const r = need[cat], cold = r && ((x.warm || 2) < r[0] || (x.warm || 2) > r[1]), st = stats.get(x.id);
+    const recent = st && daysBetween(st.last, date) < (RULES.rest[cat] || 0);
+    return { x, off: !!cold, s: colorScore([...rest, x]) - (cold ? 10 : 0) - (fitsOcc(x, occ) ? 0 : 5) - (recent ? 3 : 0) + (rain && x.rain ? 2 : 0) };
+  }).sort((a, b) => b.s - a.s);
+}
+
+// ---------- Wnioski ----------
+const combos = (list) => {
+  const by = (c) => list.filter((x) => x.cat === c), shoes = by('shoes'); let n = 0;
+  const ok = (items) => colorScore(items) >= 0 && OCCS.some((o) => items.every((x) => fitsOcc(x, o)));
+  for (const s of shoes) { for (const f of by('full')) if (ok([f, s])) n++; for (const t of by('top')) for (const b of by('bottom')) if (ok([t, b, s])) n++; }
+  return n;
+};
+// Ile nowych pasujących zestawów da jedna spokojna rzecz więcej w danej kategorii
+export function whatToBuy(clothes) {
+  const live = clothes.filter((x) => !x.todo && x.state !== 'off'), now = combos(live);
+  const gain = ['top', 'bottom', 'shoes'].map((cat) => ({ cat, have: live.filter((x) => x.cat === cat).length, plus: combos([...live, { id: '?', cat, colors: ['grey'], warm: 2, occ: [] }]) - now })).sort((a, b) => b.plus - a.plus);
+  return { now, gain };
+}
+export function insights(clothes, wears, date) {
+  const stats = wearStats(wears, date), live = clothes.filter((x) => !x.todo && x.state !== 'off');
+  const rows = live.map((x) => { const st = stats.get(x.id); return { x, n: st?.n || 0, last: st?.last || '', idle: daysBetween(st?.last || x.added || date, date), per: Number(x.price) > 0 && st?.n ? Number(x.price) / st.n : null }; });
+  return {
+    days: new Set(wears.filter((w) => w.date <= date && (w.items || []).length).map((w) => w.date)).size,
+    most: rows.filter((r) => r.n).sort((a, b) => b.n - a.n || b.last.localeCompare(a.last)),
+    idle: rows.filter((r) => r.idle >= RULES.forgotten).sort((a, b) => b.idle - a.idle),
+    cost: rows.filter((r) => r.per !== null).sort((a, b) => b.per - a.per),
+    cats: CATS.map((cat) => ({ cat, n: live.filter((x) => x.cat === cat).length })).filter((c) => c.n),
+  };
+}
+
+// ---------- Inspiracje ----------
+// Kolory „prawie takie same”, gdy nie ma dokładnie tego z inspiracji
+const NEAR = [['black', 'navy', 'grey'], ['white', 'beige', 'grey'], ['navy', 'denim', 'blue'], ['brown', 'beige'], ['red', 'burgundy'], ['green', 'olive'], ['sky', 'denim', 'blue'], ['pink', 'purple', 'burgundy'], ['orange', 'yellow', 'brown']];
+// Odtwarza inspirację z własnych rzeczy: [{ need, x (rzecz albo null), exact }]
+export function recreate(need, clothes) {
+  const used = new Set();
+  return need.map((n) => {
+    const own = clothes.filter((x) => ready(x) && x.cat === n.cat && !used.has(x.id));
+    const exact = own.find((x) => (x.colors || [])[0] === n.color) || own.find((x) => (x.colors || []).includes(n.color));
+    const near = exact || own.find((x) => NEAR.some((g) => g.includes(n.color) && (x.colors || []).some((c) => g.includes(c))));
+    if (near) used.add(near.id);
+    return { need: n, x: near || null, exact: !!exact };
+  });
+}
+
+// ---------- Kolor ze zdjęcia ----------
+const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+function hsv([r, g, b]) {
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  const h = !d ? 0 : mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, mx ? d / mx : 0, mx / 255];
+}
+const SWATCH = Object.entries(COLORS).filter(([k]) => !['multi', 'black', 'white'].includes(k)).map(([k, [c]]) => [k, hsv(hex(c))]);
+export function colorName(rgb) {
+  const [h, s, v] = hsv(rgb);
+  if (v < 0.2) return 'black';
+  if (s < 0.1) return v > 0.85 ? 'white' : v < 0.28 ? 'black' : 'grey';
+  let best = 'grey', bd = Infinity;
+  for (const [k, [h2, s2, v2]] of SWATCH) {
+    const dh = Math.min(Math.abs(h - h2), 360 - Math.abs(h - h2)) / 180;
+    const d = (dh * 3 * Math.min(1, s * 2)) ** 2 + (s - s2) ** 2 + (v - v2) ** 2;
+    if (d < bd) { bd = d; best = k; }
+  }
+  return best;
+}
+// Piksele RGBA → najwyżej dwa główne kolory (drugi tylko, gdy zajmuje co najmniej jedną czwartą); cztery i więcej = wzór
+export function mainColors(px) {
+  const n = {}, step = 4 * Math.max(1, Math.round(px.length / 4 / 6007)); let all = 0; // ok. 6 tys. próbek wystarcza
+  for (let i = 0; i < px.length; i += step) { if (px[i + 3] < 128) continue; const c = colorName([px[i], px[i + 1], px[i + 2]]); n[c] = (n[c] || 0) + 1; all++; }
+  const top = Object.entries(n).sort((a, b) => b[1] - a[1]);
+  if (top.filter(([, k]) => k / all >= 0.08).length >= 4) return ['multi'];
+  return top.filter(([, k], i) => i === 0 || (i === 1 && k / all >= 0.25)).map(([c]) => c);
+}
