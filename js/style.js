@@ -137,10 +137,10 @@ export function fitScore(items, sport = false) {
   if (is(low, 'leggings') && !sport && a <= 0 && !['layer'].includes(up.cat)) return -1.5; // legginsy chcą czegoś dłuższego albo luźniejszego na górze
   return a > 0 && b > 0 ? -1 : a * b < 0 ? 0.7 : short && b > 0 ? 0.5 : 0;
 }
-// Suma ocen z tabel; `bad` = coś z czymś się wyklucza
-export function pairScore(items, sport = false) {
+// Suma ocen z tabel; `bad` = coś z czymś się wyklucza, `evening` = wyjście
+export function pairScore(items, sport = false, evening = false) {
   const up = face(items), by = (c) => items.find((x) => x.cat === c), low = by('bottom'), sh = by('shoes'), out = by('outer'), full = by('full'), body = full || low, v = [];
-  if (sh && body) v.push(sport && typeOf(sh) === 'sport' ? 2 : cell(SHOES, sh, body));
+  if (sh && body) v.push(sport && typeOf(sh) === 'sport' ? 2 : !evening && is(sh, 'heels') && is(body, 'mini', 'dmini') ? -0.5 : cell(SHOES, sh, body)); // im krótszy dół, tym niższy obcas; na wyjście szpilki do mini są w porządku
   if (full) v.push(up === full ? 2 : cell(OVER, up, full)); // sukienka sama jest już gotową górą i dołem
   if (up && low && up !== full) v.push(cell(TOPS, up, low));
   if (up && sh && !full) { const gap = Math.abs(TYPES[typeOf(up)].f - TYPES[typeOf(sh)].f); v.push(gap >= (MODE === 'm' ? 2.5 : 3) || (typeOf(sh) === 'sport' && gap >= 1.5) ? -1 : gap <= 1 ? 0.5 : 0); }
@@ -166,8 +166,9 @@ const TARGET = [[-10, 1.5], [-5, 1.45], [0, 1.4], [5, 1.25], [10, 1.05], [15, 0.
 export function target(t) { if (t <= -10) return 1.5; for (let i = 1; i < TARGET.length; i++) { const [b, y] = TARGET[i], [a, x] = TARGET[i - 1]; if (t <= b) return x + ((y - x) * (t - a)) / (b - a); } return 0.2; }
 // Do 8° jedna rzecz pod kurtką nie wystarczy, chyba że to gruby golf, tunika albo sukienka; razem bez okrycia ma być 0,6 clo. Od 8 do 12° to tylko gorsza propozycja.
 export const COLD = 8;
+export const DRESS_COLD = 5; // poniżej tylu stopni nawet gruba sukienka chce swetra, kardiganu albo golfa pod spodem
 export function warmScore(items, t) {
-  const inside = warmth(items.filter((x) => x.cat !== 'outer'), t), body = items.filter((x) => ['top', 'layer', 'full'].includes(x.cat)), lone = body.length === 1 && !(body[0].warm === 3 && (body[0].cat === 'full' || is(body[0], 'tneck', 'tunic'))), thin = lone || inside < 0.6, d = warmth(items, t) - target(t);
+  const inside = warmth(items.filter((x) => x.cat !== 'outer'), t), body = items.filter((x) => ['top', 'layer', 'full'].includes(x.cat)), lone = body.length === 1 && !(body[0].warm === 3 && (body[0].cat === 'full' ? t >= DRESS_COLD : is(body[0], 'tneck', 'tunic'))), thin = lone || inside < 0.6, d = warmth(items, t) - target(t);
   return { bad: t <= COLD && thin, s: (t > COLD && t <= 12 && thin ? -2 : 0) + (d < 0 ? 6 * d : 0) - (t >= 20 ? 8 : 2) * Math.max(0, d - (t >= 20 ? 0.15 : 0.6)) };
 }
 // Rzeczy na temperaturę: w mróz buty za kostkę, latem przewiewne; krótkie rzeczy nie na chłód
