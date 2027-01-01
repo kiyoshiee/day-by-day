@@ -71,7 +71,7 @@ function dayTab(md, from) {
       <div class="frame-img">${f ? `<img data-blob="${esc(f.data.path)}" alt="${date}" data-action="zoom" data-date="${date}">`
         : `<label class="frame-empty">${icon('camera', 22)}<span>${L('dodaj zdjęcie', 'add a photo')}</span><input type="file" accept="image/*" hidden data-action="upload" data-date="${date}"></label>`}</div>
       ${(() => { const s = M.moduleOn('muzyka') ? MU.songOf(MU.dayRec(date)) : null; return s ? `<a class="frame-song" href="#/muzyka?d=${date}">${ico('music')} ${esc(s.t)} <span class="muted">– ${esc(s.a)}</span></a>` : ''; })()}
-      <div class="frame-meta"><b>${y}</b><span class="muted small">${cap(new Date(date + 'T12:00').toLocaleDateString(locale(), { weekday: 'long' }))}${f ? ` · <a href="#/migawki?tab=rok&y=${y}">${L('cały rok →', 'whole year →')}</a>` : ''}</span></div>
+      <div class="frame-meta"><b>${y}</b><span class="muted small">${cap(new Date(date + 'T12:00').toLocaleDateString(locale(), { weekday: 'long' }))}${f ? ` · <a href="#/migawki?tab=rok&y=${y}">${L('cały rok →', 'whole year →')}</a>` : ` · <button type="button" class="link-btn small" data-action="day" data-date="${date}">${L('miejsce i szczegóły', 'place and details')}</button>`}</span></div>
       ${daySummary(date, idx)}
     </article>`;
   }).join('');
@@ -186,6 +186,12 @@ function lightbox(date) {
     document.addEventListener('keydown', key);
   };
   show(date);
+}
+
+// Dzień bez zdjęcia: to samo okno co pod klatką, żeby dało się wpisać miejsce
+function dayModal(d) {
+  const m = openModal(`<h2>${fmtDate(d)}</h2><div class="center" data-daysum>${daySummary(d, M.buildIndex())}</div>${dayDetails(d)}`);
+  bindDayDetails(m, d);
 }
 
 async function saveFrame(date, file) {
@@ -448,6 +454,8 @@ export function mount(el, p, ctx) {
   el.addEventListener('click', (e) => {
     const t = e.target.closest('[data-action="zoom"]');
     if (t) lightbox(t.dataset.date);
+    const dd = e.target.closest('[data-action="day"]');
+    if (dd) dayModal(dd.dataset.date);
     if (e.target.closest('[data-action="places"]')) placesModal();
   });
   el.addEventListener('change', async (e) => {

@@ -47,7 +47,7 @@ export function render(p) {
   const w0 = weekStart(d), w1 = addDays(w0, 6), dy = d.slice(0, 4), dayN = byDate[d]?.plays || 0, weekN = sumIn(w0, w1);
   const mon = (x) => MONTHS_SHORT[Number(x.slice(5, 7)) - 1];
   const weekLabel = w0 === weekStart(t) ? L('Ten tydzień', 'This week') : `${Number(w0.slice(8))}${mon(w0) === mon(w1) ? '' : ` ${mon(w0)} `}–${mon(w0) === mon(w1) ? '' : ' '}${Number(w1.slice(8))} ${mon(w1)}`;
-  const y = Number(p.y) || Number(dy);
+  const y = Number(p.y) || Number(p.d || !recs.length || recs[0].date >= dy ? dy : recs[0].date.slice(0, 4)); // w nowym roku bez odsłuchań: ostatni z danymi
   const yearPlays = recs.filter((r) => r.date.startsWith(String(y))).map((r) => r.plays || 0);
   const maxP = Math.max(1, ...yearPlays);
   const years = [...new Set(recs.map((r) => r.date.slice(0, 4)))].sort().reverse();

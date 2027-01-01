@@ -105,6 +105,7 @@ export function render(p) {
       <span class="run-date">${Number(a.date.slice(8))}<small>${MONTHS_SHORT[Number(a.date.slice(5, 7)) - 1]}${a.date.slice(0, 4) !== t.slice(0, 4) ? ` ’${a.date.slice(2, 4)}` : ''}</small></span>
       <span class="act-emoji" style="--c:${i.color}">${i.emoji}</span>
       <span class="run-main"><span><b>${esc(i.label)}</b>${a.sec ? ` · ${fmtDuration(a.sec)}` : ''}${a.km ? ` · ${Number(a.km).toLocaleString(locale(), { maximumFractionDigits: 1 })} km` : ''}</span><small class="muted">${esc([a.name, a.note].filter(Boolean).join(' · ').slice(0, 140))}</small></span></button></li>`; }).join('')}</ul>`
+    : every.length ? emptyState(yp.sel === 'all' ? L('Nie ma takich aktywności.', 'No such activities.') : L(`W ${yp.sel} nie ma jeszcze aktywności.`, `No activities in ${yp.sel} yet.`), `<a class="btn ghost" href="#/aktywnosci?y=all">${L('Zobacz wszystkie lata', 'See all years')}</a>`)
     : emptyState(L('Kajak, squash, siłownia, spacer… Dodaj je ręcznie albo wczytaj plik ze Stravy. Biegi i rower same trafią do swoich zakładek.', 'Kayak, squash, gym, walks… Add them by hand or load your Strava file. Runs and rides go to their own tabs.'), `<div class="form-actions"><button class="btn ghost" data-action="import">${icon('upload', 16)} ${L('Import ze Stravy', 'Import from Strava')}</button><button class="btn" data-action="add">${icon('plus', 16)} ${L('Dodaj aktywność', 'Add activity')}</button></div>`)}</section>`;
 }
 

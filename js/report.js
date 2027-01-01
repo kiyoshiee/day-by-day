@@ -47,7 +47,7 @@ export const infoHtml = (i) => `<dl class="rep-info">${Object.entries(LABELS()).
 const draft = { msg: '', contact: '' }; // przerysowanie strony nie gubi tekstu
 export function reportHtml() {
   const u = db.sync.user;
-  return `<section class="card"><form class="form" data-report>
+  return `<section class="card"><form class="form" data-report data-draft>
     <label>${L('Co nie działa?', 'What isn’t working?')}<textarea name="msg" rows="5" maxlength="2000" required placeholder="${L('np. Klikam Zakupy w menu i wraca mnie na Dziś', 'e.g. I tap Shopping in the menu and it takes me back to Today')}">${esc(draft.msg)}</textarea></label>
     ${u ? '' : `<label>${L('E-mail, jeśli chcesz odpowiedź', 'Email, if you’d like a reply')}<input name="contact" type="email" maxlength="200" autocomplete="email" placeholder="${L('np. ola@poczta.pl', 'e.g. sam@mail.com')}" value="${esc(draft.contact)}"></label>`}
     <div class="form-actions"><button type="button" class="btn ghost" data-report-copy hidden>${L('Skopiuj treść', 'Copy the text')}</button><button class="btn">${L('Wyślij zgłoszenie', 'Send report')}</button></div>

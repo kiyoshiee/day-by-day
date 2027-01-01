@@ -132,9 +132,11 @@ function moodHeat(y) {
     <p class="heat-legend mood-legend">${names.map((n, i) => `<span><i style="background:${MOOD_C[i]}"></i>${n}</span>`).join('')}<span>${L('dni z wpisem', 'days logged')}: <b>${ms.length}</b> · ${L('średnio', 'average')}: <b>${fmtNum(avg, 1)}</b></span></p></section>`;
 }
 
+// W styczniu na start miniony rok, bo bieżący jest jeszcze pusty
+const startYear = (years) => { const y = Number(today().slice(0, 4)); return today().slice(5, 7) === '01' && years.includes(y - 1) ? y - 1 : y; };
 export function render(p, base = '#/rok?') {
   const years = yearsWithData();
-  const y = years.includes(Number(p.y)) ? Number(p.y) : Number(today().slice(0, 4));
+  const y = years.includes(Number(p.y)) ? Number(p.y) : startYear(years);
   const S = yearSummary(y);
   const i = years.indexOf(y);
   const all = slides(S), cur = y === Number(today().slice(0, 4));
@@ -144,7 +146,7 @@ export function render(p, base = '#/rok?') {
     ${GROUPS.map(([k, name]) => { const l = all.filter((s) => s.g === k).sort((a, b) => !!(a.wide && a.viz) - !!(b.wide && b.viz)); return l.length ? `<h4>${name}</h4><div class="yr-tiles">${l.map(tile).join('')}</div>` : ''; }).join('') || emptyState(L('Za mało danych z tego roku.', 'Not enough data for this year.'))}</section>`;
   return `<header class="page-head"><div><p class="eyebrow">${L('Podsumowanie', 'Summary')}</p><h1>${L(`Twój ${y}`, `Your ${y}`)}</h1></div>
     ${S.activeDays >= MIN_STORY_DAYS ? `<div class="head-actions"><button class="btn" data-action="story">${icon('film', 18)} ${L('Opowieść', 'Story')}</button></div>` : ''}</header>
-  <div class="toolbar"><a class="icon-btn${i > 0 ? '' : ' disabled'}" href="${base}y=${years[i - 1] || y}" aria-label="${L('Poprzedni rok', 'Previous year')}" title="${L('Poprzedni rok', 'Previous year')}">${icon('left')}</a><h2 class="month-title">${y}</h2><a class="icon-btn${i < years.length - 1 ? '' : ' disabled'}" href="${base}y=${years[i + 1] || y}" aria-label="${L('Następny rok', 'Next year')}" title="${L('Następny rok', 'Next year')}">${icon('right')}</a>${todayBtn('#/rok', y === Number(today().slice(0, 4)))}</div>
+  <div class="toolbar"><a class="icon-btn${i > 0 ? '' : ' disabled'}" href="${base}y=${years[i - 1] || y}" aria-label="${L('Poprzedni rok', 'Previous year')}" title="${L('Poprzedni rok', 'Previous year')}">${icon('left')}</a><h2 class="month-title">${y}</h2><a class="icon-btn${i < years.length - 1 ? '' : ' disabled'}" href="${base}y=${years[i + 1] || y}" aria-label="${L('Następny rok', 'Next year')}" title="${L('Następny rok', 'Next year')}">${icon('right')}</a>${todayBtn(`${base}y=${today().slice(0, 4)}`, y === Number(today().slice(0, 4)))}</div>
   ${numbers}
   <section class="panel-dark yr-heat"><div class="heat-head"><h3>${L('Każdy dzień roku', 'Every day of the year')}</h3></div>
     <div class="heat-wrap">${yearHeatmap(y, (d) => { const x = S.days[d]; return x && x.score > 0 ? Math.max(0.08, x.score) : 0; }, { color: '#7c6cf2', onClickAttr: 'goto-day', titleFn: (d) => tip(S.days[d]) || fmtDate(d) })}</div>
@@ -245,7 +247,7 @@ async function shareImage(S, sl) {
 
 export function mount(el, p, ctx) {
   const years = yearsWithData();
-  const y = years.includes(Number(p.y)) ? Number(p.y) : Number(today().slice(0, 4));
+  const y = years.includes(Number(p.y)) ? Number(p.y) : startYear(years);
   if (p.story) { history.replaceState(null, '', location.hash.replace(/[&?]story=1/, '')); const S = yearSummary(y); if (S.activeDays >= MIN_STORY_DAYS) story(S); }
   el.addEventListener('click', (e) => {
     const t = e.target.closest('[data-action]'); if (!t) return;

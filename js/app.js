@@ -291,6 +291,8 @@ function render() {
   addPageSub(el, SPORT_ROUTES.includes(current.route) ? 'aktywnosci' : current.route);
   // mount tylko po udanym render – inaczej szukałby elementów, których nie ma
   if (!off && ok) { try { view.mount?.(el, current.params, { rerender: render, go }); } catch (e) { failed(e); } }
+  // wybrana zakładka widoczna, gdy pasek nie mieści się na telefonie
+  el.querySelectorAll('.seg.block').forEach((sg) => { const on = sg.querySelector('a.on'); if (on && sg.scrollWidth > sg.clientWidth) sg.scrollLeft = on.offsetLeft - (sg.clientWidth - on.offsetWidth) / 2; });
   hydrateImages(el);
   addWeatherChip(el);
   newsBar();
