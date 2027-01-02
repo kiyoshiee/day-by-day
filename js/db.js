@@ -218,7 +218,7 @@ export function mergeDay(base, other) {
   let changed = false;
   for (const k of new Set([...Object.keys(b), ...Object.keys(bt)])) {
     const ta = at[k] || 0, tb = bt[k] || 0;
-    if (!(tb > ta || (tb === ta && !(k in a) && k in b))) continue;
+    if (!(tb > ta || (!ta && !tb && !(k in a) && k in b))) continue;
     if (tb) ts[k] = tb;
     if (JSON.stringify(a[k]) === JSON.stringify(b[k])) continue;
     const [o, key] = k.startsWith('h.') ? [out.h, k.slice(2)] : [out, k];
