@@ -129,7 +129,7 @@ export async function save(kind, data, id = null) {
     id: id || `${kind}:${uid()}`,
     kind,
     date: data.date || null,
-    data,
+    data: stamped(kind, id, data),
     updated_at: Date.now(),
     deleted: false,
     dirty: 1,
@@ -152,7 +152,7 @@ export async function remove(id) {
 export async function saveMany(items) {
   const now = Date.now(), recs = [];
   for (const { kind, data, id } of items) {
-    const rec = { id: id || `${kind}:${uid()}`, kind, date: data.date || null, data, updated_at: now, deleted: false, dirty: 1 };
+    const rec = { id: id || `${kind}:${uid()}`, kind, date: data.date || null, data: stamped(kind, id, data), updated_at: now, deleted: false, dirty: 1 };
     mem.set(rec.id, rec);
     recs.push(rec);
   }
@@ -204,6 +204,31 @@ export function mergeMusic(base, other) {
   if (pick) { out.pick = other.pick; out.pickedAt = other.pickedAt; }
   return { data: out, changed: rate || pick };
 }
+// Dzień: nawyki, nastrój, notatka i miejsce łączą się pole po polu, więc odhaczenie na urządzeniu ze starą kopią nie kasuje
+// wpisów z drugiego. _ts: { pole: czas zmiany }, nawyki jako „h.<id>”; czas dopisuje stampDay przy każdym zapisie dnia.
+const dayFields = (d) => { const o = {}; for (const [k, v] of Object.entries(d)) if (k === 'h') for (const [i, x] of Object.entries(v || {})) o[`h.${i}`] = x; else if (k !== 'date' && k !== '_ts') o[k] = v; return o; };
+function stampDay(prev, data) {
+  const a = dayFields(prev || {}), b = dayFields(data), ts = { ...(prev?._ts || {}) }, now = Date.now();
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) ts[k] = now;
+  return { ...data, _ts: ts };
+}
+// base = nowsza wersja dnia; zwraca { data, changed } jak mergeMusic
+export function mergeDay(base, other) {
+  const a = dayFields(base), b = dayFields(other), at = base._ts || {}, bt = other._ts || {}, out = { ...base, h: { ...(base.h || {}) } }, ts = { ...at };
+  let changed = false;
+  for (const k of new Set([...Object.keys(b), ...Object.keys(bt)])) {
+    const ta = at[k] || 0, tb = bt[k] || 0;
+    if (!(tb > ta || (tb === ta && !(k in a) && k in b))) continue;
+    if (tb) ts[k] = tb;
+    if (JSON.stringify(a[k]) === JSON.stringify(b[k])) continue;
+    const [o, key] = k.startsWith('h.') ? [out.h, k.slice(2)] : [out, k];
+    if (k in b) o[key] = b[k]; else delete o[key];
+    changed = true;
+  }
+  return { data: { ...out, _ts: ts }, changed };
+}
+const MERGE = { music: mergeMusic, day: mergeDay };
+const stamped = (kind, id, data) => (kind === 'day' ? stampDay(get(id)?.data, data) : data);
 export const settingsHistory = () => list('settingsbak').sort((a, b) => b.id.localeCompare(a.id));
 
 // ---------- Dzień ----------
@@ -419,8 +444,8 @@ async function pull(userId) {
         continue;
       }
       const newer = !local || !local.dirty || firstSync || Number(row.updated_at) > local.updated_at;
-      if (row.kind === 'music' && local && !firstSync && !row.deleted && !local.deleted) {
-        const m = newer ? mergeMusic(row.data, local.data) : mergeMusic(local.data, row.data);
+      if (MERGE[row.kind] && local && !firstSync && !row.deleted && !local.deleted) {
+        const m = newer ? MERGE[row.kind](row.data, local.data) : MERGE[row.kind](local.data, row.data);
         if (m.changed) {
           const rec = { ...local, data: m.data, updated_at: Math.max(Date.now(), Number(row.updated_at) + 1, local.updated_at + 1), dirty: 1 };
           pulled++; mem.set(rec.id, rec); recs.push(rec);
