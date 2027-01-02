@@ -1,4 +1,4 @@
-// Muzyka z ListenBrainz (darmowy odpowiednik Last.fm, zapisuje odsłuchy ze Spotify): dzienne podsumowania (music:YYYY-MM-DD → { date, plays, tracks[top 8], pick?, rating? }),
+// Muzyka z ListenBrainz (darmowy odpowiednik Last.fm, zapisuje odsłuchy ze Spotify): dzienne podsumowania (music:YYYY-MM-DD → { date, plays, tracks[top 8], pick?, pickedAt?, rating?, ratedAt? }),
 // piosenka dnia (losowa spośród słuchanych tego dnia – stała, raz wylosowana; albo wybrana ręcznie) i jej ocena 1–10.
 // Konfiguracja w ustawieniach: musicCfg { user, syncedTo (unix s), syncedAt, dayStart?, ds? }.
 // dayStart = godzina, o której zaczyna się nowy dzień (słuchanie przed nią liczy się do poprzedniego); ds = według której policzono zapisane dni.
@@ -146,11 +146,12 @@ export const syncIfStale = () => (ready() && (Date.now() - (cfg().syncedAt || 0)
 
 export async function rate(d, rating) {
   const r = rawRec(d) || { date: d, plays: 0, tracks: [] };
-  await db.save('music', { ...r, rating: r.rating === rating ? null : rating }, `music:${d}`);
+  if (r.rating === rating && Date.now() - (r.ratedAt || 0) < 1500) return; // podwójne dotknięcie nie zdejmuje oceny
+  await db.save('music', { ...r, rating: r.rating === rating ? null : rating, ratedAt: Date.now() }, `music:${d}`);
 }
 export async function pick(d, track) {
   const r = rawRec(d) || { date: d, plays: 0, tracks: [] };
-  await db.save('music', { ...r, pick: track ? { ...track, c: track.n || 0 } : null }, `music:${d}`);
+  await db.save('music', { ...r, pick: track ? { ...track, c: track.n || 0 } : null, pickedAt: Date.now() }, `music:${d}`);
 }
 // Wszystkie utwory danego dnia prosto z ListenBrainz (w zapisie dnia trzymamy tylko 8 najczęstszych)
 export async function dayTracks(d) {

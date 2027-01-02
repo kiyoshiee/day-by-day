@@ -194,6 +194,16 @@ export function mergeSettings(local, remote) {
   }
   return { data: { ...out, _ts: ts }, changed };
 }
+// Dzień muzyki zapisuje też samo pobieranie odsłuchów, więc urządzenie ze starą kopią mogło skasować świeżą ocenę.
+// Ocena (z ocenianą piosenką) i ręczny wybór idą z tej wersji, w której zmieniono je później, niezależnie od reszty dnia.
+// base = nowsza wersja dnia. Zwraca { data, changed }: changed = coś przeszło ze starszej
+export function mergeMusic(base, other) {
+  const out = { ...base }, later = (at, k) => ((other[at] || 0) === (base[at] || 0) ? !base[k] && !!other[k] : (other[at] || 0) > (base[at] || 0));
+  const rate = later('ratedAt', 'rating'), pick = later('pickedAt', 'pick');
+  if (rate) { out.rating = other.rating; out.ratedAt = other.ratedAt; if (other.rnd && other.rnd.t !== base.rnd?.t) out.rnd = other.rnd; }
+  if (pick) { out.pick = other.pick; out.pickedAt = other.pickedAt; }
+  return { data: out, changed: rate || pick };
+}
 export const settingsHistory = () => list('settingsbak').sort((a, b) => b.id.localeCompare(a.id));
 
 // ---------- Dzień ----------
@@ -409,6 +419,14 @@ async function pull(userId) {
         continue;
       }
       const newer = !local || !local.dirty || firstSync || Number(row.updated_at) > local.updated_at;
+      if (row.kind === 'music' && local && !firstSync && !row.deleted && !local.deleted) {
+        const m = newer ? mergeMusic(row.data, local.data) : mergeMusic(local.data, row.data);
+        if (m.changed) {
+          const rec = { ...local, data: m.data, updated_at: Math.max(Date.now(), Number(row.updated_at) + 1, local.updated_at + 1), dirty: 1 };
+          pulled++; mem.set(rec.id, rec); recs.push(rec);
+          continue;
+        }
+      }
       if (newer) {
         const rec = { id: row.id, kind: row.kind, date: row.date, data: row.data, updated_at: Number(row.updated_at), deleted: row.deleted, dirty: 0 };
         if (!local || local.updated_at !== rec.updated_at) pulled++;
